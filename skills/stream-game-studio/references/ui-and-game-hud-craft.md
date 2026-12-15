@@ -28,10 +28,15 @@ Before building or expanding any Studio view, **study best-in-class products** (
 | **Dockable Kanban & Production Tracking** | **Linear** (fast keyboard/click review without leaving the board), **Kitsu** (shot/asset review status flow) | **`@dnd-kit/core` + `@dnd-kit/sortable`** (or **`@atlaskit/pragmatic-drag-and-drop`**) + **`react-resizable-panels`** |
 | **Sounds Lab (SFX & Music)** | **Soundly**, modern DAW waveform cards (instant play/scrub, region markers, A/B take compare) | **`wavesurfer.js` (BSD-3)** with **`Regions`** & **`Spectrogram`** plugins |
 
-- **Optional visual reference catalogs** (filter first, inspect at most 2–3 matching entries, never copy third-party branding): `github.com/VoltAgent/awesome-design-md`, `ui-skills.com/design-md` (Linear/Vercel/Clerk/Oxide references).
+- **Additional task-matched picks & anti-mismatches (from design-system catalog)**:
+  - Use **`recharts` / `Liveline`** for Animation Lab motion-speed / telemetry graphs (never hand-coded SVGs), **`Virtuoso`** or **`@tanstack/react-virtual`** for long lists, **`Utopia` (`utopia.fyi`)** for fluid `clamp()` scales, and **`npx modern-web-guidance@latest legacy-scan .`** / **`millionco/improve-react`** (*React Doctor*) when auditing React quality.
+  - **Avoid common mismatches**: no hand-rolled `<div>` dialogs/menus (use `Base UI`), no `motion` for simple hover/fade (use CSS), no deep `useState` prop-drilling (use `zustand`), no hotlinked external fonts (use `@fontsource/*`), and no nested template-literal ternaries (use `clsx`/`cva`).
+- **External `DESIGN.md` & screen-flow reference catalogs** *(token-safe query: filter index first, inspect at most 2–3 matching entries, never summarize dozens or copy third-party branding)*: `github.com/VoltAgent/awesome-design-md`, `ui-skills.com/design-md` (Linear/Vercel/Clerk/Oxide), `uxuiopen.com/es/resources#design-md`, and `uizze.com/design` (real product flows).
 - *(Build once in `~/.stream-game-studio/app/` with 2-stage Vite/React bundling into `releases/<buildId>/` so runtime uses ZERO external CDNs; fall back to clean zero-build vendored ESM only if Node is unavailable.)*
 
-### 2. Visual Direction, Token Architecture (`src/theme.css`) & Color Discipline
+### 2. Visual Direction, Anti-Algorithm Discipline, Token Architecture (`src/theme.css`) & Color
+- **Separate Material from Plan (`hallmark`) & Break the Default SaaS Shell**: `src/theme.css` defines **materials** (surfaces, ink, borders, radii, type)—**never** tab structure. Derive every Studio tab's layout strictly from the **single question** the streamer opens it to answer (bring back cards, tables, or sidebars only when the job truly requires them).
+- **Name the default first (Anti-Algorithm rule)**: before laying out a new Studio view, identify *"the default AI layout here is X"* (e.g., generic sidebar + KPI strip + 3 equal rounded cards) and deviate for a concrete 1-sentence reason grounded in this game's workflow—never swap one cliché for its predictable opposite.
 - **Open directly into the live workspace (5-second rule) & zero empty skeletons**: never push The Studio below a marketing hero banner or fake KPI strip. Keep the top bar uncluttered (**max 5–6 visible controls**), and populate Shell V1 immediately from real scanned project files (`Existing (Keep)` assets, initial Audit cards, live Game Bible summary) so it looks alive in minute 2.
 - **Avoid AI cliché defaults**: no dark-slate + neon-purple/acid-green glow, no beige + terracotta generic serif, no uniform rounded card grids with identical shadows, no pre-heading `.eyebrow`/`.kicker` labels, no decorative non-interactive pills/chips of any shape above headings or over images, no synthetic `"LIVE"` dots, and **no nested card cages** (group with whitespace, `1px` dividers, or subtle surface tint).
 - **Two-layer semantic tokens in ONE shared `src/theme.css`** (imported by every tab so parallel subagents never create clashing styles):
@@ -91,6 +96,7 @@ Work top to bottom—each decision constrains the next:
 | Hardcoded `fill="#..."` / `stroke="#..."` in UI icon | Replace with `currentColor` |
 
 ### 6. UX Fundamentals, Forms, States & AI-Feature UX Patterns
+- **UI Copywriting specificity**: if a label/sentence could be pasted into any unrelated app unchanged, rewrite it with concrete facts from this game; avoid AI filler (*"seamless"*, *"elevate"*, *"reimagined"*), automatic trios, and hype questions; use active CTAs (*"Save changes"*, not *"Submit"*).
 - **Forms & prompt boxes**: always-visible labels above inputs (never placeholder-only); validate on blur/submit with plain inline fix hints; never clear typed values on error; support `Cmd/Ctrl+Enter` to submit notes; guard against double-submit preserving button width; mark optional fields `(optional)`; use segmented controls/radios for 2–5 options and switches only for immediate-effect settings.
 - **Wait thresholds & screen states**: design **first-time empty, filter-empty (with 1-click "Clear filter"), loading, error (plain language + Retry + safe-data reassurance), offline/disconnected, and worst-case overflow** explicitly:
   - `< 1s`: no spinner.
@@ -105,7 +111,8 @@ Work top to bottom—each decision constrains the next:
 ### 7. Mandatory Evidence-Based Visual Review Gate (Before Calling Any UI Done!)
 Inspect **real rendered screenshots** (headless `@playwright/mcp` for Studio/Web; rendered engine captures for native games) in strict dependency order:
 **`Accessibility → Layout → Plain Copy → Typography → Color/Contrast → Surfaces/Polish → Motion`**
-- Check **Light + Dark themes**, **desktop viewport + 200% zoom**, keyboard navigation, console errors, and **6-axis squint self-check** (*Hierarchy, Specificity, Restraint, Execution, Contrast, Alignment*).
+- **Two-Pass Plan & Pre-Emit `P-H-E-S-R-V` Self-Check (1–5)**: before building a view, lock 4–6 semantic tokens, 3-size type scale, layout concept, and ONE focal point; before shipping, score **P**hilosophy, **H**ierarchy (squint test), **E**xecution, **S**pecificity (*"does it still fit if you slap another app's name on it?"*), **R**estraint, and **V**ariety—if any axis scores `< 3`, revise before showing.
+- Check **Light + Dark themes**, **desktop viewport + 200% zoom**, keyboard navigation, and console errors.
 - **Automatic `HIGH` Blockers (MUST fix before shipping any Studio view)**:
   1. Interactive control with no accessible name or keyboard-unreachable control.
   2. Keyboard-reachable control with no visible `:focus-visible` ring.
