@@ -43,6 +43,19 @@ Codex builds **`OPEN_STUDIO`** once on your PC and connects every future game to
 - **Universal Multi-Select & Cross-Project Safe Review Queue:** Click any single item—or **drag-select multiple items across any tab**—to pop open a note box, attach reference pics/GIFs/videos, and batch your feedback into one **Review Queue**. Switching games in the top-left keeps each game's queue completely isolated so notes never get sent to the wrong Codex chat.
 - **In-Game Playtest Menu (`\` + Focus Mode), 3D Quick Note (`Shift+\` + Replay) & Auto E2E + AI Personas:** Launch in Borderless Windowed via **`PLAY_GAME`** after Codex runs automated **3-Bot Matrix** checks, a **Fun Report**, and **AI Persona Playtesters** (reporting results in 1 plain gameplay sentence). Hit **`\`** in-game for God Mode, slow-mo, spawning, style switcher & **Spotlight Focus Mode** (dims unrelated objects and shows only 3–5 sliders)—or hit **`Shift+\`** mid-play to click what's broken, drop a 1-line note, and replay straight to that exact second once fixed.
 
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="https://pbs.twimg.com/amplify_video_thumb/2105848647225393152/img/DVjuwHNw3sgGbKrF.jpg" alt="Animation Lab New vs Today comparison inspired by @trq212" width="100%" /><br/>
+      <sub><strong> Idea of the Animation Lab </strong> — slow-mo, frame stepping &amp; motion curves (ref: <a href="https://x.com/trq212/status/2105849295580889208">@trq212</a>)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="https://pbs.twimg.com/amplify_video_thumb/2122434526307897344/img/dVe92aiayiJXA6o8.jpg" alt="Spatial Ideas Canvas with visual references and markups inspired by @trq212" width="100%" /><br/>
+      <sub><strong>Spatial Ideas Canvas</strong> — circle what you like, cross out what you don't &amp; sync to your Game Bible (ref: <a href="https://x.com/trq212/status/2122438328079524159">@trq212</a>)</sub>
+    </td>
+  </tr>
+</table>
+
 ---
 
 ## Why Not Just Use Plain Codex?
@@ -80,6 +93,19 @@ Codex actively guides you through this proven workflow from [`kevintngo/space-ho
 5. **Make ONE Hero Level Shine:** Dial in lighting, real-world props, and atmosphere on one stage before multiplying levels.
 6. **Swarm Parallel Specialists:** Fan out isolated workers for 3D, VFX, HUD, and Audio feeding 1 single engine integrator.
 7. **AAA Polish & Ship:** Run a dedicated *"details you didn't think to ask for"* polish pass and export a clean playable build.
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="https://raw.githubusercontent.com/kevintngo/game-dev-guide/main/public/guides/the-last-lantern/map-blockout.webp" alt="Simple 20-second flat-color level sketch" width="100%" /><br/>
+      <sub><strong>1. Sketch a Level (20 seconds)</strong> — paint roads, water &amp; spots in 5 flat colors</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="https://raw.githubusercontent.com/kevintngo/game-dev-guide/main/public/guides/the-last-lantern/map-painted.webp" alt="1:1 painted AAA level matching the exact layout" width="100%" /><br/>
+      <sub><strong>2. 1:1 Painted Level</strong> — Astra paints the finished world matching every path &amp; collider (ref: <a href="https://kevintngo.github.io/game-dev-guide/guides/the-last-lantern/">kevintngo</a>)</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
