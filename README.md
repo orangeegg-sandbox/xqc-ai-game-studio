@@ -3,6 +3,11 @@
 > **100% plain-English Markdown playbook — zero `.exe` files, zero scripts, zero code, zero coding needed.**
 > Turn **Codex (Astra)** into a fast, stream-safe visual game studio on your PC in ~2 minutes.
 
+<p align="center">
+  <img src="docs/studio-office-preview.jpg" alt="Concept preview of the live Pixel-Art Studio Floor Office inside OPEN_STUDIO: CEO Boss Office, 3D Art & Engineering Workshop, QA War Room, and Coffee Lounge with customizable screen-face robot workers" width="100%" />
+</p>
+<p align="center"><em>Concept preview of the live <strong>Pixel-Art Studio Floor</strong> docked right beneath your Kanban board — watch your screen-face robot workers walk between rooms as they actually build 3D models, code, run playtests, or grab coffee when idle. Rename any worker in 1 click or drag-and-drop any Twitch emote/photo onto their face!</em></p>
+
 ---
 
 ## What Is This For?
@@ -26,11 +31,6 @@ Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/te
 ```
 
 ## Watch Your AI Game Studio Work Live (`OPEN_STUDIO`)
-
-<p align="center">
-  <img src="docs/studio-office-preview.jpg" alt="Concept preview of the live Pixel-Art Studio Floor Office inside OPEN_STUDIO: CEO Boss Office, 3D Art & Engineering Workshop, QA War Room, and Coffee Lounge with customizable screen-face robot workers" width="100%" />
-</p>
-<p align="center"><em>Concept preview of the live <strong>Pixel-Art Studio Floor</strong> docked right beneath your Kanban board — watch your screen-face robot workers walk between rooms as they actually build 3D models, code, run playtests, or grab coffee when idle. Rename any worker in 1 click or drag-and-drop any Twitch emote/photo onto their face!</em></p>
 
 ---
 
