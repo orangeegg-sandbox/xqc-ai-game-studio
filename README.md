@@ -16,7 +16,7 @@ Making a real game live on Twitch with plain Codex gets messy fast: walls of dev
 
 **This repo is a 5-file plain-English playbook** (not pre-built software!) that teaches **Codex (Astra)** to act like a complete game studio for a non-technical streamer:
 - **Works on brand-new games OR a game you've already been building for days** — creates a safe backup first and **never overwrites** your existing 3D models or art without your click.
-- **Builds you a live visual dashboard (`OPEN_STUDIO`)** reused across every game so you can inspect 3D models, animations, sounds, your living Game Bible, and your Ideas Canvas without digging through folders or logs.
+- **BUILDS YOU A LIVE VISUAL DASHBOARD** reused across every game so you can inspect 3D models, animations, sounds, your living Game Bible, and your Ideas Canvas without digging through folders or logs.
 - **Guides you one clear step at a time in chat** — tells you what's ready, where to click, and reminds you anytime you're stuck that you can just ask Codex right there.
 
 ---
@@ -29,10 +29,6 @@ Making a real game live on Twitch with plain Codex gets messy fast: walls of dev
 ```text
 Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/teovg/xqc-ai-game-studio (skip README, don't summarize) and save stream-game-studio as a games-only Codex Skill so it never touches my non-game chats. Then follow it in fast steps: create a safe backup if this is an existing game, tune project speed settings, get The Studio (OPEN_STUDIO) live in ~2 minutes, audit this game, and guide me in plain English with zero code or jargon.
 ```
-
-## Watch Your AI Game Studio Work Live (`OPEN_STUDIO`)
-
----
 
 ## What's Inside The Studio (`OPEN_STUDIO`) & What It Lets You Do
 
