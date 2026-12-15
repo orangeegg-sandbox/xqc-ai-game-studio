@@ -33,7 +33,7 @@ When searching for skills, MCPs, generators, or workflows, search **across multi
   3. **Stock / Interactive Blender (`blender --background` or `ahujasid/mcp-for-blender` / `PoBruno/mcp-blender-agent`) = Deliberate Fallback ONLY**: use stock Blender **only** when Baku/Sculta/AI-3D cannot hit the visual quality, a task strictly requires Python `bpy` scripts / third-party addons Baku doesn't expose, or the streamer explicitly asks to tweak the `.blend` inside Blender (within VRAM cap).
 
 ### On-Demand Specialist Radar (Install ONLY When Needed)
-- **2D, Pixel Art & Voxel Games**: **`Aseprite MCP`** (sprites, palettes, frame animations → Godot/Unity), **`Blockbench MCP`** (low-poly / voxel / PSX modeling + pixel texturing + rigging), **`LDtk` / `Tiled`** (2D tilemaps & level JSON).
+- **2D, Pixel Art & Voxel Games**: **`xikhar/pixelcore`** (3k★ MIT Agent Skill + zero-dep WebGL2 real-time lit pixel-art engine with palette snapping), **`Aseprite MCP`** (sprites, palettes, frame animations → Godot/Unity), **`Blockbench MCP`** (low-poly / voxel / PSX modeling + pixel texturing + rigging), **`LDtk` / `Tiled`** (2D tilemaps & level JSON).
 - **Engine Feel, Camera, VFX & World-Dressing Accelerators (MIT / CC0 / Official)**:
   - **Godot 4 (MIT)**: `ramokz/phantom-camera`, `Kelpekk/Juicee`, `haowg/GODOT-VFX-LIBRARY`, `TokisanGames/Terrain3D`, `HungryProton/scatter` (*ProtonScatter*), `func-godot`, `limbonaut/limboai`, `nathanhoad/godot_dialogue_manager`.
   - **Unity**: `KyryloKuzyk/PrimeTween` (MIT), `Cinemachine`, `Cysharp/UniTask` (MIT), `keijiro` VFX/Kino repos (Unlicense/MIT).

@@ -1,6 +1,6 @@
 # xQc AI Game Studio — Playbook for Codex
 
-> **100% plain-English Markdown — zero `.exe` files, zero scripts, zero coding needed.**
+> **100% plain-English Markdown playbook — zero `.exe` files, zero scripts, zero code, zero coding needed.**
 > Turn **Codex (Astra)** into a fast, stream-safe visual game studio on your PC in ~2 minutes.
 
 ---
@@ -25,6 +25,14 @@ Making a real game live on Twitch with plain Codex gets messy fast: walls of dev
 Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/teovg/xqc-ai-game-studio (skip README, don't summarize) and save stream-game-studio as a games-only Codex Skill so it never touches my non-game chats. Then follow it in fast steps: create a safe backup if this is an existing game, tune project speed settings, get The Studio (OPEN_STUDIO) live in ~2 minutes, audit this game, and guide me in plain English with zero code or jargon.
 ```
 
+## Watch Your AI Game Studio Work Live (`OPEN_STUDIO`)
+
+<p align="center">
+  <img src="docs/studio-office-preview.jpg" alt="Concept preview of the live Pixel-Art Studio Floor Office inside OPEN_STUDIO: CEO Boss Office, 3D Art & Engineering Workshop, QA War Room, and Coffee Lounge with customizable screen-face robot workers" width="100%" />
+</p>
+<p align="center"><em>Concept preview of the live <strong>Pixel-Art Studio Floor</strong> docked right beneath your Kanban board — watch your screen-face robot workers walk between rooms as they actually build 3D models, code, run playtests, or grab coffee when idle. Rename any worker in 1 click or drag-and-drop any Twitch emote/photo onto their face!</em></p>
+
+---
 
 ## What's Inside The Studio (`OPEN_STUDIO`) & What It Lets You Do
 
@@ -79,19 +87,21 @@ Codex actively guides you through this proven workflow from [`kevintngo/space-ho
 
 ---
 
-## What's Inside This Repo (100% Plain Text)
+## What's Inside This Repo (Zero Code, Zero Scripts)
 
 ```text
 xqc-ai-game-studio/
 ├── README.md                                  # This plain-English overview
 ├── LICENSE                                    # MIT License
+├── docs/
+│   └── studio-office-preview.jpg              # Concept preview image for this README (never executed)
 └── skills/
     └── stream-game-studio/                    # The ONLY 5 plain-English files Codex saves
         ├── SKILL.md                           # Main playbook, Main Chat GPS & existing-game safe flow
         └── references/
             ├── first-run-setup.md             # Project-scoped Codex speed config, PC limits & optional Spokenly/3-pedal fix
             ├── skills-and-craft.md            # Native Astra priority, engine accelerators, smart 3D & DMCA-safe assets
-            ├── studio-and-playtest.md         # OPEN_STUDIO architecture, Game Bible, cross-project queue, Playtest (\) & Auto-E2E
+            ├── studio-and-playtest.md         # OPEN_STUDIO architecture, Pixel Office, Game Bible, Playtest (\) & Auto-E2E
             └── ui-and-game-hud-craft.md       # Proven MIT UI libraries, reference UX & clean game HUD rules
 ```
 
@@ -119,4 +129,4 @@ xqc-ai-game-studio/
 ---
 
 ### Built on Public AI Game-Dev Research
-Credit & inspiration from public workflows and open-source tools shared by **[`@poteto`](https://www.twitch.tv/potetochipz)** (4.5h live UE5 AI game-dev stream), **[`kevintngo`](https://kevintngo.github.io/game-dev-guide/)** (`space-hoops`, `cinderwatch`, `game-dev-guide` & *The Last Lantern*), **[`@trq212`](https://x.com/trq212)** (Animation Lab, Spatial Ideas Canvas & HTML Playgrounds), **[`@addyosmani`](https://x.com/addyosmani/status/2132737146096353512)** (*Shred The Halls* Pick & Tune cards, Moment Bookmarks, 3-Bot Matrix & fresh-eyes QA), **[`bulletproof-sh.ctrl`](https://marketplace.visualstudio.com/items?itemName=bulletproof-sh.ctrl)** (pixel-art agent office layout), plus open-source patterns from **[`satura-space`](https://github.com/saturadev/satura-space)**, **[`playtest-lab`](https://github.com/miandbits/playtest-lab)**, **[`draum`](https://github.com/prometheion/draum)**, **[`ludo-npc-ai`](https://github.com/koronto11/ludo-npc-ai)**, **[`Juicee`](https://github.com/Kelpekk/Juicee)**, **[`theisegoria`](https://github.com/theisegoria/game-development-studio)**, **[`GATalk`](https://github.com/WrayMark/GATalk)**, **[`glitchless`](https://github.com/glitchless-gg/glitchless)**, and **[`ohmygame`](https://github.com/WhiteTowerAI/ohmygame)**. Independent open-source MIT playbook — not affiliated.
+Credit & inspiration from public workflows and open-source tools shared by **[`@poteto`](https://www.twitch.tv/potetochipz)** (4.5h live UE5 AI game-dev stream), **[`kevintngo`](https://kevintngo.github.io/game-dev-guide/)** (`space-hoops`, `cinderwatch`, `game-dev-guide` & *The Last Lantern*), **[`@trq212`](https://x.com/trq212)** (Animation Lab, Spatial Ideas Canvas & HTML Playgrounds), **[`@addyosmani`](https://x.com/addyosmani/status/2132737146096353512)** (*Shred The Halls* Pick & Tune cards, Moment Bookmarks, 3-Bot Matrix & fresh-eyes QA), **[`pixel-agents`](https://github.com/pixel-agents-hq/pixel-agents)** / **[`claw-empire`](https://github.com/GreenSheep01201/claw-empire)** / **[`claude-office`](https://github.com/paulrobello/claude-office)** / **[`bulletproof-sh.ctrl`](https://marketplace.visualstudio.com/items?itemName=bulletproof-sh.ctrl)** (live pixel-art agent office engines), plus open-source patterns from **[`satura-space`](https://github.com/saturadev/satura-space)**, **[`playtest-lab`](https://github.com/miandbits/playtest-lab)**, **[`draum`](https://github.com/prometheion/draum)**, **[`ludo-npc-ai`](https://github.com/koronto11/ludo-npc-ai)**, **[`Juicee`](https://github.com/Kelpekk/Juicee)**, **[`xikhar/pixelcore`](https://github.com/xikhar/pixelcore)**, **[`theisegoria`](https://github.com/theisegoria/game-development-studio)**, **[`GATalk`](https://github.com/WrayMark/GATalk)**, **[`glitchless`](https://github.com/glitchless-gg/glitchless)**, and **[`ohmygame`](https://github.com/WhiteTowerAI/ohmygame)**. Independent open-source MIT playbook — not affiliated.
