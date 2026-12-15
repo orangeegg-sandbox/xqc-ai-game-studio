@@ -1,0 +1,129 @@
+# xQc AI Game Studio — Playbook for Codex
+
+> **100% plain-English Markdown — zero `.exe` files, zero scripts, zero coding needed.**
+> Turn **Codex (Astra)** into a fast, stream-safe visual game studio on your PC in ~2 minutes.
+
+---
+
+## What Is This For?
+
+Making a real game live on Twitch with plain Codex gets messy fast: walls of dev jargon, accidental leaks on OBS, heavy Blender windows lagging stream, AI models looking blobby or out of place, and guessing what to ask next.
+
+**This repo is a 5-file plain-English playbook** (not pre-built software!) that teaches **Codex (Astra)** to act like a complete game studio for a non-technical streamer:
+- **Works on brand-new games OR a game you've already been building for days** — creates a safe backup first and **never overwrites** your existing 3D models or art without your click.
+- **Builds you a live visual dashboard (`OPEN_STUDIO`)** reused across every game so you can inspect 3D models, animations, sounds, your living Game Bible, and your Ideas Canvas without digging through folders or logs.
+- **Guides you one clear step at a time in chat** — tells you what's ready, where to click, and reminds you anytime you're stuck that you can just ask Codex right there.
+
+---
+
+## Try It in 10 Seconds
+
+1. Open any game folder in **Codex** (brand new or already in progress — Unreal, Unity, Godot, or Web).
+2. Click **Copy** top-right on the box below and paste it **once** into Codex:
+
+```text
+Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/teovg/xqc-ai-game-studio (skip README, don't summarize) and save stream-game-studio as a games-only Codex Skill so it never touches my non-game chats. Then follow it in fast steps: create a safe backup if this is an existing game, tune project speed settings, get The Studio (OPEN_STUDIO) live in ~2 minutes, audit this game, and guide me in plain English with zero code or jargon.
+```
+
+> **10-Second Safety Check (for Twitch chat & mods):**
+> - **Zero executables, zero scripts, zero code** — this repo contains ONLY **plain-English `.md` files**. Audit the entire brain in 2 minutes: [`SKILL.md`](skills/stream-game-studio/SKILL.md).
+> - **Fixed local copy** — Codex saves it once and never silently auto-updates behind your back.
+> - **Safety stays ON** — never disables Codex approvals (uses OpenAI's built-in `auto_review` + `config.toml.bak`), isolates aggressive settings to the game project, and backs up existing games non-destructively first.
+> - **100% stream-safe** — scrubs usernames/IPs/keys from logs and flashes **`⚠️ STREAM WARNING — MOVE TO YOUR OFF-STREAM MONITOR FIRST`** before any login, 2FA, or File Explorer window.
+
+---
+
+## What's Inside The Studio (`OPEN_STUDIO`) & What It Lets You Do
+
+Codex builds **`OPEN_STUDIO`** once on your PC and connects every future game to it in seconds (100% plain-English labels with hover tooltips, Light/Dark toggle, Master Volume/Mute, top-left **Game Switcher**, instant **`Ctrl+K` Quick-Jump & category filters** so you never scroll endlessly hunting for assets, `? Help`, and a clickable **`Ask Codex anything`** button):
+
+- **Dockable Split-View Live Kanban:** Watch every AI task move (`Queued → In Progress → Ready for Review → Done`) with how many agents are working. Keep the Kanban docked side-by-side so clicking any finished card opens its 3D model, animation, sound, or screenshot right next to the board—without losing your place.
+- **Living Visual Game Bible (`docs/game-bible.md`):** A real, always-up-to-date Markdown design doc rendered visually inside The Studio—automatically holding your **core game loop, character/enemy/boss turnaround sheets, prop sheets, mechanics tables, and live prototype screenshots**. Every entry is tagged **`Streamer Pick`** vs. **`AI Pick`** and editable in 1 click (past changelogs stay separate so the Bible stays clean).
+- **3D/2D Gallery, Auto-QA Contact Sheets & Scale Lineup:** Rotate and zoom every 3D model, check all characters/props standing side-by-side at real scale (`1.7m` human reference), inspect **Before/After sliders**, and review **one clean Auto-QA contact sheet** instead of 40 separate links. When a visual technique looks off (like hair or shaders), Codex shows a **3-Column Visual Technique Picker** with real-game examples. Don't like `v2`? Hit **1-click Revert (`v2 → v1`)**.
+- **Animation & Camera-Mocap Lab** *(inspired by `@trq212`)*: Compare **3D New vs. 3D Today** at `1/8x` slow-mo, step frame-by-frame, toggle plain-English guides (*Motion Ghost, Swing Trail, Hit Zones*), and click any frame to leave a note. Film yourself acting out a move on webcam? Drop the video in to retarget it to 3D and compare **My Video vs. 3D New vs. 3D Today**.
+- **Infinite Ideas Canvas & Storyboard** *(inspired by `@trq212`)*: Auto-populated from everything you say **plus** coherent `AI Pick` fill-in concepts so it's never blank. Drop reference pics, **draw red circles or X's right over assets**, leave sticky notes, vote on visual A/B/C options, and watch approved ideas sync straight into your **Visual Game Bible**.
+- **Sounds Lab:** Audition every SFX, music track, and voice line with interactive audio waveforms and safe normalized volume (`-14 LUFS` / `-6 dB`, zero stream ear-rape), see where it plays in-game, or click **"Make another version"**.
+- **Universal Multi-Select & Cross-Project Safe Review Queue:** Click any single item—or **drag-select multiple items across any tab**—to pop open a note box, attach reference pics/GIFs/videos, and batch your feedback into one **Review Queue**. Switching games in the top-left keeps each game's queue completely isolated so notes never get sent to the wrong Codex chat.
+- **In-Game Playtest Menu (`\`), 30-Second Quick Note (`Shift+\`) & Auto E2E:** Launch in Borderless Windowed via **`PLAY_GAME`** after Codex runs automated end-to-end checks to catch crashes, dark/blown-out lighting, and broken interactions. Hit **`\`** in-game for God Mode, slow-mo, spawning, live sliders & style switcher—or hit **`Shift+\`** mid-play to pause, type a 1-line note, and send a screenshot + what just happened over the last 30 seconds straight to Codex.
+
+---
+
+## Why Not Just Use Plain Codex?
+
+| Area | Default Codex Out of the Box | With This Playbook |
+| :--- | :--- | :--- |
+| **Chat & Guidance** | Walls of dev jargon, 5 abstract questions before you play, guessing what to ask next. | Plain-English **Main Chat GPS**: tells you what's ready, where to click, and 1 clear next step. |
+| **Live Stream Safety** | API keys, usernames, or Windows File Pickers accidentally flashed on OBS. | Zero-leak PII scrubbing + bold **OFF-STREAM MONITOR** warnings before any login or private window. |
+| **3D Art & Quality** | Blobby unreferenced AI slop, random filler props, 40 tedious links to review one by one. | Real-game moodboards, real-photo grounding, Auto-QA Art Standard, and 1 clean contact sheet. |
+| **Playtesting & Bugs** | Hit Play into pitch-black lighting, T-poses, 6 tutorial popups, or broken controls live. | Automated E2E checks catch bugs first + **`\`** Playtest Menu & **`Shift+\`** 30s Quick Note. |
+| **PC & Existing Games** | Heavy GUI Blender chokes OBS, parallel agents freeze UE5, or AI overwrites 2-day work. | Stream-safe headless 3D, single-writer engine lock, non-destructive backup & **Keep Existing** rule. |
+
+---
+
+## Battle-Tested Live: What We Extracted from `@poteto`'s 4.5-Hour UE5 Stream
+
+We analyzed the entire **4.5-hour live Unreal Engine 5 AI game-dev stream** by [`@poteto`](https://www.twitch.tv/potetochipz) (every visual frame and audio clip) to capture what actually works — and what breaks — when building a 3D game live on stream:
+
+- **Real-Game Moodboards + In-Engine Camera Repaints:** AI concept art "from scratch" often looks like mobile-game ads; picking from **real game screenshots** and repainting **actual gameplay-camera screenshots** nails the real 3D look fast.
+- **Living Art Standard + Auto-QA + 1 Clean Contact Sheet:** Every visual dislike you say (*"no low-poly"*, *"thinner leaves"*) is saved automatically; a QA agent filters failures silently and shows you **one visual contact sheet** instead of 40 links.
+- **3-Column Visual Technique Pickers:** When something tricky looks wrong (like hair or lighting), Codex shows **3 real-game examples side-by-side** with a recommendation and a simple escape hatch (*"or give them a hat"*).
+- **3D-Rendered UI Icons + Instant 30-Second Quick Note (`Shift+\`):** Renders inventory/HUD icons directly from your game's own 3D models, and lets you hit **`Shift+\`** mid-play to drop a 1-line note with a screenshot + what just happened over the last 30 seconds.
+- **Single-Writer Engine Safety + Play While Iterating:** Parallel agents build independent assets (refs, 3D, SFX) while **one engine integrator** avoids UE5 editor locks—and background prompts keep cooking at low priority while you playtest live (plus an optional **"Smooth Play"** toggle).
+
+---
+
+## The Proven 7-Step Loop (Space Hoops + Cinderwatch Method)
+
+Codex actively guides you through this proven workflow from [`kevintngo/space-hoops`](https://github.com/kevintngo/space-hoops) and [`cinderwatch`](https://github.com/kevintngo/cinderwatch) — you never have to memorize a step *(on an existing game, Codex skips straight to upgrading your current build safely)*:
+
+1. **Cut Scope First:** Start tight (1 killer arena / 1v1) instead of 10 half-baked maps.
+2. **Pick Your Build Path:** **Fast Playable First *(Recommended)*** to prove fun in minutes, or **Gameplay + Detailed Art Together**.
+3. **Lock One Real Look:** Pick from real-game screenshots + in-engine gameplay-camera repaints so every asset matches one style.
+4. **Nail the Core Loop:** Minimal HUD (2–3 indicators), simple controls, automated E2E checks + live Playtest Menu (`\`).
+5. **Make ONE Hero Level Shine:** Dial in lighting, real-world props, and atmosphere on one stage before multiplying levels.
+6. **Swarm Parallel Specialists:** Fan out isolated workers for 3D, VFX, HUD, and Audio feeding 1 single engine integrator.
+7. **AAA Polish & Ship:** Run a dedicated *"details you didn't think to ask for"* polish pass and export a clean playable build.
+
+---
+
+## What's Inside This Repo (100% Plain Text)
+
+```text
+xqc-ai-game-studio/
+├── README.md                                  # This plain-English overview
+├── LICENSE                                    # MIT License
+└── skills/
+    └── stream-game-studio/                    # The ONLY 5 plain-English files Codex saves
+        ├── SKILL.md                           # Main playbook, Main Chat GPS & existing-game safe flow
+        └── references/
+            ├── first-run-setup.md             # Project-scoped Codex speed config, PC limits & optional Spokenly/3-pedal fix
+            ├── skills-and-craft.md            # Native Astra priority, engine accelerators, smart 3D & DMCA-safe assets
+            ├── studio-and-playtest.md         # OPEN_STUDIO architecture, Game Bible, cross-project queue, Playtest (\) & Auto-E2E
+            └── ui-and-game-hud-craft.md       # Proven MIT UI libraries, reference UX & clean game HUD rules
+```
+
+<details>
+<summary><strong>FAQ: Other chats, existing 2-day games, free voice dictation (Spokenly) / 3-pedal fix, updates & uninstall</strong></summary>
+
+- **Will this mess up my non-game Codex chats?** No — it installs as a games-only Skill and puts aggressive settings in each game's local `.codex/config.toml`, staying 100% out of the way of OBS, PC fixes, or random chats.
+- **What if I paste it into a game I already worked on for 2 days?** Codex creates a non-destructive backup first, keeps **all** your existing 3D models/assets untouched (`Existing (Keep)`), only upgrades things you explicitly click (with 1-click Revert), and applies the new pipeline to everything you make going forward.
+- **What about free voice dictation / the 3-pedal fix?** After your first playable (or whenever you ask), Codex can set up free offline voice dictation via **[Spokenly](https://spokenly.app)** *(zero affiliation — the creator of this repo is not affiliated with Spokenly in any way, it's just a genuinely good free tool)* using either a keyboard hotkey or a hardened AutoHotkey v2 3-pedal script (`Hold = Dictate without losing text`, `Pedal 2 = Queue/Send safely`, `Pedal 3 = Cancel/Clear`).
+- **How do I update or uninstall?** To uninstall, just delete the `stream-game-studio` skill folder and `~/.stream-game-studio/`. To upgrade later, ask Codex to re-fetch the 5 raw files from this repo.
+- **Second PC or mixing Claude + Codex later?** Just tell Codex what you have in mind — it saves your setup in `~/.stream-game-studio/personal-profile.md` and adapts automatically.
+
+</details>
+
+<details>
+<summary><strong>For devs & tech viewers: architecture, tools, libraries & hardening under the hood</strong></summary>
+
+- **Philosophy & Main Chat GPS:** Outcome-driven ("unhobbling") skill design—2-mode Main Chat GPS (scannable Orientation Card on first run/existing games; `≤5` plain lines on iteration turns with natural *"ask me right here"* cue), **Preserve First** non-destructive `GIT_INDEX_FILE`/`commit-tree` backups, speed + maximum-quality parallel subagents (zero token-saving compromises) + native frontier visual/3D priority (**Codex / latest Astra**), single-writer engine safety vs. embarrassingly parallel isolated assets, bounded 2-retry `.studio/art-standard.md` Auto-QA, and 2-tier automated E2E (`@playwright/mcp --headless`, `GdUnit4`, Unity Test Framework Play Mode, UE5 Functional Testing / Gauntlet).
+- **Studio Architecture & Proven Permissive UI Libraries:** Built once in `~/.stream-game-studio/app/` via 2-stage Vite/React bundling into immutable `releases/<buildId>/` with `current-release.json` atomic pointer swap (zero CDN, zero Hub restart on frontend updates): `@base-ui/react` / `shadcn/ui`, `react-konva` / `@excalidraw/excalidraw` / `@xyflow/react`, `Three.js` / `React Three Fiber` + `@react-three/postprocessing` + `n8ao`, `Tweakpane`, `wavesurfer.js` (`Regions` + `Spectrogram`), `@dnd-kit`, `react-resizable-panels`, `@tanstack/react-virtual`, and `motion/react`—studying UX from Linear, SyncSketch, Frame.io, OpenRV, Marmoset, Eagle.cool, and PureRef.
+- **Smart Stream-Safe 3D, Engine Accelerators & Assets:** Routes casual *"use Blender"* prompts automatically (`wrong-nebula/sculta`, `instruktlabs/kiln`, `anomalyco/baku` headless Blender 5.3 JS daemon, `TRELLIS.2`, `PartCrafter`, `UniRig`, `AccuRIG`, `gltf-transform`), loads only 1 lean engine pack upfront (`awesome-gamedev-agent-skills`) + on-demand MIT specialists (`MiniMax-AI/skills` `shader-dev`, `majidmanzarpour/threejs-game-skills`, `CloudAI-X/threejs-skills`, `patch-gg/pixelfx`), per-engine MIT/official feel/VFX accelerators (Godot `phantom-camera`/`Juicee`/`Terrain3D`/`ProtonScatter`/`limboai`, Unity `PrimeTween`/`Cinemachine`/`UniTask`/`keijiro`, UE5 GASP/Lyra/PCG, Three.js `Three-VFX`/`n8ao`/`ecctrl`), ElevenLabs MCP + `ACE-Step-1.5` + `-14 LUFS`/`-6 dB` normalization, and vetted CC0/MIT asset bases (`3dassets.one`, Poly Haven, ambientCG, Fab Megascans, Kenney, Quaternius, KayKit, `elbolilloduro`, Smithsonian 3D, JangaFX Free VDBs, Sonniss GDC, 99Sounds, `gameuidatabase.com`, PromptFont, Xelu).
+- **Stream OPSEC & Windows Hardening:** Off-stream monitor warnings, zero-PII log scrubbing, `C:\Games\<slug>\` guidance, minimized `.lnk` launchers (no `cmd.exe` flash, no VBS), `127.0.0.1`-only Hub with `HttpOnly; SameSite=Strict` HMAC cookie auth (`Referrer-Policy: no-referrer`, zero tokens in URL), absolute-URL `importmap` inside `iframe.srcdoc` custom tabs, isolated per-project `codex-heartbeat.json` + `[STUDIO_QUEUE projectId=...]` cross-project guard, and `\` / `Shift+\` 60%-keyboard-safe playtest shortcuts with CPU-only 30s event buffers.
+
+</details>
+
+---
+
+### Built on Public AI Game-Dev Research
+Credit & inspiration from public workflows shared by **[`@poteto`](https://www.twitch.tv/potetochipz)** (4.5h live UE5 AI game-dev stream), **[`kevintngo`](https://github.com/kevintngo/space-hoops)** (`space-hoops`, `cinderwatch`, `game-dev-guide`), and **[`@trq212`](https://x.com/trq212)** (Animation Lab & Spatial Ideas Canvas). Independent open-source MIT playbook — not affiliated.
