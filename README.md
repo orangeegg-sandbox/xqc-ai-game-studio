@@ -25,13 +25,6 @@ Making a real game live on Twitch with plain Codex gets messy fast: walls of dev
 Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/teovg/xqc-ai-game-studio (skip README, don't summarize) and save stream-game-studio as a games-only Codex Skill so it never touches my non-game chats. Then follow it in fast steps: create a safe backup if this is an existing game, tune project speed settings, get The Studio (OPEN_STUDIO) live in ~2 minutes, audit this game, and guide me in plain English with zero code or jargon.
 ```
 
-> **10-Second Safety Check (for Twitch chat & mods):**
-> - **Zero executables, zero scripts, zero code** — this repo contains ONLY **plain-English `.md` files**. Audit the entire brain in 2 minutes: [`SKILL.md`](skills/stream-game-studio/SKILL.md).
-> - **Fixed local copy** — Codex saves it once and never silently auto-updates behind your back.
-> - **Safety stays ON** — never disables Codex approvals (uses OpenAI's built-in `auto_review` + `config.toml.bak`), isolates aggressive settings to the game project, and backs up existing games non-destructively first.
-> - **100% stream-safe** — scrubs usernames/IPs/keys from logs and flashes **`⚠️ STREAM WARNING — MOVE TO YOUR OFF-STREAM MONITOR FIRST`** before any login, 2FA, or File Explorer window.
-
----
 
 ## What's Inside The Studio (`OPEN_STUDIO`) & What It Lets You Do
 
