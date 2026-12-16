@@ -1,7 +1,5 @@
-# xQc AI Game Studio — Playbook for Codex
+# xQc AI Game Studio — Instructions for Codex
 
-> **100% plain-English Markdown playbook — zero `.exe` files, zero scripts, zero coding needed.**
-> Turn **Codex (Astra)** into a fast, stream-safe visual game studio on your PC in ~2 minutes.
 
 <p align="center">
   <img src="docs/studio-office-preview.jpg" alt="Concept preview of the live Pixel-Art Studio Floor Office inside OPEN_STUDIO: CEO Boss Office, 3D Art & Engineering Workshop, QA War Room, and Coffee Lounge with customizable screen-face robot workers" width="100%" />
