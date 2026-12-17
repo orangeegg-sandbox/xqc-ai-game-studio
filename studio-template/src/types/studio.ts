@@ -105,6 +105,9 @@ export interface InlinePromptSegment {
   mediaUrl?: string;
   partId?: string;
   partLabel?: string;
+  elementId?: string;
+  elementLabel?: string;
+  elementPath?: string;
 }
 
 export type EntityKind = 'character' | 'vehicle' | 'prop' | 'environment' | 'ui' | 'audio';

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { X, Image as ImageIcon, Paperclip, Crosshair } from 'lucide-react';
+import { X, Image as ImageIcon, Paperclip, Crosshair, Layers } from 'lucide-react';
 import type { InlinePromptSegment } from '../types/studio';
 import { openMediaLightbox } from './MediaLightbox';
 
@@ -7,6 +7,7 @@ interface InlineMediaPromptProps {
   segments: InlinePromptSegment[];
   onChangeSegments: (next: InlinePromptSegment[]) => void;
   onRemoveSegment?: (removed: InlinePromptSegment) => void;
+  onChipClick?: (segment: InlinePromptSegment) => void;
   placeholder?: string;
   darkMode?: boolean;
   onDropFiles?: (files: FileList) => void;
@@ -26,6 +27,7 @@ export const InlineMediaPrompt: React.FC<InlineMediaPromptProps> = ({
   segments,
   onChangeSegments,
   onRemoveSegment,
+  onChipClick,
   placeholder = 'Describe what to change in plain English — drop images, videos, GIFs, or files right where you mention them...',
   darkMode = false,
   onDropFiles,
@@ -280,13 +282,23 @@ export const InlineMediaPrompt: React.FC<InlineMediaPromptProps> = ({
           segments.map((seg, idx) => {
             if (seg.type === 'media') {
               const isPart = Boolean(seg.partId);
-              const chipLabel = seg.partLabel || seg.mediaName || 'Attached reference';
+              const isUiElement = Boolean(seg.elementId);
+              const chipLabel =
+                seg.elementLabel || seg.partLabel || seg.mediaName || 'Attached reference';
               return (
                 <span
-                  key={`m-${idx}-${seg.partId || seg.mediaName}`}
+                  key={`m-${idx}-${seg.elementId || seg.partId || seg.mediaName}`}
                   contentEditable={false}
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (isUiElement) {
+                      onChipClick?.(seg);
+                      return;
+                    }
+                    if (onChipClick && !seg.mediaUrl) {
+                      onChipClick(seg);
+                      return;
+                    }
                     openMediaLightbox({
                       src: seg.mediaUrl,
                       title: isPart ? `${chipLabel} — 6-View Close-Up` : chipLabel,
@@ -296,18 +308,24 @@ export const InlineMediaPrompt: React.FC<InlineMediaPromptProps> = ({
                     });
                   }}
                   title={
-                    isPart
-                      ? `3D Part: ${chipLabel} — click to inspect all 6 close-up views`
-                      : `Click to preview ${chipLabel} (${seg.mediaSize || 'ref'}) full size`
+                    isUiElement
+                      ? `${seg.elementPath || chipLabel} — click to highlight on HUD`
+                      : isPart
+                        ? `3D Part: ${chipLabel} — click to inspect all 6 close-up views`
+                        : `Click to preview ${chipLabel} (${seg.mediaSize || 'ref'}) full size`
                   }
-                  className={`inline-flex items-center gap-1.5 mx-1 my-0.5 px-1.5 py-0.5 rounded-md border align-middle select-none text-[11.5px] leading-none font-medium cursor-zoom-in transition-colors ${
-                    isPart
+                  className={`inline-flex items-center gap-1.5 mx-1 my-0.5 px-1.5 py-0.5 rounded-md border align-middle select-none text-[11.5px] leading-none font-medium transition-colors ${
+                    isUiElement
                       ? darkMode
-                        ? 'bg-orange-950/75 border-orange-500/65 text-orange-200 hover:border-orange-400'
-                        : 'bg-orange-50 border-orange-300 text-orange-900 shadow-2xs hover:border-orange-500'
-                      : darkMode
-                        ? 'bg-slate-800 border-slate-600 text-sky-300 hover:border-sky-400'
-                        : 'bg-white border-slate-200/95 text-[#1d4ed8] shadow-2xs hover:border-blue-400'
+                        ? 'cursor-pointer bg-amber-950/75 border-amber-500/65 text-amber-200 hover:border-amber-400'
+                        : 'cursor-pointer bg-amber-50 border-amber-300 text-amber-950 shadow-2xs hover:border-amber-500'
+                      : isPart
+                        ? darkMode
+                          ? 'cursor-zoom-in bg-orange-950/75 border-orange-500/65 text-orange-200 hover:border-orange-400'
+                          : 'cursor-zoom-in bg-orange-50 border-orange-300 text-orange-900 shadow-2xs hover:border-orange-500'
+                        : darkMode
+                          ? 'cursor-zoom-in bg-slate-800 border-slate-600 text-sky-300 hover:border-sky-400'
+                          : 'cursor-zoom-in bg-white border-slate-200/95 text-[#1d4ed8] shadow-2xs hover:border-blue-400'
                   }`}
                 >
                   {seg.mediaUrl ? (
@@ -316,20 +334,26 @@ export const InlineMediaPrompt: React.FC<InlineMediaPromptProps> = ({
                       alt={chipLabel}
                       className="w-4 h-4 rounded-[3px] object-cover border border-black/10 shrink-0"
                     />
+                  ) : isUiElement ? (
+                    <Layers className="w-3.5 h-3.5 shrink-0 opacity-85" />
                   ) : isPart ? (
                     <Crosshair className="w-3.5 h-3.5 shrink-0 opacity-85" />
                   ) : (
                     <ImageIcon className="w-3.5 h-3.5 shrink-0 opacity-75" />
                   )}
-                  <span className="max-w-[140px] truncate">{chipLabel}</span>
+                  <span className="max-w-[165px] truncate">{chipLabel}</span>
                   {seg.mediaSize && (
                     <span
                       className={`text-[10px] font-normal tabular-nums ${
-                        isPart
+                        isUiElement
                           ? darkMode
-                            ? 'text-orange-300/80'
-                            : 'text-orange-700/80'
-                          : 'text-slate-400'
+                            ? 'text-amber-300/80'
+                            : 'text-amber-800/80'
+                          : isPart
+                            ? darkMode
+                              ? 'text-orange-300/80'
+                              : 'text-orange-700/80'
+                            : 'text-slate-400'
                       }`}
                     >
                       {seg.mediaSize}
@@ -343,13 +367,17 @@ export const InlineMediaPrompt: React.FC<InlineMediaPromptProps> = ({
                     }}
                     aria-label={`Remove ${chipLabel}`}
                     className={`ml-0.5 p-0.5 rounded cursor-pointer ${
-                      isPart
+                      isUiElement
                         ? darkMode
-                          ? 'hover:bg-orange-900/70 text-orange-300 hover:text-white'
-                          : 'hover:bg-orange-200/70 text-orange-700 hover:text-orange-950'
-                        : darkMode
-                          ? 'hover:bg-slate-700 text-slate-400 hover:text-white'
-                          : 'hover:bg-slate-100 text-slate-400 hover:text-slate-700'
+                          ? 'hover:bg-amber-900/70 text-amber-300 hover:text-white'
+                          : 'hover:bg-amber-200/70 text-amber-800 hover:text-amber-950'
+                        : isPart
+                          ? darkMode
+                            ? 'hover:bg-orange-900/70 text-orange-300 hover:text-white'
+                            : 'hover:bg-orange-200/70 text-orange-700 hover:text-orange-950'
+                          : darkMode
+                            ? 'hover:bg-slate-700 text-slate-400 hover:text-white'
+                            : 'hover:bg-slate-100 text-slate-400 hover:text-slate-700'
                     }`}
                   >
                     <X className="w-2.5 h-2.5" />
