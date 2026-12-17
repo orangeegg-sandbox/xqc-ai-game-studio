@@ -10,6 +10,9 @@ import {
   Box,
   Camera,
   Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   Columns2,
   Crosshair,
@@ -17,6 +20,7 @@ import {
   Eye,
   Film,
   Focus,
+  FolderTree,
   Image as ImageIcon,
   Lamp,
   Layers,
@@ -31,6 +35,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Search,
   Spline,
   Square,
   Sun,
@@ -201,13 +206,111 @@ function buildSelectable3DParts(
 }
 
 function getScaledPartBox(box: THREE.Box3, scaleMode: RegionScale): THREE.Box3 {
-  const factor = scaleMode === 'tight' ? 0.86 : scaleMode === 'wide' ? 1.24 : 1.02;
+  const factor = scaleMode === 'tight' ? 0.86 : scaleMode === 'wide' ? 1.24 : 1.04;
   const center = new THREE.Vector3();
   const size = new THREE.Vector3();
   box.getCenter(center);
   box.getSize(size);
   size.multiplyScalar(factor);
   return new THREE.Box3().setFromCenterAndSize(center, size);
+}
+
+/**
+ * Builds a seamless world-space silhouette outline BufferGeometry (inverted-hull extruded along
+ * position-averaged smooth normals) + an exact surface overlay BufferGeometry for either a full
+ * mesh or only the triangles inside a world-space clipBox (for anatomical zones on unified meshes).
+ * Zero cubes or bounding boxes — hugs the actual 3D geometry contour like Blender's selection outline.
+ */
+function buildPartSilhouetteGeometries(
+  mesh: THREE.Mesh,
+  clipBox: THREE.Box3 | null,
+  outlineOffset: number
+): { outlineGeom: THREE.BufferGeometry; surfaceGeom: THREE.BufferGeometry } | null {
+  const srcGeom = mesh.geometry;
+  const posAttr = srcGeom.getAttribute('position');
+  if (!posAttr || posAttr.count === 0) return null;
+
+  mesh.updateMatrixWorld(true);
+  const matWorld = mesh.matrixWorld;
+  const indexAttr = srcGeom.getIndex();
+  const triCount = indexAttr ? Math.floor(indexAttr.count / 3) : Math.floor(posAttr.count / 3);
+  if (triCount === 0) return null;
+
+  const paddedClip = clipBox ? clipBox.clone().expandByScalar(0.012) : null;
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+  const centroid = new THREE.Vector3();
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const faceNorm = new THREE.Vector3();
+
+  const keptPositions: number[] = [];
+  const smoothNormalMap = new Map<string, THREE.Vector3>();
+  const vertKeys: string[] = [];
+
+  const posKey = (v: THREE.Vector3) =>
+    `${Math.round(v.x * 500)},${Math.round(v.y * 500)},${Math.round(v.z * 500)}`;
+
+  for (let t = 0; t < triCount; t += 1) {
+    const i0 = indexAttr ? indexAttr.getX(t * 3) : t * 3;
+    const i1 = indexAttr ? indexAttr.getX(t * 3 + 1) : t * 3 + 1;
+    const i2 = indexAttr ? indexAttr.getX(t * 3 + 2) : t * 3 + 2;
+
+    vA.fromBufferAttribute(posAttr, i0).applyMatrix4(matWorld);
+    vB.fromBufferAttribute(posAttr, i1).applyMatrix4(matWorld);
+    vC.fromBufferAttribute(posAttr, i2).applyMatrix4(matWorld);
+
+    if (paddedClip) {
+      centroid.copy(vA).add(vB).add(vC).multiplyScalar(1 / 3);
+      if (!paddedClip.containsPoint(centroid)) continue;
+    }
+
+    e1.subVectors(vB, vA);
+    e2.subVectors(vC, vA);
+    faceNorm.crossVectors(e1, e2);
+    if (faceNorm.lengthSq() < 1e-12) continue;
+
+    keptPositions.push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
+    for (const v of [vA, vB, vC]) {
+      const k = posKey(v);
+      vertKeys.push(k);
+      let acc = smoothNormalMap.get(k);
+      if (!acc) {
+        acc = new THREE.Vector3();
+        smoothNormalMap.set(k, acc);
+      }
+      acc.add(faceNorm);
+    }
+  }
+
+  if (keptPositions.length === 0) return null;
+
+  smoothNormalMap.forEach((n) => {
+    if (n.lengthSq() > 1e-12) n.normalize();
+  });
+
+  const inflatedPositions = new Float32Array(keptPositions.length);
+  const surfacePositions = new Float32Array(keptPositions);
+  const numVerts = keptPositions.length / 3;
+
+  for (let i = 0; i < numVerts; i += 1) {
+    const n = smoothNormalMap.get(vertKeys[i]);
+    const nx = n ? n.x : 0;
+    const ny = n ? n.y : 1;
+    const nz = n ? n.z : 0;
+    inflatedPositions[i * 3] = keptPositions[i * 3] + nx * outlineOffset;
+    inflatedPositions[i * 3 + 1] = keptPositions[i * 3 + 1] + ny * outlineOffset;
+    inflatedPositions[i * 3 + 2] = keptPositions[i * 3 + 2] + nz * outlineOffset;
+  }
+
+  const outlineGeom = new THREE.BufferGeometry();
+  outlineGeom.setAttribute('position', new THREE.BufferAttribute(inflatedPositions, 3));
+
+  const surfaceGeom = new THREE.BufferGeometry();
+  surfaceGeom.setAttribute('position', new THREE.BufferAttribute(surfacePositions, 3));
+
+  return { outlineGeom, surfaceGeom };
 }
 type ShadingMode = 'normal' | 'wireframe' | 'clay';
 type ModelVersion = 'v1' | 'v2';
@@ -1567,6 +1670,14 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
   const [regionScale, setRegionScale] = useState<RegionScale>('medium');
   const [sixViewSheetUrl, setSixViewSheetUrl] = useState<string | null>(null);
   const [sixViewFlash, setSixViewFlash] = useState<boolean>(false);
+  const [partsTreeOpen, setPartsTreeOpen] = useState<boolean>(false);
+  const [partsSearch, setPartsSearch] = useState<string>('');
+  const [expandedBranches, setExpandedBranches] = useState<{ zones: boolean; meshes: boolean }>({
+    zones: true,
+    meshes: true,
+  });
+  const [versionMenuOpen, setVersionMenuOpen] = useState<boolean>(false);
+  const versionMenuRef = useRef<HTMLDivElement | null>(null);
   const [shadingMode, setShadingMode] = useState<ShadingMode>('normal');
   const [activeVersion, setActiveVersion] = useState<ModelVersion>('v2');
   const [compareEnabled, setCompareEnabled] = useState<boolean>(false);
@@ -1686,6 +1797,9 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
     setRegionScale('medium');
     setSixViewSheetUrl(null);
     setSixViewFlash(false);
+    setPartsTreeOpen(false);
+    setPartsSearch('');
+    setVersionMenuOpen(false);
     setZoom2D(false);
     setActiveVersion('v2');
     setCompareEnabled(false);
@@ -2212,7 +2326,22 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
       controlsRef.current.enabled =
         dossierTab === 'animations' || toolMode === 'orbit' || toolMode === 'select-part';
     }
-  }, [toolMode, dossierTab]);
+    if (toolMode === 'select-part' && is3DAsset) {
+      setPartsTreeOpen(true);
+    }
+  }, [toolMode, dossierTab, is3DAsset]);
+
+  // Close scalable version dropdown on outside click
+  useEffect(() => {
+    if (!versionMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (versionMenuRef.current && !versionMenuRef.current.contains(e.target as Node)) {
+        setVersionMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    return () => window.removeEventListener('mousedown', onPointerDown);
+  }, [versionMenuOpen]);
 
   // Compute combined world Box3 for currently selected (or hovered) 3D parts
   const selectedParts = useMemo(
@@ -2229,9 +2358,10 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
     return [];
   }, [detectedParts, hoveredPartId, selectedParts]);
 
-  // Render live translucent cyan 3D Target Box cage around selected/hovered parts
+  // Render real geometry-conforming 3D silhouette outline around selected/hovered parts (ZERO boxy cubes!)
   useEffect(() => {
     const group = targetBoxGroupRef.current;
+    const root = v2RootRef.current;
     if (!group) return;
 
     while (group.children.length > 0) {
@@ -2244,54 +2374,75 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
       }
     }
 
-    const showBox =
+    const showOutline =
       is3DAsset &&
+      Boolean(root) &&
       dossierTab === 'model' &&
       !(compareEnabled && compareLayout === 'side-by-side' && !holdingOld) &&
       activeHighlightParts.length > 0;
 
-    if (!showBox) {
+    if (!showOutline || !root) {
       renderFrame();
       return;
     }
-
-    const combined = new THREE.Box3();
-    activeHighlightParts.forEach((p) => combined.union(p.box));
-    if (combined.isEmpty()) {
-      renderFrame();
-      return;
-    }
-
-    const scaled = getScaledPartBox(combined, regionScale);
-    const center = new THREE.Vector3();
-    const size = new THREE.Vector3();
-    scaled.getCenter(center);
-    scaled.getSize(size);
-    size.max(new THREE.Vector3(0.08, 0.08, 0.08));
 
     const isHoverOnly = selectedParts.length === 0;
-    const boxGeom = new THREE.BoxGeometry(size.x, size.y, size.z);
-    const fillMat = new THREE.MeshBasicMaterial({
-      color: isHoverOnly ? 0x6366f1 : 0x06b6d4,
-      transparent: true,
-      opacity: isHoverOnly ? 0.09 : 0.15,
+    const outlineColor = isHoverOnly ? 0xfb923c : 0xf97316;
+    const outlineOffset = isHoverOnly ? 0.017 : 0.024;
+
+    const allMeshes: THREE.Mesh[] = [];
+    root.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (m.isMesh && m.visible && m.geometry) allMeshes.push(m);
+    });
+
+    const outlineMat = new THREE.MeshBasicMaterial({
+      color: outlineColor,
+      side: THREE.BackSide,
+      depthTest: true,
       depthWrite: false,
     });
-    const fillMesh = new THREE.Mesh(boxGeom, fillMat);
-    fillMesh.position.copy(center);
-    group.add(fillMesh);
-
-    const edgesGeom = new THREE.EdgesGeometry(boxGeom);
-    const lineMat = new THREE.LineBasicMaterial({
-      color: isHoverOnly ? 0x818cf8 : 0x06b6d4,
+    const surfaceMat = new THREE.MeshBasicMaterial({
+      color: outlineColor,
       transparent: true,
-      opacity: isHoverOnly ? 0.72 : 0.96,
+      opacity: isHoverOnly ? 0.08 : 0.14,
+      depthTest: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
-    const wire = new THREE.LineSegments(edgesGeom, lineMat);
-    wire.position.copy(center);
-    group.add(wire);
 
-    renderFrame();
+    let addedAny = false;
+    activeHighlightParts.forEach((part) => {
+      const targetMeshes =
+        part.kind === 'mesh' && part.meshUuid
+          ? allMeshes.filter((m) => m.uuid === part.meshUuid)
+          : allMeshes;
+      const clipBox = part.kind === 'mesh' ? null : part.box;
+
+      targetMeshes.forEach((mesh) => {
+        const built = buildPartSilhouetteGeometries(mesh, clipBox, outlineOffset);
+        if (!built) return;
+        const hull = new THREE.Mesh(built.outlineGeom, outlineMat.clone());
+        hull.renderOrder = 20;
+        group.add(hull);
+
+        const glow = new THREE.Mesh(built.surfaceGeom, surfaceMat.clone());
+        glow.renderOrder = 21;
+        group.add(glow);
+        addedAny = true;
+      });
+    });
+
+    outlineMat.dispose();
+    surfaceMat.dispose();
+
+    if (addedAny) {
+      renderFrame();
+    } else {
+      renderFrame();
+    }
   }, [
     activeHighlightParts,
     compareEnabled,
@@ -2299,7 +2450,6 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
     dossierTab,
     holdingOld,
     is3DAsset,
-    regionScale,
     renderFrame,
     selectedParts.length,
   ]);
@@ -3417,7 +3567,27 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
   const isSideBySidePaused =
     is3DAsset && compareEnabled && compareLayout === 'side-by-side' && !holdingOld;
   const showDrawingDock = toolMode === 'pencil' && !isSideBySidePaused;
-  const showPartSelectDock = is3DAsset && toolMode === 'select-part' && !isSideBySidePaused;
+  const showPartsOutliner = is3DAsset && dossierTab === 'model' && !isSideBySidePaused && partsTreeOpen;
+  const filteredZoneParts = useMemo(() => {
+    const q = partsSearch.trim().toLowerCase();
+    return detectedParts.filter(
+      (p) => p.kind !== 'mesh' && (!q || p.label.toLowerCase().includes(q))
+    );
+  }, [detectedParts, partsSearch]);
+  const filteredMeshParts = useMemo(() => {
+    const q = partsSearch.trim().toLowerCase();
+    return detectedParts.filter(
+      (p) =>
+        p.kind === 'mesh' &&
+        (!q || p.label.toLowerCase().includes(q) || (p.meshName || '').toLowerCase().includes(q))
+    );
+  }, [detectedParts, partsSearch]);
+  const versionOptions: { id: ModelVersion; code: string; label: string; note: string }[] = [
+    { id: 'v2', code: 'v2', label: 'Current', note: 'Active refined build' },
+    { id: 'v1', code: 'v1', label: 'Original', note: 'Saved baseline backup' },
+  ];
+  const currentVersionOption =
+    versionOptions.find((v) => v.id === activeVersion) ?? versionOptions[0];
   const showLiveStageHost =
     dossierTab === 'model' || (dossierTab === 'animations' && is3DAsset);
 
@@ -3566,31 +3736,84 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
         {dossierTab === 'model' &&
           (is3DAsset ? (
             <div
-              className={`shrink-0 border-b px-3.5 py-2 flex items-center justify-between gap-2 overflow-x-auto ${panelBg}`}
+              className={`shrink-0 border-b px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 relative z-30 ${panelBg}`}
             >
               <div className="flex items-center gap-2 shrink-0">
-                {/* Version Switcher: v1 Original | v2 Current */}
-                <div className={`flex items-center p-0.5 rounded-lg border ${wellCls}`}>
+                {/* Scalable Version Dropdown (cleanly handles 2..50+ versions without toolbar overflow) */}
+                <div ref={versionMenuRef} className="relative">
                   <button
                     type="button"
-                    onClick={() => {
-                      setActiveVersion('v1');
-                      setCompareEnabled(false);
-                    }}
-                    className={segBtn(!compareEnabled && activeVersion === 'v1')}
+                    onClick={() => setVersionMenuOpen((v) => !v)}
+                    aria-haspopup="listbox"
+                    aria-expanded={versionMenuOpen}
+                    title="Switch asset version (scales to any number of versions)"
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      !compareEnabled
+                        ? darkMode
+                          ? 'bg-slate-800 border-slate-700 text-slate-100 hover:bg-slate-700'
+                          : 'bg-white border-[#d1d5db] text-[#111827] hover:bg-[#f8f9fb] shadow-2xs'
+                        : darkMode
+                          ? 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
+                          : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#4b5563] hover:bg-white'
+                    }`}
                   >
-                    v1 Original
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span className="tabular-nums font-semibold">{currentVersionOption.code}</span>
+                    <span className={inkMuted}>{currentVersionOption.label}</span>
+                    <ChevronDown className="w-3 h-3 opacity-70" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveVersion('v2');
-                      setCompareEnabled(false);
-                    }}
-                    className={segBtn(!compareEnabled && activeVersion === 'v2')}
-                  >
-                    v2 Current
-                  </button>
+
+                  {versionMenuOpen && (
+                    <div
+                      role="listbox"
+                      aria-label="Model versions"
+                      className={`absolute left-0 top-full mt-1.5 w-52 max-h-56 overflow-y-auto rounded-xl border p-1 z-40 ${
+                        darkMode
+                          ? 'bg-[#0f141e] border-[#253046] shadow-[0_12px_28px_rgba(0,0,0,0.55)]'
+                          : 'bg-white border-[#e5e7eb] shadow-[0_10px_24px_rgba(17,24,39,0.12)]'
+                      }`}
+                    >
+                      <div
+                        className={`px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider ${inkMuted}`}
+                      >
+                        Saved Versions ({versionOptions.length})
+                      </div>
+                      {versionOptions.map((ver) => {
+                        const isSelected = !compareEnabled && activeVersion === ver.id;
+                        return (
+                          <button
+                            key={ver.id}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            onClick={() => {
+                              setActiveVersion(ver.id);
+                              setCompareEnabled(false);
+                              setVersionMenuOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left text-[12px] transition-colors cursor-pointer ${
+                              isSelected
+                                ? darkMode
+                                  ? 'bg-slate-800 text-white font-medium'
+                                  : 'bg-[#f3f4f6] text-[#111827] font-medium'
+                                : darkMode
+                                  ? 'text-slate-300 hover:bg-slate-800/60'
+                                  : 'text-[#374151] hover:bg-[#f8f9fb]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="tabular-nums font-semibold">{ver.code}</span>
+                                <span>{ver.label}</span>
+                              </div>
+                              <div className={`text-[10.5px] truncate ${inkMuted}`}>{ver.note}</div>
+                            </div>
+                            {isSelected && <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Compare Toggle */}
@@ -3943,6 +4166,307 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             </div>
           )}
 
+          {/* Left-Side Collapsible Parts Outliner Tree (zero overlap with center 3D model; scales to 100+ meshes) */}
+          {is3DAsset && dossierTab === 'model' && !isSideBySidePaused && (
+            showPartsOutliner ? (
+              <aside
+                aria-label="3D model parts tree outliner"
+                onPointerDown={(e) => e.stopPropagation()}
+                onPointerUp={(e) => e.stopPropagation()}
+                className={`absolute top-3 left-3 bottom-16 w-[216px] z-20 rounded-xl border backdrop-blur-md flex flex-col overflow-hidden ${
+                  darkMode
+                    ? 'bg-[#0f141e]/94 border-[#253046] shadow-[0_8px_24px_rgba(0,0,0,0.45)]'
+                    : 'bg-white/94 border-[#e5e7eb] shadow-[0_6px_20px_rgba(17,24,39,0.08)]'
+                }`}
+              >
+                <div
+                  className={`px-3 py-2 border-b flex items-center justify-between gap-1.5 shrink-0 ${hairline}`}
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <FolderTree
+                      className={`w-3.5 h-3.5 shrink-0 ${darkMode ? 'text-orange-400' : 'text-orange-600'}`}
+                    />
+                    <span className={`text-[12px] font-semibold truncate ${inkPrimary}`}>
+                      Model Parts
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-medium tabular-nums ${
+                        darkMode ? 'bg-slate-800 text-slate-300' : 'bg-[#f3f4f6] text-[#4b5563]'
+                      }`}
+                    >
+                      {detectedParts.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPartsTreeOpen(false)}
+                    title="Collapse Parts Tree"
+                    aria-label="Collapse Parts Tree"
+                    className={`p-1 rounded-md transition-colors cursor-pointer ${
+                      darkMode
+                        ? 'text-slate-400 hover:text-white hover:bg-slate-800'
+                        : 'text-[#6b7280] hover:text-[#111827] hover:bg-[#f3f4f6]'
+                    }`}
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Instant search filter for complex models with dozens of parts */}
+                <div className={`px-2.5 py-2 border-b shrink-0 ${hairline}`}>
+                  <div
+                    className={`flex items-center gap-1.5 px-2 h-7 rounded-lg border text-[11.5px] ${
+                      darkMode
+                        ? 'bg-slate-900/90 border-slate-700 text-slate-200'
+                        : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#111827]'
+                    }`}
+                  >
+                    <Search className="w-3 h-3 opacity-55 shrink-0" />
+                    <input
+                      type="text"
+                      value={partsSearch}
+                      onChange={(e) => setPartsSearch(e.target.value)}
+                      placeholder="Filter parts..."
+                      aria-label="Filter model parts"
+                      className="w-full bg-transparent outline-none text-[11.5px] placeholder:opacity-60"
+                    />
+                    {partsSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setPartsSearch('')}
+                        className="opacity-60 hover:opacity-100 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Hierarchical scrollable outliner tree */}
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 py-2 space-y-2">
+                  {filteredZoneParts.length > 0 && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedBranches((b) => ({ ...b, zones: !b.zones }))
+                        }
+                        className={`w-full flex items-center gap-1 px-1 py-1 rounded text-[10.5px] font-semibold uppercase tracking-wider cursor-pointer ${inkMuted} hover:opacity-100`}
+                      >
+                        {expandedBranches.zones ? (
+                          <ChevronDown className="w-3 h-3" />
+                        ) : (
+                          <ChevronRight className="w-3 h-3" />
+                        )}
+                        <span>Regions ({filteredZoneParts.length})</span>
+                      </button>
+                      {expandedBranches.zones && (
+                        <div
+                          className={`mt-0.5 ml-2 pl-2 border-l space-y-0.5 ${
+                            darkMode ? 'border-slate-800' : 'border-[#e5e7eb]'
+                          }`}
+                        >
+                          {filteredZoneParts.map((part) => {
+                            const active = selectedPartIds.includes(part.id);
+                            return (
+                              <button
+                                key={part.id}
+                                type="button"
+                                onMouseEnter={() => setHoveredPartId(part.id)}
+                                onMouseLeave={() =>
+                                  setHoveredPartId((cur) => (cur === part.id ? null : cur))
+                                }
+                                onClick={() => {
+                                  setToolMode('select-part');
+                                  setSelectedPartIds((prev) =>
+                                    prev.includes(part.id)
+                                      ? prev.filter((id) => id !== part.id)
+                                      : [...prev, part.id]
+                                  );
+                                }}
+                                aria-pressed={active}
+                                className={`w-full flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-left text-[12px] transition-colors cursor-pointer ${
+                                  active
+                                    ? darkMode
+                                      ? 'bg-orange-500/20 text-orange-200 font-semibold ring-1 ring-orange-500/50'
+                                      : 'bg-orange-50 text-orange-900 font-semibold ring-1 ring-orange-300'
+                                    : darkMode
+                                      ? 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                                      : 'text-[#374151] hover:bg-[#f3f4f6] hover:text-[#111827]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                      active
+                                        ? 'bg-orange-500'
+                                        : darkMode
+                                          ? 'bg-slate-600'
+                                          : 'bg-slate-300'
+                                    }`}
+                                  />
+                                  <span className="truncate">{part.label}</span>
+                                </span>
+                                {active && <Check className="w-3 h-3 text-orange-500 shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {filteredMeshParts.length > 0 && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedBranches((b) => ({ ...b, meshes: !b.meshes }))
+                        }
+                        className={`w-full flex items-center gap-1 px-1 py-1 rounded text-[10.5px] font-semibold uppercase tracking-wider cursor-pointer ${inkMuted} hover:opacity-100`}
+                      >
+                        {expandedBranches.meshes ? (
+                          <ChevronDown className="w-3 h-3" />
+                        ) : (
+                          <ChevronRight className="w-3 h-3" />
+                        )}
+                        <span>GLB Meshes ({filteredMeshParts.length})</span>
+                      </button>
+                      {expandedBranches.meshes && (
+                        <div
+                          className={`mt-0.5 ml-2 pl-2 border-l space-y-0.5 ${
+                            darkMode ? 'border-slate-800' : 'border-[#e5e7eb]'
+                          }`}
+                        >
+                          {filteredMeshParts.map((part) => {
+                            const active = selectedPartIds.includes(part.id);
+                            return (
+                              <button
+                                key={part.id}
+                                type="button"
+                                onMouseEnter={() => setHoveredPartId(part.id)}
+                                onMouseLeave={() =>
+                                  setHoveredPartId((cur) => (cur === part.id ? null : cur))
+                                }
+                                onClick={() => {
+                                  setToolMode('select-part');
+                                  setSelectedPartIds((prev) =>
+                                    prev.includes(part.id)
+                                      ? prev.filter((id) => id !== part.id)
+                                      : [...prev, part.id]
+                                  );
+                                }}
+                                aria-pressed={active}
+                                className={`w-full flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-left text-[12px] transition-colors cursor-pointer ${
+                                  active
+                                    ? darkMode
+                                      ? 'bg-orange-500/20 text-orange-200 font-semibold ring-1 ring-orange-500/50'
+                                      : 'bg-orange-50 text-orange-900 font-semibold ring-1 ring-orange-300'
+                                    : darkMode
+                                      ? 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                                      : 'text-[#374151] hover:bg-[#f3f4f6] hover:text-[#111827]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  <Box className="w-3 h-3 shrink-0 opacity-70" />
+                                  <span className="truncate">{part.label}</span>
+                                </span>
+                                {part.triCount ? (
+                                  <span className="text-[10px] tabular-nums opacity-65 shrink-0">
+                                    {part.triCount >= 1000
+                                      ? `${(part.triCount / 1000).toFixed(1)}k`
+                                      : part.triCount}
+                                  </span>
+                                ) : null}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {filteredZoneParts.length === 0 && filteredMeshParts.length === 0 && (
+                    <div className={`px-2 py-4 text-center text-[11.5px] ${inkMuted}`}>
+                      No matching parts
+                    </div>
+                  )}
+                </div>
+
+                {/* Compact footer: Capture 6 Views directly into chat chip + Clear */}
+                <div className={`p-2.5 border-t space-y-1.5 shrink-0 ${hairline}`}>
+                  <button
+                    type="button"
+                    onClick={captureSixViewPartSheet}
+                    disabled={detectedParts.length === 0}
+                    title="Attach a clickable 6-view close-up sheet (Front, 3/4, Right, Back, Left, Top) into chat"
+                    className={`w-full h-8 px-2.5 rounded-lg text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 ${
+                      sixViewFlash
+                        ? 'bg-emerald-600 text-white'
+                        : darkMode
+                          ? 'bg-orange-500 text-slate-950 hover:bg-orange-400'
+                          : 'bg-[#111827] text-white hover:bg-[#1f2937]'
+                    }`}
+                  >
+                    {sixViewFlash ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Added 6 Views to Chat</span>
+                      </>
+                    ) : (
+                      <>
+                        <Focus className="w-3.5 h-3.5" />
+                        <span>Capture 6 Views</span>
+                      </>
+                    )}
+                  </button>
+                  <div className="flex items-center justify-between text-[10.5px] px-0.5">
+                    <span className={inkMuted}>Click model or list</span>
+                    {selectedPartIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPartIds([])}
+                        className={`font-medium hover:underline cursor-pointer ${
+                          darkMode ? 'text-slate-300' : 'text-[#374151]'
+                        }`}
+                      >
+                        Clear ({selectedPartIds.length})
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </aside>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setToolMode('select-part');
+                  setPartsTreeOpen(true);
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onPointerUp={(e) => e.stopPropagation()}
+                title="Open 3D Model Parts tree"
+                className={`absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-medium backdrop-blur-sm transition-colors cursor-pointer ${
+                  selectedPartIds.length > 0
+                    ? darkMode
+                      ? 'bg-orange-950/85 border-orange-500/60 text-orange-200'
+                      : 'bg-orange-50/95 border-orange-300 text-orange-900'
+                    : darkMode
+                      ? 'bg-[#0f141e]/85 border-[#253046] text-slate-200 hover:bg-slate-800'
+                      : 'bg-white/90 border-[#e5e7eb] text-[#374151] hover:bg-white shadow-2xs'
+                }`}
+              >
+                <FolderTree className="w-3.5 h-3.5" />
+                <span>Parts</span>
+                {selectedPartIds.length > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-orange-500 text-white text-[10px] font-semibold tabular-nums">
+                    {selectedPartIds.length}
+                  </span>
+                )}
+              </button>
+            )
+          )}
+
           {/* Quiet bottom-left 1.70m scale legend when human reference is visible (3D only) */}
           {dossierTab === 'model' &&
             is3DAsset &&
@@ -3950,7 +4474,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             !isBall &&
             !(compareEnabled && compareLayout === 'side-by-side') && (
               <div
-                className={`absolute bottom-20 left-5 px-2.5 py-1 rounded-md border text-[12px] tabular-nums backdrop-blur-sm ${
+                className={`absolute bottom-20 ${showPartsOutliner ? 'left-[236px]' : 'left-5'} px-2.5 py-1 rounded-md border text-[12px] tabular-nums backdrop-blur-sm transition-all ${
                   darkMode
                     ? 'bg-[#0f141e]/80 border-[#253046] text-[#94a3b8]'
                     : 'bg-white/85 border-[#e5e7eb] text-[#4b5563]'
@@ -4087,137 +4611,12 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
               </div>
             )}
 
-            {/* Compact 3D Part Selection & 6-View Focus Region Dock */}
-            {showPartSelectDock && (
-              <div
-                role="toolbar"
-                aria-label="3D part selection and 6-view focus region tools"
-                className={`inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-2xl border backdrop-blur-md max-w-full ${
-                  darkMode
-                    ? 'bg-[#0f141e]/95 border-[#253046] shadow-[0_6px_18px_rgba(0,0,0,0.45)]'
-                    : 'bg-white/95 border-[#e5e7eb] shadow-[0_4px_14px_rgba(17,24,39,0.08)]'
-                }`}
-              >
-                <span
-                  className={`inline-flex items-center gap-1 px-2 text-[11px] font-semibold ${
-                    darkMode ? 'text-cyan-300' : 'text-cyan-700'
-                  }`}
-                >
-                  <Crosshair className="w-3 h-3" />
-                  <span>Click model or pick part:</span>
-                </span>
-
-                {detectedParts.slice(0, 7).map((part) => {
-                  const active = selectedPartIds.includes(part.id);
-                  return (
-                    <button
-                      key={part.id}
-                      type="button"
-                      onMouseEnter={() => setHoveredPartId(part.id)}
-                      onMouseLeave={() => setHoveredPartId((cur) => (cur === part.id ? null : cur))}
-                      onClick={() =>
-                        setSelectedPartIds((prev) =>
-                          prev.includes(part.id)
-                            ? prev.filter((id) => id !== part.id)
-                            : [...prev, part.id]
-                        )
-                      }
-                      aria-pressed={active}
-                      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                        active
-                          ? 'bg-cyan-600 text-white'
-                          : darkMode
-                            ? 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'
-                            : 'bg-[#f3f4f6] text-[#1f2937] hover:bg-[#e5e7eb]'
-                      }`}
-                    >
-                      <span>{part.label}</span>
-                    </button>
-                  );
-                })}
-
-                <span
-                  className={`mx-0.5 h-4 w-px shrink-0 ${darkMode ? 'bg-[#253046]' : 'bg-[#e5e7eb]'}`}
-                />
-
-                <div
-                  className={`inline-flex items-center rounded-full p-0.5 border ${
-                    darkMode
-                      ? 'bg-slate-900 border-slate-700'
-                      : 'bg-[#f3f4f6] border-[#e5e7eb]'
-                  }`}
-                  title="3D Target Box size"
-                >
-                  {(['tight', 'medium', 'wide'] as RegionScale[]).map((sz) => (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => setRegionScale(sz)}
-                      className={`h-6 px-2 rounded-full text-[10.5px] font-medium capitalize transition-colors cursor-pointer ${
-                        regionScale === sz
-                          ? darkMode
-                            ? 'bg-slate-700 text-white'
-                            : 'bg-white text-[#111827] shadow-2xs'
-                          : darkMode
-                            ? 'text-slate-400 hover:text-slate-200'
-                            : 'text-[#6b7280] hover:text-[#111827]'
-                      }`}
-                    >
-                      {sz}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={captureSixViewPartSheet}
-                  disabled={detectedParts.length === 0}
-                  title="Capture 6 close-up views (Front, 3/4, Right, Back, Left, Top) of the selected 3D part"
-                  className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 ${
-                    sixViewFlash
-                      ? 'bg-emerald-600 text-white'
-                      : darkMode
-                        ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
-                        : 'bg-[#111827] text-white hover:bg-[#1f2937]'
-                  }`}
-                >
-                  {sixViewFlash ? (
-                    <>
-                      <Check className="w-3 h-3" />
-                      <span>6 Views Attached</span>
-                    </>
-                  ) : (
-                    <>
-                      <Focus className="w-3 h-3" />
-                      <span>Capture 6 Views</span>
-                    </>
-                  )}
-                </button>
-
-                {selectedPartIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPartIds([])}
-                    title="Clear part selection"
-                    className={`inline-flex items-center gap-1 h-7 px-2 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
-                      darkMode
-                        ? 'text-slate-300 hover:bg-white/10 hover:text-white'
-                        : 'text-[#4b5563] hover:bg-[#f3f4f6] hover:text-[#111827]'
-                    }`}
-                  >
-                    <X className="w-3 h-3" />
-                    <span>Clear</span>
-                  </button>
-                )}
-              </div>
-            )}
-
             {/* Main Bottom Floating Tool & Shading Pill */}
             <div className="max-w-full">
               <div
                 role="toolbar"
                 aria-label={is3DAsset ? '3D viewport and draw-over tools' : '2D markup tools'}
-                className={`inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-2xl border backdrop-blur-md ${
+                className={`inline-flex items-center justify-center gap-0.5 px-1.5 py-1.5 rounded-2xl border backdrop-blur-md ${
                   darkMode
                     ? 'bg-[#0f141e]/92 border-[#253046] shadow-[0_6px_20px_rgba(0,0,0,0.45)]'
                     : 'bg-white/95 border-[#e5e7eb] shadow-[0_4px_16px_rgba(17,24,39,0.08)]'
@@ -4237,15 +4636,18 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => setToolMode('select-part')}
+                      onClick={() => {
+                        setToolMode('select-part');
+                        setPartsTreeOpen(true);
+                      }}
                       aria-pressed={toolMode === 'select-part'}
-                      title="Click any part of the 3D model to isolate it & capture 6 close-up views"
+                      title="Click any part of the 3D model or pick from the left Parts tree"
                       className={pillBtn(toolMode === 'select-part')}
                     >
                       <Crosshair className="w-3.5 h-3.5" />
                       <span>Select Part</span>
                       {selectedPartIds.length > 0 && (
-                        <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-cyan-500 text-white text-[10px] font-semibold tabular-nums">
+                        <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-orange-500 text-white text-[10px] font-semibold tabular-nums">
                           {selectedPartIds.length}
                         </span>
                       )}
@@ -4859,152 +5261,51 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
           <p className={`mt-1 text-[13px] tabular-nums ${inkMuted}`}>{metaLine}</p>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 py-5 space-y-5">
-          {/* Captured markup angle preview */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 py-5 space-y-4">
+          {/* Compact selected-parts pill bar (no bulky preview boxes — click chips directly in chat to preview!) */}
+          {is3DAsset && selectedParts.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={`text-[11.5px] font-medium ${inkMuted}`}>Selected:</span>
+              {selectedParts.map((part) => (
+                <span
+                  key={part.id}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                    darkMode
+                      ? 'bg-orange-950/50 border-orange-600/60 text-orange-200'
+                      : 'bg-orange-50 border-orange-300 text-orange-900'
+                  }`}
+                >
+                  <span>{part.label}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedPartIds((prev) => prev.filter((id) => id !== part.id))
+                    }
+                    aria-label={`Remove ${part.label}`}
+                    className="opacity-70 hover:opacity-100 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Inline Media Prompt (markup captures & 6-view sheets attach directly as clickable chips!) */}
           <div>
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <span className={`text-[13px] font-medium ${inkPrimary}`}>
-                {is3DAsset ? 'Captured markup angle' : 'Captured markup view'}
-              </span>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label className={`text-[13px] font-medium ${inkPrimary}`}>
+                Tell Codex what to change
+              </label>
               <span
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-medium ${
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10.5px] font-medium ${
                   darkMode
                     ? 'bg-emerald-950/60 border-emerald-800/70 text-emerald-300'
                     : 'bg-emerald-50 border-emerald-200 text-emerald-700'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>Auto-synced</span>
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                openMediaLightbox({
-                  src: capturedSnapshotUrl,
-                  title: asset.name,
-                  subtitle: is3DAsset ? 'Captured 3D markup angle' : 'Captured 2D markup view',
-                })
-              }
-              title="Click to inspect full markup snapshot"
-              className={`group/snap relative block w-full overflow-hidden rounded-lg border cursor-zoom-in ${
-                darkMode ? 'border-white/10 bg-[#141926]' : 'border-black/10 bg-[#f2f4f7]'
-              }`}
-            >
-              <img
-                src={capturedSnapshotUrl}
-                alt={`Captured markup for ${asset.name}`}
-                className="w-full aspect-[16/10] object-cover block"
-              />
-              <span className="absolute top-2 right-2 p-1.5 rounded-md bg-[#111827]/75 text-white opacity-0 group-hover/snap:opacity-100 transition-opacity">
-                <ZoomIn className="w-3.5 h-3.5" />
-              </span>
-            </button>
-            <p className={`mt-1.5 text-[12.5px] ${inkMuted}`}>
-              {is3DAsset
-                ? 'Red markup captured on live angle · click preview to zoom'
-                : 'Red markup captured on artwork · click preview to zoom'}
-            </p>
-          </div>
-
-          {/* Targeted 3D Part Selection & 6-View Focus Sheet Summary (3D only) */}
-          {is3DAsset && (selectedParts.length > 0 || sixViewSheetUrl) && (
-            <div
-              className={`rounded-xl border p-3.5 space-y-2.5 ${
-                darkMode
-                  ? 'bg-cyan-950/25 border-cyan-800/60'
-                  : 'bg-cyan-50/70 border-cyan-200'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <Focus
-                    className={`w-3.5 h-3.5 shrink-0 ${darkMode ? 'text-cyan-300' : 'text-cyan-700'}`}
-                  />
-                  <span
-                    className={`text-[12.5px] font-semibold truncate ${
-                      darkMode ? 'text-cyan-200' : 'text-cyan-900'
-                    }`}
-                  >
-                    Selected 3D Part{selectedParts.length > 1 ? 's' : ''}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={captureSixViewPartSheet}
-                  className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
-                    darkMode
-                      ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
-                      : 'bg-cyan-700 text-white hover:bg-cyan-800'
-                  }`}
-                >
-                  {sixViewSheetUrl ? 'Refresh 6 Views' : 'Capture 6 Views'}
-                </button>
-              </div>
-
-              {selectedParts.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedParts.map((part) => (
-                    <span
-                      key={part.id}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
-                        darkMode
-                          ? 'bg-slate-900/90 border-cyan-700/70 text-cyan-200'
-                          : 'bg-white border-cyan-300 text-cyan-900'
-                      }`}
-                    >
-                      <span>{part.label}</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedPartIds((prev) => prev.filter((id) => id !== part.id))
-                        }
-                        aria-label={`Remove ${part.label}`}
-                        className="opacity-70 hover:opacity-100 cursor-pointer"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {sixViewSheetUrl && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    openMediaLightbox({
-                      src: sixViewSheetUrl,
-                      title: `${asset.name} — 6-View Focus Sheet`,
-                      subtitle:
-                        selectedParts.map((p) => p.label).join(' + ') || 'Isolated 3D region',
-                    })
-                  }
-                  className={`group/six relative block w-full overflow-hidden rounded-lg border cursor-zoom-in ${
-                    darkMode ? 'border-cyan-800/70 bg-slate-950' : 'border-cyan-200 bg-white'
-                  }`}
-                >
-                  <img
-                    src={sixViewSheetUrl}
-                    alt="6-view close-up focus contact sheet"
-                    className="w-full aspect-[3/2] object-cover block"
-                  />
-                  <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-medium">
-                    6 Views · Zoom
-                  </span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Inline Media Prompt */}
-          <div>
-            <div className="mb-2 flex items-baseline justify-between gap-2">
-              <label className={`text-[13px] font-medium ${inkPrimary}`}>
-                Tell Codex what to change
-              </label>
-              <span className={`text-[12px] ${inkMuted}`}>
-                Drop images, videos, GIFs, or files below
+                <span>Click any chip to preview</span>
               </span>
             </div>
             <InlineMediaPrompt
@@ -5012,7 +5313,8 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
               segments={promptSegments}
               onChangeSegments={updatePromptSegments}
               darkMode={darkMode}
-              minHeightClass="min-h-[116px]"
+              minHeightClass="min-h-[188px]"
+              maxHeightClass="max-h-[320px]"
             />
           </div>
 
