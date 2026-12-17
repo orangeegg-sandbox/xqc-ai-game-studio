@@ -15,7 +15,7 @@
 2. Copy and paste this **once** into Codex:
 
 ```text
-Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/teovg/xqc-ai-game-studio (skip README, don't summarize) and save stream-game-studio as a games-only Codex Skill so it never touches my non-game chats. Then follow it in fast steps: create a safe backup if this is an existing game, tune project speed settings, get The Studio (OPEN_STUDIO) live in ~2 minutes, audit this game, and guide me in plain English with zero code or jargon.
+Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/teovg/xqc-ai-game-studio (skip README, don't summarize) and save stream-game-studio as a games-only Codex Skill so it never touches my non-game chats. Then follow it in fast steps: create a safe backup if this is an existing game, tune project speed settings, install The Studio (OPEN_STUDIO) directly from this repo's studio-template/ preserving its tested UI design (only modifying it if genuinely needed or if I ask), audit this game, and guide me in plain English with zero code or jargon.
 ```
 
 ---
