@@ -103,6 +103,8 @@ export interface InlinePromptSegment {
   mediaName?: string;
   mediaSize?: string;
   mediaUrl?: string;
+  partId?: string;
+  partLabel?: string;
 }
 
 export interface GalleryAssetItem {

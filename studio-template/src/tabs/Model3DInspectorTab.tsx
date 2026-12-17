@@ -2454,167 +2454,217 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
     selectedParts.length,
   ]);
 
-  // Capture 6 tight close-up angles (Front, 3/4, Right, Back, Left, Top) around selected 3D part(s)
-  const captureSixViewPartSheet = useCallback(() => {
-    const renderer = rendererRef.current;
-    const scene = sceneRef.current;
-    const camera = cameraRef.current;
-    const controls = controlsRef.current;
-    if (!is3DAsset || !renderer || !scene || !camera || !controls) return;
+  // Render a crisp 3x2 6-view close-up PNG (Front, 3/4, Right, Back, Left, Top) for any 3D part(s)
+  const renderSixViewDataUrl = useCallback(
+    (targets: Selectable3DPart[]): string | null => {
+      const renderer = rendererRef.current;
+      const scene = sceneRef.current;
+      const camera = cameraRef.current;
+      const controls = controlsRef.current;
+      if (!is3DAsset || !renderer || !scene || !camera || !controls || targets.length === 0) {
+        return null;
+      }
 
-    const targets = selectedParts.length > 0 ? selectedParts : detectedParts.slice(0, 1);
-    if (targets.length === 0) return;
+      const combined = new THREE.Box3();
+      targets.forEach((p) => combined.union(p.box));
+      if (combined.isEmpty()) return null;
 
-    const combined = new THREE.Box3();
-    targets.forEach((p) => combined.union(p.box));
-    if (combined.isEmpty()) return;
+      const scaled = getScaledPartBox(combined, regionScale);
+      const center = new THREE.Vector3();
+      const sphere = new THREE.Sphere();
+      scaled.getCenter(center);
+      scaled.getBoundingSphere(sphere);
 
-    const scaled = getScaledPartBox(combined, regionScale);
-    const center = new THREE.Vector3();
-    const sphere = new THREE.Sphere();
-    scaled.getCenter(center);
-    scaled.getBoundingSphere(sphere);
+      const savedCamPos = camera.position.clone();
+      const savedTarget = controls.target.clone();
+      const savedAspect = camera.aspect;
+      const savedSize = new THREE.Vector2();
+      renderer.getSize(savedSize);
+      const humanWasVisible = humanRefObj.current?.visible ?? false;
+      const boxWasVisible = targetBoxGroupRef.current?.visible ?? false;
 
-    const savedCamPos = camera.position.clone();
-    const savedTarget = controls.target.clone();
-    const savedAspect = camera.aspect;
-    const savedSize = new THREE.Vector2();
-    renderer.getSize(savedSize);
-    const humanWasVisible = humanRefObj.current?.visible ?? false;
-    const boxWasVisible = targetBoxGroupRef.current?.visible ?? false;
+      if (humanRefObj.current) humanRefObj.current.visible = false;
+      if (targetBoxGroupRef.current) targetBoxGroupRef.current.visible = false;
 
-    if (humanRefObj.current) humanRefObj.current.visible = false;
-    if (targetBoxGroupRef.current) targetBoxGroupRef.current.visible = false;
+      const cellW = 400;
+      const cellH = 340;
+      const headerH = 44;
+      const outW = cellW * 3;
+      const outH = headerH + cellH * 2;
 
-    const cellW = 400;
-    const cellH = 340;
-    const headerH = 44;
-    const outW = cellW * 3;
-    const outH = headerH + cellH * 2;
+      const sheet = document.createElement('canvas');
+      sheet.width = outW;
+      sheet.height = outH;
+      const ctx = sheet.getContext('2d');
+      if (!ctx) {
+        if (humanRefObj.current) humanRefObj.current.visible = humanWasVisible;
+        if (targetBoxGroupRef.current) targetBoxGroupRef.current.visible = boxWasVisible;
+        return null;
+      }
 
-    const sheet = document.createElement('canvas');
-    sheet.width = outW;
-    sheet.height = outH;
-    const ctx = sheet.getContext('2d');
-    if (!ctx) return;
+      ctx.fillStyle = darkMode ? '#0f172a' : '#f8fafc';
+      ctx.fillRect(0, 0, outW, outH);
 
-    ctx.fillStyle = darkMode ? '#0f172a' : '#f8fafc';
-    ctx.fillRect(0, 0, outW, outH);
+      const partNames = targets.map((p) => p.label).join(' + ');
+      ctx.fillStyle = darkMode ? '#1e293b' : '#ffffff';
+      ctx.fillRect(0, 0, outW, headerH);
+      ctx.fillStyle = darkMode ? '#f8fafc' : '#0f172a';
+      ctx.font = '600 15px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`6-View Focus: ${asset.name} — ${partNames}`, 16, 27);
+      ctx.fillStyle = darkMode ? '#94a3b8' : '#475569';
+      ctx.font = '500 12px system-ui, -apple-system, sans-serif';
+      const bSize = new THREE.Vector3();
+      scaled.getSize(bSize);
+      const dimsText = `${bSize.x.toFixed(2)}×${bSize.y.toFixed(2)}×${bSize.z.toFixed(2)}m · 6 views`;
+      const dimsW = ctx.measureText(dimsText).width;
+      ctx.fillText(dimsText, outW - dimsW - 16, 27);
 
-    // Compact header strip describing exact selected parts
-    const partNames = targets.map((p) => p.label).join(' + ');
-    ctx.fillStyle = darkMode ? '#1e293b' : '#ffffff';
-    ctx.fillRect(0, 0, outW, headerH);
-    ctx.fillStyle = darkMode ? '#f8fafc' : '#0f172a';
-    ctx.font = '600 15px system-ui, -apple-system, sans-serif';
-    ctx.fillText(`6-View Focus: ${asset.name} — ${partNames}`, 16, 27);
-    ctx.fillStyle = darkMode ? '#94a3b8' : '#475569';
-    ctx.font = '500 12px system-ui, -apple-system, sans-serif';
-    const bSize = new THREE.Vector3();
-    scaled.getSize(bSize);
-    const dimsText = `Target Box ${bSize.x.toFixed(2)}×${bSize.y.toFixed(2)}×${bSize.z.toFixed(2)}m · ${regionScale}`;
-    const dimsW = ctx.measureText(dimsText).width;
-    ctx.fillText(dimsText, outW - dimsW - 16, 27);
+      const fovRad = THREE.MathUtils.degToRad(camera.fov);
+      const dist = Math.max(0.45, (sphere.radius / Math.sin(fovRad / 2)) * 1.18);
+      const views: { label: string; az: number; el: number }[] = [
+        { label: '1 · Front', az: 0, el: 0.08 },
+        { label: '2 · 3/4 Right', az: Math.PI * 0.26, el: 0.22 },
+        { label: '3 · Right', az: Math.PI * 0.5, el: 0.08 },
+        { label: '4 · Back', az: Math.PI, el: 0.1 },
+        { label: '5 · Left', az: -Math.PI * 0.5, el: 0.08 },
+        { label: '6 · Top', az: 0, el: Math.PI * 0.44 },
+      ];
 
-    const fovRad = THREE.MathUtils.degToRad(camera.fov);
-    const dist = Math.max(0.45, (sphere.radius / Math.sin(fovRad / 2)) * 1.18);
-    const views: { label: string; az: number; el: number }[] = [
-      { label: '1 · Front', az: 0, el: 0.08 },
-      { label: '2 · 3/4 Right', az: Math.PI * 0.26, el: 0.22 },
-      { label: '3 · Right', az: Math.PI * 0.5, el: 0.08 },
-      { label: '4 · Back', az: Math.PI, el: 0.1 },
-      { label: '5 · Left', az: -Math.PI * 0.5, el: 0.08 },
-      { label: '6 · Top', az: 0, el: Math.PI * 0.44 },
-    ];
+      camera.aspect = cellW / cellH;
+      camera.updateProjectionMatrix();
+      renderer.setSize(cellW, cellH, false);
 
-    camera.aspect = cellW / cellH;
-    camera.updateProjectionMatrix();
-    renderer.setSize(cellW, cellH, false);
+      views.forEach((v, idx) => {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        const dx = col * cellW;
+        const dy = headerH + row * cellH;
+        const horiz = dist * Math.cos(v.el);
+        camera.position.set(
+          center.x + Math.sin(v.az) * horiz,
+          center.y + dist * Math.sin(v.el),
+          center.z + Math.cos(v.az) * horiz
+        );
+        camera.lookAt(center);
+        camera.updateMatrixWorld(true);
+        renderer.render(scene, camera);
+        ctx.drawImage(renderer.domElement, dx, dy, cellW, cellH);
 
-    views.forEach((v, idx) => {
-      const col = idx % 3;
-      const row = Math.floor(idx / 3);
-      const dx = col * cellW;
-      const dy = headerH + row * cellH;
-      const horiz = dist * Math.cos(v.el);
-      camera.position.set(
-        center.x + Math.sin(v.az) * horiz,
-        center.y + dist * Math.sin(v.el),
-        center.z + Math.cos(v.az) * horiz
-      );
-      camera.lookAt(center);
-      camera.updateMatrixWorld(true);
-      renderer.render(scene, camera);
-      ctx.drawImage(renderer.domElement, dx, dy, cellW, cellH);
+        ctx.strokeStyle = darkMode ? '#334155' : '#e2e8f0';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(dx + 1, dy + 1, cellW - 2, cellH - 2);
 
-      // Subtle cell divider + crisp view label pill
-      ctx.strokeStyle = darkMode ? '#334155' : '#e2e8f0';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(dx + 1, dy + 1, cellW - 2, cellH - 2);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.beginPath();
+        ctx.roundRect(dx + 10, dy + 10, 92, 24, 6);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+        ctx.fillText(v.label, dx + 18, dy + 26);
+      });
 
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-      ctx.beginPath();
-      ctx.roundRect(dx + 10, dy + 10, 92, 24, 6);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-      ctx.fillText(v.label, dx + 18, dy + 26);
-    });
+      renderer.setSize(savedSize.x, savedSize.y, false);
+      camera.aspect = savedAspect;
+      camera.position.copy(savedCamPos);
+      controls.target.copy(savedTarget);
+      camera.updateProjectionMatrix();
+      controls.update();
+      if (humanRefObj.current) humanRefObj.current.visible = humanWasVisible;
+      if (targetBoxGroupRef.current) targetBoxGroupRef.current.visible = boxWasVisible;
+      renderFrame();
 
-    // Restore original camera, viewport size, and helpers cleanly
-    renderer.setSize(savedSize.x, savedSize.y, false);
-    camera.aspect = savedAspect;
-    camera.position.copy(savedCamPos);
-    controls.target.copy(savedTarget);
-    camera.updateProjectionMatrix();
-    controls.update();
-    if (humanRefObj.current) humanRefObj.current.visible = humanWasVisible;
-    if (targetBoxGroupRef.current) targetBoxGroupRef.current.visible = boxWasVisible;
-    renderFrame();
+      try {
+        return sheet.toDataURL('image/jpeg', 0.88);
+      } catch {
+        return null;
+      }
+    },
+    [asset.name, darkMode, is3DAsset, regionScale, renderFrame]
+  );
 
-    try {
-      const dataUrl = sheet.toDataURL('image/jpeg', 0.88);
-      const sizeKb = Math.max(24, Math.round((dataUrl.length * 0.75) / 1024));
-      const sizeLabel = `${sizeKb} KB`;
+  // Sync a 3D part directly as a clickable orange inline chip inside the chat box (just like dropped files!)
+  const upsertPartChipInChat = useCallback(
+    (part: Selectable3DPart) => {
+      const dataUrl = renderSixViewDataUrl([part]);
+      if (dataUrl) setSixViewSheetUrl(dataUrl);
       const slug = asset.id.replace(/^(sh-|ll-)/, '');
-      const partSlug = targets[0].label
+      const partSlug = part.label
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
         .slice(0, 18);
-      const chipName = `${slug}-${partSlug || 'part'}-6views.png`;
-
-      setSixViewSheetUrl(dataUrl);
-      setSixViewFlash(true);
-      window.setTimeout(() => setSixViewFlash(false), 1800);
+      const chipFileName = `${slug}-${partSlug || 'part'}-6views.png`;
 
       updatePromptSegments((prev) => {
-        const existingIdx = prev.findIndex(
-          (s) => s.type === 'media' && s.mediaName?.endsWith('-6views.png')
-        );
+        const existingIdx = prev.findIndex((s) => s.type === 'media' && s.partId === part.id);
+        const chipSeg: InlinePromptSegment = {
+          type: 'media',
+          partId: part.id,
+          partLabel: part.label,
+          mediaName: chipFileName,
+          mediaSize: '6 views',
+          mediaUrl: dataUrl ?? undefined,
+        };
         if (existingIdx >= 0) {
-          return prev.map((s, idx) =>
-            idx === existingIdx
-              ? { ...s, mediaName: chipName, mediaSize: sizeLabel, mediaUrl: dataUrl }
-              : s
-          );
+          return prev.map((s, idx) => (idx === existingIdx ? chipSeg : s));
         }
-        return appendMarkupChipToDraft(prev, chipName, sizeLabel, dataUrl);
+        const next = [...prev];
+        if (next.length > 0 && next[next.length - 1].type === 'text') {
+          const tail = next[next.length - 1].text ?? '';
+          if (tail.length > 0 && !/\s$/.test(tail)) {
+            next[next.length - 1] = { ...next[next.length - 1], text: `${tail} ` };
+          }
+        }
+        next.push(chipSeg, { type: 'text', text: ' ' });
+        return next;
       });
-    } catch {
-      // ignore canvas taint edge cases
+    },
+    [asset.id, renderSixViewDataUrl, updatePromptSegments]
+  );
+
+  const removePartChipFromChat = useCallback(
+    (partId: string) => {
+      updatePromptSegments((prev) => prev.filter((s) => !(s.type === 'media' && s.partId === partId)));
+    },
+    [updatePromptSegments]
+  );
+
+  const togglePartSelection = useCallback(
+    (part: Selectable3DPart, multi = true) => {
+      setSelectedPartIds((prev) => {
+        const exists = prev.includes(part.id);
+        if (exists) {
+          removePartChipFromChat(part.id);
+          return prev.filter((id) => id !== part.id);
+        }
+        if (!multi) {
+          prev.forEach((oldId) => removePartChipFromChat(oldId));
+          upsertPartChipInChat(part);
+          return [part.id];
+        }
+        upsertPartChipInChat(part);
+        return [...prev, part.id];
+      });
+    },
+    [removePartChipFromChat, upsertPartChipInChat]
+  );
+
+  const clearSelectedParts = useCallback(() => {
+    setSelectedPartIds([]);
+    updatePromptSegments((prev) => prev.filter((s) => !(s.type === 'media' && s.partId)));
+  }, [updatePromptSegments]);
+
+  // Refresh 6-view close-up chips for all currently selected 3D parts (e.g. after switching lighting/version)
+  const captureSixViewPartSheet = useCallback(() => {
+    const targets = selectedParts.length > 0 ? selectedParts : detectedParts.slice(0, 1);
+    if (targets.length === 0) return;
+    if (selectedParts.length === 0) {
+      setSelectedPartIds([targets[0].id]);
     }
-  }, [
-    asset.id,
-    asset.name,
-    darkMode,
-    detectedParts,
-    is3DAsset,
-    regionScale,
-    renderFrame,
-    selectedParts,
-    updatePromptSegments,
-  ]);
+    targets.forEach((p) => upsertPartChipInChat(p));
+    setSixViewFlash(true);
+    window.setTimeout(() => setSixViewFlash(false), 1800);
+  }, [detectedParts, selectedParts, upsertPartChipInChat]);
 
   useEffect(() => {
     if (dossierTab === 'model') {
@@ -3290,14 +3340,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
           );
           const matchedPart = zoneHits[0] ?? byMesh;
           if (matchedPart) {
-            setSelectedPartIds((prev) => {
-              if (e.shiftKey) {
-                return prev.includes(matchedPart!.id)
-                  ? prev.filter((id) => id !== matchedPart!.id)
-                  : [...prev, matchedPart!.id];
-              }
-              return prev.length === 1 && prev[0] === matchedPart!.id ? [] : [matchedPart!.id];
-            });
+            togglePartSelection(matchedPart, e.shiftKey);
           } else {
             // Custom 3D target point centered right where the user clicked
             const p = hit.point;
@@ -3313,6 +3356,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
               customPart,
             ]);
             setSelectedPartIds(['custom-click-spot']);
+            upsertPartChipInChat(customPart);
           }
         }
       }
@@ -4278,11 +4322,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                                 }
                                 onClick={() => {
                                   setToolMode('select-part');
-                                  setSelectedPartIds((prev) =>
-                                    prev.includes(part.id)
-                                      ? prev.filter((id) => id !== part.id)
-                                      : [...prev, part.id]
-                                  );
+                                  togglePartSelection(part, true);
                                 }}
                                 aria-pressed={active}
                                 className={`w-full flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-left text-[12px] transition-colors cursor-pointer ${
@@ -4350,11 +4390,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                                 }
                                 onClick={() => {
                                   setToolMode('select-part');
-                                  setSelectedPartIds((prev) =>
-                                    prev.includes(part.id)
-                                      ? prev.filter((id) => id !== part.id)
-                                      : [...prev, part.id]
-                                  );
+                                  togglePartSelection(part, true);
                                 }}
                                 aria-pressed={active}
                                 className={`w-full flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-left text-[12px] transition-colors cursor-pointer ${
@@ -4393,13 +4429,13 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   )}
                 </div>
 
-                {/* Compact footer: Capture 6 Views directly into chat chip + Clear */}
+                {/* Compact footer: auto-syncs selected parts into chat chips + Refresh 6 Views / Clear */}
                 <div className={`p-2.5 border-t space-y-1.5 shrink-0 ${hairline}`}>
                   <button
                     type="button"
                     onClick={captureSixViewPartSheet}
                     disabled={detectedParts.length === 0}
-                    title="Attach a clickable 6-view close-up sheet (Front, 3/4, Right, Back, Left, Top) into chat"
+                    title="Re-capture 6 close-up views (Front, 3/4, Right, Back, Left, Top) into chat chips"
                     className={`w-full h-8 px-2.5 rounded-lg text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 ${
                       sixViewFlash
                         ? 'bg-emerald-600 text-white'
@@ -4411,21 +4447,21 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     {sixViewFlash ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>Added 6 Views to Chat</span>
+                        <span>6 Views Updated</span>
                       </>
                     ) : (
                       <>
                         <Focus className="w-3.5 h-3.5" />
-                        <span>Capture 6 Views</span>
+                        <span>{selectedPartIds.length > 0 ? 'Refresh 6 Views' : 'Capture 6 Views'}</span>
                       </>
                     )}
                   </button>
                   <div className="flex items-center justify-between text-[10.5px] px-0.5">
-                    <span className={inkMuted}>Click model or list</span>
+                    <span className={inkMuted}>Click part → adds to chat</span>
                     {selectedPartIds.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setSelectedPartIds([])}
+                        onClick={clearSelectedParts}
                         className={`font-medium hover:underline cursor-pointer ${
                           darkMode ? 'text-slate-300' : 'text-[#374151]'
                         }`}
@@ -5262,36 +5298,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 py-5 space-y-4">
-          {/* Compact selected-parts pill bar (no bulky preview boxes — click chips directly in chat to preview!) */}
-          {is3DAsset && selectedParts.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className={`text-[11.5px] font-medium ${inkMuted}`}>Selected:</span>
-              {selectedParts.map((part) => (
-                <span
-                  key={part.id}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
-                    darkMode
-                      ? 'bg-orange-950/50 border-orange-600/60 text-orange-200'
-                      : 'bg-orange-50 border-orange-300 text-orange-900'
-                  }`}
-                >
-                  <span>{part.label}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedPartIds((prev) => prev.filter((id) => id !== part.id))
-                    }
-                    aria-label={`Remove ${part.label}`}
-                    className="opacity-70 hover:opacity-100 cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-
-          {/* Inline Media Prompt (markup captures & 6-view sheets attach directly as clickable chips!) */}
+          {/* Inline Media Prompt (selected 3D parts, markup captures & 6-view sheets live directly as clickable chips inside chat!) */}
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <label className={`text-[13px] font-medium ${inkPrimary}`}>
@@ -5312,9 +5319,14 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
               key={asset.id}
               segments={promptSegments}
               onChangeSegments={updatePromptSegments}
+              onRemoveSegment={(removed) => {
+                if (removed.partId) {
+                  setSelectedPartIds((prev) => prev.filter((id) => id !== removed.partId));
+                }
+              }}
               darkMode={darkMode}
-              minHeightClass="min-h-[188px]"
-              maxHeightClass="max-h-[320px]"
+              minHeightClass="min-h-[208px]"
+              maxHeightClass="max-h-[340px]"
             />
           </div>
 
