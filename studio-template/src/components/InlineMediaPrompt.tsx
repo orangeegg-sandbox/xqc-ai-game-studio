@@ -1,0 +1,399 @@
+import React, { useState, useRef, useCallback } from 'react';
+import { X, Image as ImageIcon, Paperclip } from 'lucide-react';
+import type { InlinePromptSegment } from '../types/studio';
+import { openMediaLightbox } from './MediaLightbox';
+
+interface InlineMediaPromptProps {
+  segments: InlinePromptSegment[];
+  onChangeSegments: (next: InlinePromptSegment[]) => void;
+  placeholder?: string;
+  darkMode?: boolean;
+  onDropFiles?: (files: FileList) => void;
+  minHeightClass?: string;
+  maxHeightClass?: string;
+}
+
+/**
+ * T3 Code-style inline media token editor:
+ * - Natural inline text flow (`display: block` + `inline` editable text spans + `inline-flex align-middle` media chips)
+ *   so punctuation & commas stay attached cleanly without orphan line-breaks.
+ * - Drop-at-Caret & Paste-at-Caret: dragging/dropping a file ANYWHERE inside the chat box (or pasting / browsing)
+ *   splits the active text segment right at the cursor and inserts the media chip immediately after the caret.
+ * - Auto-scrolls smoothly as typing grows onto new lines.
+ */
+export const InlineMediaPrompt: React.FC<InlineMediaPromptProps> = ({
+  segments,
+  onChangeSegments,
+  placeholder = 'Describe what to change in plain English — drop images, videos, GIFs, or files right where you mention them...',
+  darkMode = false,
+  onDropFiles,
+  minHeightClass = 'min-h-[120px]',
+  maxHeightClass = 'max-h-[210px]',
+}) => {
+  const [dragOver, setDragOver] = useState(false);
+  const [tailText, setTailText] = useState('');
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastCaretRef = useRef<{ segIdx: number; offset: number } | null>(null);
+
+  const ensureCaretVisible = useCallback(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      const caretRect = range.getBoundingClientRect();
+      const boxRect = container.getBoundingClientRect();
+      if (caretRect.height > 0 && caretRect.bottom > boxRect.bottom - 10) {
+        container.scrollTop += caretRect.bottom - (boxRect.bottom - 14);
+        return;
+      }
+      if (caretRect.height > 0 && caretRect.top < boxRect.top + 8) {
+        container.scrollTop -= boxRect.top + 12 - caretRect.top;
+        return;
+      }
+    }
+    if (container.scrollHeight > container.clientHeight) {
+      const distFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+      if (distFromBottom < 48) {
+        container.scrollTop = container.scrollHeight;
+      }
+    }
+  }, []);
+
+  const captureCaretForSegment = useCallback((segIdx: number, el: HTMLElement | null) => {
+    if (!el) return;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (!el.contains(range.startContainer)) return;
+    try {
+      const pre = range.cloneRange();
+      pre.selectNodeContents(el);
+      pre.setEnd(range.startContainer, range.startOffset);
+      const offset = pre.toString().length;
+      lastCaretRef.current = { segIdx, offset };
+    } catch {
+      // ignore selection edge cases
+    }
+  }, []);
+
+  const handleRemoveMedia = (idx: number) => {
+    onChangeSegments(segments.filter((_, i) => i !== idx));
+  };
+
+  const handleTextEdit = (idx: number, value: string) => {
+    const next = segments.map((seg, i) => (i === idx ? { ...seg, text: value } : seg));
+    onChangeSegments(next);
+  };
+
+  const spliceMediaAtCaret = useCallback(
+    (added: InlinePromptSegment[]) => {
+      if (added.length === 0) return;
+
+      // Read any live unsaved DOM text inside contentEditable spans before splicing
+      const currentSegments = segments.map((seg, idx) => {
+        if (seg.type !== 'text') return seg;
+        const domEl = scrollRef.current?.querySelector<HTMLElement>(`[data-seg-idx="${idx}"]`);
+        return domEl ? { ...seg, text: domEl.textContent ?? seg.text ?? '' } : seg;
+      });
+
+      const caret = lastCaretRef.current;
+      if (
+        caret &&
+        caret.segIdx >= 0 &&
+        caret.segIdx < currentSegments.length &&
+        currentSegments[caret.segIdx].type === 'text'
+      ) {
+        const text = currentSegments[caret.segIdx].text ?? '';
+        const clampedOffset = Math.max(0, Math.min(text.length, caret.offset));
+        const beforeText = text.slice(0, clampedOffset);
+        const afterText = text.slice(clampedOffset);
+
+        const replacement: InlinePromptSegment[] = [];
+        if (beforeText.length > 0) replacement.push({ type: 'text', text: beforeText });
+        replacement.push(...added);
+        replacement.push({ type: 'text', text: afterText.length > 0 ? afterText : ' ' });
+
+        const next = [
+          ...currentSegments.slice(0, caret.segIdx),
+          ...replacement,
+          ...currentSegments.slice(caret.segIdx + 1),
+        ];
+        onChangeSegments(next);
+        lastCaretRef.current = {
+          segIdx: caret.segIdx + (beforeText.length > 0 ? 1 : 0) + added.length,
+          offset: 0,
+        };
+      } else if (currentSegments.length === 0) {
+        onChangeSegments([...added, { type: 'text', text: ' ' }]);
+      } else {
+        onChangeSegments([...currentSegments, ...added, { type: 'text', text: ' ' }]);
+      }
+
+      requestAnimationFrame(() => {
+        if (scrollRef.current) {
+          scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        }
+      });
+    },
+    [segments, onChangeSegments]
+  );
+
+  const readAndInsertFiles = useCallback(
+    (fileList: FileList | File[]) => {
+      const files = Array.from(fileList);
+      if (files.length === 0) return;
+
+      // If caller passed a custom onDropFiles handler AND there is no tracked mid-text caret,
+      // still prefer caret-aware insertion right inside InlineMediaPrompt so Drop-at-Caret works everywhere!
+      const readPromises = files.map(
+        (file) =>
+          new Promise<InlinePromptSegment>((resolve) => {
+            const mediaSize = `${Math.max(1, Math.round(file.size / 1024))} KB`;
+            if (file.type.startsWith('image/')) {
+              const reader = new FileReader();
+              reader.onload = () => {
+                resolve({
+                  type: 'media',
+                  mediaName: file.name,
+                  mediaSize,
+                  mediaUrl: typeof reader.result === 'string' ? reader.result : undefined,
+                });
+              };
+              reader.onerror = () => {
+                resolve({ type: 'media', mediaName: file.name, mediaSize });
+              };
+              reader.readAsDataURL(file);
+            } else {
+              resolve({ type: 'media', mediaName: file.name, mediaSize });
+            }
+          })
+      );
+
+      Promise.all(readPromises).then((added) => {
+        spliceMediaAtCaret(added);
+      });
+    },
+    [spliceMediaAtCaret]
+  );
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOver(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      // Only invoke external onDropFiles when no segments exist AND caller needs custom side-effects;
+      // otherwise perform native T3-Code Drop-at-Caret directly.
+      if (onDropFiles && !lastCaretRef.current && segments.length === 0) {
+        onDropFiles(e.dataTransfer.files);
+      } else {
+        readAndInsertFiles(e.dataTransfer.files);
+      }
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    if (e.clipboardData?.files && e.clipboardData.files.length > 0) {
+      e.preventDefault();
+      readAndInsertFiles(e.clipboardData.files);
+    }
+  };
+
+  const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target !== scrollRef.current) return;
+    const editables = scrollRef.current?.querySelectorAll<HTMLElement>('[contenteditable="true"]');
+    const last = editables && editables.length > 0 ? editables[editables.length - 1] : null;
+    if (last) {
+      last.focus();
+      const range = document.createRange();
+      range.selectNodeContents(last);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      const segIdx = Number(last.getAttribute('data-seg-idx'));
+      if (!Number.isNaN(segIdx)) {
+        lastCaretRef.current = { segIdx, offset: (last.textContent || '').length };
+      }
+      ensureCaretVisible();
+    }
+  };
+
+  const wellCls = darkMode
+    ? 'bg-slate-950/70 border-slate-700 text-slate-100 focus-within:border-indigo-400'
+    : 'bg-[#f8f9fb] border-slate-200 text-slate-800 focus-within:bg-white focus-within:border-slate-400';
+
+  const mediaCount = segments.filter((s) => s.type === 'media').length;
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={handleDrop}
+      onPaste={handlePaste}
+      className={`rounded-lg border px-3 py-2.5 text-[13px] transition-colors flex flex-col relative ${wellCls} ${
+        dragOver ? 'ring-2 ring-indigo-500/40 border-indigo-500' : ''
+      }`}
+    >
+      {dragOver && (
+        <div
+          className={`pointer-events-none absolute inset-1.5 z-10 rounded-md border border-dashed flex items-center justify-center text-[11.5px] font-semibold backdrop-blur-[1px] ${
+            darkMode
+              ? 'bg-indigo-950/75 border-indigo-400 text-indigo-200'
+              : 'bg-indigo-50/85 border-indigo-400 text-indigo-800'
+          }`}
+        >
+          Drop to insert at cursor
+        </div>
+      )}
+
+      <div
+        ref={scrollRef}
+        onClick={handleContainerClick}
+        className={`block leading-[1.75] ${minHeightClass} ${maxHeightClass} overflow-y-auto scroll-smooth pr-1 break-words cursor-text`}
+      >
+        {segments.length === 0 ? (
+          <textarea
+            rows={4}
+            value={tailText}
+            onChange={(e) => {
+              setTailText(e.target.value);
+              onChangeSegments([{ type: 'text', text: e.target.value }]);
+              lastCaretRef.current = { segIdx: 0, offset: e.target.selectionStart ?? e.target.value.length };
+              requestAnimationFrame(ensureCaretVisible);
+            }}
+            onSelect={(e) => {
+              lastCaretRef.current = { segIdx: 0, offset: e.currentTarget.selectionStart ?? 0 };
+            }}
+            placeholder={placeholder}
+            className="w-full min-h-[104px] bg-transparent outline-none text-[13px] leading-[1.65] resize-none placeholder:text-slate-400"
+          />
+        ) : (
+          segments.map((seg, idx) => {
+            if (seg.type === 'media') {
+              return (
+                <span
+                  key={`m-${idx}-${seg.mediaName}`}
+                  contentEditable={false}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openMediaLightbox({
+                      src: seg.mediaUrl,
+                      title: seg.mediaName || 'Attached reference',
+                      subtitle: seg.mediaSize
+                        ? `${seg.mediaSize} · Click outside or press Esc to close`
+                        : 'Click outside or press Esc to close',
+                    });
+                  }}
+                  title={`Click to preview ${seg.mediaName} (${seg.mediaSize || 'ref'}) full size`}
+                  className={`inline-flex items-center gap-1.5 mx-1 my-0.5 px-1.5 py-0.5 rounded-md border align-middle select-none text-[11.5px] leading-none font-medium cursor-zoom-in transition-colors ${
+                    darkMode
+                      ? 'bg-slate-800 border-slate-600 text-sky-300 hover:border-sky-400'
+                      : 'bg-white border-slate-200/95 text-[#1d4ed8] shadow-2xs hover:border-blue-400'
+                  }`}
+                >
+                  {seg.mediaUrl ? (
+                    <img
+                      src={seg.mediaUrl}
+                      alt={seg.mediaName || 'Reference'}
+                      className="w-4 h-4 rounded-[3px] object-cover border border-black/10 shrink-0"
+                    />
+                  ) : (
+                    <ImageIcon className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                  )}
+                  <span className="max-w-[140px] truncate">{seg.mediaName}</span>
+                  {seg.mediaSize && (
+                    <span className="text-[10px] font-normal text-slate-400 tabular-nums">
+                      {seg.mediaSize}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveMedia(idx);
+                    }}
+                    aria-label={`Remove ${seg.mediaName}`}
+                    className={`ml-0.5 p-0.5 rounded cursor-pointer ${
+                      darkMode
+                        ? 'hover:bg-slate-700 text-slate-400 hover:text-white'
+                        : 'hover:bg-slate-100 text-slate-400 hover:text-slate-700'
+                    }`}
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                </span>
+              );
+            }
+
+            return (
+              <span
+                key={`t-${idx}`}
+                data-seg-idx={idx}
+                contentEditable
+                suppressContentEditableWarning
+                onFocus={(e) => captureCaretForSegment(idx, e.currentTarget)}
+                onClick={(e) => captureCaretForSegment(idx, e.currentTarget)}
+                onMouseUp={(e) => captureCaretForSegment(idx, e.currentTarget)}
+                onInput={(e) => {
+                  captureCaretForSegment(idx, e.currentTarget);
+                  ensureCaretVisible();
+                }}
+                onKeyUp={(e) => {
+                  captureCaretForSegment(idx, e.currentTarget);
+                  ensureCaretVisible();
+                }}
+                onBlur={(e) => {
+                  captureCaretForSegment(idx, e.currentTarget);
+                  handleTextEdit(idx, e.currentTarget.textContent || '');
+                }}
+                className="inline outline-none whitespace-pre-wrap"
+              >
+                {seg.text}
+              </span>
+            );
+          })
+        )}
+      </div>
+
+      <div
+        className={`mt-2 pt-1.5 border-t flex items-center justify-between text-[11px] shrink-0 ${
+          darkMode
+            ? 'border-slate-800 text-slate-300'
+            : 'border-slate-200/70 text-slate-500'
+        }`}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept="image/*,video/*,audio/*,.gif,.glb,.gltf,.pdf,.txt,.md"
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files && e.target.files.length > 0) {
+              readAndInsertFiles(e.target.files);
+              e.target.value = '';
+            }
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className={`inline-flex items-center gap-1 hover:underline cursor-pointer ${
+            darkMode ? 'text-slate-300 hover:text-white' : 'text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Paperclip className="w-3 h-3" />
+          <span>Drop images, videos, GIFs, or files here</span>
+        </button>
+        <span className="tabular-nums">
+          {mediaCount} {mediaCount === 1 ? 'ref' : 'refs'}
+        </span>
+      </div>
+    </div>
+  );
+};

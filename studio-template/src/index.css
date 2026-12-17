@@ -1,0 +1,168 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.studio-dark, .studio-dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-hand: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    --studio-bg: #f8fafc;
+    --studio-surface: #ffffff;
+    --studio-ink: #0f172a;
+    --studio-muted: #525c6b;
+    --studio-border: #e2e8f0;
+    --canvas-bg: #f6f6f3;
+    --canvas-dot: #cfcfc8;
+
+    /* Semantic Theme Tokens (WCAG AA >= 4.5:1 contrast guaranteed) */
+    --surface-1: #ffffff;
+    --surface-2: #f8f9fb;
+    --surface-3: #f3f4f6;
+    --text-primary: #111827;
+    --text-secondary: #374151;
+    --text-muted: #525c6b;
+    --border-subtle: #e5e7eb;
+    --border-strong: #d1d5db;
+  }
+
+  .studio-dark {
+    --studio-bg: #020617;
+    --studio-surface: #0f172a;
+    --studio-ink: #f8fafc;
+    --studio-muted: #cbd5e1;
+    --studio-border: #334155;
+    --canvas-bg: #0b1120;
+    --canvas-dot: #334155;
+
+    /* Semantic Dark Mode Tokens (>= 4.5:1 contrast on slate-900 / slate-800) */
+    --surface-1: #0f172a;
+    --surface-2: #1e293b;
+    --surface-3: #293548;
+    --text-primary: #f8fafc;
+    --text-secondary: #e2e8f0;
+    --text-muted: #cbd5e1;
+    --border-subtle: #334155;
+    --border-strong: #475569;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: var(--studio-bg);
+    color: var(--studio-ink);
+    overflow: hidden;
+  }
+}
+
+.font-hand {
+  font-family: var(--font-hand);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+/* Tariq-style warm-light dotted paper canvas */
+.canvas-dot-grid {
+  background-color: var(--canvas-bg);
+  background-image: radial-gradient(var(--canvas-dot) 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
+}
+
+/* Crisp light studio backdrop for 3D GLB model cards */
+.studio-3d-backdrop {
+  background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f1f5f9 68%, #e2e8f0 100%);
+}
+
+.studio-dark .studio-3d-backdrop {
+  background: radial-gradient(circle at 50% 35%, #334155 0%, #1e293b 70%, #0f172a 100%);
+}
+
+/* Twitch 1080p compression + silhouette readability simulation filter */
+.twitch-readability-filter {
+  filter: blur(1.15px) contrast(1.22) saturate(0.78);
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.studio-dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+
+@keyframes pulse-soft {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 2.2s ease-in-out infinite;
+}
+
+@keyframes soundbar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-soundbar {
+  animation: soundbar 0.75s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+/* Semantic surface, text, and border helpers (Light & Dark >= 4.5:1) */
+.studio-surface-1 {
+  background-color: var(--surface-1);
+  color: var(--text-primary);
+}
+
+.studio-surface-2 {
+  background-color: var(--surface-2);
+  color: var(--text-primary);
+}
+
+.studio-text-muted {
+  color: var(--text-muted);
+}
+
+.studio-border-subtle {
+  border-color: var(--border-subtle);
+}
+
+.studio-dark .studio-contrast-btn {
+  background-color: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.studio-dark .studio-contrast-btn:hover {
+  background-color: var(--surface-3);
+}

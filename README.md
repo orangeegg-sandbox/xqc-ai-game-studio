@@ -24,9 +24,9 @@ Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/te
 
 Codex builds **`OPEN_STUDIO`** once on your PC and connects every game to it in seconds (Light/Dark mode, Master Mute, top-left **Game Switcher**, **`Ctrl+K` Quick-Jump**, **`Smooth Play`**, and clickable **`Ask Codex`**).
 
-### 1. Full-Width Spatial Ideas Canvas & Living Markdown Game Bible
-- **Connected Spatial Canvas (inspired by `@trq212`):** Drop references, circle what you love, cross out what feels generic, sketch a rough 20-second flat-color **`Sketch a Level`** that paints into a 1:1 playable world, or use **Pencil / Silhouette** tools right on the board—with Named Zone Bookmarks, **`Open Marks`**, **`Fit All`**, and minimap.
-- **Living Markdown Game Bible (`docs/game-bible.md`):** Approved Canvas picks automatically sync into a clean editorial Markdown document with a sticky left Table of Contents, embedded turnaround sheets, spec tables, `Streamer pick` vs. `AI pick` tags, and playable `-14 LUFS` audio previews.
+### 1. Multi-Board Ideas Canvas (`@trq212` Craft) & Dockable WYSIWYG Game Bible
+- **Iterative Multi-Board Spatial Canvas (inspired by `@trq212`):** Organize ideas into collapsible, resizable Boards/Folders (*World & Mood*, *Hero & Enemies*, *Towers & Combat FX* — or ask your AI in chat to spin up a board for any new character, scene, or boss). Hover any AI option to **`✓ Pick`**, **`✕ Cross out`**, or drop a **`💬 Pink Note`**, sketch a 20-second **`Sketch a Level`** that paints 1:1 into a playable world, and click **`✦ Iterate on Board`** to spawn the next branching row.
+- **Dockable WYSIWYG Game Bible (`docs/game-bible.md`) + Highlight-to-Cite:** Open as a **slide-over drawer beside any workspace** or expand to Full Page. Edit headings, tables, and media visually (zero raw Markdown syntax), jump sections via the vertical tick-rail, or **highlight any passage → `” Cite`** to pin an exact quote + comment + file straight into the right-side AI Direction chat.
 
 <p align="center">
   <img src="docs/studio-ideas-canvas.png" alt="OPEN_STUDIO full-width Spatial Ideas Canvas with pink streamer notes, Codex spreads, red circle markup, crossed-out biome, and 1:1 Sketch a Level painted map" width="100%" /><br/>
@@ -38,9 +38,9 @@ Codex builds **`OPEN_STUDIO`** once on your PC and connects every game to it in 
   <sub><strong>Living Markdown Game Bible (<code>docs/game-bible.md</code>)</strong> — always-current source of truth synced from your Canvas picks</sub>
 </p>
 
-### 2. Multi-Model 3D Gallery (`In Current Scene`) & Freehand 3D Draw-Over Markup
-- **Zero Endless Scrolling — Game Zones (`In Current Scene`) + Categories:** Automatically groups models, textures, and props by **Game Zone / Level** with a 1-click **`In Current Scene`** filter synced to where you're playtesting, plus data-driven categories, sub-filters, status chips, **`Existing (Keep)`** v1 backups, and Auto-QA badges.
-- **Draw Directly on Any 3D Model + Inline Media Chips:** Click any 3D model, orbit to the angle you care about, draw a **freehand red circle or silhouette** right over the exact part you want fixed, and drop reference photos **inline inside your prompt sentence** (so Codex knows the exact positional reference order without guessing *"the second attachment"*).
+### 2. Scene-Organized Assets, Unified Character Dossier & 3D/2D Draw-Over Markup
+- **Zero Endless Scrolling — `Scenes / Places` + Multi-Expand Categories + Unified Entity Dossier:** Filter by **Scene / Place** (`In Current Scene`) and expand multiple categories at once in a collapsible, horizontally resizable sidebar. Click any character, vehicle, or prop to open its **1-stop Character Dossier** (`1. Model / Look` with Flat Clay & optional **`Edit in Humanoit ↗`** for MIT 3D human sculpting/MCP, `2. Animations`, `3. Sounds & Voice`, `4. Same Scene`).
+- **Draw Directly on Any 3D/2D Asset + Drop-at-Caret Inline Media Chips:** Orbit to the exact angle, draw with the bottom Drawing Dock (`Freehand | Circle | Box | Arrow | Pin | Ctrl+Z Undo`), and drop images, videos, GIFs, or files **right at your cursor position** inside your prompt sentence.
 
 <p align="center">
   <img src="docs/studio-3d-gallery.png" alt="OPEN_STUDIO Multi-Model 3D Gallery with Game Zones In Current Scene filter, live Three.js GLB models, Existing Keep v1 backups, and inline prompt chips" width="100%" /><br/>
@@ -52,10 +52,10 @@ Codex builds **`OPEN_STUDIO`** once on your PC and connects every game to it in 
   <sub><strong>3D Draw-Over Markup &amp; Inline Media Chips</strong> — circle any spot on a live 3D model, auto-capture that angle, and drop reference images inline right where you mention them</sub>
 </p>
 
-### 3. Animation & Hit-Juice Lab, Sounds (`-14 LUFS`) & In-Game Playtest (`\`)
-- **Animation, Webcam Mocap & Hit-Juice Lab:** Compare **New vs. Today** in `1/8x` slow-mo, step frame-by-frame, test **Impact Recipes** (`Hit Pause · Shake · Flash · Sparks · SFX` with `▶` per piece), or drop webcam videos to retarget your own moves to 3D.
-- **Sounds Lab, ElevenLabs Voice Cast & `Story & NPCs`:** Stream-safe normalized audio (`-14 LUFS` / `-6 dB`, zero stream ear-rape), **ElevenLabs Voice Cast** character cards (0% local VRAM), and live dialogue rehearsal with state switches + **`▶ Hear Voice`**.
-- **Cross-Project Review Queue, Playtest Menu (`\`) & 3D Quick Note (`Shift+\`):** Multi-select items across any tab to batch feedback safely per game (`Copy Queue for [Game]`). Hit **`\`** in-game for God Mode, spawning, slow-mo & **Spotlight Focus Mode**—or **`Shift+\`** to click what's broken and replay straight to that exact second once fixed.
+### 3. Animations & Mocap Lab, Sounds Lab & In-Game Playtest (`\`)
+- **Animations, Zero-Suit Webcam Mocap & Hit-Juice Lab:** Filter moves **By Character** or **By Scene**, compare **New vs. Today** in `1/8x` slow-mo, mark **multiple exact frame ranges** as inline prompt chips, test **Impact Recipes** (`Hit Pause · Shake · Flash · Sparks · SFX`), or hit **`Record Mocap Take`** across 4 synced views (*Video + Skeleton → 3D Stickman → Base Mannequin → Game Character*).
+- **Game UI Previewer, Editable Story & Rules & Sounds Lab:** Drag HUD widgets and swipe themes 50/50 over real game backdrops **without launching the engine**; drag & connect **Story & Rules** nodes live; and audition game-isolated **Sounds** with `Space`, **`Play over music`**, and **ElevenLabs Voice Cast** (0% local VRAM).
+- **Zero-Paste Review Queue, Playtest Menu (`\`) & Paused Free-Cam Inspector (`Shift+\`):** Queue notes across any tab with dynamic category filters, resizable borders, and **`In-Game Notes`** — saved live on disk so Codex picks them up automatically on your next turn (with 1-click `Copy Queue` fallback). Hit **`\`** in-game for Volume, live Camera/Feel sliders (`Keep`), `Freeze Timers`, & **Spotlight Focus Mode**—or **`Shift+\`** to freeze time, fly in **Paused Free-Cam**, pick any sub-part, draw a box, and speak/type exact feedback.
 
 ---
 
@@ -64,9 +64,9 @@ Codex builds **`OPEN_STUDIO`** once on your PC and connects every game to it in 
 | Area | Default Codex Out of the Box | With This Playbook |
 | :--- | :--- | :--- |
 | **Chat & Guidance** | Walls of dev jargon, 5 abstract questions, guessing what to ask next. | Plain-English **Main Chat GPS**: tells you what's ready, where to click, and 1 clear next step. |
-| **Live Stream Safety** | API keys, usernames, or Windows File Pickers accidentally flashed on OBS. | Zero-leak PII scrubbing + bold **OFF-STREAM MONITOR** warnings before any login or private window. |
-| **3D Art & Quality** | Blobby unreferenced AI slop, random filler props, 40 tedious links. | Real-game moodboards, 3D draw-over markup, Auto-QA Art Standard & 1 clean contact sheet. |
-| **Playtesting & Bugs** | Hit Play into pitch-black lighting, T-poses, or broken controls live. | Automated **3-Bot Matrix + AI Personas** catch bugs first + **`\`** Playtest Menu & **`Shift+\`** Quick Note. |
+| **Live Stream Safety** | API keys, usernames, `file://` hovers, browser hijacks, or Volume Mixer Gmail leaks on OBS. | Zero-leak PII scrubbing, zero auth computer-use, in-game Volume slider & bold **OFF-STREAM MONITOR** warnings. |
+| **3D Art & Quality** | Blobby unreferenced AI slop, repeating stripes, twisted wrists, or 40 tedious links. | Real-game moodboards (locally cached), 3D draw-over markup, grip/motion Auto-QA & 1 clean contact sheet. |
+| **Playtesting & Bugs** | Hit Play into overcooked controls (`0–7` vs Rookie), wireframe traps, or broken UI live. | Automated **4-Bot Matrix (incl. Clumsy Rookie) + AI Personas** + **`\`** Playtest Menu & **`Shift+\`** Visual Inspector. |
 | **PC & Existing Games** | Heavy GUI Blender chokes OBS, parallel agents freeze UE5, or overwrites 2-day work. | Stream-safe headless 3D, single-writer engine lock, safe backup & **`Existing (Keep)`** rule. |
 
 ---
@@ -78,25 +78,26 @@ Built from analyzing every frame of [`@poteto`](https://www.twitch.tv/potetochip
 1. **Cut Scope First:** Start tight (1 killer arena / 1v1) instead of 10 half-baked maps *(on an existing game, Codex safely upgrades your current build instead)*.
 2. **Pick Your Build Path:** **Fast Playable First *(Recommended)*** to prove fun in minutes, or **Gameplay + Detailed Art Together**.
 3. **Lock One Real Look:** Pick from **real game screenshots** + **in-engine gameplay-camera repaints** (and 3-column Technique Pickers whenever hair/shaders get tricky).
-4. **Nail the Core Loop:** Minimal HUD, automated **3-Bot Matrix + Fun Report + AI Personas**, and live **`\`** Playtest Menu + **`Shift+\`** Quick Note.
+4. **Nail the Core Loop:** Minimal HUD, automated **4-Bot Matrix (incl. Clumsy Rookie) + Fun Report + AI Personas**, and live **`\`** Playtest Menu + **`Shift+\`** Visual Inspector.
 5. **Make ONE Hero Level Shine:** Dial in lighting, real-world props, and 3D-rendered UI icons on one stage before multiplying levels.
 6. **Swarm Parallel Specialists:** Fan out isolated workers for 3D, VFX, HUD, and Audio feeding **1 single engine integrator** while you keep playtesting live.
 7. **AAA Polish & Ship:** Run a dedicated *"details you didn't think to ask for"* polish pass and export a clean playable build.
 
 ---
 
-## What's Inside This Repo (Zero Code, Zero Scripts)
+## What's Inside This Repo
 
 ```text
 xqc-ai-game-studio/
 ├── README.md                                  # This plain-English overview
 ├── LICENSE                                    # MIT License
-├── docs/                                      # Preview screenshots for this README (never executed)
-│   ├── studio-kanban-office.png               # Live Kanban, Before/After proof & Pixel Studio Floor
-│   ├── studio-ideas-canvas.png                # Full-width Spatial Ideas Canvas & Sketch a Level 1:1
-│   ├── studio-game-bible.png                  # Living Markdown Game Bible (docs/game-bible.md)
-│   ├── studio-3d-gallery.png                  # Multi-model 3D Gallery with Game Zones & In Current Scene
-│   └── studio-3d-markup.png                   # 3D Draw-Over Markup + inline media chips
+├── docs/                                      # Preview screenshots for this README
+│   ├── studio-kanban-office.png               # Live Tasks, Before/After proof & Pixel Studio Floor
+│   ├── studio-ideas-canvas.png                # Multi-Board Ideas Canvas (@trq212 craft) & Sketch a Level 1:1
+│   ├── studio-game-bible.png                  # Dockable WYSIWYG Game Bible + Highlight-to-Cite
+│   ├── studio-3d-gallery.png                  # Scene-organized Assets & Character Dossiers
+│   └── studio-3d-markup.png                   # 3D Compare (v1 vs v2), Drawing Dock & Drop-at-Caret chips
+├── studio-template/                           # Lean React + Vite + Three.js Open Studio UI template
 └── skills/
     └── stream-game-studio/                    # The ONLY 5 plain-English files Codex saves
         ├── SKILL.md                           # Main playbook, Main Chat GPS & existing-game safe flow
@@ -121,7 +122,7 @@ xqc-ai-game-studio/
 <details>
 <summary><strong>For devs & tech viewers: architecture, tools, libraries & hardening under the hood</strong></summary>
 
-- **Philosophy & Main Chat GPS:** Outcome-driven ("unhobbling") skill design—2-mode Main Chat GPS (scannable Orientation Card on first run/existing games; `≤5` plain lines on iteration turns with natural *"ask me right here"* cue), **Preserve First** non-destructive `GIT_INDEX_FILE`/`commit-tree` backups, `"WHY"`-documented `<game>/AGENTS.md` invariants, proactive custom-tool invention (Studio OR in-game), speed + maximum-quality parallel subagents (zero token-saving compromises) + native frontier visual/3D priority (**Codex / latest Astra**), single-writer engine safety vs. embarrassingly parallel isolated assets, bounded 2-retry `.studio/art-standard.md` Auto-QA, and 2-tier automated E2E (`@playwright/mcp --headless`, `GdUnit4`, Unity Test Framework Play Mode, UE5 Functional Testing / Gauntlet) enhanced with **3-Bot Matrix headless simulation**, **Fun Report & AI Persona Playtesters**, **uneditable-test enforcement**, **fresh-eyes zero-context QA subagents (capped at 3 rounds)**, **state-machine/impatient-player fuzzing**, and **bug-to-permanent-check** regression loops.
+- **Philosophy & Main Chat GPS:** Outcome-driven ("unhobbling") skill design—2-mode Main Chat GPS (scannable Orientation Card on first run/existing games; `≤5` plain lines on iteration turns with natural *"ask me right here"* cue), **Preserve First** non-destructive `GIT_INDEX_FILE`/`commit-tree` backups, `"WHY"`-documented `<game>/AGENTS.md` invariants, proactive custom-tool invention (Studio OR in-game), speed + maximum-quality parallel subagents (zero token-saving compromises) + native frontier visual/3D priority (**Codex / latest Astra**), single-writer engine safety vs. embarrassingly parallel isolated assets, bounded 2-retry `.studio/art-standard.md` Auto-QA, and 2-tier automated E2E (`@playwright/mcp --headless`, `GdUnit4`, Unity Test Framework Play Mode, UE5 Functional Testing / Gauntlet) enhanced with **4-Bot Matrix headless simulation (incl. Clumsy Human / Rookie)**, **Fun Report & AI Persona Playtesters**, **uneditable-test enforcement**, **fresh-eyes zero-context QA subagents (capped at 3 rounds)**, **state-machine/impatient-player fuzzing**, and **bug-to-permanent-check** regression loops.
 - **Studio Architecture & Proven Permissive UI Libraries:** Built once in `~/.stream-game-studio/app/` via 2-stage Vite/React bundling into immutable `releases/<buildId>/` with `current-release.json` atomic pointer swap (zero CDN, zero Hub restart on frontend updates): `@base-ui/react` / `shadcn/ui`, `react-konva` / `@excalidraw/excalidraw` / `@xyflow/react`, `Three.js` / `React Three Fiber` + `@react-three/postprocessing` + `n8ao`, `Tweakpane`, `wavesurfer.js` (`Regions` + `Spectrogram`), `@dnd-kit`, `react-resizable-panels`, `@tanstack/react-virtual`, and `motion/react`—studying UX from Linear, SyncSketch, Frame.io, OpenRV, Marmoset, Eagle.cool, and PureRef, with Game Zones (`In Current Scene`), freehand 3D/2D draw-over snapshots, and inline positional media chips inside prompt boxes.
 - **Smart Stream-Safe 3D, Engine Accelerators & Assets:** Routes casual *"use Blender"* prompts automatically (`wrong-nebula/sculta`, `instruktlabs/kiln`, `anomalyco/baku` headless Blender 5.3 JS daemon, `TRELLIS.2`, `PartCrafter`, `UniRig`, `AccuRIG`, `gltf-transform`), loads only 1 lean engine pack upfront (`awesome-gamedev-agent-skills`) + on-demand MIT specialists (`MiniMax-AI/skills` `shader-dev`, `majidmanzarpour/threejs-game-skills`, `CloudAI-X/threejs-skills`, `patch-gg/pixelfx`, `xikhar/pixelcore`), per-engine MIT/official feel/VFX accelerators (Godot `phantom-camera`/`Juicee`/`Terrain3D`/`ProtonScatter`/`limboai`, Unity `PrimeTween`/`Cinemachine`/`UniTask`/`keijiro`, UE5 GASP/Lyra/PCG, Three.js `Three-VFX`/`n8ao`/`ecctrl`), ElevenLabs MCP + `ACE-Step-1.5` + `-14 LUFS`/`-6 dB` normalization, and vetted CC0/MIT asset bases (`3dassets.one`, Poly Haven, ambientCG, Fab Megascans, Kenney, Quaternius, KayKit, `elbolilloduro`, Smithsonian 3D, JangaFX Free VDBs, Sonniss GDC, 99Sounds, `gameuidatabase.com`, PromptFont, Xelu).
 - **Stream OPSEC & Windows Hardening:** Off-stream monitor warnings, zero-PII log scrubbing, `C:\Games\<slug>\` guidance, minimized `.lnk` launchers (no `cmd.exe` flash, no VBS), `127.0.0.1`-only Hub with `HttpOnly; SameSite=Strict` HMAC cookie auth (`Referrer-Policy: no-referrer`, zero tokens in URL), absolute-URL `importmap` inside `iframe.srcdoc` custom tabs, isolated per-project `codex-heartbeat.json` + `[STUDIO_QUEUE projectId=...]` cross-project guard, and `\` / `Shift+\` 60%-keyboard-safe playtest shortcuts with CPU-only 30s event buffers.
