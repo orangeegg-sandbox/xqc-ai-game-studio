@@ -107,14 +107,41 @@ export interface InlinePromptSegment {
   partLabel?: string;
 }
 
+export type EntityKind = 'character' | 'vehicle' | 'prop' | 'environment' | 'ui' | 'audio';
+
+export interface LinkedAnimationRef {
+  id: string;
+  label: string;
+  clipName?: string;
+  sourcePath?: string;
+  previewGlb?: string;
+  durationSec?: number;
+  frames?: number;
+  cue?: string;
+}
+
+export interface LinkedSoundRef {
+  id: string;
+  label: string;
+  kind: 'sfx' | 'voice' | 'narration' | 'music' | 'ambience';
+  audioPath?: string;
+  whereUsed?: string;
+  purpose?: string;
+  scriptLine?: string;
+  version?: string;
+}
+
 export interface GalleryAssetItem {
   id: string;
   gameId: GameId;
   name: string;
+  entityKind?: EntityKind;
   purpose?: string; // Plain-English "WHAT IT'S FOR"
   category: string; // Data-driven per-game category id
   subcategory?: string; // Auto sub-filter pill
   zoneIds?: string[]; // Game Zones / Levels / Scenes where this asset appears
+  linkedAnimations?: LinkedAnimationRef[]; // Manifest-driven animations belonging ONLY to this entity
+  linkedSounds?: LinkedSoundRef[]; // Manifest-driven SFX, voice & narration belonging ONLY to this entity
   version: string;
   status: 'approved' | 'needs_look' | 'iterating';
   freshness?: 'up_to_date' | 'updating' | 'outdated';

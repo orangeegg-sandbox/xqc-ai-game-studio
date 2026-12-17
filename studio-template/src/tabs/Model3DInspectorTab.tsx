@@ -369,6 +369,42 @@ const DOSSIER_WAVE_BARS = [
 ];
 
 function getEntityAnimations(asset: GalleryAssetItem): EntityAnimationClip[] {
+  if (asset.linkedAnimations && asset.linkedAnimations.length > 0) {
+    return asset.linkedAnimations.map((clip) => {
+      const lower = `${clip.label} ${clip.clipName ?? ''}`.toLowerCase();
+      const pose: EntityAnimPose = lower.includes('dunk')
+        ? 'dunk'
+        : lower.includes('block') || lower.includes('jump')
+          ? 'block'
+          : lower.includes('dribble')
+            ? 'dribble'
+            : lower.includes('shot')
+              ? 'jumpshot'
+              : lower.includes('walk') || lower.includes('run')
+                ? 'walk'
+                : lower.includes('attack') || lower.includes('eat') || lower.includes('swing')
+                  ? 'attack'
+                  : lower.includes('impact') || lower.includes('hit')
+                    ? 'impact'
+                    : lower.includes('lantern') || lower.includes('glow')
+                      ? 'lantern'
+                      : 'idle';
+      const frames = clip.frames ?? Math.max(12, Math.round((clip.durationSec ?? 1.0) * 30));
+      const sec = clip.durationSec ?? Number((frames / 30).toFixed(1));
+      return {
+        id: clip.id,
+        label: clip.label,
+        cue:
+          clip.cue ||
+          (clip.clipName ? `Engine clip: ${clip.clipName}` : `Linked animation for ${asset.name}`),
+        durationLabel: `${sec}s · ${frames}f`,
+        frames,
+        pose,
+        noteTemplate: `Refine ${asset.name}'s "${clip.label}" animation timing, silhouette, and contact frames.`,
+      };
+    });
+  }
+
   const key = `${asset.id} ${asset.name}`.toLowerCase();
 
   if (key.includes('mech')) {
@@ -555,6 +591,38 @@ function getEntitySoundsAndVoice(
   asset: GalleryAssetItem,
   datasetSounds: SoundAssetItem[]
 ): EntityAudioClip[] {
+  if (asset.linkedSounds && asset.linkedSounds.length > 0) {
+    return asset.linkedSounds.map((s) => {
+      const kindMap: Record<NonNullable<GalleryAssetItem['linkedSounds']>[number]['kind'], EntityAudioClip['kind']> = {
+        sfx: 'SFX',
+        voice: 'Voice',
+        narration: 'Narration',
+        music: 'Music',
+        ambience: 'Ambience',
+      };
+      const synthProfile: EntityAudioClip['synthProfile'] =
+        s.kind === 'voice' || s.kind === 'narration'
+          ? 'voice'
+          : s.kind === 'music'
+            ? 'music'
+            : s.kind === 'ambience'
+              ? 'hum'
+              : 'slam';
+      return {
+        id: s.id,
+        name: s.label,
+        kind: kindMap[s.kind] ?? 'SFX',
+        purpose: s.purpose || `${kindMap[s.kind] ?? 'SFX'} linked to ${asset.name}`,
+        audioPath: s.audioPath,
+        scriptLine: s.scriptLine,
+        whereUsed: s.whereUsed || 'Linked scene',
+        version: s.version || asset.version,
+        synthProfile,
+        noteTemplate: `Tune ${asset.name}'s "${s.label}" (${kindMap[s.kind] ?? 'SFX'}) loudness, timing, and feel.`,
+      };
+    });
+  }
+
   const key = `${asset.id} ${asset.name}`.toLowerCase();
   const gameSounds = datasetSounds.filter((s) => s.gameId === asset.gameId);
 
