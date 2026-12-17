@@ -26,12 +26,18 @@ import {
   Volume2,
   Music,
   ArrowUpRight,
+  ChevronDown,
+  ChevronUp,
+  History,
+  GitCompare,
 } from 'lucide-react';
 import type {
+  AbDivergenceCheck,
   GameId,
   InlinePromptSegment,
   KanbanTask,
   OfficeWorker,
+  SessionRecapData,
   SoundAssetItem,
 } from '../types/studio';
 import type { NormalizedStudioDataset } from '../utils/studioAdapters';
@@ -40,6 +46,7 @@ import type { StudioTab } from '../components/TopBar';
 import { InlineMediaPrompt } from '../components/InlineMediaPrompt';
 import { openMediaLightbox } from '../components/MediaLightbox';
 import { ResizeHandle } from '../components/ResizeHandle';
+import { getOriginBadgeMeta, resolveTaskOrigin } from '../utils/originBadges';
 
 interface KanbanOfficeTabProps {
   dataset: NormalizedStudioDataset;
@@ -764,6 +771,9 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
   const [inboxTweakOpen, setInboxTweakOpen] = useState<boolean>(false);
   const [inboxTweakText, setInboxTweakText] = useState<string>('');
 
+  // Collapsible Last Session Recap (strictly non-intrusive: collapsed by default)
+  const [sessionRecapOpen, setSessionRecapOpen] = useState<boolean>(false);
+
   // Pixel Office interactive controls
   const [officeExpanded, setOfficeExpanded] = useState<boolean>(false);
   const [selectedWorkerId, setSelectedWorkerId] = useState<string>(
@@ -1045,6 +1055,106 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
     selectedTask && (selectedTask.column === 'queued' || selectedTask.column === 'in_progress')
   );
 
+  const activeSessionRecap: SessionRecapData = useMemo(() => {
+    const configured = dataset.sessionRecap?.[activeGame];
+    if (configured) return configured;
+    const latestDone = gameTasks.find((t) => t.column === 'done');
+    const latestReview = gameTasks.find((t) => t.column === 'review');
+    const latestWip = gameTasks.find((t) => t.column === 'in_progress');
+    return {
+      lastVerifiedAction: latestDone
+        ? `Verified "${stripAudioJargon(latestDone.title)}" in playable build`
+        : 'Initial studio slice verified in-engine',
+      knownIssue: latestWip
+        ? `"${stripAudioJargon(latestWip.title)}" still finishing verification`
+        : 'No blocking defects logged',
+      nextSingleChange: latestReview
+        ? `Review & approve "${stripAudioJargon(latestReview.title)}" before starting next slice`
+        : 'Pick the next queued card to start',
+    };
+  }, [dataset.sessionRecap, activeGame, gameTasks]);
+
+  const renderOriginPill = (task: KanbanTask) => {
+    const meta = getOriginBadgeMeta(resolveTaskOrigin(task));
+    return (
+      <span
+        title={meta.tooltip}
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-medium whitespace-nowrap shrink-0 ${
+          darkMode ? meta.darkCls : meta.lightCls
+        }`}
+      >
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotCls}`} />
+        <span>{meta.label}</span>
+      </span>
+    );
+  };
+
+  const getTaskAbCheck = (task: KanbanTask): AbDivergenceCheck | null => {
+    if (task.column !== 'done') return null;
+    return task.proof?.abCheck ?? task.abCheck ?? null;
+  };
+
+  const renderAbCheckRow = (ab: AbDivergenceCheck) => (
+    <div
+      className={`rounded-lg border px-2.5 py-2 space-y-1.5 ${
+        darkMode
+          ? 'bg-slate-950/70 border-slate-700/80 text-slate-200'
+          : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#111827]'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
+          <GitCompare className="w-3 h-3 text-emerald-500 shrink-0" />
+          <span>A/B Check</span>
+        </span>
+        <span
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold tabular-nums ${
+            ab.passed
+              ? darkMode
+                ? 'bg-emerald-950/70 border-emerald-700/70 text-emerald-200'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : darkMode
+                ? 'bg-amber-950/70 border-amber-700/70 text-amber-200'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+              ab.passed ? 'bg-emerald-500' : 'bg-amber-500'
+            }`}
+          />
+          <span>{ab.divergence}</span>
+        </span>
+      </div>
+      <div className="grid grid-cols-1 gap-1 text-[11px] leading-snug">
+        <div className="flex items-baseline gap-1.5 min-w-0">
+          <span
+            className={`text-[10px] font-semibold uppercase tracking-wide shrink-0 ${
+              darkMode ? 'text-emerald-300' : 'text-emerald-800'
+            }`}
+          >
+            Run A
+          </span>
+          <span className={`truncate ${darkMode ? 'text-slate-300' : 'text-[#374151]'}`}>
+            {ab.runA}
+          </span>
+        </div>
+        <div className="flex items-baseline gap-1.5 min-w-0">
+          <span
+            className={`text-[10px] font-semibold uppercase tracking-wide shrink-0 ${
+              darkMode ? 'text-sky-300' : 'text-sky-800'
+            }`}
+          >
+            Run B
+          </span>
+          <span className={`truncate ${darkMode ? 'text-slate-300' : 'text-[#374151]'}`}>
+            {ab.runB}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex-1 flex min-h-0 overflow-hidden">
       {/* LEFT / CENTER STACK: Top 52% Kanban + Bottom 48% Pixel Office */}
@@ -1058,20 +1168,96 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                 : 'bg-[#f8f9fb] border-[#e5e7eb]'
             }`}
           >
-            <div className="flex items-center justify-between mb-2 px-0.5 shrink-0">
-              <div className="flex items-baseline gap-2">
+            <div className="flex items-center justify-between gap-2 mb-2 px-0.5 shrink-0">
+              <div className="flex items-baseline gap-2 min-w-0">
                 <h2
-                  className={`text-[13px] font-semibold ${
+                  className={`text-[13px] font-semibold shrink-0 ${
                     darkMode ? 'text-slate-100' : 'text-[#111827]'
                   }`}
                 >
                   Studio task board
                 </h2>
-                <span className={`text-[11.5px] ${mutedTextCls}`}>
+                <span className={`text-[11.5px] truncate ${mutedTextCls}`}>
                   Click any card to see before &amp; after
                 </span>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setSessionRecapOpen((v) => !v)}
+                aria-expanded={sessionRecapOpen}
+                title="Toggle Last Session Recap (Last Verified Action, Known Issue, Next Single Change)"
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer shrink-0 ${
+                  sessionRecapOpen
+                    ? darkMode
+                      ? 'bg-slate-800 border-slate-500 text-white'
+                      : 'bg-white border-[#111827] text-[#111827] shadow-2xs'
+                    : secondaryBtnCls
+                }`}
+              >
+                <History className="w-3 h-3 opacity-80 shrink-0" />
+                <span>Last Session Recap</span>
+                {sessionRecapOpen ? (
+                  <ChevronUp className="w-3 h-3 opacity-75 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-3 h-3 opacity-75 shrink-0" />
+                )}
+              </button>
             </div>
+
+            {sessionRecapOpen && (
+              <div
+                className={`mb-2 px-2.5 py-2 rounded-lg border grid grid-cols-1 md:grid-cols-3 gap-2.5 shrink-0 ${
+                  darkMode
+                    ? 'bg-slate-900/90 border-slate-700 text-slate-200'
+                    : 'bg-white border-[#e5e7eb] text-[#111827] shadow-2xs'
+                }`}
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                    <span className={darkMode ? 'text-emerald-300' : 'text-emerald-800'}>
+                      Last Verified Action
+                    </span>
+                  </div>
+                  <p className={`text-[11px] leading-snug line-clamp-2 ${mutedTextCls}`}>
+                    {activeSessionRecap.lastVerifiedAction}
+                  </p>
+                </div>
+
+                <div
+                  className={`min-w-0 space-y-0.5 md:pl-2.5 md:border-l ${
+                    darkMode ? 'md:border-slate-800' : 'md:border-[#e5e7eb]'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                    <span className={darkMode ? 'text-amber-300' : 'text-amber-900'}>
+                      Known Issue
+                    </span>
+                  </div>
+                  <p className={`text-[11px] leading-snug line-clamp-2 ${mutedTextCls}`}>
+                    {activeSessionRecap.knownIssue}
+                  </p>
+                </div>
+
+                <div
+                  className={`min-w-0 space-y-0.5 md:pl-2.5 md:border-l ${
+                    darkMode ? 'md:border-slate-800' : 'md:border-[#e5e7eb]'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+                    <span className={darkMode ? 'text-sky-300' : 'text-sky-800'}>
+                      Next Single Change
+                    </span>
+                  </div>
+                  <p className={`text-[11px] leading-snug line-clamp-2 ${mutedTextCls}`}>
+                    {activeSessionRecap.nextSingleChange}
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div className="flex-1 grid grid-cols-4 gap-2.5 min-h-0">
               {COLUMNS.map((col) => {
@@ -1161,6 +1347,31 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                                 </span>
                               </div>
                             )}
+
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {renderOriginPill(task)}
+                              {(() => {
+                                const ab = getTaskAbCheck(task);
+                                if (!ab) return null;
+                                return (
+                                  <span
+                                    title={`A/B Check — Run A: ${ab.runA} | Run B: ${ab.runB}`}
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9.5px] font-medium whitespace-nowrap ${
+                                      ab.passed
+                                        ? darkMode
+                                          ? 'bg-emerald-950/60 border-emerald-800/70 text-emerald-200'
+                                          : 'bg-emerald-50 border-emerald-200/90 text-emerald-800'
+                                        : darkMode
+                                          ? 'bg-amber-950/60 border-amber-800/70 text-amber-200'
+                                          : 'bg-amber-50 border-amber-200/90 text-amber-900'
+                                    }`}
+                                  >
+                                    <GitCompare className="w-2.5 h-2.5 shrink-0" />
+                                    <span>A/B · {ab.divergence}</span>
+                                  </span>
+                                );
+                              })()}
+                            </div>
 
                             <div
                               className={`flex items-center justify-between gap-1.5 text-[11px] ${
@@ -1578,9 +1789,12 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   );
                 })()}
               </div>
-              <h3 className="text-[14.5px] font-semibold tracking-[-0.015em] leading-snug">
-                {stripAudioJargon(selectedTask.title)}
-              </h3>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-[14.5px] font-semibold tracking-[-0.015em] leading-snug">
+                  {stripAudioJargon(selectedTask.title)}
+                </h3>
+                {renderOriginPill(selectedTask)}
+              </div>
             </div>
             <button
               type="button"
@@ -2029,6 +2243,11 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                     </button>
                   )}
                 </div>
+
+                {(() => {
+                  const ab = getTaskAbCheck(selectedTask);
+                  return ab ? renderAbCheckRow(ab) : null;
+                })()}
               </div>
             )}
 
@@ -2225,6 +2444,11 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                     </button>
                   </div>
                 )}
+
+                {(() => {
+                  const ab = getTaskAbCheck(selectedTask);
+                  return ab ? renderAbCheckRow(ab) : null;
+                })()}
               </div>
             )}
 
@@ -2502,9 +2726,12 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
               <>
                 <div className="p-5 space-y-4 overflow-y-auto max-h-[70vh]">
                   <div>
-                    <h4 className="text-[16px] font-semibold tracking-[-0.015em]">
-                      {stripAudioJargon(activeInboxTask.title)}
-                    </h4>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-[16px] font-semibold tracking-[-0.015em]">
+                        {stripAudioJargon(activeInboxTask.title)}
+                      </h4>
+                      {renderOriginPill(activeInboxTask)}
+                    </div>
                     <p className={`text-[12px] mt-0.5 ${mutedTextCls}`}>
                       {stripAudioJargon(activeInboxTask.codexReplySummary)}
                     </p>

@@ -36,6 +36,7 @@ import {
 import { InteractiveGlbStage } from '../components/InteractiveGlbStage';
 import { FloatingPromptBox, type AttachedMedia } from '../components/FloatingPromptBox';
 import { openMediaLightbox } from '../components/MediaLightbox';
+import { getOriginBadgeMeta, resolveAssetOrigin } from '../utils/originBadges';
 
 type StatusChipFilter = 'all' | 'needs_review' | 'updating' | 'up_to_date' | 'existing';
 
@@ -583,13 +584,19 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
     );
   };
 
-  const isAssetInPlayable = (asset: GalleryAssetItem) => {
-    const idLower = asset.id.toLowerCase();
-    const nameLower = asset.name.toLowerCase();
-    if (idLower.includes('raw') || nameLower.includes('raw') || nameLower.includes('original')) {
-      return false;
-    }
-    return asset.status === 'approved';
+  const renderOriginBadge = (asset: GalleryAssetItem) => {
+    const meta = getOriginBadgeMeta(resolveAssetOrigin(asset));
+    return (
+      <span
+        title={meta.tooltip}
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-medium whitespace-nowrap shrink-0 ${
+          darkMode ? meta.darkCls : meta.lightCls
+        }`}
+      >
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotCls}`} />
+        <span>{meta.label}</span>
+      </span>
+    );
   };
 
   const activeLookPreview = useMemo(() => {
@@ -1587,27 +1594,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                             darkMode ? 'border-slate-800' : 'border-[#f3f4f6]'
                           }`}
                         >
-                          {isAssetInPlayable(asset) ? (
-                            <span
-                              className={`px-1.5 py-0.5 rounded border text-[10px] font-medium whitespace-nowrap shrink-0 ${
-                                darkMode
-                                  ? 'bg-emerald-950/60 border-emerald-800/70 text-emerald-300'
-                                  : 'bg-emerald-50 border-emerald-200/80 text-emerald-800'
-                              }`}
-                            >
-                              In Game
-                            </span>
-                          ) : (
-                            <span
-                              className={`px-1.5 py-0.5 rounded border text-[10px] font-medium whitespace-nowrap shrink-0 ${
-                                darkMode
-                                  ? 'bg-slate-800 border-slate-700 text-slate-300'
-                                  : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#6b7280]'
-                              }`}
-                            >
-                              Preview
-                            </span>
-                          )}
+                          {renderOriginBadge(asset)}
                           {renderCardDot(asset)}
                         </div>
                       </div>
@@ -1837,6 +1824,9 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[12.5px] font-semibold truncate">{asset.name}</span>
                         {renderCardDot(asset)}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {renderOriginBadge(asset)}
                       </div>
                       <p
                         className={`text-[11px] line-clamp-1 ${

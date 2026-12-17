@@ -51,6 +51,7 @@ export const studioDataset: StudioSimulationDataset = {
           done: true,
         },
       ],
+      originType: 'scripted-capture',
       proof: {
         beforeImage: '/assets/last-lantern/grade-marigold-before.webp',
         afterImage: '/assets/last-lantern/grade-marigold-after.webp',
@@ -59,6 +60,7 @@ export const studioDataset: StudioSimulationDataset = {
         metrics: ['Warmer lantern light', 'Enemies stand out more'],
         summary:
           'Warmed up the lantern glow and deepened the night shadows so autumn colors, towers, and enemies all read clearly.',
+        originType: 'scripted-capture',
       },
     },
     {
@@ -81,6 +83,7 @@ export const studioDataset: StudioSimulationDataset = {
         { label: 'Added flickering firelight pools and soft shadows around every tower', done: true },
         { label: 'Fine-tuning night contrast and film grain so combat stays clear', done: false, active: true },
       ],
+      originType: 'scripted-capture',
       proof: {
         beforeImage: '/assets/last-lantern/layers-1-painting.webp',
         afterImage: '/assets/last-lantern/layers-5-film.webp',
@@ -89,6 +92,7 @@ export const studioDataset: StudioSimulationDataset = {
         metrics: ['Flickering tower fires', '90s animated film look'],
         summary:
           'Blends painted moonlight, cast shadows, warm firelight pools, and a soft 90s animated film finish.',
+        originType: 'scripted-capture',
       },
     },
     {
@@ -108,6 +112,7 @@ export const studioDataset: StudioSimulationDataset = {
         { label: 'Drew all 8 floppy scarecrow walk poses with his rake', done: true },
         { label: 'Lining up footsteps so the walk loop plays smoothly in-game', done: false, active: true },
       ],
+      originType: 'motion-ref',
     },
     {
       id: 'task-unique-towers',
@@ -126,6 +131,7 @@ export const studioDataset: StudioSimulationDataset = {
         { label: 'Locked concept art for all 7 signature towers', done: true },
         { label: 'Ready to split into upgradeable in-game towers on your go', done: false },
       ],
+      originType: 'concept-art',
     },
     {
       id: 'task-emberfall-map',
@@ -147,6 +153,13 @@ export const studioDataset: StudioSimulationDataset = {
         { label: 'Painted the full mountain pass matching every turn of your sketch', done: true },
         { label: 'Aligned all 10 tower spots and tested enemy pathing across the bridge', done: true },
       ],
+      originType: 'playable-build',
+      abCheck: {
+        runA: '10 tower pads active · bridge choke defense',
+        runB: 'No towers placed · full walk-past to keep',
+        divergence: '0 divergence',
+        passed: true,
+      },
       proof: {
         beforeImage: '/assets/last-lantern/map-blockout.webp',
         afterImage: '/assets/last-lantern/map-painted.webp',
@@ -155,6 +168,7 @@ export const studioDataset: StudioSimulationDataset = {
         metrics: ['Matches your sketch 1:1', 'All 10 tower spots aligned'],
         summary:
           'The cobbled road, bridge, stream, tower spots, and keep lantern match your sketch so gameplay stays dialed in.',
+        originType: 'playable-build',
       },
     },
     {
@@ -174,6 +188,13 @@ export const studioDataset: StudioSimulationDataset = {
         { label: 'Created the Emberfall theme, cannon booms, ice wall, and fire loop', done: true },
         { label: 'Balanced music and sound effects so nothing clips or overpowers speech', done: true },
       ],
+      originType: 'live-gameplay',
+      abCheck: {
+        runA: 'Wave 1–3 volley + horn cues + cannon mix',
+        runB: 'Idle keep beacon · zero combat walk-past',
+        divergence: '0 divergence',
+        passed: true,
+      },
     },
     {
       id: 'task-sh-mech-retopo',
@@ -195,6 +216,7 @@ export const studioDataset: StudioSimulationDataset = {
         { label: 'Smoothed Rook’s armor panels and cleaned up shoulder and knee joints', done: true },
         { label: 'Tested jump-block reach and defensive stance on the Cargo Bay Court', done: true },
       ],
+      originType: 'playable-build',
       proof: {
         beforeImage: '/assets/space-hoops/fixes.jpg',
         afterImage: '/assets/space-hoops/mech-views.webp',
@@ -203,6 +225,7 @@ export const studioDataset: StudioSimulationDataset = {
         metrics: ['Cleaner armor panels', 'Smooth dunk & block movement'],
         summary:
           'Smoothed out rough edges so Rook looks sharp and bends cleanly during 1v1 drives.',
+        originType: 'playable-build',
       },
     },
     {
@@ -222,6 +245,13 @@ export const studioDataset: StudioSimulationDataset = {
         { label: 'Matched your exact court lines, hoop height, and camera angle', done: true },
         { label: 'Finished industrial floor textures and lighting for 1v1 play', done: true },
       ],
+      originType: 'live-gameplay',
+      abCheck: {
+        runA: '1v1 dunk & rim collision check',
+        runB: 'Walk-past sideline & backboard bounds',
+        divergence: '0 divergence',
+        passed: true,
+      },
     },
     {
       id: 'task-sh-guard-anim',
@@ -243,6 +273,7 @@ export const studioDataset: StudioSimulationDataset = {
         { label: 'Auto-trimmed 3.2s desk walk from mocap take', done: true },
         { label: 'Baking Firm Feet lock onto Cargo Bay Court', done: false, active: true },
       ],
+      originType: 'motion-ref',
     },
     {
       id: 'task-sh-shot-meter',
@@ -261,6 +292,7 @@ export const studioDataset: StudioSimulationDataset = {
         { label: 'Raise shot-meter arc by 12px above rim', done: false },
         { label: 'Add crisp swish flash on green release', done: false },
       ],
+      originType: 'concept-art',
     },
   ],
 
@@ -369,6 +401,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'approved',
       freshness: 'up_to_date',
       source: 'streamer',
+      originType: 'concept-art',
       qaBadge: 'Style anchor',
       scaleNote: '16:9 90s animated keyframe · Used as reference for every map, tower & enemy',
       image: '/assets/last-lantern/concept-keyframe.webp',
@@ -394,6 +427,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'needs_look',
       freshness: 'up_to_date',
       source: 'ai',
+      originType: 'scripted-capture',
       qaBadge: 'Needs your look',
       scaleNote: 'Warm lantern lighting pass for Marigold Vale',
       image: '/assets/last-lantern/grade-marigold-after.webp',
@@ -421,6 +455,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'approved',
       freshness: 'up_to_date',
       source: 'streamer',
+      originType: 'concept-art',
       qaBadge: 'Height chart',
       scaleNote: 'Snuffer (2.5 ft) → Kindle Archer & Lamplighter (5.8 ft) → The Grand Snuffer (6.8 ft)',
       image: '/assets/last-lantern/concept/05-cast-lineup.png',
@@ -446,6 +481,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'approved',
       freshness: 'up_to_date',
       source: 'streamer',
+      originType: 'concept-art',
       qaBadge: '4 upgrade stages',
       scaleNote: 'Build Scaffold → Tier I Timber Roost → Tier II Roofed Watchtower → Tier III Stone Keep',
       image: '/assets/last-lantern/tower-levels.webp',
@@ -471,6 +507,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'iterating',
       freshness: 'updating',
       source: 'ai',
+      originType: 'concept-art',
       qaBadge: '7 concepts',
       scaleNote: 'Tier III lineup: Beehive, Heron Roost, Hearth, Harpoon Gun, Sun Mirror, Quench Tower, Orrery',
       image: '/assets/last-lantern/unique-towers.webp',
@@ -496,6 +533,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'approved',
       freshness: 'up_to_date',
       source: 'ai',
+      originType: 'playable-build',
       qaBadge: 'Live fire ready',
       scaleNote: 'Empty top deck with unlit brazier ready for live flame & dual Kindle Archers',
       image: '/assets/last-lantern/cutout-archer.webp',
@@ -521,6 +559,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'iterating',
       freshness: 'updating',
       source: 'ai',
+      originType: 'motion-ref',
       qaBadge: 'Walk cycle',
       scaleNote: 'Looping 8-frame floppy walk cycle',
       image: '/assets/last-lantern/cutout-strawjack.webp',
@@ -548,6 +587,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'approved',
       freshness: 'up_to_date',
       source: 'streamer',
+      originType: 'playable-build',
       qaBadge: 'Matches sketch 1:1',
       scaleNote: 'Emberfall Pass · 10 round stone tower spots, stone bridge, cave spawn & keep beacon',
       image: '/assets/last-lantern/map-painted.webp',
@@ -577,6 +617,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'needs_look',
       freshness: 'up_to_date',
       source: 'ai',
+      originType: 'playable-build',
       qaBadge: '2.15 m · Ready for 1v1',
       scaleNote: 'Rook the rival robot · Cleaned up for smooth 1v1 dunks and blocks',
       image: '/assets/space-hoops/mech-views.webp',
@@ -604,6 +645,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'approved',
       freshness: 'up_to_date',
       source: 'streamer',
+      originType: 'playable-build',
       qaBadge: '1.86 m · Playable',
       scaleNote: 'Playable hero in green jersey · Dribble, crossover, step-back & dunk ready',
       image: '/assets/space-hoops/guard-views.webp',
@@ -631,6 +673,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'approved',
       freshness: 'up_to_date',
       source: 'streamer',
+      originType: 'live-gameplay',
       qaBadge: 'Regulation hoop',
       scaleNote: 'Space-station cargo bay half-court with giant space window & worn deck plates',
       image: '/assets/space-hoops/court.jpg',
@@ -657,6 +700,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'approved',
       freshness: 'up_to_date',
       source: 'existing',
+      originType: 'playable-build',
       qaBadge: 'Glows on green release',
       scaleNote: 'Standard basketball size · Ignites on green-bar shot timing',
       glbPath: '/assets/space-hoops/ball.glb',
@@ -682,6 +726,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'approved',
       freshness: 'outdated',
       source: 'existing',
+      originType: 'offline-render',
       qaBadge: 'Saved v1 backup',
       scaleNote: 'Original first version kept for easy comparison & safe revert',
       image: '/assets/space-hoops/fixes.jpg',
@@ -707,6 +752,7 @@ export const studioDataset: StudioSimulationDataset = {
       status: 'approved',
       freshness: 'outdated',
       source: 'existing',
+      originType: 'offline-render',
       qaBadge: 'Saved v1 backup',
       scaleNote: 'Original first version kept as v1 rollback checkpoint',
       image: '/assets/space-hoops/guard-views.webp',
@@ -1198,5 +1244,24 @@ export const studioDataset: StudioSimulationDataset = {
       },
       { type: 'text', text: ' — keep the #21 jersey clean with zero extra logos.' },
     ],
+  },
+
+  sessionRecap: {
+    'last-lantern': {
+      lastVerifiedAction:
+        'Emberfall Level 1 map verified 1:1 with all 10 tower pads, bridge pathing & audio mix',
+      knownIssue:
+        'Marigold Vale dusk tint reads flat before shader grade; Strawjack stride loop still baking',
+      nextSingleChange:
+        'Approve Marigold Vale warm firelight pass before unlocking Act 2 enemy waves',
+    },
+    'space-hoops': {
+      lastVerifiedAction:
+        'Cargo Bay Court 1v1 hoop height, floor bounds & regulation lines verified in-engine',
+      knownIssue:
+        'Guard #07 left-foot plant slides slightly on fast crossover transitions',
+      nextSingleChange:
+        'Approve Mech #21 shoulder/knee cleanup so Rook blocks cleanly on 1v1 drives',
+    },
   },
 };

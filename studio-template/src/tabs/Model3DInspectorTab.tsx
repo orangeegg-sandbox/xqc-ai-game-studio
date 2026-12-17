@@ -12,9 +12,11 @@ import {
   Check,
   Circle,
   Columns2,
+  Crosshair,
   Eraser,
   Eye,
   Film,
+  Focus,
   Image as ImageIcon,
   Lamp,
   Layers,
@@ -34,6 +36,7 @@ import {
   Sun,
   Undo2,
   Volume2,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -71,8 +74,141 @@ export interface Model3DInspectorTabProps {
   }) => void;
 }
 
-type ToolMode = 'orbit' | 'pencil' | 'silhouette';
+type ToolMode = 'orbit' | 'select-part' | 'pencil' | 'silhouette';
 type MarkupShape = 'draw' | 'circle' | 'box' | 'arrow' | 'pin';
+type RegionScale = 'tight' | 'medium' | 'wide';
+
+interface Selectable3DPart {
+  id: string;
+  label: string;
+  kind: 'mesh' | 'zone' | 'custom-point';
+  meshName?: string;
+  meshUuid?: string;
+  box: THREE.Box3;
+  triCount?: number;
+}
+
+function prettifyMeshName(raw: string, fallbackIdx: number): string {
+  const cleaned = raw
+    .replace(/^(mesh_|geo_|node_|object_|sm_|sk_)/i, '')
+    .replace(/[_.-]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .trim();
+  if (!cleaned || /^mesh\s*\d*$/i.test(cleaned)) {
+    return `Part ${fallbackIdx + 1}`;
+  }
+  return cleaned
+    .split(/\s+/)
+    .slice(0, 3)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+function buildSelectable3DParts(
+  root: THREE.Object3D,
+  isCourt: boolean,
+  isBall: boolean
+): Selectable3DPart[] {
+  root.updateMatrixWorld(true);
+  const meshes: THREE.Mesh[] = [];
+  root.traverse((obj) => {
+    const m = obj as THREE.Mesh;
+    if (m.isMesh && m.visible && m.geometry) {
+      meshes.push(m);
+    }
+  });
+
+  const meshParts: Selectable3DPart[] = [];
+  if (meshes.length >= 2) {
+    meshes.slice(0, 10).forEach((m, idx) => {
+      const box = new THREE.Box3().setFromObject(m);
+      if (box.isEmpty()) return;
+      const posAttr = m.geometry.getAttribute('position');
+      const triCount = m.geometry.index
+        ? Math.round(m.geometry.index.count / 3)
+        : posAttr
+          ? Math.round(posAttr.count / 3)
+          : undefined;
+      meshParts.push({
+        id: `mesh-${idx}-${m.uuid.slice(0, 6)}`,
+        label: prettifyMeshName(m.name || `Part ${idx + 1}`, idx),
+        kind: 'mesh',
+        meshName: m.name || `Mesh_${idx + 1}`,
+        meshUuid: m.uuid,
+        box,
+        triCount,
+      });
+    });
+    if (meshParts.length >= 4) return meshParts;
+  }
+
+  // Derive real world-space anatomical/spatial zones from the full model Box3
+  // (used alone on single-mesh GLBs, or paired alongside coarse 2-3 mesh GLBs like Armor + Body)
+  const fullBox = new THREE.Box3().setFromObject(root);
+  if (fullBox.isEmpty()) return meshParts;
+  const min = fullBox.min;
+  const max = fullBox.max;
+  const sz = new THREE.Vector3();
+  fullBox.getSize(sz);
+
+  const makeZone = (
+    id: string,
+    label: string,
+    x0: number,
+    x1: number,
+    y0: number,
+    y1: number,
+    z0: number,
+    z1: number
+  ): Selectable3DPart => ({
+    id,
+    label,
+    kind: 'zone',
+    meshName: meshes[0]?.name || 'UnifiedMesh',
+    box: new THREE.Box3(
+      new THREE.Vector3(min.x + sz.x * x0, min.y + sz.y * y0, min.z + sz.z * z0),
+      new THREE.Vector3(min.x + sz.x * x1, min.y + sz.y * y1, min.z + sz.z * z1)
+    ),
+  });
+
+  if (isCourt) {
+    return [
+      ...meshParts,
+      makeZone('zone-hoop-rim', 'Hoop & Backboard', 0.25, 0.75, 0.45, 1.0, 0.0, 0.42),
+      makeZone('zone-floor', 'Court Floor', 0.0, 1.0, 0.0, 0.22, 0.0, 1.0),
+      makeZone('zone-left', 'Left Sideline', 0.0, 0.32, 0.0, 0.85, 0.1, 0.9),
+      makeZone('zone-right', 'Right Sideline', 0.68, 1.0, 0.0, 0.85, 0.1, 0.9),
+    ];
+  }
+  if (isBall) {
+    return [
+      ...meshParts,
+      makeZone('zone-top-cap', 'Top Seam', 0.15, 0.85, 0.55, 1.0, 0.15, 0.85),
+      makeZone('zone-front-panel', 'Front Panel', 0.15, 0.85, 0.15, 0.85, 0.48, 1.0),
+      makeZone('zone-side-grip', 'Side Grip', 0.52, 1.0, 0.15, 0.85, 0.15, 0.85),
+      makeZone('zone-base', 'Bottom Seam', 0.15, 0.85, 0.0, 0.45, 0.15, 0.85),
+    ];
+  }
+
+  return [
+    makeZone('zone-head', 'Head / Helmet', 0.2, 0.8, 0.64, 1.0, 0.14, 0.86),
+    makeZone('zone-torso', 'Chest / Torso', 0.25, 0.75, 0.35, 0.66, 0.18, 0.82),
+    makeZone('zone-arm-l', 'Left Arm', 0.0, 0.32, 0.34, 0.7, 0.15, 0.85),
+    makeZone('zone-arm-r', 'Right Arm', 0.68, 1.0, 0.34, 0.7, 0.15, 0.85),
+    makeZone('zone-legs', 'Legs / Boots', 0.16, 0.84, 0.0, 0.4, 0.12, 0.88),
+    ...meshParts,
+  ];
+}
+
+function getScaledPartBox(box: THREE.Box3, scaleMode: RegionScale): THREE.Box3 {
+  const factor = scaleMode === 'tight' ? 0.86 : scaleMode === 'wide' ? 1.24 : 1.02;
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  box.getCenter(center);
+  box.getSize(size);
+  size.multiplyScalar(factor);
+  return new THREE.Box3().setFromCenterAndSize(center, size);
+}
 type ShadingMode = 'normal' | 'wireframe' | 'clay';
 type ModelVersion = 'v1' | 'v2';
 type CompareLayout = 'side-by-side' | 'wipe' | 'ghost';
@@ -1175,6 +1311,12 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
   });
   const animPhaseRef = useRef<number>(0);
   const humanRefObj = useRef<THREE.Group | null>(null);
+  const targetBoxGroupRef = useRef<THREE.Group | null>(null);
+  const partPickPointerRef = useRef<{ x: number; y: number; down: boolean }>({
+    x: 0,
+    y: 0,
+    down: false,
+  });
   const shadowLeftRef = useRef<THREE.Mesh | null>(null);
   const shadowRightRef = useRef<THREE.Mesh | null>(null);
   const lightsRef = useRef<{
@@ -1419,6 +1561,12 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
   );
   const [zoom2D, setZoom2D] = useState<boolean>(false);
   const [markupShape, setMarkupShape] = useState<MarkupShape>('draw');
+  const [detectedParts, setDetectedParts] = useState<Selectable3DPart[]>([]);
+  const [selectedPartIds, setSelectedPartIds] = useState<string[]>([]);
+  const [hoveredPartId, setHoveredPartId] = useState<string | null>(null);
+  const [regionScale, setRegionScale] = useState<RegionScale>('medium');
+  const [sixViewSheetUrl, setSixViewSheetUrl] = useState<string | null>(null);
+  const [sixViewFlash, setSixViewFlash] = useState<boolean>(false);
   const [shadingMode, setShadingMode] = useState<ShadingMode>('normal');
   const [activeVersion, setActiveVersion] = useState<ModelVersion>('v2');
   const [compareEnabled, setCompareEnabled] = useState<boolean>(false);
@@ -1532,6 +1680,12 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
     setShadingMode('normal');
     setToolMode(!asset.glbPath || initialMarkupMode ? 'pencil' : 'orbit');
     setMarkupShape('draw');
+    setDetectedParts([]);
+    setSelectedPartIds([]);
+    setHoveredPartId(null);
+    setRegionScale('medium');
+    setSixViewSheetUrl(null);
+    setSixViewFlash(false);
     setZoom2D(false);
     setActiveVersion('v2');
     setCompareEnabled(false);
@@ -2055,9 +2209,262 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
 
   useEffect(() => {
     if (controlsRef.current) {
-      controlsRef.current.enabled = dossierTab === 'animations' || toolMode === 'orbit';
+      controlsRef.current.enabled =
+        dossierTab === 'animations' || toolMode === 'orbit' || toolMode === 'select-part';
     }
   }, [toolMode, dossierTab]);
+
+  // Compute combined world Box3 for currently selected (or hovered) 3D parts
+  const selectedParts = useMemo(
+    () => detectedParts.filter((p) => selectedPartIds.includes(p.id)),
+    [detectedParts, selectedPartIds]
+  );
+
+  const activeHighlightParts = useMemo(() => {
+    if (selectedParts.length > 0) return selectedParts;
+    if (hoveredPartId) {
+      const h = detectedParts.find((p) => p.id === hoveredPartId);
+      if (h) return [h];
+    }
+    return [];
+  }, [detectedParts, hoveredPartId, selectedParts]);
+
+  // Render live translucent cyan 3D Target Box cage around selected/hovered parts
+  useEffect(() => {
+    const group = targetBoxGroupRef.current;
+    if (!group) return;
+
+    while (group.children.length > 0) {
+      const child = group.children[0];
+      group.remove(child);
+      if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments) {
+        child.geometry?.dispose();
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((m) => m?.dispose());
+      }
+    }
+
+    const showBox =
+      is3DAsset &&
+      dossierTab === 'model' &&
+      !(compareEnabled && compareLayout === 'side-by-side' && !holdingOld) &&
+      activeHighlightParts.length > 0;
+
+    if (!showBox) {
+      renderFrame();
+      return;
+    }
+
+    const combined = new THREE.Box3();
+    activeHighlightParts.forEach((p) => combined.union(p.box));
+    if (combined.isEmpty()) {
+      renderFrame();
+      return;
+    }
+
+    const scaled = getScaledPartBox(combined, regionScale);
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    scaled.getCenter(center);
+    scaled.getSize(size);
+    size.max(new THREE.Vector3(0.08, 0.08, 0.08));
+
+    const isHoverOnly = selectedParts.length === 0;
+    const boxGeom = new THREE.BoxGeometry(size.x, size.y, size.z);
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: isHoverOnly ? 0x6366f1 : 0x06b6d4,
+      transparent: true,
+      opacity: isHoverOnly ? 0.09 : 0.15,
+      depthWrite: false,
+    });
+    const fillMesh = new THREE.Mesh(boxGeom, fillMat);
+    fillMesh.position.copy(center);
+    group.add(fillMesh);
+
+    const edgesGeom = new THREE.EdgesGeometry(boxGeom);
+    const lineMat = new THREE.LineBasicMaterial({
+      color: isHoverOnly ? 0x818cf8 : 0x06b6d4,
+      transparent: true,
+      opacity: isHoverOnly ? 0.72 : 0.96,
+    });
+    const wire = new THREE.LineSegments(edgesGeom, lineMat);
+    wire.position.copy(center);
+    group.add(wire);
+
+    renderFrame();
+  }, [
+    activeHighlightParts,
+    compareEnabled,
+    compareLayout,
+    dossierTab,
+    holdingOld,
+    is3DAsset,
+    regionScale,
+    renderFrame,
+    selectedParts.length,
+  ]);
+
+  // Capture 6 tight close-up angles (Front, 3/4, Right, Back, Left, Top) around selected 3D part(s)
+  const captureSixViewPartSheet = useCallback(() => {
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!is3DAsset || !renderer || !scene || !camera || !controls) return;
+
+    const targets = selectedParts.length > 0 ? selectedParts : detectedParts.slice(0, 1);
+    if (targets.length === 0) return;
+
+    const combined = new THREE.Box3();
+    targets.forEach((p) => combined.union(p.box));
+    if (combined.isEmpty()) return;
+
+    const scaled = getScaledPartBox(combined, regionScale);
+    const center = new THREE.Vector3();
+    const sphere = new THREE.Sphere();
+    scaled.getCenter(center);
+    scaled.getBoundingSphere(sphere);
+
+    const savedCamPos = camera.position.clone();
+    const savedTarget = controls.target.clone();
+    const savedAspect = camera.aspect;
+    const savedSize = new THREE.Vector2();
+    renderer.getSize(savedSize);
+    const humanWasVisible = humanRefObj.current?.visible ?? false;
+    const boxWasVisible = targetBoxGroupRef.current?.visible ?? false;
+
+    if (humanRefObj.current) humanRefObj.current.visible = false;
+    if (targetBoxGroupRef.current) targetBoxGroupRef.current.visible = false;
+
+    const cellW = 400;
+    const cellH = 340;
+    const headerH = 44;
+    const outW = cellW * 3;
+    const outH = headerH + cellH * 2;
+
+    const sheet = document.createElement('canvas');
+    sheet.width = outW;
+    sheet.height = outH;
+    const ctx = sheet.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = darkMode ? '#0f172a' : '#f8fafc';
+    ctx.fillRect(0, 0, outW, outH);
+
+    // Compact header strip describing exact selected parts
+    const partNames = targets.map((p) => p.label).join(' + ');
+    ctx.fillStyle = darkMode ? '#1e293b' : '#ffffff';
+    ctx.fillRect(0, 0, outW, headerH);
+    ctx.fillStyle = darkMode ? '#f8fafc' : '#0f172a';
+    ctx.font = '600 15px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`6-View Focus: ${asset.name} — ${partNames}`, 16, 27);
+    ctx.fillStyle = darkMode ? '#94a3b8' : '#475569';
+    ctx.font = '500 12px system-ui, -apple-system, sans-serif';
+    const bSize = new THREE.Vector3();
+    scaled.getSize(bSize);
+    const dimsText = `Target Box ${bSize.x.toFixed(2)}×${bSize.y.toFixed(2)}×${bSize.z.toFixed(2)}m · ${regionScale}`;
+    const dimsW = ctx.measureText(dimsText).width;
+    ctx.fillText(dimsText, outW - dimsW - 16, 27);
+
+    const fovRad = THREE.MathUtils.degToRad(camera.fov);
+    const dist = Math.max(0.45, (sphere.radius / Math.sin(fovRad / 2)) * 1.18);
+    const views: { label: string; az: number; el: number }[] = [
+      { label: '1 · Front', az: 0, el: 0.08 },
+      { label: '2 · 3/4 Right', az: Math.PI * 0.26, el: 0.22 },
+      { label: '3 · Right', az: Math.PI * 0.5, el: 0.08 },
+      { label: '4 · Back', az: Math.PI, el: 0.1 },
+      { label: '5 · Left', az: -Math.PI * 0.5, el: 0.08 },
+      { label: '6 · Top', az: 0, el: Math.PI * 0.44 },
+    ];
+
+    camera.aspect = cellW / cellH;
+    camera.updateProjectionMatrix();
+    renderer.setSize(cellW, cellH, false);
+
+    views.forEach((v, idx) => {
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      const dx = col * cellW;
+      const dy = headerH + row * cellH;
+      const horiz = dist * Math.cos(v.el);
+      camera.position.set(
+        center.x + Math.sin(v.az) * horiz,
+        center.y + dist * Math.sin(v.el),
+        center.z + Math.cos(v.az) * horiz
+      );
+      camera.lookAt(center);
+      camera.updateMatrixWorld(true);
+      renderer.render(scene, camera);
+      ctx.drawImage(renderer.domElement, dx, dy, cellW, cellH);
+
+      // Subtle cell divider + crisp view label pill
+      ctx.strokeStyle = darkMode ? '#334155' : '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(dx + 1, dy + 1, cellW - 2, cellH - 2);
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.beginPath();
+      ctx.roundRect(dx + 10, dy + 10, 92, 24, 6);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+      ctx.fillText(v.label, dx + 18, dy + 26);
+    });
+
+    // Restore original camera, viewport size, and helpers cleanly
+    renderer.setSize(savedSize.x, savedSize.y, false);
+    camera.aspect = savedAspect;
+    camera.position.copy(savedCamPos);
+    controls.target.copy(savedTarget);
+    camera.updateProjectionMatrix();
+    controls.update();
+    if (humanRefObj.current) humanRefObj.current.visible = humanWasVisible;
+    if (targetBoxGroupRef.current) targetBoxGroupRef.current.visible = boxWasVisible;
+    renderFrame();
+
+    try {
+      const dataUrl = sheet.toDataURL('image/jpeg', 0.88);
+      const sizeKb = Math.max(24, Math.round((dataUrl.length * 0.75) / 1024));
+      const sizeLabel = `${sizeKb} KB`;
+      const slug = asset.id.replace(/^(sh-|ll-)/, '');
+      const partSlug = targets[0].label
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 18);
+      const chipName = `${slug}-${partSlug || 'part'}-6views.png`;
+
+      setSixViewSheetUrl(dataUrl);
+      setSixViewFlash(true);
+      window.setTimeout(() => setSixViewFlash(false), 1800);
+
+      updatePromptSegments((prev) => {
+        const existingIdx = prev.findIndex(
+          (s) => s.type === 'media' && s.mediaName?.endsWith('-6views.png')
+        );
+        if (existingIdx >= 0) {
+          return prev.map((s, idx) =>
+            idx === existingIdx
+              ? { ...s, mediaName: chipName, mediaSize: sizeLabel, mediaUrl: dataUrl }
+              : s
+          );
+        }
+        return appendMarkupChipToDraft(prev, chipName, sizeLabel, dataUrl);
+      });
+    } catch {
+      // ignore canvas taint edge cases
+    }
+  }, [
+    asset.id,
+    asset.name,
+    darkMode,
+    detectedParts,
+    is3DAsset,
+    regionScale,
+    renderFrame,
+    selectedParts,
+    updatePromptSegments,
+  ]);
 
   useEffect(() => {
     if (dossierTab === 'model') {
@@ -2179,6 +2586,10 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
     shadowPlaneRight.visible = false;
     scene.add(shadowPlaneRight);
     shadowRightRef.current = shadowPlaneRight;
+
+    const targetBoxGroup = new THREE.Group();
+    scene.add(targetBoxGroup);
+    targetBoxGroupRef.current = targetBoxGroup;
 
     let humanRef: THREE.Group | null = null;
     if (!isCourt && !isBall) {
@@ -2369,6 +2780,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
         };
         root.updateMatrixWorld(true);
         scene.add(root);
+        setDetectedParts(buildSelectable3DParts(root, isCourt, isBall));
 
         // Prepare v1 Original model (either real rawGlbPath or clay fallback clone)
         let v1Scene: THREE.Object3D;
@@ -2602,6 +3014,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
       v2RootRef.current = null;
       v1RootRef.current = null;
       humanRefObj.current = null;
+      targetBoxGroupRef.current = null;
       shadowLeftRef.current = null;
       shadowRightRef.current = null;
       lightsRef.current = null;
@@ -2642,13 +3055,23 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [is3DAsset, glbUrl, rawGlbUrl, asset.id]);
 
-  // Alt+Drag anywhere on viewport rotates studio lights
+  // Alt+Drag anywhere on viewport rotates studio lights; click in Select Part raycasts 3D mesh
   const handleHostPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.altKey) {
       e.preventDefault();
       e.stopPropagation();
       altLightDragRef.current = { active: true, lastX: e.clientX };
       if (controlsRef.current) controlsRef.current.enabled = false;
+      return;
+    }
+    if (
+      is3DAsset &&
+      dossierTab === 'model' &&
+      toolMode === 'select-part' &&
+      !isSideBySidePaused &&
+      webglMountRef.current?.contains(e.target as Node)
+    ) {
+      partPickPointerRef.current = { x: e.clientX, y: e.clientY, down: true };
     }
   };
 
@@ -2666,13 +3089,85 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
     }
   };
 
-  const handleHostPointerUp = () => {
+  const handleHostPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     wipeDraggingRef.current = false;
     if (altLightDragRef.current.active) {
       altLightDragRef.current.active = false;
       if (controlsRef.current) {
-        controlsRef.current.enabled = toolMode === 'orbit';
+        controlsRef.current.enabled = toolMode === 'orbit' || toolMode === 'select-part';
       }
+      return;
+    }
+
+    if (
+      partPickPointerRef.current.down &&
+      is3DAsset &&
+      dossierTab === 'model' &&
+      toolMode === 'select-part' &&
+      !isSideBySidePaused &&
+      v2RootRef.current &&
+      cameraRef.current &&
+      viewportHostRef.current
+    ) {
+      const dx = e.clientX - partPickPointerRef.current.x;
+      const dy = e.clientY - partPickPointerRef.current.y;
+      partPickPointerRef.current.down = false;
+      if (Math.hypot(dx, dy) < 6) {
+        const rect = viewportHostRef.current.getBoundingClientRect();
+        const ndc = new THREE.Vector2(
+          ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1,
+          -((e.clientY - rect.top) / Math.max(rect.height, 1)) * 2 + 1
+        );
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(ndc, cameraRef.current);
+        const hits = raycaster.intersectObject(v2RootRef.current, true);
+        if (hits.length > 0) {
+          const hit = hits[0];
+          const hitMesh = hit.object as THREE.Mesh;
+          const point = hit.point;
+          // Prefer tight anatomical zone when available, otherwise exact multi-mesh hit
+          const zoneHits = detectedParts
+            .filter((p) => p.kind === 'zone' && p.box.containsPoint(point))
+            .sort((a, b) => {
+              const sa = new THREE.Vector3();
+              const sb = new THREE.Vector3();
+              a.box.getSize(sa);
+              b.box.getSize(sb);
+              return sa.x * sa.y * sa.z - sb.x * sb.y * sb.z;
+            });
+          const byMesh = detectedParts.find(
+            (p) => p.kind === 'mesh' && p.meshUuid === hitMesh.uuid
+          );
+          const matchedPart = zoneHits[0] ?? byMesh;
+          if (matchedPart) {
+            setSelectedPartIds((prev) => {
+              if (e.shiftKey) {
+                return prev.includes(matchedPart!.id)
+                  ? prev.filter((id) => id !== matchedPart!.id)
+                  : [...prev, matchedPart!.id];
+              }
+              return prev.length === 1 && prev[0] === matchedPart!.id ? [] : [matchedPart!.id];
+            });
+          } else {
+            // Custom 3D target point centered right where the user clicked
+            const p = hit.point;
+            const customPart: Selectable3DPart = {
+              id: 'custom-click-spot',
+              label: 'Clicked Spot',
+              kind: 'custom-point',
+              meshName: hitMesh.name || 'SurfaceHit',
+              box: new THREE.Box3().setFromCenterAndSize(p, new THREE.Vector3(0.42, 0.42, 0.42)),
+            };
+            setDetectedParts((prev) => [
+              ...prev.filter((item) => item.id !== 'custom-click-spot'),
+              customPart,
+            ]);
+            setSelectedPartIds(['custom-click-spot']);
+          }
+        }
+      }
+    } else {
+      partPickPointerRef.current.down = false;
     }
   };
 
@@ -2686,7 +3181,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (toolMode === 'orbit' || e.altKey) return;
+    if (toolMode === 'orbit' || toolMode === 'select-part' || e.altKey) return;
     const pt = getNormalizedPoint(e);
 
     if (toolMode === 'pencil' && markupShape === 'pin') {
@@ -2827,11 +3322,25 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
       .filter((s) => s.type === 'media' && s.mediaName)
       .map((s) => ({ name: s.mediaName!, previewUrl: s.mediaUrl }));
 
+    if (sixViewSheetUrl && !attachments.some((a) => a.name.endsWith('-6views.png'))) {
+      attachments.push({
+        name: `${asset.id}-focus-6views.png`,
+        previewUrl: sixViewSheetUrl,
+      });
+    }
+
+    const partPrefix =
+      selectedParts.length > 0
+        ? `[Target 3D Parts: ${selectedParts
+            .map((p) => (p.meshName ? `${p.label} (${p.meshName})` : p.label))
+            .join(', ')} · Region: ${regionScale}] `
+        : '';
+
     onAddToReviewQueue({
       targetId: asset.id,
       targetName: asset.name,
       tab: 'gallery',
-      note: plainText || `Update ${asset.name} from 3D markup angle`,
+      note: `${partPrefix}${plainText || `Update ${asset.name} from 3D inspector`}`,
       attachments:
         attachments.length > 0
           ? attachments
@@ -2895,7 +3404,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
     }`;
 
   const pillBtn = (active: boolean) =>
-    `inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#111827] ${
+    `inline-flex items-center gap-1 h-8 px-2 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#111827] ${
       active
         ? darkMode
           ? 'bg-[#f3f4f6] text-[#111827]'
@@ -2908,6 +3417,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
   const isSideBySidePaused =
     is3DAsset && compareEnabled && compareLayout === 'side-by-side' && !holdingOld;
   const showDrawingDock = toolMode === 'pencil' && !isSideBySidePaused;
+  const showPartSelectDock = is3DAsset && toolMode === 'select-part' && !isSideBySidePaused;
   const showLiveStageHost =
     dossierTab === 'model' || (dossierTab === 'animations' && is3DAsset);
 
@@ -3265,7 +3775,9 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
               className={`absolute inset-0 w-full h-full ${
                 dossierTab === 'animations' || toolMode === 'orbit'
                   ? 'cursor-grab active:cursor-grabbing'
-                  : ''
+                  : toolMode === 'select-part'
+                    ? 'cursor-crosshair'
+                    : ''
               }`}
             />
           ) : (
@@ -3341,7 +3853,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             className={`absolute inset-0 w-full h-full transition-opacity ${
               dossierTab !== 'model' || isSideBySidePaused
                 ? 'opacity-0 pointer-events-none'
-                : toolMode === 'orbit' && is3DAsset
+                : (toolMode === 'orbit' || toolMode === 'select-part') && is3DAsset
                   ? 'pointer-events-none'
                   : 'pointer-events-auto cursor-crosshair'
             }`}
@@ -3575,6 +4087,131 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
               </div>
             )}
 
+            {/* Compact 3D Part Selection & 6-View Focus Region Dock */}
+            {showPartSelectDock && (
+              <div
+                role="toolbar"
+                aria-label="3D part selection and 6-view focus region tools"
+                className={`inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-2xl border backdrop-blur-md max-w-full ${
+                  darkMode
+                    ? 'bg-[#0f141e]/95 border-[#253046] shadow-[0_6px_18px_rgba(0,0,0,0.45)]'
+                    : 'bg-white/95 border-[#e5e7eb] shadow-[0_4px_14px_rgba(17,24,39,0.08)]'
+                }`}
+              >
+                <span
+                  className={`inline-flex items-center gap-1 px-2 text-[11px] font-semibold ${
+                    darkMode ? 'text-cyan-300' : 'text-cyan-700'
+                  }`}
+                >
+                  <Crosshair className="w-3 h-3" />
+                  <span>Click model or pick part:</span>
+                </span>
+
+                {detectedParts.slice(0, 7).map((part) => {
+                  const active = selectedPartIds.includes(part.id);
+                  return (
+                    <button
+                      key={part.id}
+                      type="button"
+                      onMouseEnter={() => setHoveredPartId(part.id)}
+                      onMouseLeave={() => setHoveredPartId((cur) => (cur === part.id ? null : cur))}
+                      onClick={() =>
+                        setSelectedPartIds((prev) =>
+                          prev.includes(part.id)
+                            ? prev.filter((id) => id !== part.id)
+                            : [...prev, part.id]
+                        )
+                      }
+                      aria-pressed={active}
+                      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-cyan-600 text-white'
+                          : darkMode
+                            ? 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+                            : 'bg-[#f3f4f6] text-[#1f2937] hover:bg-[#e5e7eb]'
+                      }`}
+                    >
+                      <span>{part.label}</span>
+                    </button>
+                  );
+                })}
+
+                <span
+                  className={`mx-0.5 h-4 w-px shrink-0 ${darkMode ? 'bg-[#253046]' : 'bg-[#e5e7eb]'}`}
+                />
+
+                <div
+                  className={`inline-flex items-center rounded-full p-0.5 border ${
+                    darkMode
+                      ? 'bg-slate-900 border-slate-700'
+                      : 'bg-[#f3f4f6] border-[#e5e7eb]'
+                  }`}
+                  title="3D Target Box size"
+                >
+                  {(['tight', 'medium', 'wide'] as RegionScale[]).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setRegionScale(sz)}
+                      className={`h-6 px-2 rounded-full text-[10.5px] font-medium capitalize transition-colors cursor-pointer ${
+                        regionScale === sz
+                          ? darkMode
+                            ? 'bg-slate-700 text-white'
+                            : 'bg-white text-[#111827] shadow-2xs'
+                          : darkMode
+                            ? 'text-slate-400 hover:text-slate-200'
+                            : 'text-[#6b7280] hover:text-[#111827]'
+                      }`}
+                    >
+                      {sz}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={captureSixViewPartSheet}
+                  disabled={detectedParts.length === 0}
+                  title="Capture 6 close-up views (Front, 3/4, Right, Back, Left, Top) of the selected 3D part"
+                  className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 ${
+                    sixViewFlash
+                      ? 'bg-emerald-600 text-white'
+                      : darkMode
+                        ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
+                        : 'bg-[#111827] text-white hover:bg-[#1f2937]'
+                  }`}
+                >
+                  {sixViewFlash ? (
+                    <>
+                      <Check className="w-3 h-3" />
+                      <span>6 Views Attached</span>
+                    </>
+                  ) : (
+                    <>
+                      <Focus className="w-3 h-3" />
+                      <span>Capture 6 Views</span>
+                    </>
+                  )}
+                </button>
+
+                {selectedPartIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPartIds([])}
+                    title="Clear part selection"
+                    className={`inline-flex items-center gap-1 h-7 px-2 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                      darkMode
+                        ? 'text-slate-300 hover:bg-white/10 hover:text-white'
+                        : 'text-[#4b5563] hover:bg-[#f3f4f6] hover:text-[#111827]'
+                    }`}
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Clear</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Main Bottom Floating Tool & Shading Pill */}
             <div className="max-w-full">
               <div
@@ -3587,15 +4224,33 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                 }`}
               >
                 {is3DAsset && (
-                  <button
-                    type="button"
-                    onClick={() => setToolMode('orbit')}
-                    aria-pressed={toolMode === 'orbit'}
-                    className={pillBtn(toolMode === 'orbit')}
-                  >
-                    <Move3D className="w-3.5 h-3.5" />
-                    <span>Orbit</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setToolMode('orbit')}
+                      aria-pressed={toolMode === 'orbit'}
+                      className={pillBtn(toolMode === 'orbit')}
+                    >
+                      <Move3D className="w-3.5 h-3.5" />
+                      <span>Orbit</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setToolMode('select-part')}
+                      aria-pressed={toolMode === 'select-part'}
+                      title="Click any part of the 3D model to isolate it & capture 6 close-up views"
+                      className={pillBtn(toolMode === 'select-part')}
+                    >
+                      <Crosshair className="w-3.5 h-3.5" />
+                      <span>Select Part</span>
+                      {selectedPartIds.length > 0 && (
+                        <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-cyan-500 text-white text-[10px] font-semibold tabular-nums">
+                          {selectedPartIds.length}
+                        </span>
+                      )}
+                    </button>
+                  </>
                 )}
 
                 <button
@@ -4251,6 +4906,96 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                 : 'Red markup captured on artwork · click preview to zoom'}
             </p>
           </div>
+
+          {/* Targeted 3D Part Selection & 6-View Focus Sheet Summary (3D only) */}
+          {is3DAsset && (selectedParts.length > 0 || sixViewSheetUrl) && (
+            <div
+              className={`rounded-xl border p-3.5 space-y-2.5 ${
+                darkMode
+                  ? 'bg-cyan-950/25 border-cyan-800/60'
+                  : 'bg-cyan-50/70 border-cyan-200'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Focus
+                    className={`w-3.5 h-3.5 shrink-0 ${darkMode ? 'text-cyan-300' : 'text-cyan-700'}`}
+                  />
+                  <span
+                    className={`text-[12.5px] font-semibold truncate ${
+                      darkMode ? 'text-cyan-200' : 'text-cyan-900'
+                    }`}
+                  >
+                    Selected 3D Part{selectedParts.length > 1 ? 's' : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={captureSixViewPartSheet}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                    darkMode
+                      ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
+                      : 'bg-cyan-700 text-white hover:bg-cyan-800'
+                  }`}
+                >
+                  {sixViewSheetUrl ? 'Refresh 6 Views' : 'Capture 6 Views'}
+                </button>
+              </div>
+
+              {selectedParts.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedParts.map((part) => (
+                    <span
+                      key={part.id}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                        darkMode
+                          ? 'bg-slate-900/90 border-cyan-700/70 text-cyan-200'
+                          : 'bg-white border-cyan-300 text-cyan-900'
+                      }`}
+                    >
+                      <span>{part.label}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedPartIds((prev) => prev.filter((id) => id !== part.id))
+                        }
+                        aria-label={`Remove ${part.label}`}
+                        className="opacity-70 hover:opacity-100 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {sixViewSheetUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openMediaLightbox({
+                      src: sixViewSheetUrl,
+                      title: `${asset.name} — 6-View Focus Sheet`,
+                      subtitle:
+                        selectedParts.map((p) => p.label).join(' + ') || 'Isolated 3D region',
+                    })
+                  }
+                  className={`group/six relative block w-full overflow-hidden rounded-lg border cursor-zoom-in ${
+                    darkMode ? 'border-cyan-800/70 bg-slate-950' : 'border-cyan-200 bg-white'
+                  }`}
+                >
+                  <img
+                    src={sixViewSheetUrl}
+                    alt="6-view close-up focus contact sheet"
+                    className="w-full aspect-[3/2] object-cover block"
+                  />
+                  <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-medium">
+                    6 Views · Zoom
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Inline Media Prompt */}
           <div>

@@ -1,5 +1,26 @@
 export type GameId = 'last-lantern' | 'space-hoops';
 
+export type AssetOriginType =
+  | 'playable-build'
+  | 'live-gameplay'
+  | 'scripted-capture'
+  | 'offline-render'
+  | 'motion-ref'
+  | 'concept-art';
+
+export interface AbDivergenceCheck {
+  runA: string;
+  runB: string;
+  divergence: string;
+  passed: boolean;
+}
+
+export interface SessionRecapData {
+  lastVerifiedAction: string;
+  knownIssue: string;
+  nextSingleChange: string;
+}
+
 export interface GameProjectMeta {
   id: GameId;
   name: string;
@@ -27,6 +48,8 @@ export interface KanbanTask {
   userPromptQuote: string; // Exact plain-English direction xQc gave Codex
   codexReplySummary: string; // Plain-English summary of what Codex did / needs from xQc
   steps: KanbanStep[];
+  originType?: AssetOriginType;
+  abCheck?: AbDivergenceCheck;
   proof?: {
     beforeImage: string;
     afterImage: string;
@@ -34,6 +57,8 @@ export interface KanbanTask {
     afterLabel: string;
     metrics: string[];
     summary: string;
+    originType?: AssetOriginType;
+    abCheck?: AbDivergenceCheck;
   };
 }
 
@@ -92,6 +117,7 @@ export interface GalleryAssetItem {
   status: 'approved' | 'needs_look' | 'iterating';
   freshness?: 'up_to_date' | 'updating' | 'outdated';
   source?: 'existing' | 'streamer' | 'ai';
+  originType?: AssetOriginType;
   qaBadge: string; // e.g. "4/4 QA · Silhouette OK" or "1.78m · 18.4k tris"
   scaleNote?: string;
   image?: string;
@@ -189,4 +215,5 @@ export interface StudioSimulationDataset {
   sounds?: SoundAssetItem[];
   floatingPromptExample?: Record<GameId, FloatingPromptState>;
   inlinePromptExamples?: Record<string, InlinePromptSegment[]>;
+  sessionRecap?: Record<GameId, SessionRecapData>;
 }

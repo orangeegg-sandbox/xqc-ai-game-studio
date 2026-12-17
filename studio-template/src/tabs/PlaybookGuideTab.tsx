@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,12 +10,292 @@ import {
   Volume2,
   Box,
   Compass,
+  Search,
+  Check,
+  Plus,
+  Wrench,
+  Sparkles,
+  ExternalLink,
 } from 'lucide-react';
 import type { StudioTab } from '../components/TopBar';
 import type { GameId } from '../types/studio';
 
 type CaseStudyId = 'poteto' | 'space-hoops' | 'last-lantern';
+type GuideViewId = CaseStudyId | 'fix-symptoms' | 'shaders-3d';
 type LightingLayerId = 'base' | 'firelight' | 'film';
+type SymptomCategory =
+  | 'All'
+  | 'Scale & World'
+  | 'Characters & Motion'
+  | 'Materials & Lighting'
+  | 'Performance & Audio';
+
+interface DiagnosticSymptom {
+  id: string;
+  num: number;
+  title: string;
+  category: Exclude<SymptomCategory, 'All'>;
+  whatYouSee: string;
+  firstCheck: string;
+  fastLocalFix: string;
+  recommendedTab: StudioTab;
+  tabLabel: string;
+}
+
+interface CraftPillar {
+  id: string;
+  tag: string;
+  title: string;
+  summary: string;
+  metric: string;
+  dotCls: string;
+}
+
+const SYMPTOM_CATEGORIES: SymptomCategory[] = [
+  'All',
+  'Scale & World',
+  'Characters & Motion',
+  'Materials & Lighting',
+  'Performance & Audio',
+];
+
+const DIAGNOSTIC_SYMPTOMS: DiagnosticSymptom[] = [
+  {
+    id: 'sym-miniature-town',
+    num: 1,
+    title: 'Miniature town',
+    category: 'Scale & World',
+    whatYouSee:
+      'Buildings, alleys, or props feel like a tabletop toy diorama instead of a full-sized playable space.',
+    firstCheck:
+      'Compare doorway height (~2.1 m), ceiling clearance, and camera eye-height against a 1.8 m reference figure.',
+    fastLocalFix:
+      'Lock 1 unit = 1 meter, drop a 1.8 m mannequin beside doorways, and lower camera height/FOV before rebuilding art.',
+    recommendedTab: '3d-inspect',
+    tabLabel: '3D Inspector',
+  },
+  {
+    id: 'sym-wrong-street-facade',
+    num: 2,
+    title: 'Wrong street facade',
+    category: 'Scale & World',
+    whatYouSee:
+      'Storefronts, roof shapes, or trim read like the wrong era, culture, or biome for your game.',
+    firstCheck:
+      'Put a live screenshot side-by-side next to your 3 locked real-game and style anchor sheets.',
+    fastLocalFix:
+      'Swap modular trim, signage, and roof silhouettes first instead of regenerating the entire street.',
+    recommendedTab: 'canvas',
+    tabLabel: 'Ideas Canvas',
+  },
+  {
+    id: 'sym-empty-place',
+    num: 3,
+    title: 'Empty place',
+    category: 'Scale & World',
+    whatYouSee:
+      'Playable lanes, plazas, or courts look sterile and bare even when the hero models are detailed.',
+    firstCheck:
+      'Check foreground–midground–background layering and secondary props along the player’s natural sightlines.',
+    fastLocalFix:
+      'Add low-cost edge dressing (crates, curb wear, ground decals, corner props) outside collision paths.',
+    recommendedTab: 'gallery',
+    tabLabel: 'Assets Gallery',
+  },
+  {
+    id: 'sym-copied-street',
+    num: 4,
+    title: 'Copied street',
+    category: 'Scale & World',
+    whatYouSee:
+      'Repeated walls, tiles, or facades form an obvious stamp-grid pattern that breaks believability.',
+    firstCheck:
+      'Check texture tile cadence, identical prop rotations, and uniform roofline or window heights.',
+    fastLocalFix:
+      'Jitter scale ±8%, mirror/rotate modular bays, break seams with dirt decals, and shift per-instance tint.',
+    recommendedTab: 'gallery',
+    tabLabel: 'Assets Gallery',
+  },
+  {
+    id: 'sym-weightless-motion',
+    num: 5,
+    title: 'Weightless motion',
+    category: 'Characters & Motion',
+    whatYouSee:
+      'Jumps, dunks, swings, or landings float like cardboard with no snap or physical impact.',
+    firstCheck:
+      'Inspect gravity curve, anticipation frames, landing follow-through, and hitstop pause duration.',
+    fastLocalFix:
+      'Tighten startup frames, increase fall gravity, and add 2–3 frames of hitstop or squash-settle before re-animating.',
+    recommendedTab: 'anim-mocap',
+    tabLabel: 'Animations',
+  },
+  {
+    id: 'sym-sliding-hero',
+    num: 6,
+    title: 'Sliding hero',
+    category: 'Characters & Motion',
+    whatYouSee:
+      'Feet ice-skate across the floor faster or slower than the character actually travels through the world.',
+    firstCheck:
+      'Measure animation stride distance per cycle against world movement speed (m/s) and root-motion sync.',
+    fastLocalFix:
+      'Match locomotion speed to true stride length and enable Firm Feet / foot-plant locking on contact frames.',
+    recommendedTab: 'anim-mocap',
+    tabLabel: 'Animations',
+  },
+  {
+    id: 'sym-character-loses-face',
+    num: 7,
+    title: 'Character loses face/outfit',
+    category: 'Characters & Motion',
+    whatYouSee:
+      'Across angles, poses, or new frames, the hero’s face, hair, or jersey markings drift into someone else.',
+    firstCheck:
+      'Verify every generation re-attaches the same neutral 4-view turnaround sheet and consistent anchor framing.',
+    fastLocalFix:
+      'Lock a blank-face A-pose 45° turnaround for the mesh and project expressions or outfit decals at runtime.',
+    recommendedTab: 'gallery',
+    tabLabel: 'Assets Gallery',
+  },
+  {
+    id: 'sym-missed-exit',
+    num: 8,
+    title: 'Missed exit',
+    category: 'Characters & Motion',
+    whatYouSee:
+      'Players walk straight past doorways, lane turns, or objectives without realizing where to go next.',
+    firstCheck:
+      'Squint-test value contrast, leading floor lines, and lighting pools around the exit vs. surrounding walls.',
+    fastLocalFix:
+      'Place a warm light pool, silhouette archway, or floor guide line at the exit and quiet competing clutter.',
+    recommendedTab: 'canvas',
+    tabLabel: 'Ideas Canvas',
+  },
+  {
+    id: 'sym-plastic-wet-stone',
+    num: 9,
+    title: 'Plastic wet stone',
+    category: 'Materials & Lighting',
+    whatYouSee:
+      'Stone, cloth, wood, or skin shines like wet vinyl under arena lamps or lantern light.',
+    firstCheck:
+      'Check roughness floor (too glossy/low) and missing specular separation between matte and metal surfaces.',
+    fastLocalFix:
+      'Raise base roughness to 0.72–0.92 for stone/cloth and add macro roughness breakup in the shader — never redraw.',
+    recommendedTab: '3d-inspect',
+    tabLabel: '3D Inspector',
+  },
+  {
+    id: 'sym-floating-boat',
+    num: 10,
+    title: 'Floating boat',
+    category: 'Materials & Lighting',
+    whatYouSee:
+      'Props, boats, crates, or characters look pasted above the ground or water with no weight at the seam.',
+    firstCheck:
+      'Check ground pivot snap (y = 0), contact shadows, ambient occlusion skirt, and waterline foam.',
+    fastLocalFix:
+      'Snap mesh pivot cleanly to the surface, add a tight contact shadow decal, and add subtle waterline intersection.',
+    recommendedTab: '3d-inspect',
+    tabLabel: '3D Inspector',
+  },
+  {
+    id: 'sym-flat-trees-cliffs',
+    num: 11,
+    title: 'Flat trees/cliffs',
+    category: 'Materials & Lighting',
+    whatYouSee:
+      'Foliage clusters and rock walls read like flat cardboard cutouts with muddy midtones.',
+    firstCheck:
+      'Inspect top/mid/shadow value separation and whether foliage cards still use harsh planar vertex normals.',
+    fastLocalFix:
+      'Transfer smooth spherical normals to foliage clusters and push cool ambient shadows against warm rim light.',
+    recommendedTab: 'gallery',
+    tabLabel: 'Assets Gallery',
+  },
+  {
+    id: 'sym-stuttering-motion',
+    num: 12,
+    title: 'Good screenshot + stuttering motion',
+    category: 'Performance & Audio',
+    whatYouSee:
+      'Still captures look crisp, but moving the camera or triggering combat causes hitches and FPS drops.',
+    firstCheck:
+      'Check raw AI mesh triangle counts (>30k tris), shader compile hitches, draw calls, and background builds.',
+    fastLocalFix:
+      'Cap organic meshes ≤30k tris, batch static arena geometry, pre-warm shaders, and pause builds during playtests.',
+    recommendedTab: 'systems',
+    tabLabel: 'Systems & Feel',
+  },
+  {
+    id: 'sym-dead-sound',
+    num: 13,
+    title: 'Dead sound',
+    category: 'Performance & Audio',
+    whatYouSee:
+      'Hits and footsteps feel hollow, robotic, or fatiguing on stream during rapid combat or rallies.',
+    firstCheck:
+      'Check pitch/volume randomization, missing low-level room ambience, and stacked rapid-fire hit volume.',
+    fastLocalFix:
+      'Add ±8% pitch jitter, layer a soft room/hearth ambience bed, and duck repeated hits -4 dB if >6 hits land in 2s.',
+    recommendedTab: 'sounds',
+    tabLabel: 'Sounds Lab',
+  },
+  {
+    id: 'sym-works-here-fails-there',
+    num: 14,
+    title: 'Works-here-fails-there',
+    category: 'Performance & Audio',
+    whatYouSee:
+      'A level or asset looks right in local preview, then breaks in a clean build or live stream capture.',
+    firstCheck:
+      'Check uncommitted assets, hardcoded absolute paths, missing preloads, and untested failure/walk-past paths.',
+    fastLocalFix:
+      'Run a clean-state A/B check (intended path vs. walk-past path) and verify relative build asset paths end-to-end.',
+    recommendedTab: 'kanban',
+    tabLabel: 'Kanban & Office',
+  },
+];
+
+const SPACE_HOOPS_CRAFT_PILLARS: CraftPillar[] = [
+  {
+    id: 'craft-blank-face',
+    tag: 'Character Rig',
+    title: 'Blank-face A-pose 45° turnaround',
+    summary:
+      'Generate the base 3D mesh from an evenly lit blank-face A-pose turnaround at 45°, then project 9 distinct expressions onto the face plane at runtime — zero baked facial distortion.',
+    metric: '9 runtime expressions',
+    dotCls: 'bg-violet-500',
+  },
+  {
+    id: 'craft-organic-vs-hard',
+    tag: '3D Geometry Budget',
+    title: 'Organic-only 3D gen ≤30k tris vs. procedural hard-surface',
+    summary:
+      'Use AI 3D generation strictly for organic characters and hero silhouettes capped ≤30k tris. Build courts, hoops, walls, and hard-surface props procedurally at 1 unit = 1m with co-exported collision JSON.',
+    metric: '≤30k tris · 1 unit = 1m',
+    dotCls: 'bg-sky-500',
+  },
+  {
+    id: 'craft-audio-duck',
+    tag: 'Audio Mix',
+    title: 'Audio anti-fatigue (-4 dB if >6 hits/2s)',
+    summary:
+      'Automatically duck stacked rapid-fire rim bounces, footsteps, or tower volleys by -4 dB whenever more than 6 impacts trigger inside a 2-second window so hectic moments stay punchy without ear fatigue.',
+    metric: '-4 dB · >6 hits / 2s',
+    dotCls: 'bg-amber-500',
+  },
+  {
+    id: 'craft-sprite-crop',
+    tag: '2D & UI Framing',
+    title: 'Shared 1.08× sprite crop box',
+    summary:
+      'Pack every animation frame and portrait badge inside one shared 1.08× bounding crop box so feet stay planted, silhouettes never clip, and frames never jitter horizontally.',
+    metric: '1.08× shared crop',
+    dotCls: 'bg-emerald-500',
+  },
+];
 
 interface TagBadge {
   label: string;
@@ -403,8 +683,8 @@ export const PlaybookGuideTab: React.FC<{
     attachments?: { name: string; previewUrl?: string }[];
     action?: 'note' | 'revert';
   }) => void;
-}> = ({ darkMode, onJumpToTab }) => {
-  const [activeStudy, setActiveStudy] = useState<CaseStudyId | null>(null);
+}> = ({ darkMode, onJumpToTab, onAddToReviewQueue }) => {
+  const [activeView, setActiveView] = useState<GuideViewId | null>(null);
   const [activeChapterId, setActiveChapterId] = useState<string>('');
   const [pendingScrollChapter, setPendingScrollChapter] = useState<string | null>(null);
 
@@ -415,18 +695,86 @@ export const PlaybookGuideTab: React.FC<{
   const [towerAnchorMode, setTowerAnchorMode] = useState<'levels' | 'unique'>('levels');
   const [lightboxImg, setLightboxImg] = useState<{ src: string; caption: string } | null>(null);
 
+  // 14-Symptom Diagnostic Deck states
+  const [symptomCategory, setSymptomCategory] = useState<SymptomCategory>('All');
+  const [symptomSearch, setSymptomSearch] = useState<string>('');
+  const [queuedSymptomId, setQueuedSymptomId] = useState<string | null>(null);
+
   const articleScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const activeStudy: CaseStudyId | null =
+    activeView === 'poteto' || activeView === 'space-hoops' || activeView === 'last-lantern'
+      ? activeView
+      : null;
 
   const currentStudyMeta = CASE_STUDIES.find((s) => s.id === activeStudy) ?? null;
   const activeLayerObj =
     LIGHTING_LAYERS.find((l) => l.id === lightingLayer) ?? LIGHTING_LAYERS[2];
 
+  const filteredSymptoms = useMemo(() => {
+    const q = symptomSearch.trim().toLowerCase();
+    return DIAGNOSTIC_SYMPTOMS.filter((s) => {
+      if (symptomCategory !== 'All' && s.category !== symptomCategory) return false;
+      if (!q) return true;
+      return `${s.title} ${s.category} ${s.whatYouSee} ${s.firstCheck} ${s.fastLocalFix}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [symptomCategory, symptomSearch]);
+
+  const symptomCategoryCounts = useMemo(() => {
+    const counts: Record<SymptomCategory, number> = {
+      All: DIAGNOSTIC_SYMPTOMS.length,
+      'Scale & World': 0,
+      'Characters & Motion': 0,
+      'Materials & Lighting': 0,
+      'Performance & Audio': 0,
+    };
+    for (const sym of DIAGNOSTIC_SYMPTOMS) {
+      counts[sym.category] += 1;
+    }
+    return counts;
+  }, []);
+
+  const handleQueueSymptomFix = (sym: DiagnosticSymptom) => {
+    const fixNote = `[Fix: ${sym.title}] Check: ${sym.firstCheck} Fast local fix: ${sym.fastLocalFix}`;
+    if (onAddToReviewQueue) {
+      onAddToReviewQueue({
+        targetId: sym.id,
+        targetName: `Fix · ${sym.title}`,
+        tab: sym.recommendedTab,
+        note: fixNote,
+        action: 'note',
+      });
+    } else {
+      try {
+        navigator.clipboard?.writeText(fixNote);
+      } catch {
+        // Clipboard unavailable in restricted contexts
+      }
+    }
+    setQueuedSymptomId(sym.id);
+    window.setTimeout(() => {
+      setQueuedSymptomId((prev) => (prev === sym.id ? null : prev));
+    }, 1800);
+  };
+
   const openCaseStudy = (studyId: CaseStudyId, chapterId?: string) => {
     const meta = CASE_STUDIES.find((s) => s.id === studyId);
     const firstChapter = meta?.chapters[0]?.id ?? '';
-    setActiveStudy(studyId);
+    setActiveView(studyId);
     setActiveChapterId(chapterId ?? firstChapter);
     setPendingScrollChapter(chapterId ?? null);
+  };
+
+  const openGuideView = (view: GuideViewId) => {
+    if (view === 'poteto' || view === 'space-hoops' || view === 'last-lantern') {
+      openCaseStudy(view);
+      return;
+    }
+    setActiveView(view);
+    setActiveChapterId('');
+    setPendingScrollChapter(null);
   };
 
   const scrollToChapter = (chapterId: string) => {
@@ -541,21 +889,42 @@ export const PlaybookGuideTab: React.FC<{
   // =========================================================================
   // LEVEL 1 — EDITORIAL MAGAZINE SHOWCASE (DEFAULT LANDING VIEW)
   // =========================================================================
-  if (activeStudy === null) {
+  if (activeView === null) {
     return (
       <div className={`h-full w-full overflow-y-auto overscroll-contain ${pageBg}`}>
         <div className="max-w-[1160px] mx-auto px-8 py-7">
-          {/* Clean Editorial Header */}
-          <header className="mb-5">
-            <h1
-              className={`text-[26px] font-semibold tracking-[-0.025em] leading-tight ${inkPrimary}`}
-            >
-              How Real Builders Make Games with AI
-            </h1>
-            <p className={`text-[14px] leading-relaxed mt-1.5 ${inkSecondary}`}>
-              Every creator works differently. Browse real breakdowns to steal ideas for your own
-              game — no rigid rules.
-            </p>
+          {/* Clean Editorial Header + Quick Tool Switcher */}
+          <header className="mb-5 flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <h1
+                className={`text-[26px] font-semibold tracking-[-0.025em] leading-tight ${inkPrimary}`}
+              >
+                How Real Builders Make Games with AI
+              </h1>
+              <p className={`text-[14px] leading-relaxed mt-1.5 ${inkSecondary}`}>
+                Every creator works differently. Browse real breakdowns to steal ideas for your own
+                game — no rigid rules.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => openGuideView('fix-symptoms')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
+              >
+                <Wrench className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>Fix Symptoms (14)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openGuideView('shaders-3d')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                <span>Shaders &amp; 3D Craft</span>
+              </button>
+            </div>
           </header>
 
           {/* 3 Generous Horizontal Editorial Case-Study Rows */}
@@ -635,6 +1004,63 @@ export const PlaybookGuideTab: React.FC<{
             ))}
           </div>
 
+          {/* Compact Utility Deck Strip: 14-Symptom Diagnostic + Shaders & 3D Craft */}
+          <section className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <button
+              type="button"
+              onClick={() => openGuideView('fix-symptoms')}
+              className={`group text-left rounded-xl border p-4 transition-all cursor-pointer flex items-start justify-between gap-4 ${cardCls} ${
+                darkMode
+                  ? 'hover:border-slate-600 hover:bg-[#141c2c]'
+                  : 'hover:border-[#9ca3af] hover:bg-[#f8f9fb]'
+              }`}
+            >
+              <div className="space-y-1.5 min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-amber-600 dark:text-amber-400">
+                  <Wrench className="w-3.5 h-3.5 shrink-0" />
+                  <span>Diagnostic Deck · 14 Symptoms</span>
+                </div>
+                <h3 className={`text-[16px] font-semibold tracking-[-0.015em] ${inkPrimary}`}>
+                  Why does this look off?
+                </h3>
+                <p className={`text-[12.5px] leading-relaxed ${inkSecondary}`}>
+                  Filter 14 real visual, motion, lighting, and audio defects — check the fast local
+                  fix before re-rolling AI generation.
+                </p>
+              </div>
+              <ArrowRight
+                className={`w-4 h-4 shrink-0 mt-1 transition-transform group-hover:translate-x-0.5 ${inkPrimary}`}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openGuideView('shaders-3d')}
+              className={`group text-left rounded-xl border p-4 transition-all cursor-pointer flex items-start justify-between gap-4 ${cardCls} ${
+                darkMode
+                  ? 'hover:border-slate-600 hover:bg-[#141c2c]'
+                  : 'hover:border-[#9ca3af] hover:bg-[#f8f9fb]'
+              }`}
+            >
+              <div className="space-y-1.5 min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-sky-600 dark:text-sky-400">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>Craft &amp; Lookup-First Reference</span>
+                </div>
+                <h3 className={`text-[16px] font-semibold tracking-[-0.015em] ${inkPrimary}`}>
+                  Shaders &amp; 3D Craft Playbook
+                </h3>
+                <p className={`text-[12.5px] leading-relaxed ${inkSecondary}`}>
+                  Space Hoops production rules (blank-face A-pose, ≤30k tris, audio ducking) plus
+                  1,000 MIT procedural WebGL2 shader studies.
+                </p>
+              </div>
+              <ArrowRight
+                className={`w-4 h-4 shrink-0 mt-1 transition-transform group-hover:translate-x-0.5 ${inkPrimary}`}
+              />
+            </button>
+          </section>
+
           {/* Compact Bottom "Browse by Topic" Pill Bar */}
           <footer className="mt-5 flex flex-wrap items-center gap-2">
             <span className={`text-[12px] font-medium mr-1 ${inkMuted}`}>Browse by topic</span>
@@ -672,20 +1098,20 @@ export const PlaybookGuideTab: React.FC<{
       >
         <button
           type="button"
-          onClick={() => setActiveStudy(null)}
+          onClick={() => setActiveView(null)}
           className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>All Case Studies</span>
+          <span>All Guides</span>
         </button>
 
         <div
           role="tablist"
-          aria-label="Switch case study"
-          className={`inline-flex items-center p-0.5 rounded-lg border ${pillToggleWrapCls}`}
+          aria-label="Switch guide or case study"
+          className={`inline-flex flex-wrap items-center p-0.5 rounded-lg border ${pillToggleWrapCls}`}
         >
           {CASE_STUDIES.map((study) => {
-            const isActive = activeStudy === study.id;
+            const isActive = activeView === study.id;
             return (
               <button
                 key={study.id}
@@ -702,18 +1128,42 @@ export const PlaybookGuideTab: React.FC<{
               </button>
             );
           })}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'fix-symptoms'}
+            onClick={() => openGuideView('fix-symptoms')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[12px] transition-colors cursor-pointer whitespace-nowrap ${pillToggleBtnCls(
+              activeView === 'fix-symptoms'
+            )}`}
+          >
+            <Wrench className="w-3 h-3 shrink-0" />
+            <span>Fix Symptoms (14)</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'shaders-3d'}
+            onClick={() => openGuideView('shaders-3d')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[12px] transition-colors cursor-pointer whitespace-nowrap ${pillToggleBtnCls(
+              activeView === 'shaders-3d'
+            )}`}
+          >
+            <Sparkles className="w-3 h-3 shrink-0" />
+            <span>Shaders &amp; 3D Craft</span>
+          </button>
         </div>
       </div>
 
-      {/* Split Workspace: Sticky Left Chapter Nav (220px) + Rich Visual Article (flex-1) */}
+      {/* Split Workspace: Sticky Left Chapter Nav (220px for Case Studies) + Rich Visual Article / Utility View */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Sticky Left Chapter Navigation */}
-        <aside
-          aria-label="Case study chapters"
-          className={`w-[220px] shrink-0 h-full border-r flex flex-col justify-between px-3.5 py-5 overflow-y-auto overscroll-contain ${railBg}`}
-        >
-          <div className="space-y-4">
-            {currentStudyMeta && (
+        {/* Sticky Left Chapter Navigation (shown for Case Studies) */}
+        {currentStudyMeta && (
+          <aside
+            aria-label="Case study chapters"
+            className={`w-[220px] shrink-0 h-full border-r flex flex-col justify-between px-3.5 py-5 overflow-y-auto overscroll-contain ${railBg}`}
+          >
+            <div className="space-y-4">
               <div className="px-1.5 space-y-1">
                 <div
                   className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${inkMuted}`}
@@ -727,55 +1177,53 @@ export const PlaybookGuideTab: React.FC<{
                   Chapters
                 </div>
               </div>
-            )}
 
-            <nav className="space-y-1">
-              {currentStudyMeta?.chapters.map((ch) => {
-                const isActive = activeChapterId === ch.id;
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => scrollToChapter(ch.id)}
-                    aria-current={isActive ? 'location' : undefined}
-                    className={`w-full text-left px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
-                      isActive
-                        ? darkMode
-                          ? 'bg-[#1e293b] text-white'
-                          : 'bg-[#eceef2] text-[#111827]'
-                        : darkMode
-                        ? 'text-slate-400 hover:text-slate-100 hover:bg-white/5'
-                        : 'text-[#4b5563] hover:text-[#111827] hover:bg-[#eff1f5]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-[12px] leading-tight truncate ${
-                          isActive ? 'font-semibold' : 'font-medium'
-                        }`}
-                      >
-                        {ch.title}
-                      </span>
-                      <span
-                        className={`text-[10px] tabular-nums shrink-0 ${
-                          isActive ? inkPrimary : inkMuted
-                        }`}
-                      >
-                        {ch.num}
-                      </span>
-                    </div>
-                    {ch.subtitle && (
-                      <div className={`text-[10.5px] leading-tight mt-0.5 truncate ${inkMuted}`}>
-                        {ch.subtitle}
+              <nav className="space-y-1">
+                {currentStudyMeta.chapters.map((ch) => {
+                  const isActive = activeChapterId === ch.id;
+                  return (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => scrollToChapter(ch.id)}
+                      aria-current={isActive ? 'location' : undefined}
+                      className={`w-full text-left px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+                        isActive
+                          ? darkMode
+                            ? 'bg-[#1e293b] text-white'
+                            : 'bg-[#eceef2] text-[#111827]'
+                          : darkMode
+                          ? 'text-slate-400 hover:text-slate-100 hover:bg-white/5'
+                          : 'text-[#4b5563] hover:text-[#111827] hover:bg-[#eff1f5]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[12px] leading-tight truncate ${
+                            isActive ? 'font-semibold' : 'font-medium'
+                          }`}
+                        >
+                          {ch.title}
+                        </span>
+                        <span
+                          className={`text-[10px] tabular-nums shrink-0 ${
+                            isActive ? inkPrimary : inkMuted
+                          }`}
+                        >
+                          {ch.num}
+                        </span>
                       </div>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
+                      {ch.subtitle && (
+                        <div className={`text-[10.5px] leading-tight mt-0.5 truncate ${inkMuted}`}>
+                          {ch.subtitle}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
 
-          {currentStudyMeta && (
             <div className={`mt-5 rounded-xl border p-3 space-y-2.5 ${cardCls}`}>
               <div className={`text-[11.5px] leading-snug ${inkSecondary}`}>
                 Ready to steal one of these tricks inside your own project?
@@ -791,15 +1239,19 @@ export const PlaybookGuideTab: React.FC<{
                 <ArrowRight className="w-3 h-3" />
               </button>
             </div>
-          )}
-        </aside>
+          </aside>
+        )}
 
-        {/* Scrollable Editorial Article */}
+        {/* Scrollable Editorial Article / Diagnostic Deck / Shaders & 3D Craft */}
         <main
           ref={articleScrollRef}
           className="flex-1 min-w-0 h-full overflow-y-auto overscroll-contain"
         >
-          <article className="max-w-[840px] mx-auto px-8 py-8 space-y-12">
+          <article
+            className={`${
+              currentStudyMeta ? 'max-w-[840px]' : 'max-w-[1040px]'
+            } mx-auto px-8 py-8 space-y-12`}
+          >
             {/* =============================================================== */}
             {/* CASE STUDY 1: LAUREN (@POTETO) — 4.5H LIVE UE5 STREAM           */}
             {/* =============================================================== */}
@@ -1307,6 +1759,46 @@ export const PlaybookGuideTab: React.FC<{
                     broke="Baking the entire court into one giant mesh or accepting raw high-poly exports makes small fixes painful and tanks performance."
                     worked="Building the arena from modular props and comparing v1 raw vs. v2 retopo side-by-side before locking each asset."
                   />
+
+                  {/* Distilled Space Hoops Craft Playbook Callout */}
+                  <div className={`rounded-xl border p-4 space-y-3 ${cardCls}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-sky-500 shrink-0" />
+                        <h3 className={`text-[14px] font-semibold ${inkPrimary}`}>
+                          Space Hoops Craft Playbook · 4 Production Rules
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openGuideView('shaders-3d')}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium cursor-pointer ${secondaryBtnCls}`}
+                      >
+                        <span>Shaders &amp; 3D Craft</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {SPACE_HOOPS_CRAFT_PILLARS.map((pillar) => (
+                        <div
+                          key={pillar.id}
+                          className={`rounded-lg border p-3 space-y-1 ${wellCls}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold">
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${pillar.dotCls}`}
+                              />
+                              <span className={inkPrimary}>{pillar.title}</span>
+                            </span>
+                          </div>
+                          <p className={`text-[11.5px] leading-relaxed ${inkSecondary}`}>
+                            {pillar.summary}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </section>
 
                 {/* Chapter 4 — Surgical Before/After Polish */}
@@ -1767,33 +2259,439 @@ export const PlaybookGuideTab: React.FC<{
               </>
             )}
 
-            {/* Editorial Footer: Back to Library or Jump to Next Case Study */}
+            {/* =============================================================== */}
+            {/* VIEW 4: "WHY DOES THIS LOOK OFF?" — 14-SYMPTOM DIAGNOSTIC DECK  */}
+            {/* =============================================================== */}
+            {activeView === 'fix-symptoms' && (
+              <div className="space-y-6">
+                <header className={`space-y-3 pb-6 border-b ${dividerBorder}`}>
+                  <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-amber-600 dark:text-amber-400">
+                    <Wrench className="w-3.5 h-3.5 shrink-0" />
+                    <span>Diagnostic Deck · 14 Real Visual &amp; Gameplay Symptoms</span>
+                  </div>
+                  <h1
+                    className={`text-[28px] font-semibold tracking-[-0.025em] leading-[1.18] ${inkPrimary}`}
+                  >
+                    Why does this look off?
+                  </h1>
+                  <p className={`text-[14px] leading-relaxed max-w-[760px] ${inkSecondary}`}>
+                    Before re-rolling AI art or rebuilding a whole scene, match what you see on
+                    screen below. Most visual, motion, lighting, and audio defects have a fast local
+                    fix you can test in minutes.
+                  </p>
+
+                  {/* Category Filter Pills + Quick Search Box */}
+                  <div className="pt-2 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {SYMPTOM_CATEGORIES.map((cat) => {
+                        const active = symptomCategory === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setSymptomCategory(cat)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${
+                              active
+                                ? darkMode
+                                  ? 'bg-white border-white text-slate-900'
+                                  : 'bg-[#111827] border-[#111827] text-white'
+                                : secondaryBtnCls
+                            }`}
+                          >
+                            <span>{cat}</span>
+                            <span
+                              className={`text-[11px] tabular-nums ${
+                                active
+                                  ? darkMode
+                                    ? 'text-slate-700'
+                                    : 'text-slate-300'
+                                  : inkMuted
+                              }`}
+                            >
+                              {symptomCategoryCounts[cat]}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border w-full lg:w-[270px] ${
+                        darkMode
+                          ? 'bg-slate-900 border-slate-700 text-slate-100 focus-within:border-slate-500'
+                          : 'bg-white border-[#e5e7eb] text-[#111827] focus-within:border-[#111827]'
+                      }`}
+                    >
+                      <Search className={`w-3.5 h-3.5 shrink-0 ${inkMuted}`} />
+                      <input
+                        value={symptomSearch}
+                        onChange={(e) => setSymptomSearch(e.target.value)}
+                        placeholder="Search symptoms or fixes..."
+                        aria-label="Search visual and gameplay symptoms"
+                        className="w-full min-w-0 bg-transparent text-[12.5px] outline-none placeholder:text-[#9ca3af]"
+                      />
+                      {symptomSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setSymptomSearch('')}
+                          aria-label="Clear symptom search"
+                          className={`cursor-pointer ${inkMuted} hover:text-current`}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </header>
+
+                {filteredSymptoms.length === 0 ? (
+                  <div
+                    className={`rounded-xl border border-dashed p-10 text-center space-y-2 ${wellCls}`}
+                  >
+                    <p className={`text-[13.5px] font-medium ${inkPrimary}`}>
+                      No symptoms matched &ldquo;{symptomSearch}&rdquo;
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSymptomCategory('All');
+                        setSymptomSearch('');
+                      }}
+                      className={`text-[12px] font-medium underline cursor-pointer ${inkPrimary}`}
+                    >
+                      Reset filters
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {filteredSymptoms.map((sym) => {
+                      const isQueued = queuedSymptomId === sym.id;
+                      const catDotCls =
+                        sym.category === 'Scale & World'
+                          ? 'bg-emerald-500'
+                          : sym.category === 'Characters & Motion'
+                          ? 'bg-violet-500'
+                          : sym.category === 'Materials & Lighting'
+                          ? 'bg-amber-500'
+                          : 'bg-sky-500';
+
+                      return (
+                        <div
+                          key={sym.id}
+                          className={`rounded-xl border p-4 flex flex-col justify-between gap-3.5 ${cardCls}`}
+                        >
+                          <div className="space-y-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-baseline gap-2 min-w-0">
+                                <span
+                                  className={`text-[11px] font-semibold tabular-nums shrink-0 ${inkMuted}`}
+                                >
+                                  #{String(sym.num).padStart(2, '0')}
+                                </span>
+                                <h2
+                                  className={`text-[15.5px] font-semibold tracking-[-0.015em] leading-snug ${inkPrimary}`}
+                                >
+                                  {sym.title}
+                                </h2>
+                              </div>
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10.5px] font-medium shrink-0 ${tagPillCls}`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${catDotCls}`} />
+                                <span>{sym.category}</span>
+                              </span>
+                            </div>
+
+                            <div className="space-y-2.5 text-[12.5px] leading-relaxed">
+                              <div>
+                                <div
+                                  className={`text-[11px] font-semibold uppercase tracking-wide mb-0.5 ${inkMuted}`}
+                                >
+                                  What you see
+                                </div>
+                                <p className={inkSecondary}>{sym.whatYouSee}</p>
+                              </div>
+
+                              <div>
+                                <div
+                                  className={`text-[11px] font-semibold uppercase tracking-wide mb-0.5 ${inkMuted}`}
+                                >
+                                  First thing to check
+                                </div>
+                                <p className={inkSecondary}>{sym.firstCheck}</p>
+                              </div>
+
+                              <div className={`rounded-lg border px-3 py-2 ${wellCls}`}>
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold mb-0.5">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                                  <span className={inkPrimary}>
+                                    Fast local fix (before regenerating)
+                                  </span>
+                                </div>
+                                <p className={inkSecondary}>{sym.fastLocalFix}</p>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div
+                            className={`pt-2.5 border-t flex items-center justify-between gap-2 ${dividerBorder}`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleQueueSymptomFix(sym)}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer ${
+                                isQueued
+                                  ? darkMode
+                                    ? 'bg-emerald-950 border border-emerald-700 text-emerald-200'
+                                    : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                                  : primaryBtnCls
+                              }`}
+                            >
+                              {isQueued ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    {onAddToReviewQueue ? 'Queued Fix Note' : 'Copied Fix Note'}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Queue Fix Note</span>
+                                </>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => onJumpToTab(sym.recommendedTab)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
+                            >
+                              <span>{sym.tabLabel}</span>
+                              <ArrowRight className="w-3 h-3 shrink-0" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* =============================================================== */}
+            {/* VIEW 5: SHADERS & 3D CRAFT (SPACE HOOPS RULES + SHADER-SKILLS)  */}
+            {/* =============================================================== */}
+            {activeView === 'shaders-3d' && (
+              <div className="space-y-8">
+                <header className={`space-y-3 pb-6 border-b ${dividerBorder}`}>
+                  <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-sky-600 dark:text-sky-400">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>3D Craft &amp; Lookup-First Shader Reference</span>
+                  </div>
+                  <h1
+                    className={`text-[28px] font-semibold tracking-[-0.025em] leading-[1.18] ${inkPrimary}`}
+                  >
+                    Shaders &amp; 3D Craft Playbook
+                  </h1>
+                  <p className={`text-[14px] leading-relaxed max-w-[760px] ${inkSecondary}`}>
+                    Battle-tested 3D asset constraints distilled from shipping Space Hoops paired
+                    with MIT procedural WebGL2 shader studies — look up proven craft instead of
+                    guessing from scratch.
+                  </p>
+                </header>
+
+                {/* Space Hoops Craft Playbook (4 Pillars) */}
+                <section className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className={`text-[20px] font-semibold tracking-[-0.02em] ${inkPrimary}`}>
+                        Space Hoops Craft Playbook
+                      </h2>
+                      <p className={`text-[13px] mt-0.5 ${inkSecondary}`}>
+                        Four guardrails that keep characters crisp, arenas fast, and sound
+                        non-fatiguing.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openCaseStudy('space-hoops')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-medium cursor-pointer ${secondaryBtnCls}`}
+                    >
+                      <span>Read full Space Hoops breakdown</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {SPACE_HOOPS_CRAFT_PILLARS.map((pillar) => (
+                      <div key={pillar.id} className={`rounded-xl border p-4 space-y-2.5 ${cardCls}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${inkMuted}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${pillar.dotCls}`} />
+                            <span>{pillar.tag}</span>
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md border text-[10.5px] font-medium tabular-nums ${tagPillCls}`}
+                          >
+                            {pillar.metric}
+                          </span>
+                        </div>
+                        <h3 className={`text-[15.5px] font-semibold leading-snug ${inkPrimary}`}>
+                          {pillar.title}
+                        </h3>
+                        <p className={`text-[13px] leading-relaxed ${inkSecondary}`}>
+                          {pillar.summary}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* gokayfem/shader-skills + glsl-studies MIT Lookup-First Reference Card */}
+                <section className={`pt-6 border-t space-y-4 ${dividerBorder}`}>
+                  <div className={`rounded-2xl border p-6 space-y-4 ${cardCls}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1.5 max-w-[660px]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${
+                              darkMode
+                                ? 'bg-emerald-950/70 border-emerald-700/70 text-emerald-200'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            }`}
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            <span>MIT License · Lookup-First Reference</span>
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full border text-[11px] font-medium tabular-nums ${tagPillCls}`}
+                          >
+                            1,000 Procedural WebGL2 Studies
+                          </span>
+                        </div>
+                        <h2
+                          className={`text-[21px] font-semibold tracking-[-0.02em] ${inkPrimary}`}
+                        >
+                          gokayfem/shader-skills + glsl-studies
+                        </h2>
+                        <p className={`text-[13.5px] leading-relaxed ${inkSecondary}`}>
+                          Never ask an agent to invent complex GLSL lighting, water, cel ramps,
+                          firelight, dithering, or atmospheric fog from a blank prompt. Look up a
+                          verified procedural WebGL2 study first, match the visual behavior, and
+                          adapt the uniforms cleanly inside your scene shader.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className={`rounded-xl border p-3 space-y-1 ${wellCls}`}>
+                        <div className={`text-[12px] font-semibold ${inkPrimary}`}>
+                          1. Lookup Before Coding
+                        </div>
+                        <p className={`text-[12px] leading-snug ${inkSecondary}`}>
+                          Search indexed WebGL2 studies by effect (firelight, caustics, toon
+                          rim, fog, noise) before writing custom fragment math.
+                        </p>
+                      </div>
+                      <div className={`rounded-xl border p-3 space-y-1 ${wellCls}`}>
+                        <div className={`text-[12px] font-semibold ${inkPrimary}`}>
+                          2. Grade in the Shader
+                        </div>
+                        <p className={`text-[12px] leading-snug ${inkSecondary}`}>
+                          Fix plastic stone, flat contrast, or off color casts with real-time
+                          shader passes instead of re-rolling painted assets.
+                        </p>
+                      </div>
+                      <div className={`rounded-xl border p-3 space-y-1 ${wellCls}`}>
+                        <div className={`text-[12px] font-semibold ${inkPrimary}`}>
+                          3. Keep It MIT &amp; Lean
+                        </div>
+                        <p className={`text-[12px] leading-snug ${inkSecondary}`}>
+                          Both repos are MIT-licensed and zero-dependency WebGL2 — safe to inspect,
+                          adapt, and ship in Three.js or custom engines.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                      <a
+                        href="https://github.com/gokayfem/shader-skills"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12px] font-medium transition-colors ${primaryBtnCls}`}
+                      >
+                        <span>gokayfem/shader-skills</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      </a>
+                      <a
+                        href="https://github.com/gokayfem/glsl-studies"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-[12px] font-medium transition-colors ${secondaryBtnCls}`}
+                      >
+                        <span>gokayfem/glsl-studies (1,000 WebGL2 Studies)</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => openGuideView('fix-symptoms')}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
+                      >
+                        <Wrench className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        <span>Open 14-Symptom Deck</span>
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* Editorial Footer: Back to Library or Jump to Next Guide */}
             <footer
               className={`pt-6 border-t flex flex-wrap items-center justify-between gap-3 ${dividerBorder}`}
             >
               <button
                 type="button"
-                onClick={() => setActiveStudy(null)}
+                onClick={() => setActiveView(null)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-medium cursor-pointer ${secondaryBtnCls}`}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back to all case studies</span>
+                <span>Back to all guides</span>
               </button>
 
-              {(() => {
-                const idx = CASE_STUDIES.findIndex((s) => s.id === activeStudy);
-                const nextStudy = CASE_STUDIES[(idx + 1) % CASE_STUDIES.length];
-                return (
-                  <button
-                    type="button"
-                    onClick={() => openCaseStudy(nextStudy.id)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-medium cursor-pointer ${primaryBtnCls}`}
-                  >
-                    <span>Next: {nextStudy.shortName}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                );
-              })()}
+              {activeStudy ? (
+                (() => {
+                  const idx = CASE_STUDIES.findIndex((s) => s.id === activeStudy);
+                  const nextStudy = CASE_STUDIES[(idx + 1) % CASE_STUDIES.length];
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => openCaseStudy(nextStudy.id)}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-medium cursor-pointer ${primaryBtnCls}`}
+                    >
+                      <span>Next: {nextStudy.shortName}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  );
+                })()
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openGuideView(activeView === 'fix-symptoms' ? 'shaders-3d' : 'fix-symptoms')
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-medium cursor-pointer ${primaryBtnCls}`}
+                >
+                  <span>
+                    Next:{' '}
+                    {activeView === 'fix-symptoms' ? 'Shaders & 3D Craft' : 'Fix Symptoms (14)'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
             </footer>
           </article>
         </main>
