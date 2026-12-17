@@ -17,7 +17,7 @@
   - **ONLY The Studio writes** `.studio/review-queue.json` (flushed atomically *before* bumping `.studio/inbox-state.json` `revision`; the in-game `\` tuner writes live diffs to `.studio/live-tweaks.json` and sends them into `.studio/review-queue.json` via the local Studio/dev bridge on 1-click `Apply Permanently`).
   - **ONLY Codex writes** `.studio/manifest.json` and `.studio/queue-acks.json` (`lastSeenRevision`, `lastSeenCrashMtime`, `lastSeenFlaggedMtime`, per-`itemId` statuses `in_progress | done | skipped`). UI edits (Game Bible, ratings, reverts) apply optimistically in UI and flow via `review-queue.json`. Use 3–5 micro-retries (25–50 ms backoff) on Windows NTFS atomic renames (`EPERM`/`EACCES`/`EBUSY`).
   - **Shared Contract for Parallel Studio Subagents (Zero Field-Name Drift)**:
-    - `manifest.json`: `{ projectId, updatedAt, categories: [{ id, label, tab, subcategories[] }], zones?: [{ id, label, isCurrentScene? }], canvasZones: [{ id, label, bounds }], items: [{ id, type, category, subcategory?, zoneIds?, name, purpose, version, status, originTier?: "Playable Build"|"Live Gameplay"|"Scripted Capture"|"Offline Render"|"Motion Ref"|"Concept Art", previewPath, prevPreviewPath?, source: "existing"|"streamer"|"ai", tags[] }] }`.
+    - `manifest.json`: `{ projectId, updatedAt, categories: [{ id, label, tab, subcategories[] }], zones: [{ id, label, description?, isCurrentScene? }], canvasZones: [{ id, label, bounds }], items: [{ id, type, entityKind?: "character"|"vehicle"|"prop"|"environment"|"ui"|"audio", category, subcategory?, zoneIds: string[], name, purpose, version, status, originTier?: "Playable Build"|"Live Gameplay"|"Scripted Capture"|"Offline Render"|"Motion Ref"|"Concept Art", previewPath, prevPreviewPath?, linkedAnimations?: [{ id, label, clipName, sourcePath, previewGlb?, durationSec? }], linkedSounds?: [{ id, label, kind: "sfx"|"voice"|"narration", audioPath, whereUsed }], source: "existing"|"streamer"|"ai", tags[] }] }`.
     - `live-tweaks.json`: `{ updatedAt, projectId, scene, tweaks: [{ id, scene, objectPath, actorName?, category, property, label, oldValue, newValue }] }` (live session buffer written by the in-game `\` Point-and-Click World Inspector).
     - `review-queue.json`: `{ revision, projectId, items: [{ itemId, targetId?, tab, note, attachments[], selectedParts?: [{ meshName, zoneLabel, bounds3D }], liveTweaks?: [{ scene, objectPath, actorName?, property, oldValue, newValue }], action: "note"|"revert"|"rollback"|"apply-live-tweaks", createdAt }] }`.
     - Every Studio tab module (`src/tabs/<tab>/index.tsx`) exports `{ id, label, icon, badgeCount?, Component }` and imports shared `src/theme.css` tokens so parallel tabs merge cleanly on first build.
@@ -97,6 +97,60 @@
   - **First-Principles Rule (Not a Closed List!)**: whenever the streamer hits *any* recurring friction, tedious manual testing, or repetitive back-and-forth prompts, think independently about what custom micro-tool would make it 10× easier—and offer to build it **either as a Studio tab (`.studio/custom-tabs/<tool>/`) OR directly inside the game (Playtest Menu `\` / temporary dev overlay, auto-stripped on ship)**, whichever fits best (e.g., an in-game drag-to-place platform/spawn helper, live wave/boss spawner, loot-table tuner, weather/lighting board, or any bespoke helper for their exact bottleneck). Two proven examples:
   - *Example A — Balance & Combat-Sim Playground* *(inspired by `@trq212`, ref `x.com/trq212/status/2017024445244924382` & `2052809885763747935`, `github.com/ThariqS/html-effectiveness`—never stall on X login)*: offer if the streamer repeatedly tweaks HP/damage/weapons/economy—archetype presets (`Tougher Boss | Glass Cannon | Balanced`), live `Too Easy ↔ Broken OP` gauge, instant browser sim (*"Avg fight length"*), rule dependency warnings, and diff-only `Queue Balance Changes`.
   - *Example B — Playtest Death & Rage-Quit Heatmap* *(inspired by `github.com/glitchless-gg/glitchless`)*: offer if the game has levels/hazards and the streamer is hunting where players get stuck or why a stage feels unfair—local overhead level map (from Self-Play bots + streamer runs, zero external telemetry) showing movement paths, top death clusters, rage-quits, and 1-click **`Fix this spot`**.
+
+## 2B. Scene-First Inventory & Unified Entity Dossiers (How Codex Classifies ANY Existing or New Game)
+> **CORE ORGANIZATION PRINCIPLE (CRITICAL FOR EXISTING & GROWING GAMES):** NEVER dump 100+ scattered raw engine files (`SM_Prop_43`, `Anim_19`, `SFX_08`) into flat generic tabs! Streamers think in **player-visible scenes & entities**—for example, in a road-trip survival game (*The Last Drive*), after 60s of house prep the family escapes in a car down a highway where the player rations food & water; if the streamer sees a broken **eating animation** on a character AND dislikes the **car interior** or **highway road/trees backdrop**, both must be findable in **<5 seconds** without hunting through hundreds of assets.
+
+Codex MUST inspect the real engine project and populate `.studio/manifest.json` along **two clean, game-adaptive axes**:
+
+1. **Axis 1 — Game-Adaptive Scenes / Places (`zones[]` — NEVER Rigid Hardcoded Buckets!)**:
+   - Discover real player-recognizable **scenes, locations, rooms, or gameplay moments** directly from the active game's actual levels/maps/scenes (never force a fixed schema across genres):
+     - *Road-trip survival (e.g., The Last Drive)*: `House 60s Prep`, `Highway Car Escape`, `Gas Station Stop`
+     - *Horror office (UE5)*: `Main Office Hallway`, `Flooded Room`, `Basement`
+     - *Arena / Sports*: `Cargo Bay Court`, `Locker Room`, `Title / Select`
+   - **Tag EVERYTHING that appears in that scene (NOT just characters!)**: every **character**, **vehicle** (exterior & cabin interior), **road/ground/floor**, **trees/foliage/horizon backdrop**, **furniture/props**, **lighting setup**, **scene ambience/SFX**, and **scene-specific UI screen** (e.g., food/water ration HUD) gets tagged with `zoneIds: ["zone-highway-car"]`. Assets shared across the whole game go in `zone-shared` (`Shared / Global`) rather than guessing a wrong scene.
+2. **Axis 2 — Unified Entity / Character Dossiers (`entityKind` + `linkedAnimations[]` + `linkedSounds[]`)**:
+   - Clicking ANY **Character, Vehicle, or Hero Prop** in Assets opens its **1-stop Entity Dossier** (`Model3DInspectorTab` 4 sub-tabs) wired from `manifest.json`:
+     1. **`1. Model / Look`**: live 3D model + **`Textured` vs. `Flat Clay` (untextured/plain)** mode toggle (to judge silhouette, proportions & clipping without texture clutter) + scalable Version Dropdown (`v1`/`v2`/...) + Left `Model Parts` tree + 3D silhouette outline + clickable inline 6-view part chips.
+     2. **`2. Animations`**: **ONLY *that* entity's animations** (e.g., `Eating`, `CarSeat_Idle`, `GiveWater`) played directly ON that character with a live **`Textured` / `Flat Clay` (untextured)** toggle and frame scrubber—zero scrolling through 100 unrelated animations!
+     3. **`3. Sounds & Voice / Narration`**: **ONLY *that* entity's SFX, voice lines, and narration clips** (auditioned inline with `Space`).
+     4. **`4. Same Scene`**: instant sibling cards for **every other element in the same scene** (the family car, road surface, passing trees/backdrop, food/water selector UI)—1 click jumps straight from fixing the eating animation to fixing the car part or highway backdrop!
+3. **Engine-Specific Scanning Protocol (Verify Real References — NEVER Hallucinate Links!)**:
+   - **Unreal Engine 5**: scan `.umap` levels / sublevels / World Partition actors → `zones[]`; trace each `SkeletalMesh` / Character Blueprint to its `AnimBlueprint` / `AnimMontage` / `AnimSequence` → `linkedAnimations[]` and `SoundCue` / `MetaSound` / `DialogueWave` → `linkedSounds[]`; tag sibling `StaticMeshActors` (car, road spline, trees, walls, lamps) & scene `WidgetBlueprints` with matching `zoneIds[]`.
+   - **Unity**: scan `.unity` scenes → `zones[]`; trace each character/vehicle Prefab to its `AnimatorController` / `AnimationClip` → `linkedAnimations[]` and `AudioSource` / `AudioClip` / narration banks → `linkedSounds[]`; tag sibling environment/prop/canvas objects by scene (`zoneIds[]`).
+   - **Godot 4**: scan `.tscn` levels/scenes → `zones[]`; trace each character scene's `AnimationPlayer` / `AnimationTree` → `linkedAnimations[]` and `AudioStreamPlayer*` → `linkedSounds[]`; tag sibling `MeshInstance3D`/`StaticBody3D`/UI nodes (`zoneIds[]`).
+   - **Web / Three.js / Custom**: scan level/scene modules → `zones[]`; extract GLB animation clips & character state machines → `linkedAnimations[]`, audio registry entries → `linkedSounds[]`, and scene props/backdrops/HUD configs → `zoneIds[]`.
+4. **Concrete `manifest.json` Example (*Highway Car Escape* Scene + Character Dossier)**:
+   ```json
+   {
+     "zones": [
+       { "id": "zone-house-60s", "label": "House · 60s Prep" },
+       { "id": "zone-highway-car", "label": "Highway Car Escape", "isCurrentScene": true }
+     ],
+     "items": [
+       {
+         "id": "char-dad",
+         "entityKind": "character",
+         "category": "characters",
+         "zoneIds": ["zone-house-60s", "zone-highway-car"],
+         "name": "Dad (Driver)",
+         "purpose": "Main survivor; drives & rations food/water in the car",
+         "previewPath": ".studio/previews/char-dad.glb",
+         "linkedAnimations": [
+           { "id": "anim-dad-eat", "label": "Eating Food", "clipName": "AM_Dad_Eat", "sourcePath": "Content/Chars/Dad/Anims/AM_Dad_Eat.uasset" },
+           { "id": "anim-dad-drive", "label": "Car Seat Idle", "clipName": "AS_Dad_Drive", "sourcePath": "Content/Chars/Dad/Anims/AS_Dad_Drive.uasset" }
+         ],
+         "linkedSounds": [
+           { "id": "sfx-dad-chew", "label": "Eating Crunch SFX", "kind": "sfx", "audioPath": ".studio/previews/audio/dad-chew.wav", "whereUsed": "Highway Car Escape" },
+           { "id": "vo-dad-ration", "label": "Ration Narration Line", "kind": "narration", "audioPath": ".studio/previews/audio/vo-ration-01.wav", "whereUsed": "Highway Car Escape" }
+         ]
+       },
+       { "id": "veh-family-car", "entityKind": "vehicle", "category": "vehicles-props", "zoneIds": ["zone-highway-car"], "name": "Family Station Wagon", "purpose": "Escape vehicle interior & exterior" },
+       { "id": "env-highway-road", "entityKind": "environment", "category": "environments", "zoneIds": ["zone-highway-car"], "name": "Highway Asphalt & Pine Backdrop", "purpose": "Scrolling road surface, guardrails & trees" },
+       { "id": "ui-ration-hud", "entityKind": "ui", "category": "game-ui", "zoneIds": ["zone-highway-car"], "name": "Food & Water Ration Screen", "purpose": "Scene UI for choosing rations per family member" }
+     ]
+   }
+   ```
 
 ## 3. Adaptive Playtest Menu (`\`), Instant Quick Note (`Shift+\`) & 2-Tier Automated E2E Gate
 Visual **Playtest Menu** + **Instant Quick Note Modal** built inside the active engine (**auto-stripped in release builds**):
