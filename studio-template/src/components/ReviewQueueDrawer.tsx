@@ -49,7 +49,6 @@ const TAB_DISPLAY_LABELS: Record<StudioTab, string> = {
   systems: 'Story & Rules',
   'anim-mocap': 'Animations',
   sounds: 'Sounds',
-  guide: 'Guide',
 };
 
 function getQueueItemCategory(item: DrawerQueueItem): string {

@@ -768,6 +768,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
   );
   const [rightRailOpen, setRightRailOpen] = useState<boolean>(true);
   const [rightRailWidth, setRightRailWidth] = useState<number>(350);
+  const [timelineHeight, setTimelineHeight] = useState<number>(256);
   const [moveSearch, setMoveSearch] = useState<string>('');
   const [moveFilterMode, setMoveFilterMode] = useState<'character' | 'scene'>('character');
   const [moveGroupFilter, setMoveGroupFilter] = useState<string>('all');
@@ -2068,6 +2069,21 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
           </div>
         </div>
 
+        <ResizeHandle
+          orientation="vertical"
+          edge="top"
+          height={timelineHeight}
+          minHeight={148}
+          maxHeight={420}
+          onResize={setTimelineHeight}
+          darkMode={darkMode}
+          ariaLabel="Resize 3D viewport and animation timeline"
+        />
+
+        <div
+          style={{ height: timelineHeight }}
+          className="shrink-0 flex flex-col gap-2 min-h-0 overflow-hidden"
+        >
         {/* COMPACT 1-ROW MOCAP CLEANUP STRIP RIGHT ABOVE TIMELINE */}
         <div
           className={`shrink-0 rounded-xl border px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto ${panelCls}`}
@@ -2144,7 +2160,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
         </div>
 
         {/* Bottom Interactive Multi-Range Phase-Beat Timeline + SVG Motion-Speed Comparison Curve */}
-        <div className={`shrink-0 rounded-xl border p-3 space-y-2 ${panelCls}`}>
+        <div className={`flex-1 min-h-0 rounded-xl border p-3 flex flex-col gap-2 overflow-y-auto ${panelCls}`}>
           {/* Playback Row + Mark Range CTA */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 shrink-0">
@@ -2462,11 +2478,11 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
 
           {/* SVG Motion-Speed Comparison Curve (New vs Today) with Synced Range Bands */}
           <div
-            className={`rounded-lg border px-2.5 py-1.5 ${
+            className={`flex-1 min-h-[64px] flex flex-col rounded-lg border px-2.5 py-1.5 ${
               darkMode ? 'bg-slate-950/60 border-slate-800' : 'bg-[#f8f9fb] border-[#e5e7eb]'
             }`}
           >
-            <div className="flex items-center justify-between text-[10.5px] mb-1">
+            <div className="shrink-0 flex items-center justify-between text-[10.5px] mb-1">
               <span className={`font-medium ${mutedCls}`}>
                 Motion speed curve · drag rail above to mark extra spans
               </span>
@@ -2482,7 +2498,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               </div>
             </div>
 
-            <div className="relative h-[36px] w-full overflow-hidden rounded-xs">
+            <div className="relative flex-1 min-h-[36px] w-full overflow-hidden rounded-xs">
               {/* Subtle vertical range highlights synced with timeline marks */}
               {markedRanges.map((range) => {
                 const leftPct = frameToPct(range.start);
@@ -2523,6 +2539,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               />
             </div>
           </div>
+        </div>
         </div>
       </main>
 

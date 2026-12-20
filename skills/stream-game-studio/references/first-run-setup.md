@@ -1,65 +1,142 @@
-# First-Run Setup, Stream Safety & Global Voice / Foot-Pedal Dictation
+# First-Run Setup, Stream Safety & Voice / Pedal Dictation
 
-Automate everything you safely can. Warn in 1 plain line when a global action outside the game folder needs clicking **Allow**. **Before ANY login, OAuth popup, API key, email/2FA, Windows File Picker, or private setting, flash `⚠️ STREAM WARNING — MOVE TO YOUR OFF-STREAM MONITOR FIRST`.** Give a tiny plain-English click checklist ONLY for steps you truly cannot apply yourself.
+Automate safe steps. Warn in 1 line before global actions needing `Allow`.
+Before any login, OAuth, API key, email/2FA, Windows File Picker, or private setting, show:
 
-## 1. Codex Speed & Autonomy (Project-Scoped `<game>/.codex/config.toml` + Trusted Entry)
-- **Backup, scope & validate first (NEVER pollute non-game chats or break Codex startup)**:
-  1. Inspect the installed Codex version/schema (`codex --help` / live docs) and existing `~/.codex/config.toml` first—never guess keys or mix incompatible `[permissions]` profiles with legacy `[sandbox_workspace_write]`.
-  2. Save `~/.codex/config.toml.bak` before editing; validate syntax after writing and auto-rollback on error.
-  3. **Keep aggressive game overrides project-scoped**: put `network_access`, `writable_roots`, `max_threads`, and `model_reasoning_effort = "high"` in gitignored **`<game>/.codex/config.toml`**, and register the game folder as `trust_level = "trusted"` in `~/.codex/config.toml` matching the exact existing `[projects.*]` key syntax on Windows (TOML literal single-quoted backslashes `[projects.'C:\Games\...']`, plus `'\\?\C:\...'` if the file already uses verbatim prefix—avoiding Codex `#19281` silent untrusted fallback; verify no untrusted warning appears on startup). Repeat for every new game.
-  4. If new keys or skills require a restart, stop Bootstrap cleanly and tell the streamer in 1 plain line: **`"Restart Codex once and say 'Continue Studio setup'"`**.
-- **Real options to verify & enable**:
-  - **Priority speed + smart effort**: `service_tier = "priority"` (or `"fast"` + `/fast`), `[features] fast_mode = true`, `web_search = "live"`, and `model_reasoning_effort = "high"` for the lead coordinator (never leave `xhigh` global—escalate selectively on 1 hard bug/architecture pass; explicitly pass `"medium"`/`"low"` effort to simple mechanical/batch subagents so they don't inherit global `high` latency).
-  - **Parallel subagents**: enable multi-agent v2 using the exact schema of the installed Codex binary (probe `[features]`, `[features.multi_agent_v2]`, and `[collab]` + `max_concurrent_threads_per_session` tuned to PC + network headroom).
-  - **Safe low-popup autonomy (NEVER disable approvals)**: always use **`approval_policy = "on-request"` paired with `approvals_reviewer = "auto_review"`** (or `"guardian_subagent"` if the installed binary uses that key—**NEVER** set `approval_policy = "never"`).
-  - **Local MCP & Studio Hub access**: enable network access for workspace writes in `<game>/.codex/config.toml` AND add the **resolved absolute path** of `~/.stream-game-studio` (using forward slashes `/` in TOML `writable_roots`, **never** literal `~` on Windows, and **never** printing that resolved path in chat!) so Codex updates the Studio Hub, `personal-profile.md`, and `learned-playbook.md` with zero extra `Allow` popups. **Unreal Engine 5.9+ native Experimental Unreal MCP**: when using UE 5.9+, enable `Unreal MCP` + `All Toolsets` in *Edit → Plugins*, enable *Auto Start Server* under *Editor Preferences → Agentic Workflows → Model Context Protocol* (`port 8000`, `/mcp`), and generate the Codex client config (note: Experimental, loopback-only, serialized on the game thread).
-  - **Time-Boxed Persistent Mode (`∞`) — Context-Aware Cadence**: don't hard-force it one way or the other—recommend **toggling `Persistent (∞)` ON** with an **explicit clock/time budget** at the end of the brief (e.g., *"2 hours"* or *"3 hours"*) when the streamer wants a big AFK/overnight or multi-system build sprint, and **OFF** during fast live-stream back-and-forth (single props, quick tweaks, Q&A). During long runs, **check in twice**: once at ~15–20 min to inspect blockout/framing before shaders get heavy, and once before final export. Put side questions (*"how much longer?"*, *"how does this work?"*) in a quick side thread so the main build keeps running uninterrupted; changing the effort dropdown mid-run doesn't affect an active turn—say *"wrap up & save checkpoint"* to land finished work cleanly.
+> **`⚠️ STREAM WARNING — MOVE TO YOUR OFF-STREAM MONITOR FIRST`**
 
-## 2. FREE Global Voice Dictation — Keyboard Shortcut OR 3-Pedal Fix (Optional Phase 3)
-Ask in 1 neutral line first whether the streamer wants to set up global voice dictation (for Codex + The Studio) before mentioning apps or installing anything.
+Give a tiny plain-English click checklist only for manual steps.
 
-**Choose their preferred trigger (both work globally in Codex AND The Studio):**
-- **Single free engine — Spokenly** (`https://spokenly.app`, docs `spokenly.app/docs` — **$0 free forever** on Win/Mac/Linux with local offline **Whisper / Parakeet**, zero cloud lag). **Transparency note**: whenever offering Spokenly, share **`https://spokenly.app`** so the streamer can check the site themselves, and state plainly in 1 line that **the creator of this playbook is NOT affiliated with Spokenly in any way — it's just a genuinely good, free tool**.
-- **Option A — Keyboard Hotkey Mode (simplest if they skip pedals)**: bind a free global push-to-talk key in Spokenly so they can dictate directly into Codex or any text box inside The Studio (and record that hotkey in The Studio's **Help & Shortcuts** modal!).
-- **Option B — Bulletproof 3-Pedal State Machine (AutoHotkey v2 on Windows / Hammerspoon on macOS)** *(fixes the exact issue where pedals only worked inside Codex and Send failed unless clicked in the text box)*:
-  - **Single global clipboard-only mode**: set Spokenly (`Output mode = Copy to Clipboard`) with **`Quick Send` OFF** so Spokenly NEVER fires `Ctrl+V` or `Enter` into a game!
-  - **Decouple physical pedal from STT key**: map the 3 pedals to `F13 / F14 / F15` (AHK-only) and bind Spokenly to a separate virtual key **`F16`** held by AHK ONLY after `≥200 ms` hold—protected by an `isPedal1Down` latch (blocking 33 ms Windows HID key-repeat) + hold-timeout watchdog + `OnExit` `{F16 up}` (verify `SendInput` `VK_F16` works in Spokenly during the 60 s test).
-  - **AutoHotkey v2 is the sole armed dispatcher** (never use fragile Win32 `ControlFocus` or pixel clicks; verify Codex's active composer focus shortcut in *Codex Settings → Keyboard Shortcuts*—testing **`Alt+L`** and **`Shift+Esc`**—and ALWAYS guard `if !WinWaitActive(codexHwnd, , 1) return` before sending keys so focus rejection never types into the game!):
-    - Guard all internal writes (`isInternalWrite` / `DllCall("GetClipboardSequenceNumber")` delta) so `OnClipboardChange` ignores AHK's own clipboard writes and never swallows normal `Ctrl+C` or `"Copy Queue"`.
-    - Track `awaitingTranscript`, `pendingSend`, `clipRestorePending`, and `voiceDraft`:
-    1. **Pedal 1 (Hold = Dictate)**: latched by `isPedal1Down`; ignore accidental taps `<200 ms`; snapshot `savedClip := ClipboardAll()` ONLY if `!clipRestorePending`. On release (`F13 up`), release `F16` and arm `awaitingTranscript = true` (timeout **`10–15 s`**):
-       - When `OnClipboardChange(1)` delivers text, disarm immediately:
-         - If active window = **The Studio** or **Codex**: paste immediately (`Ctrl+V`; in Codex focus composer via verified shortcut), wait ~200 ms, and restore `savedClip` via a cancellable `SetTimer`.
-         - If active window = **Game / Engine / Blender**: **NEVER steal focus or send keys to the game**—append text to `voiceDraft` in memory and restore `savedClip` immediately.
-         - If `pendingSend == true`: immediately run the Pedal 2 send flow below!
-    2. **Pedal 2 (Tap = Send)**: if `awaitingTranscript == true`, set `pendingSend = true` and wait for the transcript (on timeout, clear `pendingSend` WITHOUT sending `Enter`). Otherwise:
-       - If active window = **The Studio** and `voiceDraft == ""` → send `Ctrl+Enter` inside Studio.
-       - If active window = **Active Game (Play)** and `voiceDraft != ""` → default to `POST http://127.0.0.1:<port>/api/voice-note` (`Host` + `X-Studio-Secret`, resolving `projectId` from the single fresh `.studio/play-active.lock` ≤15 s TTL; clear `voiceDraft` ONLY on HTTP `2xx` + soft `.wav` chime respecting mute—never loud `SoundBeep`—so it queues without interrupting Play!).
-       - If active window = **Codex** (or **Editor/Blender outside Play** with `voiceDraft != ""`) → activate Codex → `if !WinWaitActive(codexHwnd, , 1) return` → verified focus shortcut → paste `voiceDraft` & clear → wait ~200 ms → `Enter` → restore `savedClip`. (Outside Codex with empty `voiceDraft`: do NOT send blind `Enter`.)
-    3. **Pedal 3 (Tap = Cancel / Clear)**: if recording/awaiting → send `Escape` + release `F16` and clear flags; else if `voiceDraft != ""` → clear `voiceDraft` **without stealing focus from the game**; else activate Codex → `if !WinWaitActive(codexHwnd, , 1) return` → verified focus shortcut → `Ctrl+A` / `Cmd+A` → `Backspace`.
-  - **Windows UIPI check**: if the game runs elevated (Admin), run AHK with UIAccess / matching elevation. Give a 3-line cheat sheet and **test all 3 pedals from INSIDE the game window** in 60 seconds.
+## Contents
+- [§1 Codex Speed, Autonomy & Global Studio State](#1-codex-speed-autonomy--global-studio-state)
+- [§2 Voice Dictation & 3-Pedal State Machine](#2-free-global-voice-dictation--3-pedal-state-machine)
+- [§3 Hardware, VRAM, Bitrate & 2nd-PC Offload](#3-hardware-vram-stream-bitrate--second-pc-offload)
+- [§4 Multi-Model Strategy & Optional Bridges](#4-honest-multi-model-strategy--optional-bridges)
 
-## 3. Hardware, VRAM, Stream Bitrate & Proactive Second-PC Offload
-The streamer runs **OBS + game engine + 3D tools + subagents**—never guess fixed caps, and **check proactively whether they have a second PC ready**:
-- **Measure first & check for a 2nd PC**: check CPU cores, RAM, GPU/VRAM, free disk, and upload/download headroom while OBS + engine run (noting zero-VRAM cloud MCPs like ElevenLabs). During setup (or whenever heavy local AI/3D/audio work begins), calmly ask in 1 plain sentence whether they have a **second PC** set up on their network—if yes, inspect its specs/GPU and record it in `~/.stream-game-studio/personal-profile.md`. Never display IPs, keys, usernames, or resolved paths in chat or The Studio.
-- **What to offload to the 2nd PC (Zero OBS Lag on Main Gaming PC)**: route heavy local compute strictly over private LAN/SSH to the second machine (never exposing LAN IPs on stream!) so gameplay and encoding never stutter:
-  - **Local Voice & Audio AI**: `ChatterboxVC` / `Seed-VC` / `Applio` voice conversion, `Qwen3-TTS` / `Orpheus` / `Zonos` / `Voicebox` TTS, and `MMAudio` / `TangoFlux` prototype Foley.
-  - **Heavy 3D, Face & Video-Mocap Jobs**: `TRELLIS.2` (24 GB VRAM / Linux-WSL2), `Angelo` / `Baku` Cycles & contact-sheet renders, `Google GNM` facial video fitting, and `Kling 4.5` → 3D rig silhouette solvers.
-  - **Parallel Build & Test Workers**: subagent compile jobs, headless Playwright/E2E runs, and shader/lightmap bakes.
-- **Protect GPU/VRAM, Shared UE5 Build Queue & Play While Iterating (Smart 3D Routing — see [skills-and-craft.md](skills-and-craft.md))**: keep **ONE** game-engine Editor open; default to `Sculta` (0% VRAM) + `Kiln` + `Baku` (headless Blender 5.3, CPU editing + `gpu_slots = 1`) / `Angelo` + native frontier visual/3D generation even when the streamer casually says *"use Blender"*, reserving stock/interactive Blender strictly as a fallback override within the VRAM cap. If two UE5 projects collide on the shared `UnrealBuildTool`/`UAT` build lock, surface a calm 1-line status (*"[Game A] is finishing its build — [Game B] will package right after"*). **Gentle disk & `OneDrive` heads-up (recommendations only)**: if the active game sits inside `OneDrive` (can lock builds and eat stream upload) or the active drive gets low on free space, give a 1-line recommendation—never auto-moving or deleting their files without permission. **Play While Iterating**: NEVER auto-pause cloud prompts or background asset generation when the streamer plays—run local heavy GPU/build tasks at **`BelowNormal` priority** (deferring only conflicting live-PIE edits/test bots), with an optional **"Smooth Play"** toggle in Studio if they ever want heavy local GPU jobs paused.
-- **Protect Internet / Stream Bitrate**: dynamically cap concurrent heavy downloads and high-fan-out network bursts while live—warn immediately if running multiple game projects risks dropping stream frames.
-- **Persistent Setup & Learning Files (`~/.stream-game-studio/`)**: maintain **`personal-profile.md`** (scrubbed PC tier, 2nd-PC specs if connected, connected MCPs, preferred model pairings, reusable Studio preferences) and **`learned-playbook.md`** (new tools, assets, workflows, and Studio improvements learned across projects). Whenever hardware, VMs, engines, or models change, automatically update `personal-profile.md`, re-measure headroom, and re-tune `config.toml`.
+## 1. Codex Speed, Autonomy & Global Studio State
 
-## 4. Honest Multi-Model Strategy & Optional Multi-PC / Multi-Model Bridges (Zero Affiliation!)
-No single AI model is best at everything—and capabilities shift every few months. Share this **honest, zero-hype map** calmly whenever the streamer asks *why* another model or setup might help (**never sound like an ad; explicitly note zero affiliation with any vendor or tool**):
+1. Check `codex --help`, live docs, and `~/.codex/config.toml` first; keep `[permissions]` separate from legacy `[sandbox_workspace_write]`.
+2. Back up `~/.codex/config.toml` to `~/.codex/config.toml.bak`; validate TOML syntax after edits and auto-rollback on error.
+3. Scope game overrides to gitignored `<game>/.codex/config.toml` (keeps non-game chats clean).
+4. Add `trust_level = "trusted"` per game in `~/.codex/config.toml` matching existing `[projects.*]` syntax (`'C:\Games\...'`, plus `'\\?\C:\...'` if used).
+   Avoids Codex `#19281` silent untrusted fallback; verify no untrusted warning on startup.
+5. Add the resolved absolute `~/.stream-game-studio` path (forward slashes `/`, not `~` on Windows) to `writable_roots`.
+   Never echo that path in chat.
+6. If restart is needed, stop and say: `"Restart Codex once and say 'Continue Studio setup'"`.
 
-| Job in Your Game | Best Current Fit (Late 2026) | Why It Beats One-Model-Does-All |
+```toml
+# <game>/.codex/config.toml (probe exact schema first)
+service_tier = "priority"          # or "fast" + /fast
+web_search = "live"
+model_reasoning_effort = "high"    # lead; pass "medium"/"low" to batch subagents
+approval_policy = "on-request"     # never set approval_policy = "never"
+approvals_reviewer = "auto_review" # or "guardian_subagent"
+network_access = true
+writable_roots = ["<resolved-home>/.stream-game-studio"]
+
+[features]
+fast_mode = true
+# Match installed multi-agent v2 schema: [features.multi_agent_v2] or [collab]
+max_threads = 4
+max_concurrent_threads_per_session = 4 # tune to PC + network headroom
+
+# ~/.codex/config.toml
+[projects.'C:\Games\...']
+trust_level = "trusted"
+```
+
+- **Effort**: keep `high` on lead; reserve `xhigh` for 1 hard bug/architecture pass.
+  Never leave `xhigh` global; pass `"medium"`/`"low"` explicitly to simple batch subagents.
+- **Global state (`~/.stream-game-studio/`)**: `writable_roots` covers `personal-profile.md`, `learned-playbook.md`, and Studio Hub updates (`SKILL.md` §2).
+- **UE 5.9+ Experimental Unreal MCP**: enable `Unreal MCP` + `All Toolsets` (*Edit → Plugins*).
+  Enable *Auto Start Server* (`port 8000`, `/mcp`) under *Editor Preferences → Agentic Workflows → Model Context Protocol* and emit Codex config.
+  Experimental, loopback-only, game-thread serialized.
+- **Persistent Mode (`∞`)**: toggle **ON** with a clock budget (e.g., *"2 hours"* / *"3 hours"*) for AFK/multi-system sprints; **OFF** for live Q&A/tweaks.
+  Check in at ~15–20 min (blockout/framing before shaders) and before export.
+  Ask side questions in a side thread; effort edits skip active turns—say *"wrap up & save checkpoint"*.
+
+## 2. Free Global Voice Dictation & 3-Pedal State Machine
+
+Ask in 1 neutral line before mentioning apps or installing voice dictation.
+
+- **Spokenly** (`https://spokenly.app`, `spokenly.app/docs`): `$0` free forever (Win/Mac/Linux), local offline **Whisper / Parakeet**, zero cloud lag.
+  Share `https://spokenly.app` and state plainly: zero affiliation with Spokenly.
+- **Option A — Keyboard hotkey**: bind global push-to-talk in Spokenly for Codex + Studio; save it in **Help & Shortcuts**.
+- **Option B — 3-Pedal State Machine** (AutoHotkey v2 on Windows / Hammerspoon on macOS): fixes Codex-only pedals and unfocused Send failures.
+  - Set Spokenly to `Output mode = Copy to Clipboard` with `Quick Send` OFF (blocks stray `Ctrl+V`/`Enter` in games).
+  - Bind pedals to `F13 / F14 / F15` (AHK-only) and Spokenly to `F16`, held by AHK after `≥200 ms`.
+    Verify `SendInput` `VK_F16` works during the 60 s test.
+  - Skip Win32 `ControlFocus` and pixel clicks. Verify Codex's focus shortcut in *Codex Settings → Keyboard Shortcuts* (`Alt+L` / `Shift+Esc`).
+  - Guard clipboard writes with `isInternalWrite` / `DllCall("GetClipboardSequenceNumber")` delta so `OnClipboardChange` preserves `Ctrl+C` and `"Copy Queue"`.
+  - State flags: `isPedal1Down` (blocks 33 ms HID repeat), `awaitingTranscript`, `pendingSend`, `clipRestorePending`, `voiceDraft`.
+
+```ahk
+; AutoHotkey v2 guards — plus hold-timeout watchdog
+OnExit (*) => SendInput("{F16 up}")
+FocusCodex(codexHwnd, key) {
+    WinActivate(codexHwnd)
+    if !WinWaitActive(codexHwnd, , 1)
+        return false ; failed focus never types into game
+    Send(key)
+    return true
+}
+```
+
+| Event | Window | Action |
 | :--- | :--- | :--- |
-| **Brainstorming & game planning** | **Claude Fable 5.2** (or latest strong planner) | Great at debating player fantasy, core loops, and tight milestone plans before writing code. |
-| **Gameplay logic & systems** | **Claude Opus 5.5** subagents | Fast, reliable at mechanics, state machines, netcode, tools, and regression tests. |
-| **Realistic 3D, shaders & visual sprints** | **GPT-6.3 Astra** (`Persistent ∞`) | Best at Blender/UE5 scripting, custom shaders, render-look-fix loops, and multi-hour visual polish. |
-| **Second pair of eyes & plain explanations** | **Gemini 4 Neon** | Great outside critic—drop a screenshot or build when something feels off or you don't understand a concept. |
-| **Fast refs, visual prototypes & VFX keyframes** | **Nano Banana 3** + **Kling 4.5 / Muse Video 2** | Super fast early references & ~2-min motion clips (included in existing Google/video subs) before Astra builds real-time engine VFX. |
+| **P1 Hold `F13`** | Any | Ignore `<200 ms`. If `!clipRestorePending`, `savedClip := ClipboardAll()`. Hold `F16`. On `F13 up`, release `F16`, `awaitingTranscript = true` (`10–15 s` timeout). |
+| `OnClipboardChange(1)` | Studio / Codex | Disarm. Focus Codex or Studio, `Ctrl+V`, wait `~200 ms`, restore `savedClip` via cancellable `SetTimer`. If `pendingSend == true`, run P2 send. |
+| `OnClipboardChange(1)` | Game / Editor / Blender | Disarm. Keep focus; append to `voiceDraft`, restore `savedClip`. If `pendingSend == true`, run P2 send. |
+| **P2 Tap `F14`** | `awaitingTranscript == true` | Set `pendingSend = true`; on timeout clear without `Enter`. |
+| **P2 Tap `F14`** | Studio (`voiceDraft == ""`) | Send `Ctrl+Enter`. |
+| **P2 Tap `F14`** | Game Play (`voiceDraft != ""`) | Send `POST http://127.0.0.1:<port>/api/voice-note` (see note below). Clear `voiceDraft` only on `2xx` + soft `.wav` chime (skip `SoundBeep`). |
+| **P2 Tap `F14`** | Codex / non-Play Editor+Blender (`voiceDraft != ""`) | `FocusCodex` → paste `voiceDraft`, clear → `~200 ms` → `Enter` → restore `savedClip`. No blind `Enter` if empty. |
+| **P3 Tap `F15`** | Recording / awaiting | `Escape`, release `F16`, clear flags. |
+| **P3 Tap `F15`** | `voiceDraft != ""` | Clear `voiceDraft` (keep game focus). |
+| **P3 Tap `F15`** | Otherwise | `FocusCodex` → `Ctrl+A` / `Cmd+A` → `Backspace`. |
 
-- **Start simple first (Zero extra apps needed)**: keep working right inside Codex—if you want a second opinion or a brainstorm, just drop a screenshot into Gemini or Claude in a browser tab.
-- **Only if juggling tabs or wiring a 2nd PC gets annoying**: open-source/multi-host tools like **Orca** (`github.com/stablyai/orca`, remote SSH workers + git worktrees) or **T3 Code** (Linked Environments) can run multiple models side by side and offload heavy renders, voice conversion, and builds straight onto a 2nd PC—strictly optional convenience, zero affiliation, and never pushed during onboarding.
+- **Voice-note POST**: include `Host` + `X-Studio-Secret`, resolving `projectId` from the single fresh `.studio/play-active.lock` (`≤15 s` TTL); respect mute on the `.wav` chime.
+
+- **UIPI & test**: match Admin/UIAccess elevation for elevated games. Give a 3-line cheat sheet; test all 3 pedals inside the game in 60 seconds.
+
+## 3. Hardware, VRAM, Stream Bitrate & Second-PC Offload
+
+Measure real headroom while OBS + engine run (never guess caps): CPU, RAM, GPU/VRAM, NVENC encoder load, free disk, and upload/download (cloud MCPs like ElevenLabs use 0 VRAM).
+
+- **2nd-PC check**: ask calmly in 1 line if a second PC is on the LAN; record specs/GPU in `~/.stream-game-studio/personal-profile.md`. Never show IPs, keys, usernames, or resolved paths.
+- **Offload over private LAN/SSH** (never expose LAN IPs on stream):
+
+| Workload | 2nd-PC Offload Targets |
+| :--- | :--- |
+| **Voice / audio AI** | Voice conversion (`ChatterboxVC`, `Seed-VC`, `Applio`), TTS (`Qwen3-TTS`, `Orpheus`, `Zonos`, `Voicebox`), Foley (`MMAudio`, `TangoFlux`) |
+| **3D / face / mocap** | `TRELLIS.2` (24 GB VRAM, Linux-WSL2), `Angelo` / `Baku` Cycles & contact sheets, `Google GNM` face fitting, `Kling 4.5` rig solvers |
+| **Builds / tests** | Parallel subagent compiles, headless Playwright/E2E, shader/lightmap bakes |
+
+- **GPU/VRAM & 1 Editor**: keep one engine Editor open.
+  Route 3D via `Sculta` (0% VRAM) + `Kiln` + `Baku` (headless Blender 5.3, CPU + `gpu_slots = 1`) / `Angelo` + native gen even if asked to *"use Blender"*; stock Blender is fallback only.
+  See `references/skills-and-craft.md` §4.
+- **UE5 build lock**: on `UnrealBuildTool`/`UAT` collision, show: *"[Game A] is finishing its build — [Game B] will package right after"*.
+- **Disk & `OneDrive`**: warn in 1 line if in `OneDrive` (locks builds, eats upload) or low disk; never move/delete files unasked.
+- **Play While Iterating**: keep cloud prompts/gen running; run heavy local GPU/builds at `BelowNormal` (defer only live-PIE edits/bots). Offer **"Smooth Play"** toggle in Studio.
+- **Bitrate**: cap concurrent downloads and fan-out bursts while live; warn if multiple games risk dropped frames.
+- **Global files (`~/.stream-game-studio/`)**: update `personal-profile.md` (PC tier, 2nd-PC specs, MCPs, pairings, prefs) and `learned-playbook.md` (tools, assets, upgrades).
+  Re-measure and re-tune `config.toml` after hardware, VM, engine, or model changes.
+
+## 4. Honest Multi-Model Strategy & Optional Bridges
+
+Capabilities shift every few months. Share calmly when asked *why* another model helps—zero hype, zero ad tone, zero affiliation with any vendor or tool:
+
+| Game Job | Current Fit (Late 2026) | Why Not One-Model-Does-All |
+| :--- | :--- | :--- |
+| **Planning & brainstorming** | **Claude Fable 5.2** (or latest) | Player fantasy, core loops, tight milestones before code. |
+| **Gameplay logic & systems** | **Claude Opus 5.5** subagents | Mechanics, state machines, netcode, tools, regression tests. |
+| **3D, shaders & visual sprints** | **GPT-6.3 Astra** (`Persistent ∞`) | Blender/UE5 scripts, shaders, look-fix loops, long polish. |
+| **Second eyes & plain Q&A** | **Gemini 4 Neon** | Outside critic; drop a screenshot/build when stuck. |
+| **Refs & VFX keyframes** | **Nano Banana 3** + **Kling 4.5** / **Muse Video 2** | ~2-min motion clips (existing subs) before real-time VFX. |
+
+- **Gameplay loop first**: prove the core loop in a small build before heavy visual polish.
+- **Honest tech fit**: **Three.js** is browser tech, not a native desktop engine (UE5/Unity/Godot).
+- **Auto-3D caveat**: treat raw one-click meshes (**Tripo**) as silhouette studies; rebuild moving hero parts modularly with real pivots (`references/skills-and-craft.md` §4).
+- **Start simple**: stay in Codex; drop a screenshot into Gemini or Claude in a browser tab for a quick critique.
+- **Optional bridges** (skip in onboarding; zero affiliation): if tab-juggling or 2nd-PC wiring gets annoying, try **Orca** (`github.com/stablyai/orca`, remote SSH workers + git worktrees)
+  or **T3 Code** (Linked Environments).

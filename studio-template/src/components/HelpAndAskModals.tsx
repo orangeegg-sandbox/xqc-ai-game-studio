@@ -14,7 +14,6 @@ import {
   Check,
   MessageSquarePlus,
   Send,
-  ArrowRight,
   Keyboard,
   Wand2,
 } from 'lucide-react';
@@ -25,20 +24,8 @@ interface HelpModalProps {
   open: boolean;
   onClose: () => void;
   onSelectTab?: (tab: StudioTab) => void;
-  onOpenFullGuide?: () => void;
   darkMode?: boolean;
 }
-
-const XLogoIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    aria-hidden="true"
-    className={className}
-  >
-    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-  </svg>
-);
 
 const STUDIO_TAB_GUIDE: {
   id: StudioTab;
@@ -108,7 +95,6 @@ export const HelpModal: React.FC<HelpModalProps> = ({
   open,
   onClose,
   onSelectTab,
-  onOpenFullGuide,
   darkMode = false,
 }) => {
   useEffect(() => {
@@ -277,122 +263,19 @@ export const HelpModal: React.FC<HelpModalProps> = ({
             </div>
           </section>
 
-          {/* PART 3 (CALL TO ACTION!): Learn the Proven AI Game-Dev Method */}
-          <section
-            className={`rounded-xl border p-4 flex flex-col sm:flex-row items-stretch gap-4 ${
-              darkMode
-                ? 'bg-slate-950/75 border-slate-800'
-                : 'bg-[#f8f9fb] border-[#e5e7eb]'
-            }`}
-          >
-            {/* 2 Tiny Real Thumbnail Strips */}
-            <div className="sm:w-[248px] shrink-0 grid grid-cols-2 gap-2">
-              <div
-                className={`rounded-lg border overflow-hidden flex flex-col ${
-                  darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-[#e5e7eb]'
-                }`}
-              >
-                <div className="h-[88px] w-full overflow-hidden bg-slate-900">
-                  <img
-                    src="/assets/space-hoops/fixes.jpg"
-                    alt="Space Hoops visual polish fixes"
-                    className="w-full h-full object-cover block"
-                  />
-                </div>
-                <div className="px-2 py-1">
-                  <div className="text-[10px] font-semibold leading-tight truncate">
-                    Space Hoops
-                  </div>
-                  <div className={`text-[9.5px] leading-tight truncate ${darkMode ? 'text-slate-400' : 'text-[#6b7280]'}`}>
-                    Visual polish
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className={`rounded-lg border overflow-hidden flex flex-col ${
-                  darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-[#e5e7eb]'
-                }`}
-              >
-                <div className="h-[88px] w-full overflow-hidden bg-slate-900">
-                  <img
-                    src="/assets/last-lantern/layers-5-film.webp"
-                    alt="The Last Lantern 5-layer firelight pass"
-                    className="w-full h-full object-cover block"
-                  />
-                </div>
-                <div className="px-2 py-1">
-                  <div className="text-[10px] font-semibold leading-tight truncate">
-                    The Last Lantern
-                  </div>
-                  <div className={`text-[9.5px] leading-tight truncate ${darkMode ? 'text-slate-400' : 'text-[#6b7280]'}`}>
-                    5-layer lighting
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Crystal-Clear CTA Copy & Buttons */}
-            <div className="flex-1 min-w-0 flex flex-col justify-between gap-3">
-              <div className="space-y-1.5">
-                <h3 className="text-[14px] font-semibold tracking-[-0.015em] leading-snug">
-                  Want AAA results instead of AI slop? Follow the Proven Method
-                </h3>
-                <p
-                  className={`text-[12px] leading-[1.52] ${
-                    darkMode ? 'text-slate-300' : 'text-[#4b5563]'
-                  }`}
-                >
-                  Built from the live UE5 workflow used by{' '}
-                  <span
-                    className={`inline-flex items-center gap-1 font-semibold align-baseline ${
-                      darkMode ? 'text-white' : 'text-[#111827]'
-                    }`}
-                  >
-                    <XLogoIcon className="w-2.5 h-2.5 inline-block translate-y-[0.5px]" />
-                    <span>Lauren (@poteto)</span>
-                  </span>{' '}
-                  on her 4.5-hour stream and the shipped AI games by{' '}
-                  <strong className={darkMode ? 'text-white font-semibold' : 'text-[#111827] font-semibold'}>
-                    kevintngo
-                  </strong>{' '}
-                  (<em>Space Hoops</em> &amp; <em>The Last Lantern</em>). Step-by-step visual
-                  recipes for characters, 3D models, worlds, animations, and polishing existing
-                  assets.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenFullGuide?.();
-                    onClose();
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium shadow-2xs transition-colors cursor-pointer ${
-                    darkMode
-                      ? 'bg-white text-slate-900 hover:bg-slate-200'
-                      : 'bg-[#111827] text-white hover:bg-[#1f2937]'
-                  }`}
-                >
-                  <span>Open Full Playbook Guide</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${
-                    darkMode
-                      ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
-                      : 'bg-white border-[#e5e7eb] text-[#374151] hover:bg-[#f3f4f6] hover:text-[#111827]'
-                  }`}
-                >
-                  <span>Jump straight into Studio</span>
-                </button>
-              </div>
-            </div>
-          </section>
+          <div className="flex items-center justify-end pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium shadow-2xs transition-colors cursor-pointer ${
+                darkMode
+                  ? 'bg-white text-slate-900 hover:bg-slate-200'
+                  : 'bg-[#111827] text-white hover:bg-[#1f2937]'
+              }`}
+            >
+              <span>Got it — Let&apos;s Build</span>
+            </button>
+          </div>
         </div>
 
         {/* Slim Footer */}
@@ -404,9 +287,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           }`}
         >
           <span>
-            Reopen anytime from the{' '}
-            <strong className={darkMode ? 'text-slate-200' : 'text-[#111827]'}>Guide</strong>{' '}
-            button in the top bar.
+            Your AI guides each step in main chat based on what you start with.
           </span>
           <span className="inline-flex items-center gap-1">
             Press{' '}

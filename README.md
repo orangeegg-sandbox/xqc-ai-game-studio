@@ -15,7 +15,7 @@
 2. Copy and paste this **once** into Codex:
 
 ```text
-Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/teovg/xqc-ai-game-studio (skip README, don't summarize) and save stream-game-studio as a games-only Codex Skill so it never touches my non-game chats. Then follow it in fast steps: create a safe backup if this is an existing game, tune project speed settings, install The Studio (OPEN_STUDIO) directly from this repo's studio-template/ preserving its tested UI design (only modifying it if genuinely needed or if I ask), audit this game, and guide me in plain English with zero code or jargon.
+Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/teovg/xqc-ai-game-studio (skip README, don't summarize) and save stream-game-studio as a games-only Codex Skill so it never touches my non-game chats. Then follow it in fast steps: create a safe backup if this is an existing game, tune project speed settings, install The Studio (OPEN_STUDIO) directly from this repo's studio-template/ and wire every tab to real live project data (zero mockups, zero demo games — hydrating Canvas and a multi-doc Game Bible too), explain any upgrades that will elevate an existing game under one unified style while giving me something to check while waiting, and guide me step-by-step right here in chat adapted to what I start with (plain English, zero code or jargon).
 ```
 
 ---
@@ -25,13 +25,13 @@ Fetch the 5 exact raw files inside skills/stream-game-studio/ from github.com/te
 Codex builds **`OPEN_STUDIO`** once on your PC and connects every game to it in seconds (Light/Dark mode, **Game Switcher**, **`Ctrl+K` Quick-Jump**, **`Smooth Play`**, resizable panels everywhere, and a first-visit **Tour** for every tab).
 
 <p align="center">
-  <img src="docs/studio-ideas-canvas.png" alt="Multi-Board Ideas Canvas inspired by @trq212 with Pick, Cross-out, Pink Notes, and 1:1 Sketch a Level" width="100%" /><br/>
-  <sub><strong>Ideas Canvas (<code>@trq212</code> Craft)</strong> — Multi-board whiteboard with <strong>✓ Pick</strong>, <strong>✕ Cross out</strong>, pink notes, <strong>✦ Iterate on Board</strong> &amp; 20-second <strong>Sketch a Level → 1:1 Painted World</strong>.</sub>
+  <img src="docs/studio-ideas-canvas.png" alt="Live Multi-Board Ideas Canvas faithful to Thariq (@trq212) with pink prompt notes, inline Ask AI, per-option Risk notes, draggable left toolbar, and + branch connectors" width="100%" /><br/>
+  <sub><strong>Live Ideas Canvas (<code>@trq212</code> Craft)</strong> — Pure Thariq pink prompt notes with inline <strong>✦ Ask AI</strong>, per-option lavender <strong>Risk:</strong> critique cards, draggable left toolbar, <strong>✓ Pick</strong> / <strong>✕ Cross out</strong>, click-to-add &amp; <strong>+</strong> connectors.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/studio-game-bible.png" alt="Dockable WYSIWYG Game Bible with Highlight-to-Cite and right-side AI Direction chat" width="100%" /><br/>
-  <sub><strong>Dockable WYSIWYG Game Bible</strong> — Slide open beside any workspace or full page; edit visually with zero Markdown, jump via the tick rail, or <strong>highlight any line → Cite</strong> into AI chat.</sub>
+  <img src="docs/studio-game-bible.png" alt="Dynamic Obsidian-style Multi-Doc Game Bible Vault with WikiLinks, Backlinks, collapsible AI chat, and Highlight-to-Cite" width="100%" /><br/>
+  <sub><strong>Dynamic Multi-Doc Game Bible Vault</strong> — Grows organically to fit each game (never a fixed doc count!) with clickable <strong>[[WikiLinks]]</strong>, Backlinks, docked Index, minimizable AI chat, and <strong>highlight → Cite</strong>.</sub>
 </p>
 
 <p align="center">
@@ -61,22 +61,7 @@ Codex builds **`OPEN_STUDIO`** once on your PC and connects every game to it in 
 
 <p align="center">
   <img src="docs/studio-sounds-lab.png" alt="Sounds Lab with Game Sounds, Live Mix Audition over Music, and Take Shortlist" width="100%" /><br/>
-  <sub><strong>Sounds Lab</strong> — Audition game music, SFX, and voice clips by scene with <code>Space</code>, layer SFX live over music, and compare takes side-by-side.</sub>
-</p>
-
-<p align="center">
-  <img src="docs/studio-sounds-real-sfx.png" alt="Real Pre-Made DMCA-Safe SFX Packs Library" width="100%" /><br/>
-  <sub><strong>Real SFX Packs (First Stop Before AI SFX)</strong> — Pick curated DMCA-safe recorded Foley packs (<strong>Sonniss GDC, 99Sounds, Freesound CC0, Kenney, Shapeforms, Versilian CC0</strong>) by ear instead of fighting AI prompts.</sub>
-</p>
-
-<p align="center">
-  <img src="docs/studio-sounds-voice-changer.png" alt="Act Your Own Dialogue and Local Voice Changer studio with A/B Compare" width="100%" /><br/>
-  <sub><strong>Act Your Own Dialogue → Local Voice Changer</strong> — Don&apos;t love flat AI voice lines? Act it once on your mic and swap into any character voice locally (<strong>ChatterboxVC / Seed-VC / Qwen3 / Voicebox</strong>) or via ElevenLabs.</sub>
-</p>
-
-<p align="center">
-  <img src="docs/studio-playbook-guide.png" alt="Built-in Playbook Guide showcasing @poteto, kevintngo, and adapted Beneath the Surface workflows" width="100%" /><br/>
-  <sub><strong>Built-In Playbook Guide</strong> — Visual breakdowns of <strong>@poteto</strong>&apos;s UE5 stream, <strong>kevintngo</strong>&apos;s shipped games, and the adapted <strong>Beneath the Surface</strong> playbook (plus TexelAtlas, Blueprint Bin &amp; Right Model guide).</sub>
+  <sub><strong>Sounds Lab</strong> — Audition game music, SFX, and voice clips by scene with <code>Space</code>, layer SFX live over music, and send feedback to your AI.</sub>
 </p>
 
 ---
@@ -84,11 +69,12 @@ Codex builds **`OPEN_STUDIO`** once on your PC and connects every game to it in 
 ## How Everything Works
 
 ### Core Studio Capabilities
-- **Live Tasks & Pixel Studio Floor:** 4 clean columns (`Queued → In Progress → Ready for Review → Done`) above a live 2D pixel-art office where screen-face robots mirror real AI workers (rename any bot or drop a Twitch emote onto their face). Every finished card includes an inline result preview (Before/After diff or playable audio) + a 1-click jump straight to its workspace.
-- **Thariq (`@trq212`) Multi-Board Canvas:** Keep big games organized in dedicated boards/folders (*World & Mood*, *Hero & Enemies*, *Towers & Combat FX*) — just tell your AI a new idea in chat and it spins up a named board full of visual options for you to **✓ Pick**, **✕ Cross out**, comment on with pink notes, and iterate row by row.
-- **Dockable WYSIWYG Game Bible (`docs/game-bible.md`):** Open the Bible as a right-to-left slide-over drawer while working on Canvas, Assets, or Story (or expand Full Page). Edit headings, tables, and media visually without raw Markdown, or **highlight any passage → `” Cite`** to attach a quote, comment, and media files directly into the right-side AI Direction chat.
+- **Live Tasks & Pixel Studio Floor:** 4 clean columns (`Queued → In Progress → Ready for Review → Done`) above a live 2D pixel-art office where screen-face robots mirror real AI workers (rename any bot or drop a Twitch emote onto their face). Drag both horizontal and vertical dividers anytime to resize the board, floor, or detail drawer. Every finished card includes an inline result preview + a 1-click jump straight to its workspace.
+- **Thariq (`@trq212`) Live Multi-Board Canvas:** Auto-saves live directly to `.studio/canvas.json` (`● Live`). Follows Thariq's exact visual loop: pure pink handwritten prompt notes with inline **`✦ Ask AI`** right inside each note (`Ctrl+Enter` sends the note + all `✓` picks, `✕` cross-outs & drawn marks), frameless horizontal option rows with `✦` captions and per-option lavender **`Risk:`** cards, honest **`My read:`** & **`Done:`** stamps, a draggable vertical left tool dock, click-empty-canvas quick notes, **`+` branch connectors**, and **`How Thariq from OpenAI uses Canvas`** (exact stream clip).
+- **Dynamic Obsidian-Style Game Bible Vault (`docs/game-bible/*.md`):** Grows organically to match what each game actually needs (never a fixed doc count — e.g. `overview.md`, `look-and-sound.md`, `ux-and-controls.md`, `story-and-cast.md`, `systems/*.md`, plus `+ New Doc`), with clickable **`[[WikiLinks]]`**, `← Back` history, and automatic **`Referenced in`** Backlinks. Includes an `Index` inside the docked drawer, hides redundant `View on Canvas` links when already on Canvas, and lets you **minimize the AI Direction chat** whenever you're just reading (auto-opening on **`” Cite`**).
+- **Adaptive Main-Chat Director & Creator-Workflow Coaching:** Instead of stuffing long tutorials inside The Studio, your AI guides you step-by-step right in main chat based on *whatever* you start with (Story, Visuals/Scene, Genre/Mechanic, or Existing Game) — **and** walks you through proven workflows just-in-time (VFX keyframes → **Muse Video 2 / Kling 4.5** → real-time shaders, dual-angle creature motion, **Google GNM** face capture, flat-lit turnarounds, real Foley packs, and Act-Your-Own-Voice local conversion) so you can customize everything your way.
 - **Unified Character / Entity Dossier & Drop-at-Caret Prompts:** Click any character, vehicle, or prop to inspect its **3D/Flat-Clay Model**, **ONLY its animations**, **ONLY its sounds & voice lines**, and **Same Scene** siblings in one place. Drop images, videos, GIFs, or files anywhere in a direction box to insert them right at your cursor position.
-- **3-Mode Sounds Lab (Real SFX First → Act & Local Voice Changer → Voice Cast):** Audition music, SFX, and voice clips by scene with `Space` and **`Play over music`**. Always browses curated DMCA-safe pre-made Foley packs first (**Sonniss GDC, 99Sounds, Freesound CC0, Kenney, Shapeforms, Versilian CC0**) so you pick real sounds by ear instead of fighting AI text prompts. And when AI voice lines feel flat, switch to **`Act & Voice Changer`**: act out the line once on your mic (keeping your exact pauses, laughs, and yelling) and swap into any character voice locally for free (**ChatterboxVC**, **Seed-VC**, **Applio**, **Qwen3-TTS / Voicebox**, **Orpheus**, **Zonos**) or via **ElevenLabs Voice Changer v2**.
+- **Sounds Lab (AI-Side Sourcing & On-Demand Local Voice Changer):** Keep the Studio clean for listening to your game's music, SFX, and voice clips (`Space` audition, **`Play over music`**, ⭐ Shortlist, and quick feedback). Under the hood, your AI searches curated **DMCA-safe real Foley packs** first (**Sonniss GDC, 99Sounds, Freesound CC0, Kenney, Shapeforms, Versilian CC0**) whenever the game needs a sound — and whenever you ask to act or narrate a line yourself, it converts your mic take into any character voice locally (**ChatterboxVC**, **Seed-VC**, **Applio**, **Qwen3-TTS / Voicebox**) or via **ElevenLabs Voice Changer v2**.
 - **Zero-Paste Review Queue & In-Game Playtest (`\` / `Shift+\`):** Notes save live on disk with dynamic category filters and **`In-Game Notes`** so Codex picks them up automatically on your next turn (with 1-click `Copy Queue` fallback and optional opt-in headless dispatch). Press **`\`** in-game for Volume, live Camera/Feel sliders (`Keep`), `Freeze Timers` & **Spotlight Focus Mode**, or **`Shift+\`** to freeze time, fly in **Paused Free-Cam**, pick any sub-part, draw a box, and speak/type fixes.
 - **Optional 3D Human Creator (`Humanoit` MCP):** For games needing realistic or stylized 3D human characters (body/face/hand sculpting, strand hair, 2D garment sewing & draping), connect the MIT open-source **[Humanoit](https://github.com/azakhary/humanoit)** editor via MCP to export rigged `.glb` characters straight into `assets/characters/` (optional — never bloats the lightweight Studio template).
 - **Make Open Studio Yours:** Open Studio lives in one shared local app, so any new tool, tab, or tweak you ask your AI to add is **automatically saved for this game and every future game you make**.
@@ -129,17 +115,14 @@ xqc-ai-game-studio/
 ├── LICENSE                                    # MIT License
 ├── docs/                                      # Framed preview screenshots for this README
 │   ├── studio-kanban-office.png               # Live Tasks, Before/After proof & Pixel Studio Floor
-│   ├── studio-ideas-canvas.png                # Multi-Board Ideas Canvas (@trq212 craft) & Sketch a Level
-│   ├── studio-game-bible.png                  # Dockable WYSIWYG Game Bible + Highlight-to-Cite
+│   ├── studio-ideas-canvas.png                # Live Multi-Board Canvas (@trq212) + draggable left dock
+│   ├── studio-game-bible.png                  # Obsidian-style Multi-Doc Game Bible Vault + [[WikiLinks]]
 │   ├── studio-3d-gallery.png                  # Scene-organized Assets & Character Dossiers
 │   ├── studio-3d-markup.png                   # 3D Compare (v1 vs v2), Drawing Dock & Drop-at-Caret chips
 │   ├── studio-ui-hud-previewer.png            # Game UI & HUD Previewer + 50/50 Swipe
 │   ├── studio-systems-story.png               # Editable Story & Rules Flow + Hit-Juice
 │   ├── studio-anim-mocap.png                  # Body Mocap, Google GNM Face Capture & Video-to-Rig
-│   ├── studio-sounds-lab.png                  # Sounds Lab — Game Sounds & Live Mix
-│   ├── studio-sounds-real-sfx.png             # Real Pre-Made DMCA-Safe SFX Packs Library
-│   ├── studio-sounds-voice-changer.png        # Act Your Own Dialogue → Local Voice Changer
-│   └── studio-playbook-guide.png              # Playbook Guide (@poteto, kevintngo & Beneath the Surface)
+│   └── studio-sounds-lab.png                  # Sounds Lab — Game Sounds & Live Mix
 ├── studio-template/                           # Lean React + Vite + Three.js Open Studio UI template
 └── skills/
     └── stream-game-studio/                    # The ONLY 5 plain-English files Codex saves
@@ -155,7 +138,7 @@ xqc-ai-game-studio/
 <summary><strong>FAQ: Other chats, existing 2-day games, free voice dictation (Spokenly) / 3-pedal fix, updates & uninstall</strong></summary>
 
 - **Will this mess up my non-game Codex chats?** No — it installs as a games-only Skill and puts aggressive settings in each game's local `.codex/config.toml`, staying 100% out of the way of OBS, PC fixes, or random chats.
-- **What if I paste it into a game I already worked on for 2 days?** Codex creates a non-destructive backup first, keeps **all** your existing 3D models/assets untouched (`Existing (Keep)`), only upgrades things you explicitly click (with 1-click Revert), and applies the new pipeline to everything you make going forward.
+- **What if I paste it into a game I already worked on for 2 days?** Codex creates a non-destructive backup first, populates **every** Studio tab (including Canvas and a linked multi-doc Game Bible), tells you plainly which areas our tools/skills can elevate under one unified style (plus something concrete to check or play while waiting), and proves a **pilot `v1` vs `v2` upgrade** while keeping your originals 1-click revertible.
 - **What about free voice dictation / the 3-pedal fix?** After your first playable (or whenever you ask), Codex can set up free offline voice dictation via **[Spokenly](https://spokenly.app)** *(zero affiliation — the creator of this repo is not affiliated with Spokenly in any way, it's just a genuinely good free tool)* using either a keyboard hotkey or a hardened AutoHotkey v2 3-pedal script (`Hold = Dictate without losing text`, `Pedal 2 = Queue/Send safely`, `Pedal 3 = Cancel/Clear`).
 - **How do I update or uninstall?** To uninstall, just delete the `stream-game-studio` skill folder and `~/.stream-game-studio/`. To upgrade later, ask Codex to re-fetch the 5 raw files from this repo.
 - **Got a second PC? Can it stop OBS or gameplay lag?** Yes — tell Codex during setup if a second PC is ready on your home network. It saves its specs in `~/.stream-game-studio/personal-profile.md` so heavy local jobs (local voice conversion/TTS, **Google GNM** face fitting, **TRELLIS.2** 3D gen, **Angelo/Baku** renders, **Kling 4.5** rig solvers, and parallel builds) offload cleanly over your private LAN without touching your main gaming PC.

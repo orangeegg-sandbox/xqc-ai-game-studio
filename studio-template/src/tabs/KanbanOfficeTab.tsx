@@ -664,6 +664,8 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
   );
   const [hoveredTaskId, setHoveredTaskId] = useState<string | null>(null);
   const [drawerWidth, setDrawerWidth] = useState<number>(420);
+  const [boardHeightPct, setBoardHeightPct] = useState<number>(52);
+  const stackRef = useRef<HTMLDivElement | null>(null);
 
   // Inline audio preview playback state for audio tasks inside Detail Drawer
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
@@ -1157,15 +1159,16 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
 
   return (
     <div className="flex-1 flex min-h-0 overflow-hidden">
-      {/* LEFT / CENTER STACK: Top 52% Kanban + Bottom 48% Pixel Office */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-        {/* TOP 52%: Clean 4-Column Kanban */}
+      {/* LEFT / CENTER STACK: Resizable Top Kanban + Bottom Pixel Office */}
+      <div ref={stackRef} className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+        {/* TOP: Clean 4-Column Kanban */}
         {!officeExpanded && (
           <section
-            className={`h-[52%] shrink-0 border-b p-3 flex flex-col min-h-0 ${
+            style={{ height: `${boardHeightPct}%` }}
+            className={`shrink-0 p-3 flex flex-col min-h-0 ${
               darkMode
-                ? 'bg-slate-950 border-slate-800'
-                : 'bg-[#f8f9fb] border-[#e5e7eb]'
+                ? 'bg-slate-950'
+                : 'bg-[#f8f9fb]'
             }`}
           >
             <div className="flex items-center justify-between gap-2 mb-2 px-0.5 shrink-0">
@@ -1402,7 +1405,23 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
           </section>
         )}
 
-        {/* BOTTOM 48% (or 100% expanded): Pixel Studio Floor Office */}
+        {!officeExpanded && (
+          <ResizeHandle
+            orientation="vertical"
+            edge="bottom"
+            height={boardHeightPct}
+            minHeight={22}
+            maxHeight={78}
+            scalePxToValue={() =>
+              stackRef.current?.clientHeight ? 100 / stackRef.current.clientHeight : 0.14
+            }
+            onResize={setBoardHeightPct}
+            darkMode={darkMode}
+            ariaLabel="Resize task board and Pixel Studio Floor"
+          />
+        )}
+
+        {/* BOTTOM (or 100% expanded): Pixel Studio Floor Office */}
         <section
           className={`flex-1 flex flex-col min-h-0 overflow-hidden ${
             darkMode ? 'bg-slate-900' : 'bg-white'

@@ -26,7 +26,6 @@ import { SystemsStoryTab } from './tabs/SystemsStoryTab';
 import { AnimationMocapTab } from './tabs/AnimationMocapTab';
 import { KanbanOfficeTab } from './tabs/KanbanOfficeTab';
 import { SoundsLabTab } from './tabs/SoundsLabTab';
-import { PlaybookGuideTab } from './tabs/PlaybookGuideTab';
 import {
   getPendingGlbCount,
   subscribeGlbQueue,
@@ -44,14 +43,12 @@ function parseUrlParams(): {
   tab: StudioTab;
   assetId: string | null;
   openGuide: boolean;
-  soundView: 'game' | 'library' | 'voice-changer';
 } {
   const params = new URLSearchParams(window.location.search);
   const rawGame = params.get('game');
   const rawTab = params.get('tab');
   const rawAsset = params.get('asset');
   const rawGuide = params.get('guide');
-  const rawSoundView = params.get('soundView');
 
   const game: GameId =
     rawGame === 'space-hoops' || rawGame === 'last-lantern'
@@ -69,17 +66,11 @@ function parseUrlParams(): {
     rawTab === 'systems' ||
     rawTab === 'anim-mocap' ||
     rawTab === 'kanban' ||
-    rawTab === 'sounds' ||
-    rawTab === 'guide'
+    rawTab === 'sounds'
       ? rawTab
       : 'canvas';
 
-  const soundView: 'game' | 'library' | 'voice-changer' =
-    rawSoundView === 'library' || rawSoundView === 'voice-changer'
-      ? rawSoundView
-      : 'game';
-
-  return { game, tab, assetId: rawAsset, openGuide, soundView };
+  return { game, tab, assetId: rawAsset, openGuide };
 }
 
 function buildFallbackDraftForAsset(asset: GalleryAssetItem): InlinePromptSegment[] {
@@ -706,6 +697,7 @@ export default function App() {
           <GameBibleTab
             dataset={dataset}
             activeGame={activeGame}
+            currentTab={activeTab}
             darkMode={darkMode}
             masterMuted={masterMuted}
             onJumpToCanvasNode={(nodeId) => {
@@ -804,22 +796,9 @@ export default function App() {
             activeGame={activeGame}
             activeProject={activeProject}
             highlightSoundId={highlightId}
-            initialViewMode={initial.soundView}
             masterMuted={masterMuted}
             onToggleMasterMute={() => setMasterMuted((v) => !v)}
             darkMode={darkMode}
-            onAddToReviewQueue={handleAddToReviewQueue}
-          />
-        )}
-
-        {activeTab === 'guide' && (
-          <PlaybookGuideTab
-            darkMode={darkMode}
-            onJumpToTab={(tab, game) => {
-              if (game) setActiveGame(game);
-              setActiveTab(tab);
-              setHighlightId(null);
-            }}
             onAddToReviewQueue={handleAddToReviewQueue}
           />
         )}
@@ -846,6 +825,7 @@ export default function App() {
               <GameBibleTab
                 dataset={dataset}
                 activeGame={activeGame}
+                currentTab={activeTab}
                 darkMode={darkMode}
                 masterMuted={masterMuted}
                 dockedMode
@@ -920,12 +900,6 @@ export default function App() {
         onSelectTab={(tab) => {
           prevTabBeforeWelcomeRef.current = tab;
           setActiveTab(tab);
-          setHighlightId(null);
-        }}
-        onOpenFullGuide={() => {
-          setHelpOpen(false);
-          prevTabBeforeWelcomeRef.current = 'guide';
-          setActiveTab('guide');
           setHighlightId(null);
         }}
         darkMode={darkMode}

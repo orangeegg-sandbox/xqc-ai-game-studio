@@ -24,8 +24,8 @@ import {
   Eye,
   BookOpen,
   ArrowRight,
-  Send,
   Check,
+  GripHorizontal,
   ZoomIn,
   X,
   Contrast,
@@ -78,6 +78,7 @@ interface BoardNode extends CanvasNodeData {
   fileSizeLabel?: string;
   isIterationPreview?: boolean;
   aiQuestions?: string[];
+  aiSent?: boolean;
 }
 
 interface BoardEdge extends CanvasEdgeData {
@@ -218,10 +219,34 @@ function buildInitialBoards(): Record<GameId, CanvasBoard[]> {
             crossedOut: true,
           },
           {
+            id: 'n-ai-opt-1',
+            kind: 'ai_note',
+            x: 24,
+            y: 468,
+            w: 324,
+            body: 'Warm lantern pools carve vision out of dark stone. Risk: keep enemies rim-lit so dark silhouettes still pop.',
+          },
+          {
+            id: 'n-ai-opt-2',
+            kind: 'ai_note',
+            x: 380,
+            y: 468,
+            w: 324,
+            body: 'Warm autumn road reads instantly at match size. Risk: feels cozy unless night fog rolls in by wave 4.',
+          },
+          {
+            id: 'n-ai-opt-3',
+            kind: 'ai_note',
+            x: 736,
+            y: 468,
+            w: 324,
+            body: 'Snow glare flattens firelight warmth. Risk: fights the cozy lantern fantasy for Stage 1.',
+          },
+          {
             id: 'n-human-2',
             kind: 'human_prompt',
             x: 24,
-            y: 506,
+            y: 620,
             w: 324,
             title: 'xQc',
             body: 'Love Emberfall’s warm firelight vs dark night! Lock that look and paint my 20-second Level 1 road sketch 1:1.',
@@ -230,7 +255,7 @@ function buildInitialBoards(): Record<GameId, CanvasBoard[]> {
             id: 'n-sketch',
             kind: 'sketch_to_world',
             x: 396,
-            y: 492,
+            y: 604,
             w: 664,
             title: 'Level 1: Emberfall Road (20s Sketch → 1:1 Painted World)',
             subtitle: 'Road sketch, 10 tower pads, stream & keep beacon painted 1:1 into playable terrain',
@@ -240,14 +265,23 @@ function buildInitialBoards(): Record<GameId, CanvasBoard[]> {
             badge: 'Matched 1:1',
             codexActionTag: 'Synced to Game',
           },
+          {
+            id: 'n-ai-done',
+            kind: 'ai_note',
+            x: 24,
+            y: 794,
+            w: 324,
+            body: 'Done: Emberfall palette locked and Level 1 road synced 1:1 to playable terrain.',
+          },
         ],
         edges: [
           { id: 'll-w-e1', from: 'n-human-1', to: 'n-ai-1', tone: 'human' },
           { id: 'll-w-e2', from: 'n-ai-1', to: 'n-emberfall', tone: 'ai' },
           { id: 'll-w-e3', from: 'n-ai-1', to: 'n-marigold', tone: 'ai' },
           { id: 'll-w-e4', from: 'n-ai-1', to: 'n-frostspire', tone: 'ai' },
-          { id: 'll-w-e5', from: 'n-emberfall', to: 'n-human-2', tone: 'human' },
+          { id: 'll-w-e5', from: 'n-ai-opt-1', to: 'n-human-2', tone: 'human' },
           { id: 'll-w-e6', from: 'n-human-2', to: 'n-sketch', tone: 'sync' },
+          { id: 'll-w-e7', from: 'n-sketch', to: 'n-ai-done', tone: 'ai' },
         ],
       },
       {
@@ -628,6 +662,9 @@ function estimateNodeHeight(node: BoardNode): number {
     }
     case 'ai_note': {
       const qCount = node.aiQuestions?.length ?? 0;
+      if (qCount === 0) {
+        return Math.max(88, 44 + Math.ceil((node.body || '').length / 42) * 18);
+      }
       return 118 + qCount * 32;
     }
     case 'roster_strip':
@@ -905,8 +942,24 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   const [attachments, setAttachments] = useState<AttachedMedia[]>([]);
   const [inlineSegments, setInlineSegments] = useState<InlinePromptSegment[]>([]);
   const [justQueuedMsg, setJustQueuedMsg] = useState<string | null>(null);
-  const [boardQueuedNotice, setBoardQueuedNotice] = useState<boolean>(false);
-  const [iterateNotice, setIterateNotice] = useState<boolean>(false);
+  const [dockPos, setDockPos] = useState<{ x: number; y: number } | null>(null);
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [quickAddMenu, setQuickAddMenu] = useState<{
+    screenX: number;
+    screenY: number;
+    worldX: number;
+    worldY: number;
+  } | null>(null);
+  const [branchMenu, setBranchMenu] = useState<{
+    nodeId: string;
+    dir: 'right' | 'bottom';
+  } | null>(null);
+  const bgClickStartRef = useRef<{
+    clientX: number;
+    clientY: number;
+    hadSelection: boolean;
+  } | null>(null);
+  const pendingUploadWorldRef = useRef<{ x: number; y: number } | null>(null);
   const spawnCounterRef = useRef<number>(0);
   const skipNextAutoFitRef = useRef<boolean>(false);
 
@@ -951,17 +1004,18 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       const vw = vp.clientWidth || 1200;
       const vh = vp.clientHeight || 820;
       setViewportSize({ w: vw, h: vh });
-      const padX = 48;
+      const padLeft = 78;
+      const padRight = 176;
       const padTop = 64;
-      const padBottom = 86;
-      const availW = Math.max(320, vw - padX * 2);
+      const padBottom = 64;
+      const availW = Math.max(320, vw - padLeft - padRight);
       const availH = Math.max(260, vh - padTop - padBottom);
       const s = Math.min(1.0, Math.max(0.5, Math.min(availW / wb.w, availH / wb.h)));
       const contentW = wb.w * s;
       const contentH = wb.h * s;
       setScale(Number(s.toFixed(2)));
       setPan({
-        x: Math.round((vw - contentW) / 2 - wb.minX * s),
+        x: Math.round(padLeft + (availW - contentW) / 2 - wb.minX * s),
         y: Math.round(padTop + Math.max(0, (availH - contentH) / 2) - wb.minY * s),
       });
     },
@@ -1286,49 +1340,244 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     [getViewportCenterWorld, setNodes]
   );
 
-  // Spawn Idea Card
-  const handleSpawnIdeaCard = () => {
-    const pt = getViewportCenterWorld();
+  // Spawn Idea Card (optionally at an exact world point & connected from a parent node)
+  const handleSpawnIdeaCard = (atWorld?: { x: number; y: number }, connectFrom?: BoardNode) => {
+    const pt = atWorld ?? getViewportCenterWorld();
     const id = `idea-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
     const newNode: BoardNode = {
       id,
       kind: 'ai_note',
       customKind: 'idea_card',
       userCreated: true,
-      x: Math.round(pt.x - 144),
-      y: Math.round(pt.y - 76),
+      x: Math.round(atWorld ? pt.x : pt.x - 144),
+      y: Math.round(atWorld ? pt.y : pt.y - 76),
       w: 288,
       title: '',
       body: '',
     };
     setNodes((prev) => [...prev, newNode]);
+    if (connectFrom) {
+      setEdges((prev) => [
+        ...prev,
+        {
+          id: `b-edge-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          from: connectFrom.id,
+          to: id,
+          tone: 'human',
+          userCreated: true,
+        },
+      ]);
+    }
     setSelectedNodeIds([id]);
     setShowPromptBox(false);
     setAutoFocusNodeId(id);
+    setQuickAddMenu(null);
+    setBranchMenu(null);
     setActiveTool('select');
   };
 
-  // Spawn Thariq Pink Handwritten Human Note
-  const handleSpawnPinkNote = () => {
-    const pt = getViewportCenterWorld();
+  // Spawn pure Thariq Pink Handwritten Human Note (every pink note IS a direct AI prompt!)
+  const handleSpawnPinkNoteAt = (
+    atWorld?: { x: number; y: number },
+    connectFrom?: BoardNode
+  ) => {
+    const pt = atWorld ?? getViewportCenterWorld();
     const id = `sticky-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
     const newNode: BoardNode = {
       id,
       kind: 'human_prompt',
       customKind: 'sticky_note',
       userCreated: true,
-      x: Math.round(pt.x - 136),
-      y: Math.round(pt.y - 70),
-      w: 272,
+      x: Math.round(atWorld ? pt.x : pt.x - 136),
+      y: Math.round(atWorld ? pt.y : pt.y - 70),
+      w: 292,
       title: 'xQc',
       body: '',
     };
     setNodes((prev) => [...prev, newNode]);
+    if (connectFrom) {
+      setEdges((prev) => [
+        ...prev,
+        {
+          id: `b-edge-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          from: connectFrom.id,
+          to: id,
+          tone: 'human',
+          userCreated: true,
+        },
+      ]);
+    }
     setSelectedNodeIds([id]);
     setShowPromptBox(false);
     setEditingNoteId(id);
     setAutoFocusNodeId(id);
+    setQuickAddMenu(null);
+    setBranchMenu(null);
     setActiveTool('select');
+  };
+
+  const handleSpawnPinkNote = () => handleSpawnPinkNoteAt();
+
+  const computeBranchCoords = (source: BoardNode, dir: 'right' | 'bottom') => {
+    const srcH = estimateNodeHeight(source);
+    if (dir === 'right') {
+      return { x: Math.round(source.x + source.w + 64), y: Math.round(source.y) };
+    }
+    return { x: Math.round(source.x), y: Math.round(source.y + srcH + 64) };
+  };
+
+  // Run AI response directly from a Pink Note (reads this note + ALL Picks ✓ + Cross-outs ✕ + Marks + linked cards!)
+  const handleAskAiFromPinkNote = (source: BoardNode, dir: 'right' | 'bottom' = 'bottom') => {
+    const promptBody = (source.body || '').trim() || getNodeDisplayName(source);
+    const picked = nodes.filter((n) => n.selectedByBoss && n.id !== source.id);
+    const crossed = nodes.filter((n) => n.crossedOut && n.id !== source.id);
+    const linkedIds = new Set(
+      edges
+        .filter((e) => e.from === source.id || e.to === source.id)
+        .map((e) => (e.from === source.id ? e.to : e.from))
+    );
+    const linkedNodes = nodes.filter((n) => linkedIds.has(n.id));
+
+    const parts: string[] = [`Pink note: "${promptBody}"`];
+    if (picked.length > 0) {
+      parts.push(`Picks (✓): ${picked.map((p) => getNodeDisplayName(p)).join(', ')}`);
+    }
+    if (crossed.length > 0) {
+      parts.push(`Crossed-out (✕): ${crossed.map((c) => getNodeDisplayName(c)).join(', ')}`);
+    }
+    if (linkedNodes.length > 0) {
+      parts.push(`Connected cards: ${linkedNodes.map((c) => getNodeDisplayName(c)).join(', ')}`);
+    }
+    if (strokes.length > 0) {
+      parts.push(`Drawn marks: ${strokes.length}`);
+    }
+
+    onAddToReviewQueue({
+      targetId: source.id,
+      targetName: `${activeProject.name} · ${currentBoard.name}`,
+      tab: 'canvas',
+      note: `[Canvas Pink Note] ${parts.join(' · ')}`,
+      attachments: [
+        ...(source.image && (!source.mediaKind || source.mediaKind === 'image')
+          ? [{ name: `${source.id}.webp`, previewUrl: source.image }]
+          : []),
+        ...picked
+          .filter((p) => p.image && (!p.mediaKind || p.mediaKind === 'image'))
+          .slice(0, 3)
+          .map((p) => ({ name: `${p.id}.webp`, previewUrl: p.image })),
+      ],
+      action: 'note',
+    });
+
+    const spawnPt = computeBranchCoords(source, dir);
+    const iterId = `ai-reply-${Date.now()}-${Math.random().toString(36).slice(2, 4)}`;
+    const pickedRead =
+      picked.length > 0
+        ? ` keeping ${picked.map((p) => getNodeDisplayName(p)).join(' + ')}`
+        : ' reading this board';
+    const crossRead =
+      crossed.length > 0
+        ? `, dropping ${crossed.map((c) => getNodeDisplayName(c)).join(', ')}`
+        : '';
+    const strokeRead = strokes.length > 0 ? ` + ${strokes.length} drawn mark(s)` : '';
+
+    const replyNode: BoardNode = {
+      id: iterId,
+      kind: 'ai_note',
+      isIterationPreview: true,
+      userCreated: true,
+      x: spawnPt.x,
+      y: spawnPt.y,
+      w: 416,
+      title: '✦ How I read your note',
+      body: `Got it: "${promptBody.slice(0, 110)}${promptBody.length > 110 ? '…' : ''}" —${pickedRead}${crossRead}${strokeRead}. Generating the next row of options linked below.`,
+      aiQuestions: [
+        'Want 3 safer takes or 1 bold wildcard alongside this direction?',
+      ],
+    };
+
+    const newEdges: BoardEdge[] = [
+      {
+        id: `ai-edge-${Date.now()}-${Math.random().toString(36).slice(2, 4)}`,
+        from: source.id,
+        to: iterId,
+        tone: 'ai',
+      },
+      ...picked.slice(0, 3).map((p, idx) => ({
+        id: `ai-pick-edge-${Date.now()}-${idx}`,
+        from: p.id,
+        to: iterId,
+        tone: 'ai' as const,
+      })),
+    ];
+
+    setNodes((prev) => [
+      ...prev.map((n) => (n.id === source.id ? { ...n, aiSent: true } : n)),
+      replyNode,
+    ]);
+    setEdges((prev) => [...prev, ...newEdges]);
+    setSelectedNodeIds([iterId]);
+    setBranchMenu(null);
+    setEditingNoteId(null);
+
+    // Gently pan into view if spawned reply sits near bottom edge
+    const vp = viewportRef.current;
+    if (vp) {
+      const vh = vp.clientHeight || 800;
+      const vw = vp.clientWidth || 1200;
+      const cardBottomScreen = pan.y + (replyNode.y + estimateNodeHeight(replyNode)) * scale;
+      if (cardBottomScreen > vh - 80) {
+        setPan((prev) => ({
+          x: Math.round(vw / 2 - (replyNode.x + replyNode.w / 2) * scale),
+          y: Math.round(prev.y - (cardBottomScreen - (vh - 100))),
+        }));
+      }
+    }
+
+    window.setTimeout(() => {
+      setNodes((prev) =>
+        prev.map((n) => (n.id === source.id ? { ...n, aiSent: false } : n))
+      );
+    }, 2400);
+  };
+
+  // Drag handler for the movable left vertical tool dock
+  const handleDockDragStart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const vp = viewportRef.current;
+    const dockEl = dockRef.current;
+    if (!vp || !dockEl) return;
+    const vpRect = vp.getBoundingClientRect();
+    const dockRect = dockEl.getBoundingClientRect();
+    const origX = dockRect.left - vpRect.left;
+    const origY = dockRect.top - vpRect.top;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    document.body.style.cursor = 'grabbing';
+    document.body.style.userSelect = 'none';
+
+    const onMove = (ev: MouseEvent) => {
+      const nextX = Math.max(
+        8,
+        Math.min(vpRect.width - dockRect.width - 8, Math.round(origX + (ev.clientX - startX)))
+      );
+      const nextY = Math.max(
+        56,
+        Math.min(vpRect.height - dockRect.height - 8, Math.round(origY + (ev.clientY - startY)))
+      );
+      setDockPos({ x: nextX, y: nextY });
+    };
+
+    const onUp = () => {
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
   };
 
   // Direct In-Canvas Iteration: Comment button on ANY option/image tile -> spawns connected pink note beside it!
@@ -1357,7 +1606,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       userCreated: true,
       x: Math.round(spawnX),
       y: Math.round(spawnY),
-      w: 264,
+      w: 292,
       title: 'xQc',
       body: '',
     };
@@ -1466,6 +1715,14 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       }
 
       if (e.key === 'Escape') {
+        if (quickAddMenu) {
+          setQuickAddMenu(null);
+          return;
+        }
+        if (branchMenu) {
+          setBranchMenu(null);
+          return;
+        }
         if (showThariqModal) {
           setShowThariqModal(false);
           return;
@@ -1553,11 +1810,13 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     };
   }, [
     activeTool,
+    branchMenu,
     connectingFromId,
     creatingBoard,
     editingEdgeId,
     editingNoteId,
     nodes,
+    quickAddMenu,
     selectedNodeIds,
     setEdges,
     setNodes,
@@ -1674,6 +1933,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   const handleCanvasBackgroundMouseDown = (e: React.MouseEvent) => {
     if (isDrawingToolActive && !spacePressed) return;
 
+    if (quickAddMenu) setQuickAddMenu(null);
+    if (branchMenu) setBranchMenu(null);
+
     if (editingNoteId) {
       setEditingNoteId(null);
     }
@@ -1695,8 +1957,10 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       return;
     }
 
-    // Select tool on empty canvas -> start Marquee multi-select!
-    if (activeTool === 'select') {
+    // Select tool on empty canvas -> start Marquee multi-select (or open Quick-Add menu on clean click)
+    if (activeTool === 'select' && e.button === 0) {
+      const hadSelection = selectedNodeIds.length > 0 || Boolean(editingNoteId);
+      bgClickStartRef.current = { clientX: e.clientX, clientY: e.clientY, hadSelection };
       const pt = clientToWorld(e.clientX, e.clientY);
       marqueeStartRef.current = pt;
       setMarqueeBox({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
@@ -1705,6 +1969,30 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         setShowPromptBox(false);
       }
     }
+  };
+
+  const openQuickAddAtClient = useCallback(
+    (clientX: number, clientY: number) => {
+      const vp = viewportRef.current;
+      if (!vp) return;
+      const rect = vp.getBoundingClientRect();
+      const worldPt = clientToWorld(clientX, clientY);
+      const sx = Math.max(76, Math.min(rect.width - 216, clientX - rect.left));
+      const sy = Math.max(60, Math.min(rect.height - 178, clientY - rect.top));
+      setQuickAddMenu({
+        screenX: Math.round(sx),
+        screenY: Math.round(sy),
+        worldX: Math.round(worldPt.x),
+        worldY: Math.round(worldPt.y),
+      });
+    },
+    [clientToWorld]
+  );
+
+  const handleCanvasBackgroundDoubleClick = (e: React.MouseEvent) => {
+    if (isDrawingToolActive || spacePressed || activeTool === 'pan') return;
+    if (e.target !== e.currentTarget) return;
+    openQuickAddAtClient(e.clientX, e.clientY);
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent) => {
@@ -1779,9 +2067,11 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     });
   };
 
-  const handleCanvasMouseUp = () => {
+  const handleCanvasMouseUp = (e?: React.MouseEvent) => {
     isPanningRef.current = false;
     activeStrokeIdRef.current = null;
+    const bgClick = bgClickStartRef.current;
+    bgClickStartRef.current = null;
     if (nodeDragRef.current) {
       const wasMoved = nodeDragRef.current.moved;
       window.setTimeout(() => {
@@ -1796,6 +2086,15 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     if (marqueeStartRef.current) {
       marqueeStartRef.current = null;
       setMarqueeBox(null);
+    }
+    // Clean single click on empty canvas (no drag, nothing already selected) opens Quick-Add menu
+    if (
+      e &&
+      bgClick &&
+      !bgClick.hadSelection &&
+      Math.hypot(e.clientX - bgClick.clientX, e.clientY - bgClick.clientY) < 5
+    ) {
+      openQuickAddAtClient(e.clientX, e.clientY);
     }
   };
 
@@ -1903,206 +2202,6 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     [selectedNodeIds, nodes]
   );
 
-  // Serialize entire board state (Picks, Cross-outs, Pink Notes, Added Cards, Connections, Drawn Marks)
-  const buildBoardIterationPayload = useCallback(() => {
-    const byId = new Map(nodes.map((n) => [n.id, n]));
-    const picked = nodes.filter((n) => n.selectedByBoss);
-    const crossed = nodes.filter((n) => n.crossedOut);
-    const pinkNotes = nodes.filter(
-      (n) => (n.kind === 'human_prompt' || n.customKind === 'sticky_note') && (n.body || '').trim()
-    );
-    const customIdeas = nodes.filter((n) => n.customKind === 'idea_card');
-    const customMedia = nodes.filter((n) => n.customKind === 'image_ref');
-    const customEdges = edges.filter((e) => e.userCreated);
-
-    const sections: string[] = [];
-    if (picked.length > 0) {
-      sections.push(`Picks (✓): ${picked.map((p) => getNodeDisplayName(p)).join(', ')}`);
-    }
-    if (crossed.length > 0) {
-      sections.push(`Crossed-out (✕): ${crossed.map((c) => getNodeDisplayName(c)).join(', ')}`);
-    }
-    if (pinkNotes.length > 0) {
-      sections.push(
-        `Notes: ${pinkNotes.map((s) => `"${(s.body || '').trim()}"`).join(' | ')}`
-      );
-    }
-    if (customIdeas.length > 0) {
-      sections.push(
-        `Ideas: ${customIdeas
-          .map(
-            (c) =>
-              `"${(c.title || 'Untitled').trim()}"${c.body?.trim() ? ` — ${c.body.trim()}` : ''}`
-          )
-          .join('; ')}`
-      );
-    }
-    if (customMedia.length > 0) {
-      sections.push(
-        `Dropped Media: ${customMedia
-          .map(
-            (m) =>
-              `"${m.title || 'media'}"${m.caption?.trim() ? ` (${m.caption.trim()})` : ''}`
-          )
-          .join('; ')}`
-      );
-    }
-    if (customEdges.length > 0) {
-      const linkLines = customEdges
-        .map((ed) => {
-          const fromNode = byId.get(ed.from);
-          const toNode = byId.get(ed.to);
-          if (!fromNode || !toNode) return null;
-          const lbl = ed.label?.trim() ? ` (${ed.label.trim()})` : '';
-          return `${getNodeDisplayName(fromNode)} → ${getNodeDisplayName(toNode)}${lbl}`;
-        })
-        .filter(Boolean);
-      if (linkLines.length > 0) {
-        sections.push(`Links: ${linkLines.join(' | ')}`);
-      }
-    }
-    if (strokes.length > 0) {
-      const byKind: Record<string, number> = {};
-      for (const s of strokes) byKind[s.kind] = (byKind[s.kind] || 0) + 1;
-      const desc = Object.entries(byKind)
-        .map(([k, v]) => `${v} ${k}`)
-        .join(', ');
-      sections.push(`Markup: ${strokes.length} marks (${desc})`);
-    }
-
-    if (sections.length === 0) {
-      sections.push(
-        `Iterate on ${activeProject.name} · ${currentBoard.name} (${nodes.length} cards).`
-      );
-    }
-
-    const mediaAttachments: AttachedMedia[] = [
-      ...picked
-        .filter((p) => p.image && (!p.mediaKind || p.mediaKind === 'image'))
-        .slice(0, 3)
-        .map((p) => ({ name: `${p.id}.webp`, previewUrl: p.image })),
-      ...customMedia
-        .filter((m) => m.image && (!m.mediaKind || m.mediaKind === 'image'))
-        .map((m) => ({ name: m.title || 'canvas-media.png', previewUrl: m.image })),
-    ];
-
-    return {
-      picked,
-      crossed,
-      pinkNotes,
-      note: `[${currentBoard.name}] ${sections.join(' · ')}`,
-      attachments: mediaAttachments,
-    };
-  }, [nodes, edges, strokes, activeProject.name, currentBoard.name]);
-
-  const userBoardSummaryCount = useMemo(() => {
-    const picked = nodes.filter((n) => n.selectedByBoss).length;
-    const crossed = nodes.filter((n) => n.crossedOut).length;
-    const customNodes = nodes.filter((n) => n.userCreated && !n.isIterationPreview).length;
-    const customEdges = edges.filter((e) => e.userCreated).length;
-    return picked + crossed + customNodes + customEdges + strokes.length;
-  }, [nodes, edges, strokes.length]);
-
-  const handleSendBoardIdeasToQueue = () => {
-    const payload = buildBoardIterationPayload();
-    onAddToReviewQueue({
-      targetId: `canvas-board-${gameId}-${currentBoard.id}`,
-      targetName: `${activeProject.name} · ${currentBoard.name}`,
-      tab: 'canvas',
-      note: payload.note,
-      attachments: payload.attachments,
-      action: 'note',
-    });
-    setBoardQueuedNotice(true);
-    window.setTimeout(() => setBoardQueuedNotice(false), 2200);
-  };
-
-  // ✦ Iterate on Board: queues structured prompt AND spawns live connected AI Readback + Next-Row Iteration preview card!
-  const handleIterateOnBoard = () => {
-    const payload = buildBoardIterationPayload();
-    onAddToReviewQueue({
-      targetId: `canvas-iterate-${gameId}-${currentBoard.id}`,
-      targetName: `${activeProject.name} · ${currentBoard.name} (Iterate)`,
-      tab: 'canvas',
-      note: `[Iterate Board] ${payload.note}`,
-      attachments: payload.attachments,
-      action: 'note',
-    });
-
-    const sourceNodes =
-      payload.picked.length > 0
-        ? payload.picked
-        : nodes.filter((n) => n.kind === 'human_prompt' || n.customKind === 'sticky_note').slice(-1);
-
-    const maxBottom = nodes.reduce((acc, n) => Math.max(acc, n.y + estimateNodeHeight(n)), 320);
-    const avgX =
-      sourceNodes.length > 0
-        ? Math.round(
-            sourceNodes.reduce((acc, n) => acc + n.x + n.w / 2, 0) / sourceNodes.length - 230
-          )
-        : 220;
-
-    const iterId = `ai-iter-${Date.now()}`;
-    const pickedSummary =
-      payload.picked.length > 0
-        ? `Keeping ${payload.picked.map((p) => getNodeDisplayName(p)).join(' + ')}`
-        : 'Reading full board context';
-    const crossSummary =
-      payload.crossed.length > 0
-        ? `, dropping ${payload.crossed.map((c) => getNodeDisplayName(c)).join(', ')}`
-        : '';
-    const notesCount = payload.pinkNotes.length;
-    const strokeSummary = strokes.length > 0 ? ` + ${strokes.length} drawn marks` : '';
-
-    const iterNode: BoardNode = {
-      id: iterId,
-      kind: 'ai_note',
-      isIterationPreview: true,
-      userCreated: true,
-      x: Math.max(24, avgX),
-      y: Math.round(maxBottom + 60),
-      w: 468,
-      title: '✦ Next Iteration · Queued for AI',
-      body: `My read: ${pickedSummary}${crossSummary} (${notesCount} human note${
-        notesCount === 1 ? '' : 's'
-      }${strokeSummary}). Queued in Review Queue — ready to generate the next row of options here.`,
-      aiQuestions: [
-        'Push variation A closer to your picked silhouette/lighting or explore a bolder contrast pass?',
-        'Want this next row synced straight into Game Bible once approved?',
-      ],
-    };
-
-    const newEdges: BoardEdge[] = sourceNodes.map((src, idx) => ({
-      id: `iter-edge-${Date.now()}-${idx}`,
-      from: src.id,
-      to: iterId,
-      tone: 'ai',
-    }));
-
-    setNodes((prev) => [...prev, iterNode]);
-    if (newEdges.length > 0) {
-      setEdges((prev) => [...prev, ...newEdges]);
-    }
-    setSelectedNodeIds([iterId]);
-    setShowPromptBox(false);
-    setIterateNotice(true);
-    window.setTimeout(() => setIterateNotice(false), 2400);
-
-    // Smoothly bring the newly spawned Next Iteration card into comfortable view
-    const vp = viewportRef.current;
-    if (vp) {
-      const vh = vp.clientHeight || 800;
-      const vw = vp.clientWidth || 1200;
-      const cardBottomScreen = pan.y + (iterNode.y + estimateNodeHeight(iterNode)) * scale;
-      if (cardBottomScreen > vh - 108) {
-        setPan((prev) => ({
-          x: Math.round(vw / 2 - (iterNode.x + iterNode.w / 2) * scale),
-          y: Math.round(prev.y - (cardBottomScreen - (vh - 130))),
-        }));
-      }
-    }
-  };
-
   const handleQueueSelectedCanvas = () => {
     const serialized = inlineSegments
       .map((s) => (s.type === 'media' ? `[${s.mediaName}]` : s.text || ''))
@@ -2169,9 +2268,10 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
   const indigoStroke = darkMode ? '#818cf8' : '#5b5fc7';
 
-  // Reusable hover connection ports (●) on left & right of EVERY card
+  // Reusable hover connection ports (●) + `+` quick-branch buttons on right & bottom of EVERY card
   const renderConnectionPorts = (node: BoardNode) => {
     const isSource = connectingFromId === node.id;
+    const isSelected = selectedNodeIds.includes(node.id);
     const showPorts = activeTool === 'connect' || Boolean(connectingFromId);
     const portBase = `absolute top-1/2 -translate-y-1/2 z-20 w-3 h-3 rounded-full border-2 border-white shadow-xs transition-all cursor-crosshair ${
       isSource
@@ -2179,6 +2279,16 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         : showPorts
         ? 'bg-[#5b5fc7] opacity-100 hover:scale-125'
         : 'bg-[#5b5fc7] opacity-0 group-hover:opacity-100 hover:scale-125'
+    }`;
+
+    const plusBase = `absolute z-30 w-5 h-5 rounded-full flex items-center justify-center border shadow-xs transition-all cursor-pointer ${
+      darkMode
+        ? 'bg-slate-900 border-indigo-400/70 text-indigo-300 hover:bg-indigo-500 hover:text-white'
+        : 'bg-white border-[#5b5fc7]/70 text-[#5b5fc7] hover:bg-[#5b5fc7] hover:text-white'
+    } ${
+      isSelected || branchMenu?.nodeId === node.id
+        ? 'opacity-100 scale-100'
+        : 'opacity-0 group-hover:opacity-100 hover:scale-110'
     }`;
 
     const onPortClick = (e: React.MouseEvent) => {
@@ -2192,6 +2302,64 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         setConnectingFromId(null);
         setConnectCursorWorld(null);
       }
+    };
+
+    const renderBranchPopover = (dir: 'right' | 'bottom') => {
+      if (branchMenu?.nodeId !== node.id || branchMenu.dir !== dir) return null;
+      const posCls =
+        dir === 'right'
+          ? 'left-[calc(100%+20px)] top-1/2 -translate-y-1/2'
+          : 'top-[calc(100%+20px)] left-1/2 -translate-x-1/2';
+      const spawnPt = computeBranchCoords(node, dir);
+      return (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className={`absolute ${posCls} z-50 w-[184px] rounded-xl border shadow-xl p-1 flex flex-col gap-0.5 text-left ${
+            darkMode
+              ? 'bg-slate-900 border-slate-700 text-slate-100'
+              : 'bg-white border-[#dedbd2] text-[#1c1917]'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => handleSpawnPinkNoteAt(spawnPt, node)}
+            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium cursor-pointer transition-colors ${
+              darkMode
+                ? 'hover:bg-rose-950/70 text-rose-200'
+                : 'hover:bg-[#fff0f6] text-[#9d174d]'
+            }`}
+          >
+            <StickyNote className="w-3.5 h-3.5 shrink-0" />
+            <span>Pink Note</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              pendingUploadWorldRef.current = spawnPt;
+              setBranchMenu(null);
+              fileInputRef.current?.click();
+            }}
+            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium cursor-pointer transition-colors ${
+              darkMode
+                ? 'hover:bg-indigo-950/60 text-indigo-300'
+                : 'hover:bg-[#f4f5ff] text-[#5b5fc7]'
+            }`}
+          >
+            <ImagePlus className="w-3.5 h-3.5 shrink-0" />
+            <span>Upload Media</span>
+          </button>
+          <div className={`h-px my-0.5 ${darkMode ? 'bg-slate-800' : 'bg-stone-200'}`} />
+          <button
+            type="button"
+            onClick={() => handleAskAiFromPinkNote(node, dir)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold bg-[#5b5fc7] hover:bg-[#4a4eb5] text-white cursor-pointer transition-colors"
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span>Ask AI to Branch</span>
+          </button>
+        </div>
+      );
     };
 
     return (
@@ -2210,20 +2378,63 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           aria-label={`Connect left port on ${getNodeDisplayName(node)}`}
           className={`${portBase} -left-1.5`}
         />
-        <button
-          type="button"
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={onPortClick}
-          title={
-            connectingFromId
-              ? connectingFromId === node.id
-                ? 'Cancel connection'
-                : `Connect to ${getNodeDisplayName(node)}`
-              : `Connect arrow from ${getNodeDisplayName(node)}`
-          }
-          aria-label={`Connect right port on ${getNodeDisplayName(node)}`}
-          className={`${portBase} -right-1.5`}
-        />
+        {showPorts ? (
+          <button
+            type="button"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={onPortClick}
+            title={
+              connectingFromId
+                ? connectingFromId === node.id
+                  ? 'Cancel connection'
+                  : `Connect to ${getNodeDisplayName(node)}`
+                : `Connect arrow from ${getNodeDisplayName(node)}`
+            }
+            aria-label={`Connect right port on ${getNodeDisplayName(node)}`}
+            className={`${portBase} -right-1.5`}
+          />
+        ) : (
+          <>
+            <button
+              type="button"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setQuickAddMenu(null);
+                setBranchMenu((cur) =>
+                  cur?.nodeId === node.id && cur.dir === 'right'
+                    ? null
+                    : { nodeId: node.id, dir: 'right' }
+                );
+              }}
+              title="Add connected note, idea, or AI branch to the right"
+              aria-label={`Branch right from ${getNodeDisplayName(node)}`}
+              className={`${plusBase} -right-2.5 top-1/2 -translate-y-1/2`}
+            >
+              <Plus className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setQuickAddMenu(null);
+                setBranchMenu((cur) =>
+                  cur?.nodeId === node.id && cur.dir === 'bottom'
+                    ? null
+                    : { nodeId: node.id, dir: 'bottom' }
+                );
+              }}
+              title="Add connected note, idea, or AI branch below"
+              aria-label={`Branch down from ${getNodeDisplayName(node)}`}
+              className={`${plusBase} left-1/2 -translate-x-1/2 -bottom-2.5`}
+            >
+              <Plus className="w-3 h-3" />
+            </button>
+            {renderBranchPopover('right')}
+            {renderBranchPopover('bottom')}
+          </>
+        )}
       </>
     );
   };
@@ -2316,7 +2527,11 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         className="hidden"
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {
-            spawnMediaCardsFromFiles(Array.from(e.target.files));
+            spawnMediaCardsFromFiles(
+              Array.from(e.target.files),
+              pendingUploadWorldRef.current ?? undefined
+            );
+            pendingUploadWorldRef.current = null;
             e.target.value = '';
           }
         }}
@@ -2608,9 +2823,10 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       <div
         ref={viewportRef}
         onMouseDown={handleCanvasBackgroundMouseDown}
+        onDoubleClick={handleCanvasBackgroundDoubleClick}
         onMouseMove={handleCanvasMouseMove}
         onMouseUp={handleCanvasMouseUp}
-        onMouseLeave={handleCanvasMouseUp}
+        onMouseLeave={() => handleCanvasMouseUp()}
         onWheel={handleWheel}
         onDragOver={handleViewportDragOver}
         onDragLeave={handleViewportDragLeave}
@@ -2688,71 +2904,21 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   ✓ {nodes.filter((n) => n.selectedByBoss).length} picked
                 </span>
               )}
+              <span
+                title="Auto-saved · Your AI sees every pick, note, and mark live on this board"
+                className={`inline-flex items-center gap-1 pl-1.5 border-l text-[10.5px] font-medium whitespace-nowrap ${
+                  darkMode
+                    ? 'border-slate-700 text-emerald-300'
+                    : 'border-[#e4e2da] text-emerald-700'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span>Live</span>
+              </span>
             </div>
           </div>
 
           <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
-            {/* ✦ Iterate on Board */}
-            <button
-              type="button"
-              onClick={handleIterateOnBoard}
-              title="Read all Picks (✓), Cross-outs (✕), Pink Notes, and marks — queue for AI and spawn a live Next Iteration card"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap ${
-                iterateNotice
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-[#5b5fc7] hover:bg-[#4a4eb5] text-white'
-              }`}
-            >
-              {iterateNotice ? (
-                <>
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Next Row Queued</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>✦ Iterate on Board</span>
-                </>
-              )}
-            </button>
-
-            {/* Send Board Ideas to Queue */}
-            <button
-              type="button"
-              onClick={handleSendBoardIdeasToQueue}
-              title="Package all Picks, Cross-outs, Pink Notes, dropped media, marks, and links into one Review Queue item"
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[12px] font-medium shadow-xs transition-colors cursor-pointer whitespace-nowrap ${
-                boardQueuedNotice
-                  ? 'bg-emerald-600 border-emerald-600 text-white'
-                  : darkMode
-                  ? 'bg-slate-900/95 border-slate-700 text-slate-100 hover:bg-slate-800'
-                  : 'bg-white/95 border-[#e4e2da] text-[#1c1917] hover:bg-stone-50'
-              }`}
-            >
-              {boardQueuedNotice ? (
-                <>
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Sent to Queue</span>
-                </>
-              ) : (
-                <>
-                  <Send className="w-3.5 h-3.5 opacity-80" />
-                  <span>Send Board Ideas to Queue</span>
-                  {userBoardSummaryCount > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums leading-none ${
-                        darkMode
-                          ? 'bg-slate-700 text-slate-100'
-                          : 'bg-stone-200/80 text-stone-800'
-                      }`}
-                    >
-                      {userBoardSummaryCount}
-                    </span>
-                  )}
-                </>
-              )}
-            </button>
-
             {onOpenGameBible && (
               <button
                 type="button"
@@ -2786,7 +2952,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             <button
               type="button"
               onClick={() => setShowThariqModal(true)}
-              title="See how Thariq (@trq212) riffs visually on Canvas boards"
+              title="Watch xQc open Thariq's Canvas demo"
+              aria-label="How Thariq from OpenAI uses Canvas"
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xs text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 darkMode
                   ? 'bg-slate-900/90 border-slate-700/90 text-slate-300 hover:text-white hover:bg-slate-800'
@@ -2794,7 +2961,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               }`}
             >
               <HelpCircle className="w-3.5 h-3.5 opacity-80" />
-              <span>How Thariq uses Canvas</span>
+              <span>How Thariq from OpenAI uses Canvas</span>
             </button>
           </div>
         </div>
@@ -2869,7 +3036,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             const isSelected = selectedNodeIds.includes(node.id);
             const isConnectingSource = connectingFromId === node.id;
 
-            // 1. THARIQ PINK HANDWRITTEN HUMAN NOTE (xQc — inline editable on click/double-click!)
+            // 1. THARIQ PINK HANDWRITTEN PROMPT NOTE (clean — inline ✦ Ask AI right inside the pink block!)
             if (node.kind === 'human_prompt' || node.customKind === 'sticky_note') {
               const isEditing = editingNoteId === node.id;
               return (
@@ -2882,7 +3049,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     setEditingNoteId(node.id);
                   }}
                   style={{ left: node.x, top: node.y, width: node.w }}
-                  className={`group absolute rounded-xl border px-3.5 py-3 shadow-xs transition-shadow cursor-grab active:cursor-grabbing ${
+                  className={`group absolute rounded-xl border px-3.5 pt-3 pb-8 shadow-xs transition-all cursor-grab active:cursor-grabbing ${
                     darkMode
                       ? 'bg-rose-950/60 border-rose-500/80 text-rose-100'
                       : 'bg-[#fff0f6] border-[#e11d74] text-[#9d174d]'
@@ -2893,6 +3060,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   }`}
                 >
                   {renderConnectionPorts(node)}
+
                   {node.userCreated && (
                     <button
                       type="button"
@@ -2901,15 +3069,15 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                         e.stopPropagation();
                         handleDeleteNode(node.id);
                       }}
-                      title="Delete note"
-                      aria-label="Delete note"
+                      title="Delete pink note"
+                      aria-label="Delete pink note"
                       className={`absolute top-2 right-2 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer ${
                         darkMode
                           ? 'text-rose-300 hover:bg-rose-900/70'
                           : 'text-[#be185d] hover:bg-rose-200/60'
                       }`}
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-3 h-3" />
                     </button>
                   )}
 
@@ -2922,10 +3090,16 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       onBlur={() => setEditingNoteId(null)}
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => {
+                        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAskAiFromPinkNote(node, 'bottom');
+                        }
+                      }}
                       value={node.body || ''}
                       onChange={(e) => handleUpdateNodeField(node.id, { body: e.target.value })}
                       rows={Math.max(3, Math.ceil((node.body || '').length / 32))}
-                      placeholder="Write feedback, ideas, or direction..."
+                      placeholder="Write your idea or feedback — then click Ask AI (Ctrl+Enter)..."
                       className={`w-full bg-transparent font-hand italic text-[19px] leading-snug font-semibold outline-none resize-none placeholder:opacity-50 ${
                         darkMode ? 'text-rose-100' : 'text-[#9d174d]'
                       }`}
@@ -2944,6 +3118,39 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       )}
                     </p>
                   )}
+
+                  {/* Inline ✦ Ask AI button right inside the pink block (sends note + Picks ✓ + Cross-outs ✕ + marks!) */}
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleAskAiFromPinkNote(node, 'bottom');
+                    }}
+                    title="Ask AI using this note + all Picks (✓), Cross-outs (✕), drawn marks & connected cards (Ctrl+Enter)"
+                    className={`absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold shadow-xs transition-all cursor-pointer ${
+                      node.aiSent
+                        ? 'opacity-100 bg-emerald-600 text-white'
+                        : isEditing || isSelected
+                          ? 'opacity-100 bg-[#e11d74] hover:bg-[#be185d] text-white'
+                          : 'opacity-70 group-hover:opacity-100 bg-[#e11d74]/14 hover:bg-[#e11d74] text-[#9d174d] hover:text-white dark:bg-rose-500/25 dark:text-rose-100 dark:hover:bg-rose-500'
+                    }`}
+                  >
+                    {node.aiSent ? (
+                      <>
+                        <Check className="w-2.5 h-2.5" />
+                        <span>Asked AI</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-2.5 h-2.5" />
+                        <span>Ask AI</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               );
             }
@@ -3843,24 +4050,112 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           </svg>
         </div>
 
-        {/* SLEEK MINIMALIST FLOATING ICON TOOLBAR (EXACT THARIQ BOTTOM PILL — ZERO MINIMAP OVERLAP!) */}
+        {/* Click-on-Canvas Quick-Add Menu */}
+        {quickAddMenu && (
+          <div
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            style={{ left: quickAddMenu.screenX, top: quickAddMenu.screenY }}
+            className={`absolute z-40 w-[198px] rounded-xl border shadow-2xl p-1.5 flex flex-col gap-0.5 backdrop-blur-md ${
+              darkMode
+                ? 'bg-slate-900/95 border-slate-700 text-slate-100'
+                : 'bg-white/95 border-[#e3e0d8] text-[#1c1917]'
+            }`}
+          >
+            <div
+              className={`px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${
+                darkMode ? 'text-slate-400' : 'text-stone-400'
+              }`}
+            >
+              Add here
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                handleSpawnPinkNoteAt({ x: quickAddMenu.worldX, y: quickAddMenu.worldY })
+              }
+              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12px] font-medium cursor-pointer transition-colors ${
+                darkMode
+                  ? 'hover:bg-rose-950/70 text-rose-200'
+                  : 'hover:bg-[#fff0f6] text-[#9d174d]'
+              }`}
+            >
+              <StickyNote className="w-3.5 h-3.5 shrink-0" />
+              <span>Pink Note</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                pendingUploadWorldRef.current = {
+                  x: quickAddMenu.worldX,
+                  y: quickAddMenu.worldY,
+                };
+                setQuickAddMenu(null);
+                fileInputRef.current?.click();
+              }}
+              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12px] font-medium cursor-pointer transition-colors ${
+                darkMode
+                  ? 'hover:bg-indigo-950/60 text-indigo-300'
+                  : 'hover:bg-[#f4f5ff] text-[#5b5fc7]'
+              }`}
+            >
+              <ImagePlus className="w-3.5 h-3.5 shrink-0" />
+              <span>Upload Media</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                handleSpawnIdeaCard({ x: quickAddMenu.worldX, y: quickAddMenu.worldY })
+              }
+              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12px] font-medium cursor-pointer transition-colors ${
+                darkMode ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-stone-100 text-stone-700'
+              }`}
+            >
+              <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+              <span>Idea Card</span>
+            </button>
+          </div>
+        )}
+
+        {/* DRAGGABLE VERTICAL LEFT FLOATING ICON TOOLBAR (Double-click grip to snap back left!) */}
         <div
-          className="absolute bottom-4 left-4 right-[168px] z-30 flex justify-center pointer-events-none"
+          ref={dockRef}
           onMouseDown={(e) => e.stopPropagation()}
-        >
-        <div
-          className={`pointer-events-auto flex flex-wrap items-center justify-center gap-0.5 rounded-2xl border px-1.5 py-1 shadow-lg backdrop-blur-md ${
+          style={
+            dockPos
+              ? { left: dockPos.x, top: dockPos.y }
+              : { left: 14, top: 68 }
+          }
+          className={`absolute z-30 flex flex-col items-center gap-0.5 rounded-2xl border p-1.5 shadow-lg backdrop-blur-md ${
             darkMode
               ? 'bg-slate-900/95 border-slate-700 text-slate-100'
               : 'bg-white/95 border-[#e3e0d8] text-[#1c1917]'
           }`}
         >
+          {/* Drag Grip Handle */}
+          <button
+            type="button"
+            onMouseDown={handleDockDragStart}
+            onDoubleClick={() => setDockPos(null)}
+            title="Drag toolbar anywhere · Double-click to snap left"
+            aria-label="Drag canvas toolbar"
+            className={`w-full h-5 flex items-center justify-center rounded-lg cursor-grab active:cursor-grabbing transition-colors ${
+              darkMode
+                ? 'text-slate-500 hover:text-slate-200 hover:bg-slate-800'
+                : 'text-stone-400 hover:text-stone-700 hover:bg-stone-100'
+            }`}
+          >
+            <GripHorizontal className="w-3.5 h-3.5" />
+          </button>
+
+          <div className={`w-5 h-px my-0.5 shrink-0 ${darkMode ? 'bg-slate-700' : 'bg-[#e5e2d9]'}`} />
+
           {/* Select & Hand (Pan) */}
           {(
             [
               {
                 id: 'select',
-                title: 'Select — drag cards or marquee multi-select (Space+Drag to pan)',
+                title: 'Select — drag cards or click empty canvas to add a note',
                 icon: <MousePointer2 className="w-4 h-4" />,
               },
               {
@@ -3897,7 +4192,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           })}
 
           <div
-            className={`h-5 w-px mx-1 shrink-0 ${darkMode ? 'bg-slate-700' : 'bg-[#e5e2d9]'}`}
+            className={`w-5 h-px my-0.5 shrink-0 ${darkMode ? 'bg-slate-700' : 'bg-[#e5e2d9]'}`}
           />
 
           {/* Drawing Tools: Pencil · Circle · Rect · Arrow · Pin */}
@@ -3967,15 +4262,15 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           )}
 
           <div
-            className={`h-5 w-px mx-1 shrink-0 ${darkMode ? 'bg-slate-700' : 'bg-[#e5e2d9]'}`}
+            className={`w-5 h-px my-0.5 shrink-0 ${darkMode ? 'bg-slate-700' : 'bg-[#e5e2d9]'}`}
           />
 
           {/* Creation Tools: Pink Note · Idea Card · Drop Media · Connect */}
           <button
             type="button"
             onClick={handleSpawnPinkNote}
-            title="Pink Note — spawn editable handwritten human note"
-            aria-label="Add Pink Note"
+            title="Note — spawn editable AI Prompt / Personal note"
+            aria-label="Add Note"
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
               darkMode
                 ? 'text-rose-300 hover:bg-slate-800'
@@ -3987,7 +4282,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
           <button
             type="button"
-            onClick={handleSpawnIdeaCard}
+            onClick={() => handleSpawnIdeaCard()}
             title="Idea Card — spawn editable title & description card"
             aria-label="Add Idea Card"
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
@@ -4001,7 +4296,10 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => {
+              pendingUploadWorldRef.current = null;
+              fileInputRef.current?.click();
+            }}
             title="Drop Media — upload images, videos, GIFs, or files (or drag-drop / Ctrl+V)"
             aria-label="Drop images, videos, GIFs, or files"
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
@@ -4049,7 +4347,6 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           >
             <Contrast className="w-4 h-4" />
           </button>
-        </div>
         </div>
 
         {/* Bottom-Right Dynamic Minimap + Zoom Control */}
@@ -4169,171 +4466,45 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         )}
       </div>
 
-      {/* Interactive "How Thariq (@trq212) Uses Canvas" Visual Tutorial Modal */}
+      {/* Video-Only "How Thariq from OpenAI uses Canvas" Modal (exact xQc stream iframe) */}
       {showThariqModal && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="thariq-canvas-modal-title"
           onClick={() => setShowThariqModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/85 backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-[1040px] max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${
-              darkMode
-                ? 'bg-slate-900 border-slate-700 text-slate-100'
-                : 'bg-[#fcfbf8] border-[#e4e2da] text-[#1c1917]'
-            }`}
+            className="w-full max-w-[960px] rounded-2xl border border-slate-800 bg-black shadow-2xl overflow-hidden flex flex-col"
           >
-            {/* Modal Header */}
-            <div
-              className={`px-5 py-4 border-b flex items-start justify-between gap-4 shrink-0 ${
-                darkMode ? 'border-slate-800 bg-slate-900/95' : 'border-[#e8e5dc] bg-white'
-              }`}
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${
-                      darkMode
-                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/30'
-                        : 'bg-[#eeeffd] text-[#3d41a8] border border-[#d6d9ff]'
-                    }`}
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    <span>Visual Workflow</span>
-                  </span>
-                  <h2
-                    id="thariq-canvas-modal-title"
-                    className="text-[15px] font-semibold tracking-tight"
-                  >
-                    How Thariq (@trq212) Uses Canvas
-                  </h2>
-                </div>
-                <p
-                  className={`text-[12px] ${
-                    darkMode ? 'text-slate-400' : 'text-stone-500'
-                  }`}
-                >
-                  A fast 3-step visual loop for exploring options with AI — click any screenshot to
-                  inspect full size.
-                </p>
-              </div>
+            <div className="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+              <h2
+                id="thariq-canvas-modal-title"
+                className="text-[13px] font-semibold text-white whitespace-nowrap"
+              >
+                How Thariq from OpenAI uses Canvas
+              </h2>
               <button
                 type="button"
                 onClick={() => setShowThariqModal(false)}
-                aria-label="Close tutorial"
+                aria-label="Close video"
                 title="Close (Esc)"
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
-                  darkMode
-                    ? 'text-slate-400 hover:text-white hover:bg-slate-800'
-                    : 'text-stone-500 hover:text-stone-900 hover:bg-stone-100'
-                }`}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* 3-Step Visual Walkthrough Grid */}
-            <div className="flex-1 overflow-y-auto p-5">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {[
-                  {
-                    step: 1,
-                    title: 'Branch from 1 Idea + Rough Refs',
-                    src: '/assets/thariq/thariq-01-refs-and-options.jpg',
-                    caption:
-                      'Start with rough references + 1 idea; let AI branch 4–5 contrasting takes & critique cards',
-                  },
-                  {
-                    step: 2,
-                    title: 'Iterate Branches Top-to-Bottom',
-                    src: '/assets/thariq/thariq-02-iterate-branches.jpg',
-                    caption:
-                      'Riff visually top-to-bottom: keep what works, spawn new branches for weak parts',
-                  },
-                  {
-                    step: 3,
-                    title: 'Pick, Cross Out & Drop Notes',
-                    src: '/assets/thariq/thariq-03-pick-and-crossout.jpg',
-                    caption:
-                      'Pick winners (✓), Cross out rejects (✕), drop pink notes — works for characters, scenes, cars, bosses, level layouts, and UI!',
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.step}
-                    className={`rounded-xl border overflow-hidden flex flex-col ${
-                      darkMode
-                        ? 'bg-slate-950/80 border-slate-800'
-                        : 'bg-white border-[#e5e2d9] shadow-2xs'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openMediaLightbox({
-                          src: item.src,
-                          title: `Step ${item.step} · ${item.title}`,
-                          subtitle: item.caption,
-                        })
-                      }
-                      title="Click to zoom screenshot"
-                      className={`group relative aspect-[16/10] w-full overflow-hidden border-b cursor-zoom-in ${
-                        darkMode
-                          ? 'bg-slate-900 border-slate-800'
-                          : 'bg-stone-100 border-[#eae7df]'
-                      }`}
-                    >
-                      <img
-                        src={item.src}
-                        alt={`Step ${item.step}: ${item.title}`}
-                        className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-                      />
-                      <span className="absolute top-2.5 left-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-950/85 text-white text-[11px] font-bold shadow-xs tabular-nums">
-                        {item.step}
-                      </span>
-                      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[10px] font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                        <ZoomIn className="w-3 h-3" />
-                        <span>Zoom</span>
-                      </span>
-                    </button>
-                    <div className="p-3.5 space-y-1.5 flex-1 flex flex-col">
-                      <div className="text-[12.5px] font-semibold tracking-tight">
-                        {item.step}. {item.title}
-                      </div>
-                      <p
-                        className={`text-[12px] leading-[1.5] ${
-                          darkMode ? 'text-slate-300' : 'text-stone-600'
-                        }`}
-                      >
-                        {item.caption}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div
-              className={`px-5 py-3 border-t flex items-center justify-between gap-3 shrink-0 ${
-                darkMode
-                  ? 'border-slate-800 bg-slate-900/90 text-slate-400'
-                  : 'border-[#e8e5dc] bg-[#faf9f5] text-stone-500'
-              }`}
-            >
-              <span className="text-[11.5px]">
-                Tip: Just tell your AI in chat to spin up a new board for any character, scene,
-                boss, or UI screen.
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowThariqModal(false)}
-                className="px-3.5 py-1.5 rounded-lg bg-[#5b5fc7] hover:bg-[#4a4eb5] text-white text-[12px] font-semibold transition-colors cursor-pointer shrink-0"
-              >
-                Got it
-              </button>
+            <div className="relative w-full aspect-video bg-black">
+              <iframe
+                src="https://www.youtube-nocookie.com/embed/XQNxOS3xkVA?start=20245&autoplay=1&rel=0"
+                title="How Thariq from OpenAI uses Canvas"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="w-full h-full border-0"
+              />
             </div>
           </div>
         </div>

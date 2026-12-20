@@ -9,7 +9,6 @@ import {
   Orbit,
   Sun,
   Moon,
-  HelpCircle,
   MessageSquarePlus,
   ListChecks,
   Music,
@@ -33,8 +32,7 @@ export type StudioTab =
   | 'systems'
   | 'anim-mocap'
   | 'kanban'
-  | 'sounds'
-  | 'guide';
+  | 'sounds';
 
 interface TopBarProps {
   projects: GameProjectMeta[];
@@ -613,7 +611,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
 
         {/* Compact Module Tour trigger (lives in TopBar so it never covers any sidebar!) */}
-        {onOpenModuleTour && activeTab !== 'guide' && activeTab !== '3d-inspect' && (
+        {onOpenModuleTour && activeTab !== '3d-inspect' && (
           <button
             type="button"
             onClick={onOpenModuleTour}
@@ -629,37 +627,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>Tour</span>
           </button>
         )}
-
-        {/* Permanent Always-Visible Method Guide Pill */}
-        <button
-          type="button"
-          onClick={() => onSelectTab('guide')}
-          aria-pressed={activeTab === 'guide'}
-          title="Open the Studio Method Guide & Tab Reference"
-          aria-label="Open Studio Method Guide"
-          className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap shadow-2xs shrink-0 ${
-            activeTab === 'guide'
-              ? darkMode
-                ? 'border-white bg-white text-slate-900'
-                : 'border-[#111827] bg-[#111827] text-white'
-              : darkMode
-              ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
-              : 'border-[#e5e7eb] bg-white hover:bg-[#f8f9fb] text-[#111827]'
-          }`}
-        >
-          <HelpCircle
-            className={`w-3 h-3 shrink-0 ${
-              activeTab === 'guide'
-                ? darkMode
-                  ? 'text-slate-900'
-                  : 'text-white'
-                : darkMode
-                ? 'text-slate-300'
-                : 'text-[#4b5563]'
-            }`}
-          />
-          <span>Guide</span>
-        </button>
 
         {/* Ask Codex (Clean Neutral Raised Surface) */}
         <button

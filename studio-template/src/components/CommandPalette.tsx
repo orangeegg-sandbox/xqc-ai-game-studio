@@ -12,7 +12,6 @@ import {
   LayoutGrid,
   GitBranch,
   Film,
-  HelpCircle,
   Moon,
   Sun,
   ListChecks,
@@ -78,16 +77,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const items = useMemo<PaletteItem[]>(() => {
     const out: PaletteItem[] = [
-      // Go to (all 9 Studio tabs, matching TopBar left-to-right order)
+      // Go to (all 8 Studio tabs, matching TopBar left-to-right order)
       { id: 'tab-kanban', label: 'Tasks (Kanban & Studio Floor)', sublabel: 'Live AI team floor, tasks & before/after review', keywords: 'tasks kanban office bots review', group: 'Go to', tab: 'kanban' },
       { id: 'tab-canvas', label: 'Canvas (Ideas & Boards)', sublabel: 'Multi-board whiteboard · Sketch ideas, pick & iterate with AI', keywords: 'canvas whiteboard sketch sticky thariq boards', group: 'Go to', tab: 'canvas' },
-      { id: 'tab-bible', label: 'Game Bible', sublabel: 'Living game plan · Visual WYSIWYG editing & highlight-to-cite', keywords: 'bible doc plan cite markdown', group: 'Go to', tab: 'bible' },
+      { id: 'tab-bible', label: 'Game Bible', sublabel: 'Linked multi-doc vault · [[WikiLinks]], WYSIWYG & highlight-to-cite', keywords: 'bible doc plan cite markdown obsidian vault wikilinks', group: 'Go to', tab: 'bible' },
       { id: 'tab-gallery', label: 'Assets & Character Dossier', sublabel: 'Browse 3D models, 2D art, Adjust Look & Compare', keywords: 'assets gallery models characters 3d dossier', group: 'Go to', tab: 'gallery' },
       { id: 'tab-ui-hud', label: 'Game UI & HUD', sublabel: 'Drag HUD widgets, swipe themes, draw markup', keywords: 'game ui hud menu preview', group: 'Go to', tab: 'ui-hud' },
       { id: 'tab-systems', label: 'Story & Rules', sublabel: 'Story flow graph, mechanics rules & hit feel', keywords: 'story rules systems mechanics nodes', group: 'Go to', tab: 'systems' },
       { id: 'tab-mocap', label: 'Animations & Mocap', sublabel: '4-view mocap, multi-range timeline & character moves', keywords: 'animations mocap timeline sprites moves', group: 'Go to', tab: 'anim-mocap' },
       { id: 'tab-sounds', label: 'Sounds Lab', sublabel: 'Music, SFX, Play over music & Voice Cast', keywords: 'sounds audio music sfx voice', group: 'Go to', tab: 'sounds' },
-      { id: 'tab-guide', label: 'Playbook Guide', sublabel: 'Real AI game breakdowns (@poteto, Space Hoops, The Last Lantern)', keywords: 'guide playbook poteto method', group: 'Go to', tab: 'guide' },
       // Actions
       {
         id: 'act-theme',
@@ -248,7 +246,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (item.tab === 'ui-hud') return <LayoutGrid className="w-3.5 h-3.5 text-sky-500" />;
     if (item.tab === 'systems') return <GitBranch className="w-3.5 h-3.5 text-amber-500" />;
     if (item.tab === 'anim-mocap') return <Film className="w-3.5 h-3.5 text-purple-500" />;
-    if (item.tab === 'guide') return <HelpCircle className="w-3.5 h-3.5 text-emerald-500" />;
     if (item.group === 'Canvas Zones' || item.tab === 'canvas') return <Compass className="w-3.5 h-3.5 text-emerald-600" />;
     if (item.group === 'Game Bible') return <Layers className="w-3.5 h-3.5 text-[#d93870]" />;
     if (item.group === '3D & Assets' || item.tab === 'gallery') return <Box className="w-3.5 h-3.5 text-indigo-600" />;
