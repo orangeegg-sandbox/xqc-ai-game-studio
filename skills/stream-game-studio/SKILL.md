@@ -70,7 +70,7 @@ Save reusable upgrades to `~/.stream-game-studio/learned-playbook.md` and `~/.st
 
 8 TopBar workspaces—Main Chat is the GPS. Adapt turn 1 to how the streamer starts:
 - **Story-first:** Turn premise into a 10s loop, seed `docs/game-bible/*.md` + Story & Rules, prove playable before heavy art.
-- **Visuals/Scene-first:** Anchor refs + 3 lighting takes on Canvas, pair with 1 fun mechanic, build 1 hero slice.
+- **Visuals/Scene-first:** Ground ideas on **Canvas** (real-world/historical refs first → 4–5 variations → `✓`/`✕` + pink note `✦ Ask AI` → next round → `Done:`), teach xQc that 2-step loop in plain English on first use, pair with 1 fun mechanic, build 1 hero slice.
 - **Mechanic/Loop-first:** Trim to 1 fast arena/loop (*Fast Playable First*), test feel now, open Canvas once fun.
 - **Existing Game:** Backup + Full Hydration (Canvas + dynamic Game Bible) + Upgrade Pass (`studio-and-playtest.md §4`).
 - **World-First (reactive only):** Never invent a story or Story Arc unasked—only scaffold story/arcs inside Story & Rules, Canvas, and Game Bible when the streamer explicitly asks.

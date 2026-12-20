@@ -43,7 +43,7 @@ const MODULE_TOURS: Partial<Record<StudioTab, { moduleTitle: string; steps: Tour
       {
         title: 'How Thariq (@trq212) iterates visually with AI',
         description:
-          'Thariq drops references and rough ideas, lets the AI branch 3–5 visual options with ✦ critique cards, then Picks (✓) winners, Crosses Out (✕) rejects, and drops pink handwritten notes right beside what he likes.',
+          'Drop a pink note with what you want (a character, creature, or mood) and hit ✦ Ask AI — your AI researches real-world/historical references first, puts 4–5 concept variations + honest Risk notes on the board, and iterates from your ✓ Picks, ✕ Cross-outs, and next pink note.',
         image: '/assets/thariq/thariq-03-pick-and-crossout.jpg',
         imageCaption: 'Thariq picking winners, crossing out rejects, and commenting directly on options.',
       },

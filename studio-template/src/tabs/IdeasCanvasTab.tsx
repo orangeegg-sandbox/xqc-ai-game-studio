@@ -2376,15 +2376,6 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             <ImagePlus className="w-3.5 h-3.5 shrink-0" />
             <span>Upload Media</span>
           </button>
-          <div className={`h-px my-0.5 ${darkMode ? 'bg-slate-800' : 'bg-stone-200'}`} />
-          <button
-            type="button"
-            onClick={() => handleAskAiFromPinkNote(node, dir)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold bg-[#5b5fc7] hover:bg-[#4a4eb5] text-white cursor-pointer transition-colors"
-          >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span>Ask AI to Branch</span>
-          </button>
         </div>
       );
     };
