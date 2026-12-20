@@ -772,6 +772,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
   const [moveFilterMode, setMoveFilterMode] = useState<'character' | 'scene'>('character');
   const [moveGroupFilter, setMoveGroupFilter] = useState<string>('all');
   const [preflightOpen, setPreflightOpen] = useState<boolean>(true);
+  const [captureSource, setCaptureSource] = useState<'body' | 'face-gnm' | 'video-rig'>('body');
   const [recordState, setRecordState] = useState<'idle' | 'countdown' | 'recording'>('idle');
   const [countdownVal, setCountdownVal] = useState<number>(3);
   const [recordSec, setRecordSec] = useState<number>(0);
@@ -2567,97 +2568,228 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-2.5 space-y-2.5">
-          {/* Concise No Suit Banner + Record CTA */}
+          {/* 3-Mode Capture Source Switcher + Coaching Card */}
           <div
             className={`rounded-xl border overflow-hidden ${
               darkMode ? 'bg-slate-950/60 border-slate-800' : 'bg-[#f8f9fb] border-[#e5e7eb]'
             }`}
           >
-            <button
-              type="button"
-              onClick={() => setPreflightOpen((v) => !v)}
-              className="w-full px-2.5 py-2 flex items-center justify-between gap-2 text-left cursor-pointer"
+            <div
+              role="tablist"
+              aria-label="Capture source mode"
+              className={`grid grid-cols-3 gap-0.5 p-1 border-b ${
+                darkMode ? 'border-slate-800 bg-slate-900/80' : 'border-[#e5e7eb] bg-[#f1f3f7]'
+              }`}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <Video className="w-3.5 h-3.5 shrink-0 text-[#4b5563] dark:text-slate-300" />
-                <span className="text-[12px] font-semibold truncate">
-                  No suit or stickers needed
-                </span>
-              </div>
-              {preflightOpen ? (
-                <ChevronUp className="w-3.5 h-3.5 shrink-0 text-[#6b7280]" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[#6b7280]" />
-              )}
-            </button>
-
-            {preflightOpen && (
-              <div className="px-2.5 pb-2.5 space-y-2">
-                <p className={`text-[11px] leading-snug ${mutedCls}`}>
-                  Normal clothes · clean webcam · 2s A-pose
-                </p>
-
-                {recordState !== 'idle' && (
-                  <div
-                    className={`rounded-lg border px-2.5 py-1.5 flex items-center justify-between text-[11px] ${
-                      darkMode
-                        ? 'bg-slate-900 border-rose-500/40 text-slate-100'
-                        : 'bg-white border-rose-200 text-[#111827]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse-soft" />
-                      <span className="font-medium">
-                        {recordState === 'countdown'
-                          ? `Step back · A-pose in ${countdownVal}s`
-                          : 'Recording from webcam'}
-                      </span>
-                    </div>
-                    <span className="tabular-nums font-semibold text-rose-600">
-                      {recordState === 'countdown'
-                        ? `00:0${countdownVal}`
-                        : `00:${recordSec.toFixed(1).padStart(4, '0')}`}
-                    </span>
-                  </div>
-                )}
-
+              {(
+                [
+                  { id: 'body', label: 'Body' },
+                  { id: 'face-gnm', label: 'Face (GNM)' },
+                  { id: 'video-rig', label: 'Video → 3D' },
+                ] as const
+              ).map((src) => (
                 <button
+                  key={src.id}
                   type="button"
-                  onClick={handleToggleRecord}
-                  className={`w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer ${
-                    recordState !== 'idle'
-                      ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                  role="tab"
+                  aria-selected={captureSource === src.id}
+                  onClick={() => setCaptureSource(src.id)}
+                  className={`px-1.5 py-1 rounded-md text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap truncate ${
+                    captureSource === src.id
+                      ? darkMode
+                        ? 'bg-slate-700 text-white shadow-2xs'
+                        : 'bg-white text-[#111827] shadow-2xs ring-1 ring-[#e5e7eb]'
                       : darkMode
-                        ? 'bg-white hover:bg-slate-200 text-slate-900'
-                        : 'bg-[#111827] hover:bg-[#1f2937] text-white'
+                        ? 'text-slate-400 hover:text-slate-200'
+                        : 'text-[#6b7280] hover:text-[#111827]'
                   }`}
                 >
-                  {recordState !== 'idle' ? (
-                    <>
-                      <Square className="w-3 h-3 fill-current" />
-                      <span>Stop Mocap Take</span>
-                    </>
+                  {src.label}
+                </button>
+              ))}
+            </div>
+
+            {captureSource === 'body' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPreflightOpen((v) => !v)}
+                  className="w-full px-2.5 py-2 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Video className="w-3.5 h-3.5 shrink-0 text-[#4b5563] dark:text-slate-300" />
+                    <span className="text-[12px] font-semibold truncate">
+                      No suit or stickers needed
+                    </span>
+                  </div>
+                  {preflightOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5 shrink-0 text-[#6b7280]" />
                   ) : (
-                    <>
-                      <Video className="w-3.5 h-3.5" />
-                      <span>Record Mocap Take</span>
-                    </>
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[#6b7280]" />
                   )}
                 </button>
 
-                {takeSavedNotice && (
-                  <div
-                    role="status"
-                    className={`rounded-lg border px-2.5 py-1 flex items-center gap-1.5 text-[11px] font-medium ${
+                {preflightOpen && (
+                  <div className="px-2.5 pb-2.5 space-y-2">
+                    <p className={`text-[11px] leading-snug ${mutedCls}`}>
+                      Normal clothes · clean webcam · 2s A-pose
+                    </p>
+
+                    {recordState !== 'idle' && (
+                      <div
+                        className={`rounded-lg border px-2.5 py-1.5 flex items-center justify-between text-[11px] ${
+                          darkMode
+                            ? 'bg-slate-900 border-rose-500/40 text-slate-100'
+                            : 'bg-white border-rose-200 text-[#111827]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse-soft" />
+                          <span className="font-medium">
+                            {recordState === 'countdown'
+                              ? `Step back · A-pose in ${countdownVal}s`
+                              : 'Recording from webcam'}
+                          </span>
+                        </div>
+                        <span className="tabular-nums font-semibold text-rose-600">
+                          {recordState === 'countdown'
+                            ? `00:0${countdownVal}`
+                            : `00:${recordSec.toFixed(1).padStart(4, '0')}`}
+                        </span>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleToggleRecord}
+                      className={`w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer ${
+                        recordState !== 'idle'
+                          ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                          : darkMode
+                            ? 'bg-white hover:bg-slate-200 text-slate-900'
+                            : 'bg-[#111827] hover:bg-[#1f2937] text-white'
+                      }`}
+                    >
+                      {recordState !== 'idle' ? (
+                        <>
+                          <Square className="w-3 h-3 fill-current" />
+                          <span>Stop Mocap Take</span>
+                        </>
+                      ) : (
+                        <>
+                          <Video className="w-3.5 h-3.5" />
+                          <span>Record Mocap Take</span>
+                        </>
+                      )}
+                    </button>
+
+                    {takeSavedNotice && (
+                      <div
+                        role="status"
+                        className={`rounded-lg border px-2.5 py-1 flex items-center gap-1.5 text-[11px] font-medium ${
+                          darkMode
+                            ? 'bg-emerald-950/60 border-emerald-800 text-emerald-300'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        }`}
+                      >
+                        <Check className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{takeSavedNotice}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {captureSource === 'face-gnm' && (
+              <div className="p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold truncate">
+                    Face · Google GNM (68 shapes)
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded border text-[9.5px] font-semibold shrink-0 ${
                       darkMode
-                        ? 'bg-emerald-950/60 border-emerald-800 text-emerald-300'
+                        ? 'bg-emerald-950/60 border-emerald-700 text-emerald-200'
                         : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                     }`}
                   >
-                    <Check className="w-3 h-3 shrink-0" />
-                    <span className="truncate">{takeSavedNotice}</span>
-                  </div>
-                )}
+                    Free · Local
+                  </span>
+                </div>
+                <p className={`text-[11px] leading-snug ${mutedCls}`}>
+                  Record 5 seconds of your face on webcam — Google GNM turns it into 68 facial
+                  expressions (eyebrows, eyes, jaw, lips, tongue) for any 3D character head, even
+                  stylized or cartoon rigs.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAddToReviewQueue({
+                      targetId: activeMove.id,
+                      targetName: `GNM Face Capture · ${activeMove.character}`,
+                      tab: 'anim-mocap',
+                      note: `Set up local Google GNM facial capture (68 expressions) for ${activeMove.character} in ${activeMove.scene} — let me record a 5s webcam take and drive the head rig.`,
+                      attachments: [],
+                      action: 'note',
+                    });
+                    setTakeSavedNotice('Queued GNM Face Capture');
+                  }}
+                  className={`w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer ${
+                    darkMode
+                      ? 'bg-white hover:bg-slate-200 text-slate-900'
+                      : 'bg-[#111827] hover:bg-[#1f2937] text-white'
+                  }`}
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Queue GNM Face Capture</span>
+                </button>
+              </div>
+            )}
+
+            {captureSource === 'video-rig' && (
+              <div className="p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold truncate">
+                    AI Video → 3D Rig (Kling 4.5)
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded border text-[9.5px] font-semibold shrink-0 ${
+                      darkMode
+                        ? 'bg-sky-950/60 border-sky-700 text-sky-200'
+                        : 'bg-sky-50 border-sky-200 text-sky-800'
+                    }`}
+                  >
+                    2-Angle Fit
+                  </span>
+                </div>
+                <p className={`text-[11px] leading-snug ${mutedCls}`}>
+                  For creatures, dragons, spiders, or wild stunts you cannot film at your desk:
+                  render 2 camera angles side-by-side, animate in Kling 4.5, and fit the motion
+                  straight to your 3D rig (90% silhouette match).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAddToReviewQueue({
+                      targetId: activeMove.id,
+                      targetName: `Video-to-Rig Motion · ${activeMove.label}`,
+                      tab: 'anim-mocap',
+                      note: `Render 2 orthogonal angles of ${activeMove.character} side-by-side so I can animate "${activeMove.label}" in Kling 4.5 and fit the motion straight to the 3D rig.`,
+                      attachments: [],
+                      action: 'note',
+                    });
+                    setTakeSavedNotice('Queued Video-to-Rig Motion');
+                  }}
+                  className={`w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer ${
+                    darkMode
+                      ? 'bg-white hover:bg-slate-200 text-slate-900'
+                      : 'bg-[#111827] hover:bg-[#1f2937] text-white'
+                  }`}
+                >
+                  <Video className="w-3.5 h-3.5" />
+                  <span>Queue Video-to-Rig Motion</span>
+                </button>
               </div>
             )}
           </div>

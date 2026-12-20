@@ -20,7 +20,7 @@ import {
 import type { StudioTab } from '../components/TopBar';
 import type { GameId } from '../types/studio';
 
-type CaseStudyId = 'poteto' | 'space-hoops' | 'last-lantern';
+type CaseStudyId = 'poteto' | 'space-hoops' | 'last-lantern' | 'beneath-surface';
 type GuideViewId = CaseStudyId | 'fix-symptoms' | 'shaders-3d';
 type LightingLayerId = 'base' | 'firelight' | 'film';
 type SymptomCategory =
@@ -417,6 +417,30 @@ const CASE_STUDIES: CaseStudyCardMeta[] = [
       { id: 'll-ch5', num: 'Ch 5', title: 'Walk Cycles & Audio', subtitle: '8-frame motion + SFX' },
     ],
   },
+  {
+    id: 'beneath-surface',
+    shortName: 'Beneath the Surface',
+    eyebrow: 'Adapted Workflow · Modular 3D, VFX & Multi-Model',
+    title: 'Beneath the Surface — Modular 3D Assets, VFX & Right Model Playbook',
+    summary:
+      'Turn rough AI concepts into moving multi-part 3D assets, prototype spells in Kling 4.5 or Muse Video 2 before rebuilding as real-time shaders, and pair the right AI model (and optional 2nd PC) for each job.',
+    heroImage: '/assets/last-lantern/layers-5-film.webp',
+    heroFit: 'cover',
+    tags: [
+      { label: 'Modular 3D Rebuilds', dotCls: 'bg-sky-500' },
+      { label: 'Kling 4.5 → Live VFX', dotCls: 'bg-violet-500' },
+      { label: 'Critic Subagents', dotCls: 'bg-amber-500' },
+      { label: 'Right Model + 2nd PC', dotCls: 'bg-emerald-500' },
+    ],
+    defaultTab: 'guide',
+    defaultGame: 'last-lantern',
+    chapters: [
+      { id: 'bs-ch1', num: 'Ch 1', title: 'Study First, Rebuild in Pieces', subtitle: 'Why raw AI meshes break motion' },
+      { id: 'bs-ch2', num: 'Ch 2', title: 'Real Water, Towns & Faces', subtitle: 'Hide weak spots & cut slop' },
+      { id: 'bs-ch3', num: 'Ch 3', title: 'Video VFX → Real-Time Shader', subtitle: 'Kling 4.5 / Muse Video 2 loop' },
+      { id: 'bs-ch4', num: 'Ch 4', title: 'Right Model & 2nd PC Offload', subtitle: 'Zero-hype team roles' },
+    ],
+  },
 ];
 
 const BROWSE_TOPICS: TopicPill[] = [
@@ -703,7 +727,10 @@ export const PlaybookGuideTab: React.FC<{
   const articleScrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeStudy: CaseStudyId | null =
-    activeView === 'poteto' || activeView === 'space-hoops' || activeView === 'last-lantern'
+    activeView === 'poteto' ||
+    activeView === 'space-hoops' ||
+    activeView === 'last-lantern' ||
+    activeView === 'beneath-surface'
       ? activeView
       : null;
 
@@ -768,7 +795,12 @@ export const PlaybookGuideTab: React.FC<{
   };
 
   const openGuideView = (view: GuideViewId) => {
-    if (view === 'poteto' || view === 'space-hoops' || view === 'last-lantern') {
+    if (
+      view === 'poteto' ||
+      view === 'space-hoops' ||
+      view === 'last-lantern' ||
+      view === 'beneath-surface'
+    ) {
       openCaseStudy(view);
       return;
     }
@@ -2260,6 +2292,169 @@ export const PlaybookGuideTab: React.FC<{
             )}
 
             {/* =============================================================== */}
+            {/* CASE STUDY 4: BENEATH THE SURFACE (ADAPTED WORKFLOW PLAYBOOK)   */}
+            {/* =============================================================== */}
+            {activeStudy === 'beneath-surface' && (
+              <>
+                <header className={`space-y-3 pb-6 border-b ${dividerBorder}`}>
+                  <div className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${inkMuted}`}>
+                    <span>Adapted Workflow · Zero fal.ai Lock-In</span>
+                  </div>
+                  <h1 className={`text-[28px] font-semibold tracking-[-0.025em] leading-[1.18] ${inkPrimary}`}>
+                    Beneath the Surface — Modular 3D Assets, VFX &amp; Right Model Playbook
+                  </h1>
+                  <p className={`text-[14.5px] leading-[1.6] max-w-[740px] ${inkSecondary}`}>
+                    Distilled from real shipped 3D scenes and adapted to run cleanly inside your own
+                    engine, local tools, and existing subscriptions — no third-party lock-in required.
+                  </p>
+                </header>
+
+                {/* Chapter 1 */}
+                <section data-chapter-id="bs-ch1" className="space-y-4 scroll-mt-6">
+                  <div>
+                    <span className={`text-[11.5px] font-medium ${inkMuted}`}>Chapter 1</span>
+                    <h2 className={`text-[20px] font-semibold tracking-[-0.02em] mt-0.5 ${inkPrimary}`}>
+                      Use Auto-3D as a Rough Study — Rebuild Moving Assets in Pieces
+                    </h2>
+                  </div>
+                  <p className={`text-[14px] leading-[1.65] ${inkSecondary}`}>
+                    One-click 3D generators return a single glued-together lump. That is great for
+                    checking silhouettes from behind and below — but if a propeller needs to spin, a
+                    car door needs to open, or a turret needs to recoil, rebuild hero assets as
+                    separate script-driven parts with real hinges and pivots.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <ClickableFigure
+                      src="/assets/space-hoops/mech-views.webp"
+                      alt="Orthographic 4-view turnaround sheet used before building 3D geometry"
+                      badge="1. 4-View Silhouette Study"
+                      aspectCls="aspect-[16/10]"
+                      fit="contain-dark"
+                      caption="Lock front, side, back, and 3/4 angles first so nothing gets invented halfway through modeling."
+                      darkMode={darkMode}
+                      onZoom={setLightboxImg}
+                    />
+                    <ClickableFigure
+                      src="/assets/space-hoops/court.jpg"
+                      alt="Modular arena built with crisp separate parts and collision bounds"
+                      badge="2. Modular Real-Scale Build"
+                      aspectCls="aspect-[16/10]"
+                      fit="contain-dark"
+                      caption="Separate parts mean clean pivots, matching hitboxes, and props that break, spin, or swap cleanly."
+                      darkMode={darkMode}
+                      onZoom={setLightboxImg}
+                    />
+                  </div>
+                  <WhatBrokeCard
+                    darkMode={darkMode}
+                    broke="Shipping raw one-click AI meshes as hero vehicles or weapons fused moving parts together and caused ugly twisting or collision bounce."
+                    worked="Treating the generated mesh strictly as a 3D study and rebuilding moving hero props in modular pieces with real pivots."
+                  />
+                </section>
+
+                {/* Chapter 2 */}
+                <section data-chapter-id="bs-ch2" className={`space-y-4 pt-8 border-t scroll-mt-6 ${dividerBorder}`}>
+                  <div>
+                    <span className={`text-[11.5px] font-medium ${inkMuted}`}>Chapter 2</span>
+                    <h2 className={`text-[20px] font-semibold tracking-[-0.02em] mt-0.5 ${inkPrimary}`}>
+                      Real Water, Real Town Layouts &amp; Hiding Hard Human Close-Ups
+                    </h2>
+                  </div>
+                  <p className={`text-[14px] leading-[1.65] ${inkSecondary}`}>
+                    Generate base surface textures flat and shadowless — then drive shine, grout,
+                    rain streaks, rust, and puddle reflections inside the shader. Build towns from
+                    real river bridges, narrow plots, and courtyards rather than copied blocks. And
+                    when a human face or difficult shot still looks fake after two tries, hide it
+                    naturally behind wet glass or visor reflections — or cut it for mood instead of
+                    forcing ugly CG.
+                  </p>
+                  <WhatBrokeCard
+                    darkMode={darkMode}
+                    broke="Forcing close-up hands, flat glossy textures, or impossible liquid shots straight on camera broke immersion immediately."
+                    worked="Flat unlit base textures + shader reflections, logical wear placement, visor/glass staging, and cutting shots that feel fake."
+                  />
+                </section>
+
+                {/* Chapter 3 */}
+                <section data-chapter-id="bs-ch3" className={`space-y-4 pt-8 border-t scroll-mt-6 ${dividerBorder}`}>
+                  <div>
+                    <span className={`text-[11.5px] font-medium ${inkMuted}`}>Chapter 3</span>
+                    <h2 className={`text-[20px] font-semibold tracking-[-0.02em] mt-0.5 ${inkPrimary}`}>
+                      VFX Keyframe → Kling 4.5 / Muse Video 2 → Real-Time Shader
+                    </h2>
+                  </div>
+                  <p className={`text-[14px] leading-[1.65] ${inkSecondary}`}>
+                    Instead of describing a fireball or magic spell in five paragraphs of shader math,
+                    iterate visually first: generate a sharp keyframe (e.g. Nano Banana 3), animate
+                    4–5 fast video takes in <strong>Kling 4.5</strong> or <strong>Muse Video 2</strong> (~2 min
+                    per batch), pick the motion you love, and hand that clip to Astra to recreate as a
+                    lightweight, real-time shader or particle effect in your game engine.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {[
+                      { step: '1. Keyframe', desc: 'Paint 1 crisp still frame of the spell peak or explosion palette.' },
+                      { step: '2. Fast Video Loop', desc: 'Turn the still into 4–5 fast clips in Kling 4.5 or Muse Video 2 to judge timing & punch.' },
+                      { step: '3. Live Game VFX', desc: 'Recreate the winning motion as a real-time engine shader (zero heavy video playback!).' },
+                    ].map((card) => (
+                      <div key={card.step} className={`rounded-xl border p-3.5 space-y-1 ${wellCls}`}>
+                        <div className={`text-[12.5px] font-semibold ${inkPrimary}`}>{card.step}</div>
+                        <p className={`text-[12px] leading-snug ${inkSecondary}`}>{card.desc}</p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Chapter 4 */}
+                <section data-chapter-id="bs-ch4" className={`space-y-4 pt-8 border-t scroll-mt-6 ${dividerBorder}`}>
+                  <div>
+                    <span className={`text-[11.5px] font-medium ${inkMuted}`}>Chapter 4</span>
+                    <h2 className={`text-[20px] font-semibold tracking-[-0.02em] mt-0.5 ${inkPrimary}`}>
+                      Right Model for Each Job + Second PC Offload (Zero Affiliation)
+                    </h2>
+                  </div>
+                  <p className={`text-[14px] leading-[1.65] ${inkSecondary}`}>
+                    Start small: make the game loop genuinely fun first by playing it — throw away
+                    what feels boring before commissioning big art swarms. Different models shine at
+                    different jobs (and rankings shift every few months):
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { role: 'Brainstorming & Game Plan', model: 'Claude Fable 5.2', why: 'Great at debating core loops, player fantasy, and tight milestones before writing code.', dot: 'bg-amber-500' },
+                      { role: 'Gameplay Logic & Systems', model: 'Claude Opus 5.5', why: 'Fast, steady subagents for mechanics, state machines, netcode, and bug fixes.', dot: 'bg-violet-500' },
+                      { role: '3D Scenes, Shaders & Polish', model: 'GPT-6.3 Astra (∞)', why: 'Leads at Blender/UE5 scripting, render-look-fix loops, and realistic materials.', dot: 'bg-sky-500' },
+                      { role: 'Critique & Plain Explanations', model: 'Gemini 4 Neon', why: 'Sharp second pair of eyes for screenshots, feel reviews, and explaining tricky ideas simply.', dot: 'bg-emerald-500' },
+                    ].map((row) => (
+                      <div key={row.role} className={`rounded-xl border p-3.5 space-y-1.5 ${cardCls}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`inline-flex items-center gap-1.5 text-[11.5px] font-semibold ${inkMuted}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${row.dot}`} />
+                            <span>{row.role}</span>
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-md border text-[10.5px] font-semibold ${tagPillCls}`}>
+                            {row.model}
+                          </span>
+                        </div>
+                        <p className={`text-[12.5px] leading-snug ${inkSecondary}`}>{row.why}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className={`rounded-xl border p-4 space-y-1.5 ${wellCls}`}>
+                    <div className={`text-[13px] font-semibold ${inkPrimary}`}>
+                      Have a second PC? Offload the heavy lifting so your main stream never lags.
+                    </div>
+                    <p className={`text-[12.5px] leading-relaxed ${inkSecondary}`}>
+                      Run local Voice Changers (ChatterboxVC / Seed-VC), local TTS (Qwen3-TTS /
+                      Voicebox), Google GNM face capture, heavy 3D renders, and parallel builds on
+                      the second PC over your private home network. Start simply — only grab
+                      optional multi-model/multi-PC apps (like open-source Orca or T3 Code) if
+                      juggling tabs ever gets annoying. Zero affiliation with any tool listed here.
+                    </p>
+                  </div>
+                </section>
+              </>
+            )}
+
+            {/* =============================================================== */}
             {/* VIEW 4: "WHY DOES THIS LOOK OFF?" — 14-SYMPTOM DIAGNOSTIC DECK  */}
             {/* =============================================================== */}
             {activeView === 'fix-symptoms' && (
@@ -2644,6 +2839,69 @@ export const PlaybookGuideTab: React.FC<{
                         <span>Open 14-Symptom Deck</span>
                       </button>
                     </div>
+                  </div>
+                </section>
+
+                {/* Lookup-First Knowledge Bases: TexelAtlas, Blueprint Bin & GameDev Cheatsheet */}
+                <section className={`pt-6 border-t space-y-4 ${dividerBorder}`}>
+                  <div>
+                    <h2 className={`text-[20px] font-semibold tracking-[-0.02em] ${inkPrimary}`}>
+                      Lookup-First Graphics, Engine &amp; Feel References
+                    </h2>
+                    <p className={`text-[13px] mt-0.5 ${inkSecondary}`}>
+                      Open, zero-key guides your AI queries before writing shaders, physics, water,
+                      multiplayer, or game-feel code.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {[
+                      {
+                        title: 'TexelAtlas',
+                        badge: '451 3D Techniques · MCP',
+                        desc: 'Verified 6-stage rendering playbooks for 8 engines, 8-point screenshot audit, GPU timing weights, and 16 artifact fixes.',
+                        url: 'https://texelatlas.wrong.systems/',
+                        dot: 'bg-sky-500',
+                      },
+                      {
+                        title: 'Blueprint Bin',
+                        badge: '202 Guides · 13 Stacks',
+                        desc: 'Audited open-source architecture guides for oceans, driving, towns, NPCs, lighting, and netcode — zero-install HTTP MCP.',
+                        url: 'https://blueprintbin.com/browse',
+                        dot: 'bg-violet-500',
+                      },
+                      {
+                        title: 'GameDev Cheatsheet',
+                        badge: '39 Animated Rules',
+                        desc: 'Interactive animations with exact starter tuning numbers for coyote time, hit-stop, screen shake, chunk streaming, and PBR maps.',
+                        url: 'https://gamedev-cheatsheet.com/',
+                        dot: 'bg-emerald-500',
+                      },
+                    ].map((ref) => (
+                      <a
+                        key={ref.title}
+                        href={ref.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`group rounded-xl border p-4 flex flex-col justify-between gap-3 transition-colors ${cardCls} ${
+                          darkMode ? 'hover:border-slate-600' : 'hover:border-[#9ca3af]'
+                        }`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${inkMuted}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${ref.dot}`} />
+                              <span>{ref.badge}</span>
+                            </span>
+                            <ExternalLink className={`w-3.5 h-3.5 shrink-0 ${inkMuted} group-hover:text-current`} />
+                          </div>
+                          <h3 className={`text-[16px] font-semibold ${inkPrimary}`}>{ref.title}</h3>
+                          <p className={`text-[12.5px] leading-relaxed ${inkSecondary}`}>{ref.desc}</p>
+                        </div>
+                        <span className={`text-[11.5px] font-medium ${inkPrimary}`}>
+                          Open reference →
+                        </span>
+                      </a>
+                    ))}
                   </div>
                 </section>
               </div>

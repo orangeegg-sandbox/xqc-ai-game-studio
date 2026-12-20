@@ -44,12 +44,14 @@ function parseUrlParams(): {
   tab: StudioTab;
   assetId: string | null;
   openGuide: boolean;
+  soundView: 'game' | 'library' | 'voice-changer';
 } {
   const params = new URLSearchParams(window.location.search);
   const rawGame = params.get('game');
   const rawTab = params.get('tab');
   const rawAsset = params.get('asset');
   const rawGuide = params.get('guide');
+  const rawSoundView = params.get('soundView');
 
   const game: GameId =
     rawGame === 'space-hoops' || rawGame === 'last-lantern'
@@ -72,7 +74,12 @@ function parseUrlParams(): {
       ? rawTab
       : 'canvas';
 
-  return { game, tab, assetId: rawAsset, openGuide };
+  const soundView: 'game' | 'library' | 'voice-changer' =
+    rawSoundView === 'library' || rawSoundView === 'voice-changer'
+      ? rawSoundView
+      : 'game';
+
+  return { game, tab, assetId: rawAsset, openGuide, soundView };
 }
 
 function buildFallbackDraftForAsset(asset: GalleryAssetItem): InlinePromptSegment[] {
@@ -797,6 +804,7 @@ export default function App() {
             activeGame={activeGame}
             activeProject={activeProject}
             highlightSoundId={highlightId}
+            initialViewMode={initial.soundView}
             masterMuted={masterMuted}
             onToggleMasterMute={() => setMasterMuted((v) => !v)}
             darkMode={darkMode}

@@ -18,6 +18,10 @@ import {
   PanelLeftOpen,
   MapPin,
   Layers,
+  Square,
+  RotateCcw,
+  FolderOpen,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type { GameId, GameProjectMeta, SoundAssetItem } from '../types/studio';
 import type { NormalizedStudioDataset } from '../utils/studioAdapters';
@@ -25,12 +29,293 @@ import { FloatingPromptBox, type AttachedMedia } from '../components/FloatingPro
 import { ResizeHandle } from '../components/ResizeHandle';
 
 type SoundCatFilter = 'All' | 'Shortlist' | SoundAssetItem['category'];
+type SoundsViewMode = 'game' | 'library' | 'voice-changer';
+type SfxPackCategory = 'All Packs' | 'Hits & Impacts' | 'Fire & Weather' | 'Wood & Doors' | 'UI & Chimes' | 'Ambience';
+type VoiceEngineId = 'chatterbox-vc' | 'seed-vc' | 'qwen3-voicebox' | 'elevenlabs-sts';
+type ActingFeel = 'match' | 'intense' | 'whisper';
+
+interface RealSfxPackItem {
+  id: string;
+  name: string;
+  description: string;
+  category: Exclude<SfxPackCategory, 'All Packs'>;
+  source: string;
+  license: string;
+  duration: string;
+  synthKind: SoundAssetItem['category'];
+  synthHint: string;
+}
+
+interface VoiceTargetPreset {
+  id: string;
+  name: string;
+  archetype: string;
+  description: string;
+  pitchMult: number;
+  toneLabel: string;
+}
+
+interface ActingLinePreset {
+  id: string;
+  gameId: GameId;
+  character: string;
+  line: string;
+  direction: string;
+}
+
+const SFX_PACK_CATEGORIES: SfxPackCategory[] = [
+  'All Packs',
+  'Hits & Impacts',
+  'Fire & Weather',
+  'Wood & Doors',
+  'UI & Chimes',
+  'Ambience',
+];
+
+const REAL_SFX_LIBRARY: RealSfxPackItem[] = [
+  {
+    id: 'lib-heavy-door',
+    name: 'Oak Keep Gate Slam',
+    description: 'Deep recorded timber bolt and iron latch thud — zero robotic hiss',
+    category: 'Wood & Doors',
+    source: 'Sonniss GDC',
+    license: 'Free · No credit',
+    duration: '1.4s',
+    synthKind: 'Combat SFX',
+    synthHint: 'dunk slam thud',
+  },
+  {
+    id: 'lib-hearth-crackle',
+    name: 'Close Fireplace Crackle',
+    description: 'Warm dry pine embers recorded with a stereo pair for cozy beacons',
+    category: 'Fire & Weather',
+    source: '99Sounds',
+    license: 'Free · Royalty-free',
+    duration: '14.0s',
+    synthKind: 'Ambience',
+    synthHint: 'warm loop hum',
+  },
+  {
+    id: 'lib-iron-impact',
+    name: 'Hammer on Anvil Clang',
+    description: 'Crisp metallic transient ideal for armor hits, blocks, or parries',
+    category: 'Hits & Impacts',
+    source: 'Sonniss GDC',
+    license: 'Free · No credit',
+    duration: '0.9s',
+    synthKind: 'Combat SFX',
+    synthHint: 'dunk cannon slam',
+  },
+  {
+    id: 'lib-rain-window',
+    name: 'Heavy Rain on Glass',
+    description: 'Soft interior storm bed that never drowns out character dialogue',
+    category: 'Fire & Weather',
+    source: 'Freesound CC0',
+    license: 'CC0 · Public domain',
+    duration: '22.0s',
+    synthKind: 'Ambience',
+    synthHint: 'loop ambience bed',
+  },
+  {
+    id: 'lib-stone-footsteps',
+    name: 'Boot Steps on Cobblestone',
+    description: 'Clean dry heel-toe footsteps ready for random pitch variation',
+    category: 'Hits & Impacts',
+    source: 'Shapeforms',
+    license: 'Free · Royalty-free',
+    duration: '0.6s',
+    synthKind: 'Combat SFX',
+    synthHint: 'swish step',
+  },
+  {
+    id: 'lib-brass-chime',
+    name: 'Warm Objective Chime',
+    description: 'Clean orchestral bell ding for unlocking doors or clearing waves',
+    category: 'UI & Chimes',
+    source: 'Versilian CC0',
+    license: 'CC0 · Public domain',
+    duration: '1.2s',
+    synthKind: 'Combat SFX',
+    synthHint: 'bright chime',
+  },
+  {
+    id: 'lib-ui-click',
+    name: 'Tactile Wood Menu Click',
+    description: 'Soft snappy click for inventory swaps and HUD toggles',
+    category: 'UI & Chimes',
+    source: 'Kenney Audio',
+    license: 'CC0 · Public domain',
+    duration: '0.2s',
+    synthKind: 'Combat SFX',
+    synthHint: 'swish click',
+  },
+  {
+    id: 'lib-wood-creak',
+    name: 'Old Floorboard Creak',
+    description: 'Natural slow tension bend great for towers, bridges, and horror rooms',
+    category: 'Wood & Doors',
+    source: 'Freesound CC0',
+    license: 'CC0 · Public domain',
+    duration: '1.8s',
+    synthKind: 'Ambience',
+    synthHint: 'horn creak',
+  },
+  {
+    id: 'lib-night-wind',
+    name: 'Mountain Pass Night Wind',
+    description: 'Gentle howling stereo draft for open courtyards and rooftops',
+    category: 'Ambience',
+    source: '99Sounds',
+    license: 'Free · Royalty-free',
+    duration: '18.5s',
+    synthKind: 'Ambience',
+    synthHint: 'loop hum',
+  },
+  {
+    id: 'lib-horn-distant',
+    name: 'War Horn Warning Call',
+    description: 'Low brass swell recorded in a hall to telegraph approaching swarms',
+    category: 'UI & Chimes',
+    source: 'Versilian CC0',
+    license: 'CC0 · Public domain',
+    duration: '2.6s',
+    synthKind: 'Combat SFX',
+    synthHint: 'arena horn buzzer',
+  },
+  {
+    id: 'lib-crate-smash',
+    name: 'Wooden Crate Shatter',
+    description: 'Layered splinter crack + debris scatter for breakable loot props',
+    category: 'Wood & Doors',
+    source: 'Shapeforms',
+    license: 'Free · Royalty-free',
+    duration: '1.1s',
+    synthKind: 'Combat SFX',
+    synthHint: 'cannon slam',
+  },
+  {
+    id: 'lib-court-hum',
+    name: 'Warehouse Ventilation Bed',
+    description: 'Subtle indoor room tone that eliminates awkward dead silence',
+    category: 'Ambience',
+    source: 'Sonniss GDC',
+    license: 'Free · No credit',
+    duration: '30.0s',
+    synthKind: 'Ambience',
+    synthHint: 'cargo bay hum',
+  },
+];
+
+const VOICE_TARGET_PRESETS: VoiceTargetPreset[] = [
+  {
+    id: 'vc-keeper',
+    name: 'Raspy Old Lantern Keeper',
+    archetype: 'Gruff Mentor',
+    description: 'Weathered gravelly warmth — keeps your pauses and breath timing',
+    pitchMult: 0.78,
+    toneLabel: 'Deep & warm',
+  },
+  {
+    id: 'vc-guard',
+    name: 'Gravelly Veteran Guard',
+    archetype: 'Frontline Ally',
+    description: 'Commanding steady baritone for urgent callouts over battle music',
+    pitchMult: 0.88,
+    toneLabel: 'Punchy & clear',
+  },
+  {
+    id: 'vc-bot',
+    name: 'Deep Metallic Arena Bot',
+    archetype: 'Rival / Announcer',
+    description: 'Low synthetic resonance built for trash talk and buzzer hype',
+    pitchMult: 0.72,
+    toneLabel: 'Heavy & robotic',
+  },
+  {
+    id: 'vc-shadow',
+    name: 'Whispering Shadow Boss',
+    archetype: 'Creepy Villain',
+    description: 'Hushed layered menace — keeps whispers, laughs, and sudden yells',
+    pitchMult: 0.68,
+    toneLabel: 'Dark & eerie',
+  },
+];
+
+const VOICE_ENGINES: {
+  id: VoiceEngineId;
+  name: string;
+  badge: string;
+  detail: string;
+  isLocal: boolean;
+}[] = [
+  {
+    id: 'chatterbox-vc',
+    name: 'Local · ChatterboxVC',
+    badge: 'Free · Commercial-safe',
+    detail: 'Runs on your PC or 2nd PC · Keeps your exact timing & emotion',
+    isLocal: true,
+  },
+  {
+    id: 'seed-vc',
+    name: 'Local · Seed-VC',
+    badge: 'Free · Yells & singing',
+    detail: 'Zero-shot from 1–30s clip · Hides your natural accent cleanly',
+    isLocal: true,
+  },
+  {
+    id: 'qwen3-voicebox',
+    name: 'Local · Qwen3 / Voicebox',
+    badge: 'Free · Clone',
+    detail: 'All-in-one desktop voice studio · Great fallback for clean scripts',
+    isLocal: true,
+  },
+  {
+    id: 'elevenlabs-sts',
+    name: 'Cloud · ElevenLabs Voice Changer',
+    badge: '0% PC load',
+    detail: 'Best breaths & whispers · Uses ElevenLabs credits if connected',
+    isLocal: false,
+  },
+];
+
+const ACTING_LINES: ActingLinePreset[] = [
+  {
+    id: 'line-ll-1',
+    gameId: 'last-lantern',
+    character: 'Lantern Keeper',
+    line: 'Light the east brazier before the fog reaches the gate!',
+    direction: 'Urgent callout — drop your voice at the end, quick breath.',
+  },
+  {
+    id: 'line-ll-2',
+    gameId: 'last-lantern',
+    character: 'Watchtower Archer',
+    line: 'Snuffers on the north bridge — hold the line!',
+    direction: 'Shouted over wind — punch "north bridge" and "hold".',
+  },
+  {
+    id: 'line-sh-1',
+    gameId: 'space-hoops',
+    character: 'Rook (Rival Mech)',
+    line: 'Bring that weak stuff back to Earth!',
+    direction: 'Cocky laugh right after blocking a jump shot.',
+  },
+  {
+    id: 'line-sh-2',
+    gameId: 'space-hoops',
+    character: 'Arena Announcer',
+    line: 'Three seconds on the clock — overtime!',
+    direction: 'High energy broadcast hype rising into "overtime!".',
+  },
+];
 
 interface SoundsLabTabProps {
   dataset: NormalizedStudioDataset;
   activeGame: GameId;
   activeProject: GameProjectMeta;
   highlightSoundId?: string | null;
+  initialViewMode?: SoundsViewMode;
   masterMuted: boolean;
   onToggleMasterMute: () => void;
   darkMode: boolean;
@@ -470,6 +755,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
   activeGame,
   activeProject,
   highlightSoundId,
+  initialViewMode = 'game',
   masterMuted,
   onToggleMasterMute,
   darkMode,
@@ -477,6 +763,52 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
 }) => {
   // Custom sounds generated live in session (isolated per game)
   const [generatedSounds, setGeneratedSounds] = useState<SoundAssetItem[]>([]);
+
+  // 3-mode Sounds Lab navigation: Game Sounds | Real SFX Packs | Act & Voice Changer
+  const [viewMode, setViewMode] = useState<SoundsViewMode>(initialViewMode);
+  const [libCatFilter, setLibCatFilter] = useState<SfxPackCategory>('All Packs');
+  const [libSearch, setLibSearch] = useState<string>('');
+  const [addedPackIds, setAddedPackIds] = useState<string[]>([]);
+
+  // Act & Voice Changer studio state
+  const gameActingLines = useMemo(
+    () => ACTING_LINES.filter((l) => l.gameId === activeGame),
+    [activeGame]
+  );
+  const [selectedLineId, setSelectedLineId] = useState<string>(
+    () => ACTING_LINES.find((l) => l.gameId === activeGame)?.id ?? ACTING_LINES[0].id
+  );
+  const [customLineText, setCustomLineText] = useState<string>(
+    () => ACTING_LINES.find((l) => l.gameId === activeGame)?.line ?? ''
+  );
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string>(() =>
+    activeGame === 'space-hoops' ? 'vc-bot' : 'vc-keeper'
+  );
+  const [selectedEngineId, setSelectedEngineId] = useState<VoiceEngineId>('chatterbox-vc');
+  const [actingFeel, setActingFeel] = useState<ActingFeel>('match');
+  const [isRecording, setIsRecording] = useState<boolean>(false);
+  const [recordElapsedSec, setRecordElapsedSec] = useState<number>(0);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
+  const [recordedLabel, setRecordedLabel] = useState<string>('Sample Acting Take (0:04)');
+  const [vcPlayingSide, setVcPlayingSide] = useState<'raw' | 'converted' | null>(null);
+  const [vcMicNotice, setVcMicNotice] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordTimerRef = useRef<number | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+  const vcAudioElRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    setViewMode(initialViewMode);
+  }, [initialViewMode]);
+
+  useEffect(() => {
+    const firstLine = ACTING_LINES.find((l) => l.gameId === activeGame);
+    if (firstLine) {
+      setSelectedLineId(firstLine.id);
+      setCustomLineText(firstLine.line);
+    }
+    setSelectedVoiceId(activeGame === 'space-hoops' ? 'vc-bot' : 'vc-keeper');
+  }, [activeGame]);
 
   // 100% Per-Game Isolation: NEVER leak Last Lantern sounds into Space Hoops
   const gameSounds = useMemo(() => {
@@ -631,6 +963,9 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
   useEffect(() => {
     return () => {
       stopAllAudio();
+      if (recordTimerRef.current) {
+        window.clearInterval(recordTimerRef.current);
+      }
       if (audioToastTimerRef.current) {
         window.clearTimeout(audioToastTimerRef.current);
       }
@@ -976,6 +1311,222 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
     showAudioToast(`Created "${newItem.name}" — press Space to audition`);
   };
 
+  const handleUseRealSfxPack = (pack: RealSfxPackItem) => {
+    const newId = `lib-used-${pack.id}-${Date.now()}`;
+    const mappedCat: SoundAssetItem['category'] =
+      pack.category === 'Ambience' || pack.category === 'Fire & Weather'
+        ? 'Ambience'
+        : 'Combat SFX';
+    const newSound: SoundAssetItem = {
+      id: newId,
+      gameId: activeGame,
+      name: pack.name,
+      purpose: `${pack.description} (${pack.source} · ${pack.license})`,
+      category: mappedCat,
+      audioPath: '',
+      lufs: mappedCat === 'Ambience' ? 'Background bed' : 'Balanced',
+      version: 'v1',
+      freshness: 'up_to_date',
+      whereUsed: `${activeProject.name} · Real SFX Pack`,
+    };
+    setGeneratedSounds((prev) => [...prev, newSound]);
+    setAddedPackIds((prev) => (prev.includes(pack.id) ? prev : [...prev, pack.id]));
+    onAddToReviewQueue({
+      targetId: newId,
+      targetName: `${pack.name} (${pack.source})`,
+      tab: 'sounds',
+      note: `Wire real DMCA-safe SFX "${pack.name}" from ${pack.source} (${pack.license}) into ${activeProject.name} — trim, normalize, and pitch-jitter cleanly.`,
+      attachments: [],
+      action: 'note',
+    });
+    showAudioToast(`Added "${pack.name}" (${pack.source}) to ${activeProject.name}`);
+  };
+
+  const stopVoiceCompare = useCallback(() => {
+    if (vcAudioElRef.current) {
+      vcAudioElRef.current.pause();
+      vcAudioElRef.current.currentTime = 0;
+    }
+    if (synthStopRef.current) {
+      synthStopRef.current();
+      synthStopRef.current = null;
+    }
+    setVcPlayingSide(null);
+  }, []);
+
+  const handleToggleMicRecord = async () => {
+    if (isRecording) {
+      if (recordTimerRef.current) {
+        window.clearInterval(recordTimerRef.current);
+        recordTimerRef.current = null;
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+      setIsRecording(false);
+      return;
+    }
+
+    setVcMicNotice(null);
+    stopAllAudio();
+    stopVoiceCompare();
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setVcMicNotice('No mic detected in this browser — using Sample Acting Take (0:04) so you can preview right away.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordChunksRef.current = [];
+      const mr = new MediaRecorder(stream);
+      mediaRecorderRef.current = mr;
+      mr.ondataavailable = (ev) => {
+        if (ev.data.size > 0) recordChunksRef.current.push(ev.data);
+      };
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(recordChunksRef.current, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        setRecordedAudioUrl(url);
+        const secLabel = Math.max(1, Math.round(recordElapsedSec));
+        setRecordedLabel(`Your Acting Take (0:0${Math.min(9, secLabel)})`);
+        showAudioToast('Acting take recorded — click Play Character Voice to A/B compare');
+      };
+      mr.start();
+      setIsRecording(true);
+      setRecordElapsedSec(0);
+      const startedAt = Date.now();
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordElapsedSec((Date.now() - startedAt) / 1000);
+      }, 100);
+    } catch {
+      setVcMicNotice('Microphone permission blocked — using Sample Acting Take (0:04) for preview.');
+    }
+  };
+
+  const handlePlayVoiceSide = (side: 'raw' | 'converted') => {
+    if (vcPlayingSide === side) {
+      stopVoiceCompare();
+      return;
+    }
+    stopAllAudio();
+    stopVoiceCompare();
+
+    if (masterMuted) {
+      showAudioToast('Audio is muted — click Unmute to listen.');
+      return;
+    }
+
+    if (side === 'raw' && recordedAudioUrl) {
+      if (!vcAudioElRef.current) vcAudioElRef.current = new Audio();
+      vcAudioElRef.current.src = recordedAudioUrl;
+      vcAudioElRef.current.volume = Math.max(0.1, volumePct / 100);
+      vcAudioElRef.current.onended = () => setVcPlayingSide(null);
+      setVcPlayingSide('raw');
+      vcAudioElRef.current.play().catch(() => setVcPlayingSide(null));
+      return;
+    }
+
+    const ctx = getAudioContext();
+    const voice = VOICE_TARGET_PRESETS.find((v) => v.id === selectedVoiceId) ?? VOICE_TARGET_PRESETS[0];
+    const feelMult = actingFeel === 'intense' ? 1.12 : actingFeel === 'whisper' ? 0.85 : 1.0;
+    const baseGain = Math.max(0.08, (volumePct / 100) * 0.45);
+    setVcPlayingSide(side);
+
+    if (ctx) {
+      const now = ctx.currentTime;
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(baseGain * (actingFeel === 'whisper' && side === 'converted' ? 0.65 : 1), now);
+      master.connect(ctx.destination);
+
+      const freqs =
+        side === 'raw'
+          ? [210, 240, 225, 265, 200]
+          : [210, 240, 225, 265, 200].map((f) => f * voice.pitchMult * feelMult);
+      const stops: (() => void)[] = [];
+      freqs.forEach((freq, idx) => {
+        const t = now + idx * 0.22;
+        const osc = ctx.createOscillator();
+        const filt = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        osc.type = side === 'raw' ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t);
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(side === 'raw' ? 1600 : actingFeel === 'whisper' ? 850 : 1100, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.26, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        osc.connect(filt);
+        filt.connect(g);
+        g.connect(master);
+        osc.start(t);
+        osc.stop(t + 0.22);
+        stops.push(() => {
+          try {
+            osc.stop();
+          } catch {
+            // already stopped
+          }
+        });
+      });
+
+      synthStopRef.current = () => {
+        stops.forEach((fn) => fn());
+        try {
+          master.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+    }
+
+    window.setTimeout(() => {
+      setVcPlayingSide((cur) => (cur === side ? null : cur));
+    }, 1250);
+  };
+
+  const handleUseVoiceTakeInGame = () => {
+    const voice = VOICE_TARGET_PRESETS.find((v) => v.id === selectedVoiceId) ?? VOICE_TARGET_PRESETS[0];
+    const engine = VOICE_ENGINES.find((e) => e.id === selectedEngineId) ?? VOICE_ENGINES[0];
+    const activeLine = gameActingLines.find((l) => l.id === selectedLineId);
+    const charLabel = activeLine?.character ?? 'Character';
+    const newId = `vc-take-${activeGame}-${Date.now()}`;
+    const newSound: SoundAssetItem = {
+      id: newId,
+      gameId: activeGame,
+      name: `${charLabel} — ${voice.name.split(' ')[0]} Take`,
+      purpose: `"${customLineText.trim() || activeLine?.line || 'Acted line'}" · via ${engine.name}`,
+      category: 'Voice Cast',
+      audioPath: '',
+      lufs: 'Voice clear',
+      version: 'v1',
+      freshness: 'up_to_date',
+      whereUsed: `${activeProject.name} · Voice Cast`,
+    };
+    setGeneratedSounds((prev) => [...prev, newSound]);
+    onAddToReviewQueue({
+      targetId: newId,
+      targetName: `${charLabel} Voice Conversion (${voice.name})`,
+      tab: 'sounds',
+      note: `Convert my acting take ("${recordedLabel}") for "${customLineText.trim()}" into "${voice.name}" using ${engine.name} (feel: ${actingFeel === 'match' ? 'match my acting 1:1' : actingFeel === 'intense' ? 'more intense' : 'whispered / eerie'}) and drop it into ${activeProject.name}.`,
+      attachments: [],
+      action: 'note',
+    });
+    showAudioToast(`Queued "${voice.name}" conversion via ${engine.name}`);
+  };
+
+  const filteredRealSfx = useMemo(() => {
+    const q = libSearch.trim().toLowerCase();
+    return REAL_SFX_LIBRARY.filter((item) => {
+      if (libCatFilter !== 'All Packs' && item.category !== libCatFilter) return false;
+      if (q && !`${item.name} ${item.description} ${item.source} ${item.category}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [libCatFilter, libSearch]);
+
   const handleQueueSound = () => {
     if (!noteText.trim() || selectedSounds.length === 0) return;
     onAddToReviewQueue({
@@ -1085,7 +1636,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
       }`}
     >
       {/* COLLAPSIBLE & RESIZABLE LEFT SIDEBAR (Search -> Scenes / Places -> Categories) */}
-      {sidebarOpen && (
+      {viewMode === 'game' && sidebarOpen && (
         <>
         <aside
           aria-label="Sounds navigation and filters"
@@ -1258,14 +1809,14 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
 
       {/* RIGHT MAIN AREA: Minimal Audio Bar + Sound Cards + Docked Prompt Box */}
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
-        {/* Clean Minimal Top Bar (Expand button if collapsed + Mute/Volume + Space hint) */}
+        {/* Clean Minimal Top Bar (Mode Switcher + Expand button if collapsed + Mute/Volume + Space hint) */}
         <div
-          className={`px-4 py-2 border-b flex items-center justify-between gap-3 shrink-0 ${
+          className={`px-4 py-2 border-b flex items-center justify-between gap-3 shrink-0 flex-wrap ${
             darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-[#e5e7eb]'
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            {!sidebarOpen && (
+          <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+            {viewMode === 'game' && !sidebarOpen && (
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
@@ -1282,13 +1833,56 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
               </button>
             )}
 
-            <span className={`text-[12px] font-medium truncate ${mutedTextCls}`}>
-              {filteredSounds.length} {filteredSounds.length === 1 ? 'sound' : 'sounds'}
-              {sceneFilter !== 'all' ? ` · ${sceneFilter}` : ''}
-              {catFilter !== 'All' ? ` · ${catFilter}` : ''}
-            </span>
+            {/* 3-Mode Sounds Lab Switcher */}
+            <div
+              role="tablist"
+              aria-label="Sounds Lab mode"
+              className={`inline-flex items-center p-0.5 rounded-lg border shrink-0 ${
+                darkMode ? 'bg-slate-950 border-slate-700' : 'bg-[#f3f4f6] border-[#e5e7eb]'
+              }`}
+            >
+              {(
+                [
+                  { id: 'game', label: 'Game Sounds', icon: Waves },
+                  { id: 'library', label: 'Real SFX Packs', icon: FolderOpen },
+                  { id: 'voice-changer', label: 'Act & Voice Changer', icon: Mic },
+                ] as const
+              ).map((m) => {
+                const Icon = m.icon;
+                const active = viewMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setViewMode(m.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? darkMode
+                          ? 'bg-slate-800 text-white shadow-2xs ring-1 ring-slate-600'
+                          : 'bg-white text-[#111827] shadow-2xs ring-1 ring-[#e5e7eb]'
+                        : darkMode
+                          ? 'text-slate-400 hover:text-slate-200'
+                          : 'text-[#6b7280] hover:text-[#111827]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{m.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-            {hasActiveFilter && (
+            {viewMode === 'game' && (
+              <span className={`text-[12px] font-medium truncate ${mutedTextCls}`}>
+                {filteredSounds.length} {filteredSounds.length === 1 ? 'sound' : 'sounds'}
+                {sceneFilter !== 'all' ? ` · ${sceneFilter}` : ''}
+                {catFilter !== 'All' ? ` · ${catFilter}` : ''}
+              </span>
+            )}
+
+            {viewMode === 'game' && hasActiveFilter && (
               <button
                 type="button"
                 onClick={() => {
@@ -1436,7 +2030,8 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
         </div>
       )}
 
-      {/* Main Content: Sound Cards + Resizable Docked Floating Prompt Box */}
+      {/* Main Content: Game Sounds OR Real SFX Packs OR Act & Voice Changer */}
+      {viewMode === 'game' && (
       <div className="flex-1 flex p-4 min-h-0 overflow-hidden">
         <div
           className={`flex-1 min-w-0 overflow-y-auto pr-1 ${
@@ -1548,7 +2143,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                         </label>
 
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                          <div className="flex items-center gap-1.5 flex-nowrap min-w-0">
                             <h3 className="text-[13px] font-semibold truncate">{snd.name}</h3>
                             {/* Selectable Version / Take Chips */}
                             <div className="inline-flex items-center gap-1 shrink-0">
@@ -1806,6 +2401,584 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
           </>
         )}
       </div>
+      )}
+
+      {viewMode === 'library' && (
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+            <div className="space-y-1 max-w-[680px]">
+              <h2 className="text-[18px] font-semibold tracking-[-0.02em]">
+                Pick Real Recorded Sounds First (Zero Prompt Guessing)
+              </h2>
+              <p className={`text-[13px] leading-snug ${mutedTextCls}`}>
+                Audition curated DMCA-safe free SFX packs by ear before asking AI to invent a sound.
+                Every clip below is safe for Twitch &amp; commercial games.
+              </p>
+            </div>
+            <div
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border w-full md:w-[250px] ${
+                darkMode
+                  ? 'bg-slate-900 border-slate-700 text-slate-100'
+                  : 'bg-white border-[#e5e7eb] text-[#111827]'
+              }`}
+            >
+              <Search className={`w-3.5 h-3.5 shrink-0 ${mutedTextCls}`} />
+              <input
+                value={libSearch}
+                onChange={(e) => setLibSearch(e.target.value)}
+                placeholder="Search door, fire, click..."
+                aria-label="Search real SFX packs"
+                className="w-full text-[12px] bg-transparent outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {SFX_PACK_CATEGORIES.map((cat) => {
+              const active = libCatFilter === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setLibCatFilter(cat)}
+                  className={`px-2.5 py-1 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? darkMode
+                        ? 'bg-white border-white text-slate-900'
+                        : 'bg-[#111827] border-[#111827] text-white'
+                      : darkMode
+                        ? 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                        : 'bg-white border-[#e5e7eb] text-[#4b5563] hover:text-[#111827]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(295px,1fr))] gap-3 pb-4">
+            {filteredRealSfx.map((pack, idx) => {
+              const isPlaying = playingId === pack.id;
+              const isAdded = addedPackIds.includes(pack.id);
+              const syntheticItem: SoundAssetItem = {
+                id: pack.id,
+                gameId: activeGame,
+                name: `${pack.name} ${pack.synthHint}`,
+                purpose: pack.description,
+                category: pack.synthKind,
+                audioPath: '',
+                lufs: 'Balanced',
+                version: 'v1',
+                freshness: 'up_to_date',
+                whereUsed: pack.source,
+              };
+              return (
+                <div
+                  key={pack.id}
+                  className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 ${
+                    darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-[#e5e7eb]'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-[13px] font-semibold leading-snug">{pack.name}</h3>
+                      <span
+                        className={`text-[10.5px] tabular-nums px-1.5 py-0.5 rounded border shrink-0 ${
+                          darkMode
+                            ? 'bg-slate-800 border-slate-700 text-slate-300'
+                            : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#4b5563]'
+                        }`}
+                      >
+                        {pack.duration}
+                      </span>
+                    </div>
+                    <p className={`text-[12px] leading-snug ${mutedTextCls}`}>{pack.description}</p>
+                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full border text-[10.5px] font-medium ${
+                          darkMode
+                            ? 'bg-emerald-950/60 border-emerald-700/70 text-emerald-200'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        }`}
+                      >
+                        {pack.source}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full border text-[10.5px] font-medium ${
+                          darkMode
+                            ? 'bg-slate-800 border-slate-700 text-slate-300'
+                            : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#4b5563]'
+                        }`}
+                      >
+                        {pack.license}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => togglePlay(syntheticItem)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer ${
+                        isPlaying
+                          ? 'bg-rose-500 border-rose-500 text-white'
+                          : darkMode
+                            ? 'bg-slate-800 border-slate-600 text-slate-100 hover:bg-slate-700'
+                            : 'bg-[#f8f9fb] border-[#d1d5db] text-[#111827] hover:bg-[#f3f4f6]'
+                      }`}
+                    >
+                      {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      <span>{isPlaying ? 'Stop' : 'Preview'}</span>
+                    </button>
+
+                    <div className="flex-1 h-5 flex items-end gap-[2px] px-1">
+                      {WAVE_BARS.slice(0, 12).map((h, bIdx) => (
+                        <div
+                          key={bIdx}
+                          style={{ height: `${((h + idx * 13 + bIdx * 11) % 68) + 24}%` }}
+                          className={`flex-1 rounded-full ${
+                            isPlaying ? 'bg-rose-500' : darkMode ? 'bg-slate-600' : 'bg-[#cbd5e1]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleUseRealSfxPack(pack)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                        isAdded
+                          ? darkMode
+                            ? 'bg-emerald-950 border border-emerald-700 text-emerald-200'
+                            : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                          : darkMode
+                            ? 'bg-white text-slate-900 hover:bg-slate-200'
+                            : 'bg-[#111827] text-white hover:bg-[#1f2937]'
+                      }`}
+                    >
+                      {isAdded ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                      <span>{isAdded ? 'Added' : 'Use in Game'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {viewMode === 'voice-changer' && (
+        <div className="flex-1 min-h-0 overflow-y-auto p-5">
+          <div className="max-w-[1120px] mx-auto space-y-5 pb-4">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-2">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-rose-500">
+                  <Mic className="w-3.5 h-3.5" />
+                  <span>Act Your Own Line → Swap Into Any Character Voice</span>
+                </div>
+                <h2 className="text-[20px] font-semibold tracking-[-0.02em]">
+                  Don&apos;t love flat AI voice acting? Act it once on your mic.
+                </h2>
+                <p className={`text-[13px] max-w-[700px] ${mutedTextCls}`}>
+                  Keep your exact pauses, laughs, yelling, and timing — then convert your voice
+                  locally for free (runs on your PC or 2nd PC) or via ElevenLabs Voice Changer.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewMode('library')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-medium cursor-pointer shrink-0 ${
+                  darkMode
+                    ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                    : 'bg-white border-[#e5e7eb] text-[#374151] hover:bg-[#f3f4f6]'
+                }`}
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>Need SFX instead? Browse Real Packs</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* LEFT COLUMN: 1. Record Your Acting Take */}
+              <div
+                className={`lg:col-span-5 rounded-2xl border p-4 space-y-4 ${
+                  darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-[#e5e7eb]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[14px] font-semibold">1. Act &amp; Record Your Line</h3>
+                  <span
+                    className={`px-2 py-0.5 rounded-full border text-[10.5px] font-medium ${
+                      darkMode
+                        ? 'bg-slate-800 border-slate-700 text-slate-300'
+                        : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#4b5563]'
+                    }`}
+                  >
+                    Step 1 of 2
+                  </span>
+                </div>
+
+                {/* Preset Dialogue Lines for Active Game */}
+                <div className="space-y-1.5">
+                  <label className={`text-[11.5px] font-medium ${mutedTextCls}`}>
+                    Pick a line for {activeProject.name}
+                  </label>
+                  <div className="space-y-1.5">
+                    {gameActingLines.map((preset) => {
+                      const active = selectedLineId === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedLineId(preset.id);
+                            setCustomLineText(preset.line);
+                          }}
+                          className={`w-full text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer space-y-0.5 ${
+                            active
+                              ? darkMode
+                                ? 'bg-rose-950/35 border-rose-500/70'
+                                : 'bg-rose-50/70 border-rose-300'
+                              : darkMode
+                                ? 'bg-slate-950/60 border-slate-800 hover:border-slate-600'
+                                : 'bg-[#f8f9fb] border-[#e5e7eb] hover:border-[#cbd5e1]'
+                          }`}
+                        >
+                          <div className="text-[11px] font-semibold">{preset.character}</div>
+                          <div className="text-[12.5px] font-medium leading-snug">
+                            &ldquo;{preset.line}&rdquo;
+                          </div>
+                          <div className={`text-[11px] ${mutedTextCls}`}>{preset.direction}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Editable Line Script */}
+                <div className="space-y-1">
+                  <label htmlFor="vc-custom-line" className={`text-[11.5px] font-medium ${mutedTextCls}`}>
+                    Or edit the line you want to act
+                  </label>
+                  <textarea
+                    id="vc-custom-line"
+                    rows={2}
+                    value={customLineText}
+                    onChange={(e) => setCustomLineText(e.target.value)}
+                    className={`w-full rounded-xl border px-3 py-2 text-[12.5px] outline-none resize-none ${
+                      darkMode
+                        ? 'bg-slate-950 border-slate-700 text-slate-100 focus:border-rose-500'
+                        : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#111827] focus:border-[#111827]'
+                    }`}
+                  />
+                </div>
+
+                {/* Active Take Waveform + Mic Record Button */}
+                <div
+                  className={`rounded-xl border p-3 space-y-2.5 ${
+                    darkMode ? 'bg-slate-950 border-slate-800' : 'bg-[#f8f9fb] border-[#e5e7eb]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                    <span className="inline-flex items-center gap-1.5 font-medium truncate">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          isRecording ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'
+                        }`}
+                      />
+                      <span className="truncate">
+                        {isRecording
+                          ? `Recording live... 00:${String(Math.floor(recordElapsedSec)).padStart(2, '0')}`
+                          : recordedLabel}
+                      </span>
+                    </span>
+                    {recordedAudioUrl && !isRecording && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRecordedAudioUrl(null);
+                          setRecordedLabel('Sample Acting Take (0:04)');
+                        }}
+                        className={`inline-flex items-center gap-1 text-[10.5px] font-medium cursor-pointer ${mutedTextCls} hover:opacity-100`}
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reset</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="h-9 flex items-end gap-[3px] px-1">
+                    {WAVE_BARS.map((h, i) => (
+                      <div
+                        key={i}
+                        style={{ height: `${((h + i * 9) % 72) + 22}%` }}
+                        className={`flex-1 rounded-full transition-colors ${
+                          isRecording || vcPlayingSide === 'raw'
+                            ? 'bg-rose-500'
+                            : darkMode
+                              ? 'bg-slate-600'
+                              : 'bg-[#cbd5e1]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleToggleMicRecord}
+                      className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer ${
+                        isRecording
+                          ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                          : darkMode
+                            ? 'bg-white text-slate-900 hover:bg-slate-200'
+                            : 'bg-[#111827] text-white hover:bg-[#1f2937]'
+                      }`}
+                    >
+                      {isRecording ? (
+                        <>
+                          <Square className="w-3.5 h-3.5 fill-current" />
+                          <span>Stop Recording</span>
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="w-3.5 h-3.5" />
+                          <span>Record Your Acting Take</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePlayVoiceSide('raw')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[12px] font-medium cursor-pointer shrink-0 ${
+                        vcPlayingSide === 'raw'
+                          ? 'bg-rose-500 border-rose-500 text-white'
+                          : darkMode
+                            ? 'bg-slate-900 border-slate-700 text-slate-100 hover:bg-slate-800'
+                            : 'bg-white border-[#d1d5db] text-[#111827] hover:bg-[#f3f4f6]'
+                      }`}
+                    >
+                      {vcPlayingSide === 'raw' ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      <span>Listen</span>
+                    </button>
+                  </div>
+
+                  {vcMicNotice && (
+                    <p className={`text-[11px] leading-snug ${mutedTextCls}`}>{vcMicNotice}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* RIGHT COLUMN: 2. Target Character Voice, Engine & Instant A/B Compare */}
+              <div
+                className={`lg:col-span-7 rounded-2xl border p-4 space-y-4 ${
+                  darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-[#e5e7eb]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[14px] font-semibold">2. Pick Character Voice &amp; Engine</h3>
+                  <span
+                    className={`px-2 py-0.5 rounded-full border text-[10.5px] font-medium ${
+                      darkMode
+                        ? 'bg-emerald-950/60 border-emerald-700 text-emerald-200'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}
+                  >
+                    Step 2 of 2 · Local Ready
+                  </span>
+                </div>
+
+                {/* Target Character Voice Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {VOICE_TARGET_PRESETS.map((voice) => {
+                    const active = selectedVoiceId === voice.id;
+                    return (
+                      <button
+                        key={voice.id}
+                        type="button"
+                        onClick={() => setSelectedVoiceId(voice.id)}
+                        className={`text-left rounded-xl border p-3 transition-colors cursor-pointer space-y-1 ${
+                          active
+                            ? darkMode
+                              ? 'bg-slate-800 border-rose-500 ring-1 ring-rose-500'
+                              : 'bg-white border-rose-500 ring-1 ring-rose-500 shadow-2xs'
+                            : darkMode
+                              ? 'bg-slate-950/60 border-slate-800 hover:border-slate-600'
+                              : 'bg-[#f8f9fb] border-[#e5e7eb] hover:border-[#cbd5e1]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[12.5px] font-semibold">{voice.name}</span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded border shrink-0 ${
+                              darkMode
+                                ? 'bg-slate-900 border-slate-700 text-slate-300'
+                                : 'bg-white border-[#e5e7eb] text-[#4b5563]'
+                            }`}
+                          >
+                            {voice.toneLabel}
+                          </span>
+                        </div>
+                        <p className={`text-[11px] leading-snug ${mutedTextCls}`}>
+                          {voice.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Local & Cloud Voice Engine Selector */}
+                <div className="space-y-1.5">
+                  <div className={`flex items-center gap-1.5 text-[11.5px] font-medium ${mutedTextCls}`}>
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Voice Engine (local runs free on your PC or 2nd PC)</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {VOICE_ENGINES.map((eng) => {
+                      const active = selectedEngineId === eng.id;
+                      return (
+                        <button
+                          key={eng.id}
+                          type="button"
+                          onClick={() => setSelectedEngineId(eng.id)}
+                          className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer space-y-0.5 ${
+                            active
+                              ? darkMode
+                                ? 'bg-slate-800 border-white'
+                                : 'bg-[#111827] border-[#111827] text-white'
+                              : darkMode
+                                ? 'bg-slate-950/60 border-slate-800 hover:border-slate-600'
+                                : 'bg-[#f8f9fb] border-[#e5e7eb] hover:border-[#cbd5e1]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[12px] font-semibold truncate">{eng.name}</span>
+                            <span
+                              className={`text-[9.5px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                                active
+                                  ? darkMode
+                                    ? 'bg-emerald-950 text-emerald-200'
+                                    : 'bg-white/15 text-white'
+                                  : eng.isLocal
+                                    ? darkMode
+                                      ? 'bg-emerald-950/70 text-emerald-300'
+                                      : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                    : darkMode
+                                      ? 'bg-sky-950/70 text-sky-300'
+                                      : 'bg-sky-50 text-sky-800 border border-sky-200'
+                              }`}
+                            >
+                              {eng.badge}
+                            </span>
+                          </div>
+                          <p
+                            className={`text-[10.5px] leading-snug ${
+                              active && !darkMode ? 'text-slate-300' : mutedTextCls
+                            }`}
+                          >
+                            {eng.detail}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Emotion / Grit Quick Toggle */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <span className={`text-[11.5px] font-medium ${mutedTextCls}`}>Emotion / Grit</span>
+                  <div
+                    className={`inline-flex items-center p-0.5 rounded-lg border ${
+                      darkMode ? 'bg-slate-950 border-slate-700' : 'bg-[#f3f4f6] border-[#e5e7eb]'
+                    }`}
+                  >
+                    {(
+                      [
+                        { id: 'match', label: 'Match my acting 1:1' },
+                        { id: 'intense', label: 'More intense' },
+                        { id: 'whisper', label: 'Whispered / eerie' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setActingFeel(opt.id)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                          actingFeel === opt.id
+                            ? darkMode
+                              ? 'bg-slate-800 text-white shadow-2xs'
+                              : 'bg-white text-[#111827] shadow-2xs ring-1 ring-[#e5e7eb]'
+                            : darkMode
+                              ? 'text-slate-400 hover:text-slate-200'
+                              : 'text-[#6b7280] hover:text-[#111827]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Instant A/B Compare Bar + Use This Take in Game */}
+                <div
+                  className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                    darkMode ? 'bg-slate-950 border-slate-800' : 'bg-[#f8f9fb] border-[#e5e7eb]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => handlePlayVoiceSide('raw')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${
+                        vcPlayingSide === 'raw'
+                          ? 'bg-rose-500 border-rose-500 text-white'
+                          : darkMode
+                            ? 'bg-slate-900 border-slate-700 text-slate-100 hover:bg-slate-800'
+                            : 'bg-white border-[#d1d5db] text-[#111827] hover:bg-[#f3f4f6]'
+                      }`}
+                    >
+                      {vcPlayingSide === 'raw' ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      <span>Play My Acting</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePlayVoiceSide('converted')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${
+                        vcPlayingSide === 'converted'
+                          ? 'bg-rose-500 border-rose-500 text-white'
+                          : darkMode
+                            ? 'bg-slate-900 border-slate-700 text-slate-100 hover:bg-slate-800'
+                            : 'bg-white border-[#d1d5db] text-[#111827] hover:bg-[#f3f4f6]'
+                      }`}
+                    >
+                      {vcPlayingSide === 'converted' ? (
+                        <Pause className="w-3.5 h-3.5" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5" />
+                      )}
+                      <span>Play Character Voice</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleUseVoiceTakeInGame}
+                    className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                      darkMode
+                        ? 'bg-rose-500 hover:bg-rose-600 text-white'
+                        : 'bg-[#111827] hover:bg-[#1f2937] text-white'
+                    }`}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Use This Take in Game</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       </div>
     </div>
   );
