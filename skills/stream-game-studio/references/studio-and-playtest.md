@@ -61,7 +61,8 @@ Root contains only gitignored `.lnk` shortcuts (`WindowStyle=7`, no VBS, no dupl
 - **Auth matrix**:
   - `GET /api/health`: `Host` only (`{ ok: true }`).
   - `/vendor/*`: filename-allowlisted read-only (`Host` + `ACAO: *`).
-  - `POST /api/voice-note`: native only (`Host` + `X-Studio-Secret`, rejects `Origin`/`Sec-Fetch-*`).
+  - `POST /api/voice-note` & `/mcp` (local `open_studio` MCP bridge): native only (`Host` + `X-Studio-Secret`, rejects `Origin`/`Sec-Fetch-*`).
+  - `POST /api/queue/send`: `Host` + valid cookie + `Origin` + `Sec-Fetch-Site: same-origin` + whitelisted `projectId`; never expose arbitrary shell endpoints (if dispatching via `codex exec`, spawn the fixed binary with `shell: false` reading `.studio/review-queue.json`).
   - All other `/api/*` & `/previews/*`: `Host` + valid cookie (+ `Origin` & `Sec-Fetch-Site: same-origin` on writes/WS), whitelist `projectId` against `projects.json`, store uploads in `.studio/previews/uploads/` (block active SVG/HTML), NEVER expose shell endpoints.
 - **Python fallback / media / SSE**: `ThreadingHTTPServer`, MIME overrides (`.js`/`.mjs`, `.glb`, `.wasm`), `Accept-Ranges: bytes` + `206 Partial Content` + `416` (`-movflags +faststart` on `.mp4`).
   Use Node WS or one shared `EventSource` via `BroadcastChannel`/`SharedWorker` (closed on `pagehide`), and Vite ESM bundles (`external: ['three']`) for `three`/`OrbitControls`/`GLTFLoader` in `public/vendor/` (no CDN; uncompressed preview `.glb`).
@@ -105,11 +106,12 @@ Global hub files under `~/.stream-game-studio/`: `projects.json`, `server.json`,
 - `{ itemId, targetId?, tab, note, attachments[], action: "note"|"revert"|"rollback"|"apply-live-tweaks", createdAt }`
 - Optional payload fields: `selectedParts?: [{ meshName, zoneLabel, bounds3D }]`, `selectedUiElements?: [{ id, label, path, parentId?, boundsPx?, wcagGrade?, contrastRatio? }]`, `propagation?: "global_consistent"|"this_screen_only"`, `liveTweaks?: [{ scene, objectPath, actorName?, property, oldValue, newValue }]`.
 
-**Queue dispatch**:
-- Default: zero-paste disk sync (`"check my Studio queue"`).
-- Button reads `"Copy Queue for [Game Name]"` (no AHK keystroke injection; `"Send Queue to Codex"` only with verified native IPC), placing an invisible `[STUDIO_QUEUE projectId=<id> name="<name>" rev=<N>]` stamp in clipboard only (no raw paths).
-- Cross-game guard: fresher `codex-heartbeat.json` elsewhere shows `"Heads up: switch your Codex chat to [Game B] before pasting"`; mismatch against `.studio/project-id` warns and keeps items pending.
-- Opt-in headless dispatch: `STUDIO_AUTO_DISPATCH=1` enables `POST /api/queue/dispatch` spawning an isolated `codex exec` turn streamed to `.studio/tasks.json`.
+**Queue dispatch — Zero-Copy-Paste `Send Queue to Codex` (Astra chooses & verifies the best live transport on the user's PC, upgrading freely when newer Codex native push/channel features exist)**:
+1. **Studio MCP Watch (`http://127.0.0.1:<port>/mcp`, Agentation pattern + `mcp_optional_startup_grace_ms = 5000`):** `studio_wait_for_queue` / `studio_get_queue` / `studio_ack_queue` — zero shell, zero token burn while waiting; delivers directly into the **same active Codex chat** during review / Persistent `∞` sessions.
+2. **Native Codex Desktop IPC (`\\.\pipe\codex-ipc` on Windows / `/tmp/codex-ipc/*.sock` on macOS/Linux → `codex app-server` JSON-RPC `turn/start` & `turn/steer`):** probe on setup; if handshake succeeds for the active thread, inject directly even when idle.
+3. **Typed Direct `codex exec resume <threadId>` (or `@openai/codex-sdk`):** enabled automatically when `codex --version` succeeds (`shell: false`, strictly reads `.studio/review-queue.json`), streaming progress live to `.studio/tasks.json` + Pixel Floor even when chat is idle *(Desktop sidebar `session_index.jsonl` may lag visually until reopened; Studio Kanban & game stay live)*.
+4. **`codex://` deep link + secondary `Copy` fallback:** `codex://threads/<id>?prompt=Process%20my%20Studio%20queue` (1 Enter, zero clipboard) plus compact `Copy` button putting invisible `[STUDIO_QUEUE projectId=<id> name="<name>" rev=<N>]` on clipboard for manual pasting into another chat/model.
+- **Cross-game guard:** fresher `codex-heartbeat.json` elsewhere shows `"Heads up: switch your Codex chat to [Game B] before sending"`; mismatch against `.studio/project-id` warns and keeps items pending.
 
 ### Canonical `manifest.json` Example
 
@@ -175,7 +177,7 @@ Global hub files under `~/.stream-game-studio/`: `projects.json`, `server.json`,
 - **Selection Prompt Card & Drawing Dock**: click / `Shift+Click` / marquee opens the same top-right card (clear of Minimap/Zoom): inline removable media chips + Lightbox (`Esc`), drag-and-drop media, zero-loss per-asset draft persistence, `"Add to Review Queue"`, `"Revert to previous version"`.
   Bottom-edge Drawing Dock: `Freehand | Circle | Rect | Arrow | Pin`, step-by-step `Undo (Ctrl+Z)`, `Clear all`, 2D fallback without `.glb`. No rigid preset tweak buttons.
 - **Inbox, Toast & Docked Queue**: `"N waiting"` opens 1-by-1 Review Inbox Stepper (`←/→`, Approve/Tweak/Next); top-center 5 s `Undo (Ctrl+Z)` toast.
-  `Queue` slides a push-aside right panel (no blur): `History`, Active Work mini Kanban + `Open Kanban`, Pending Items (`56px` thumbs, reorder, `Duplicate / Split / Delete`), plain `In-Game Notes` + dynamic category pills, `"Copy Queue for [Game]"` (no `[STUDIO_QUEUE ...]`, `rev=N`, paths, or `-14 LUFS` in UI), and `"check my Studio queue"` hint.
+  `Queue` slides a push-aside right panel (no blur): `History`, Active Work mini Kanban + `Open Kanban`, Pending Items (`56px` thumbs, reorder, `Duplicate / Split / Delete`), plain `In-Game Notes` + dynamic category pills, primary **`"Send Queue to Codex"`** + compact `Copy` fallback (no `[STUDIO_QUEUE ...]`, `rev=N`, paths, or `-14 LUFS` in UI), backed automatically by live `.studio/review-queue.json` sync.
 - **Last Session Recap**: collapsible card backed by `.studio/last-session.json` (`lastVerifiedAction`, `knownDefect`, `nextSingleChange`, 2–3 `"Pick up here"` buttons).
 
 ### Kanban + Pixel Studio Floor

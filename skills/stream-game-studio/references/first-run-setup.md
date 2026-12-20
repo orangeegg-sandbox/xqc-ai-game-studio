@@ -32,6 +32,7 @@ model_reasoning_effort = "high"    # lead; pass "medium"/"low" to batch subagent
 approval_policy = "on-request"     # never set approval_policy = "never"
 approvals_reviewer = "auto_review" # or "guardian_subagent"
 network_access = true
+mcp_optional_startup_grace_ms = 5000 # keeps local open_studio MCP watcher visible on turn 1
 writable_roots = ["<resolved-home>/.stream-game-studio"]
 
 [features]
@@ -47,7 +48,7 @@ trust_level = "trusted"
 
 - **Effort**: keep `high` on lead; reserve `xhigh` for 1 hard bug/architecture pass.
   Never leave `xhigh` global; pass `"medium"`/`"low"` explicitly to simple batch subagents.
-- **Global state (`~/.stream-game-studio/`)**: `writable_roots` covers `personal-profile.md`, `learned-playbook.md`, and Studio Hub updates (`SKILL.md` §2).
+- **Global state (`~/.stream-game-studio/`)**: `writable_roots` covers `personal-profile.md`, `learned-playbook.md`, and Studio Hub updates (`SKILL.md` §2). If you choose Studio MCP Watch for zero-copy queue dispatch, register `open_studio` per `references/studio-and-playtest.md` §2.
 - **UE 5.9+ Experimental Unreal MCP**: enable `Unreal MCP` + `All Toolsets` (*Edit → Plugins*).
   Enable *Auto Start Server* (`port 8000`, `/mcp`) under *Editor Preferences → Agentic Workflows → Model Context Protocol* and emit Codex config.
   Experimental, loopback-only, game-thread serialized.

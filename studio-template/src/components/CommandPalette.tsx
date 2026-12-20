@@ -99,7 +99,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'act-queue',
         label: 'Open / Toggle Review Queue',
         sublabel: 'Dock the Review Queue panel on the right',
-        keywords: 'queue drawer review batch copy',
+        keywords: 'queue drawer review batch send copy',
         group: 'Actions',
         action: () => onToggleQueue?.(),
       },

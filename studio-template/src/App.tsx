@@ -177,7 +177,7 @@ export default function App() {
     'space-hoops': 2,
   });
   const [activeBatch] = useState<ActiveBatchItem[]>(() => getInitialActiveBatch());
-  const [sentHistory] = useState<SentQueueRecord[]>(() => getInitialSentHistory());
+  const [sentHistory, setSentHistory] = useState<SentQueueRecord[]>(() => getInitialSentHistory());
 
   const activeProject = useMemo(
     () => dataset.projects.find((p) => p.id === activeGame) ?? dataset.projects[0],
@@ -592,6 +592,39 @@ export default function App() {
     return payload;
   }, [activeGame, activeProject.name, currentRevision, currentQueue]);
 
+  const handleSendQueue = useCallback(() => {
+    const snapshot = [...currentQueue];
+    if (snapshot.length === 0) return;
+    const gameSnapshot = activeGame;
+    const sentRecordId = `sent-${Date.now()}`;
+    const summaryNames =
+      snapshot
+        .slice(0, 2)
+        .map((i) => i.targetName)
+        .join(' · ') + (snapshot.length > 2 ? ` + ${snapshot.length - 2} more` : '');
+    const newRecord: SentQueueRecord = {
+      id: sentRecordId,
+      gameId: gameSnapshot,
+      revision: currentRevision,
+      sentAt: 'Just now',
+      itemCount: snapshot.length,
+      summary: summaryNames,
+    };
+    setSentHistory((prev) => [newRecord, ...prev]);
+    setQueuesByGame((prev) => ({ ...prev, [gameSnapshot]: [] }));
+    setRevisionsByGame((prev) => ({
+      ...prev,
+      [gameSnapshot]: (prev[gameSnapshot] || 1) + 1,
+    }));
+    triggerUndoToast(
+      `Sent ${snapshot.length} item${snapshot.length === 1 ? '' : 's'} to Codex · ${activeProject.name}`,
+      () => {
+        setQueuesByGame((prev) => ({ ...prev, [gameSnapshot]: snapshot }));
+        setSentHistory((prev) => prev.filter((rec) => rec.id !== sentRecordId));
+      }
+    );
+  }, [activeGame, activeProject.name, currentQueue, currentRevision, triggerUndoToast]);
+
   const galleryNeedsLookCount = useMemo(
     () =>
       dataset.galleryAssets.filter(
@@ -860,6 +893,7 @@ export default function App() {
           onDuplicateItem={handleDuplicateQueueItem}
           onSplitItem={handleSplitQueueItem}
           onCopyQueue={handleCopyQueue}
+          onSendQueue={handleSendQueue}
           onJumpToKanban={(taskId) => {
             setActiveTab('kanban');
             if (taskId) setHighlightId(taskId);

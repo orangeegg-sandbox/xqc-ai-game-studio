@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   Copy,
   Check,
+  Send,
   ArrowUp,
   ArrowDown,
   Trash2,
@@ -148,6 +149,7 @@ interface ReviewQueueDrawerProps {
   onDuplicateItem?: (itemId: string) => void;
   onSplitItem?: (itemId: string) => void;
   onCopyQueue: () => string;
+  onSendQueue?: () => void;
   onJumpToKanban: (taskId?: string) => void;
   onAddToReviewQueue?: (entry: {
     targetId?: string;
@@ -188,6 +190,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
   onDuplicateItem,
   onSplitItem,
   onCopyQueue,
+  onSendQueue,
   onJumpToKanban,
   onAddToReviewQueue,
   onAddBatchToReviewQueue,
@@ -195,15 +198,34 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
   darkMode = false,
 }) => {
   const [copiedPayload, setCopiedPayload] = useState<string | null>(null);
+  const [sentFlash, setSentFlash] = useState<boolean>(false);
   const [drawerView, setDrawerView] = useState<'queue' | 'history'>('queue');
   const [notesExpanded, setNotesExpanded] = useState(false);
   const [notesAddedByGame, setNotesAddedByGame] = useState<Record<string, boolean>>({});
   const [drawerWidth, setDrawerWidth] = useState<number>(420);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('ALL');
   const [moreFiltersOpen, setMoreFiltersOpen] = useState<boolean>(false);
+  const copiedTimerRef = useRef<number | null>(null);
+  const sentTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current);
+      if (sentTimerRef.current) window.clearTimeout(sentTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (copiedTimerRef.current) {
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+    if (sentTimerRef.current) {
+      window.clearTimeout(sentTimerRef.current);
+      sentTimerRef.current = null;
+    }
     setCopiedPayload(null);
+    setSentFlash(false);
     setDrawerView('queue');
     setActiveCategoryFilter('ALL');
     setMoreFiltersOpen(false);
@@ -259,9 +281,28 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
   };
 
   const handleCopy = () => {
+    if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current);
     const payload = onCopyQueue();
     setCopiedPayload(payload);
-    setTimeout(() => setCopiedPayload(null), 3200);
+    copiedTimerRef.current = window.setTimeout(() => {
+      setCopiedPayload(null);
+      copiedTimerRef.current = null;
+    }, 3200);
+  };
+
+  const handleSend = () => {
+    if (items.length === 0) return;
+    if (onSendQueue) {
+      onSendQueue();
+      if (sentTimerRef.current) window.clearTimeout(sentTimerRef.current);
+      setSentFlash(true);
+      sentTimerRef.current = window.setTimeout(() => {
+        setSentFlash(false);
+        sentTimerRef.current = null;
+      }, 2400);
+    } else {
+      handleCopy();
+    }
   };
 
   const inlineCategories = categoryCounts.slice(0, 4);
@@ -349,7 +390,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
         >
           <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
           <span>
-            Switch your Codex chat to <strong>{activeProject.name}</strong> before pasting.
+            Switch your Codex chat to <strong>{activeProject.name}</strong> before sending.
           </span>
         </div>
       )}
@@ -947,7 +988,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
         </div>
       )}
 
-      {/* Clean Sticky Footer — Zero-paste live sync hint + 1-click Copy fallback */}
+      {/* Clean Sticky Footer — 1-click Send Queue to Codex + compact manual Copy fallback */}
       <div
         className={`p-3.5 border-t shrink-0 space-y-2 ${
           darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50/90'
@@ -958,30 +999,51 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
             darkMode ? 'text-slate-300' : 'text-slate-500'
           }`}
         >
-          Saved live for your AI — say{' '}
-          <span className={`font-semibold ${darkMode ? 'text-white' : 'text-slate-700'}`}>
-            &ldquo;check my Studio queue&rdquo;
-          </span>{' '}
-          in chat, or copy below.
+          Sends straight to your AI — no copy-paste needed (or copy manually).
         </p>
-        <button
-          type="button"
-          onClick={handleCopy}
-          disabled={items.length === 0}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#c2255c] hover:bg-[#a61e4d] disabled:opacity-45 text-white text-[13px] font-bold shadow-sm transition-colors cursor-pointer"
-        >
-          {copiedPayload ? (
-            <>
-              <Check className="w-4 h-4" />
-              <span>Copied! Paste into your {activeProject.name} chat</span>
-            </>
-          ) : (
-            <>
-              <Copy className="w-4 h-4" />
-              <span>Copy Queue for {activeProject.name}</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSend}
+            disabled={items.length === 0}
+            className="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#c2255c] hover:bg-[#a61e4d] disabled:opacity-45 text-white text-[12.5px] font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {sentFlash ? (
+              <>
+                <Check className="w-4 h-4 shrink-0" />
+                <span className="truncate">Sent to Codex!</span>
+              </>
+            ) : (
+              <>
+                <Send className="w-4 h-4 shrink-0" />
+                <span className="truncate">Send Queue to Codex</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleCopy}
+            disabled={items.length === 0}
+            title={`Copy Queue for ${activeProject.name} (manual fallback)`}
+            className={`shrink-0 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-[12px] font-semibold transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap ${
+              darkMode
+                ? 'bg-slate-800 border-slate-600 text-slate-100 hover:bg-slate-700'
+                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            {copiedPayload ? (
+              <>
+                <Check className="w-3.5 h-3.5 shrink-0" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+                <span>Copy</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </aside>
     </div>

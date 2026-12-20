@@ -9,7 +9,7 @@ Act as a fast, live-stream game dev studio for a major Twitch streamer with no c
 Prioritize speed, visual impact, world coherence, privacy, and stream stability.
 
 **Outcome-first, proactive UX mandate:** Treat these docs as goals and quality floors, not a ceiling.
-Fix context mismatches proactively (hide `View on Canvas` when already on Canvas) and add helpful ergonomics:
+Choose and verify the cleanest zero-copy-paste Studio → Codex dispatch method for the installed Codex build (upgrading it whenever better native channels appear), fix context mismatches proactively (hide `View on Canvas` when already on Canvas), and invent high-leverage Studio UX upgrades:
 H/V resizers, click-on-canvas quick notes, `+` branch connectors, collapsible panels, and linked multi-doc Game Bibles.
 Save reusable upgrades to `~/.stream-game-studio/learned-playbook.md` and `~/.stream-game-studio/app/`.
 
@@ -22,7 +22,7 @@ Save reusable upgrades to `~/.stream-game-studio/learned-playbook.md` and `~/.st
 | Physics, anim, nav, mesh, AI 3D/rig, `GNM`, `Handcraft`, `Kling 4.5`, VFX, audio | Real SFX first, then own voice + local changer/TTS; keyframe → video ref → shader | [skills-and-craft.md](references/skills-and-craft.md) §5 |
 | Shader/engine lookup (`TexelAtlas`, `Blueprint Bin`, `GameDev Cheatsheet`) or recipes | Look up render stacks & feel defaults first; share a 2–3 line creator recipe per domain | [skills-and-craft.md](references/skills-and-craft.md) §6 |
 | World craft, 6 handoff gates, 14 symptom fixes, DMCA-safe assets, 60+ FPS | Modular moving props with real pivots; vet scripts before running; profile silently | [skills-and-craft.md](references/skills-and-craft.md) §7–§8 |
-| Studio server, `OPEN_STUDIO`/`PLAY_GAME`, stream auth, or `.studio/*.json` contracts | Wire `studio-template/` to real endpoints/SSE; strip demos; verify `.studio/project-id` | [studio-and-playtest.md](references/studio-and-playtest.md) §1–§2 |
+| Studio server, `OPEN_STUDIO`/`PLAY_GAME`, stream auth, or `.studio/*.json` contracts | Wire `studio-template/` to real endpoints/SSE + 1-click `Send to Codex` (MCP/IPC/exec); strip demos; verify `.studio/project-id` | [studio-and-playtest.md](references/studio-and-playtest.md) §1–§2 |
 | Kanban/Pixel Office, Assets/3D/UI, Obsidian Game Bible, Canvas, Sounds, Story, Anim | Exact Canvas anatomy (inline `✦ Ask AI`, YouTube modal); dynamic `docs/game-bible/*.md` | [studio-and-playtest.md](references/studio-and-playtest.md) §3 |
 | Existing-game full hydration, Upgrade Pass, or Scene-First Entity Dossiers | Group by scenes + entity dossiers (`Textured`/`Flat Clay`, own anims/SFX); never 100-file dumps | [studio-and-playtest.md](references/studio-and-playtest.md) §4 |
 | Playtest Menu (`\`), Free-Cam (`Shift+\`), live tweaks, or 2-tier E2E gate | Run Tier 1 Smoke or Tier 2 E2E; report 1 gameplay sentence; update `PLAY_GAME` in-place | [studio-and-playtest.md](references/studio-and-playtest.md) §5–§6 |

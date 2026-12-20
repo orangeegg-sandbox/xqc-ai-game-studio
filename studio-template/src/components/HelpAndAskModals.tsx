@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Compass,
@@ -10,7 +10,6 @@ import {
   Film,
   Kanban,
   Music,
-  Copy,
   Check,
   MessageSquarePlus,
   Send,
@@ -324,7 +323,14 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
   darkMode = false,
 }) => {
   const [question, setQuestion] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [queued, setQueued] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   if (!open) return null;
 
@@ -345,15 +351,12 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
     const trimmed = text.trim();
     if (!trimmed) return;
     onQueueQuestion(trimmed);
-    try {
-      navigator.clipboard?.writeText(`[ASK_CODEX projectId=${activeProject.id}] ${trimmed}`);
-    } catch {
-      // Clipboard may be blocked in headless mode
-    }
-    setCopied(true);
+    setQueued(true);
     setQuestion('');
-    setTimeout(() => {
-      setCopied(false);
+    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => {
+      setQueued(false);
+      closeTimerRef.current = null;
       onClose();
     }, 1100);
   };
@@ -411,13 +414,13 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
                 : 'bg-[#111827] hover:bg-[#1f2937] text-white'
             }`}
           >
-            {copied ? <Check className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
+            {queued ? <Check className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
           </button>
         </div>
 
         <div className="space-y-1.5">
           <div className="text-[11px] font-medium text-[#6b7280]">
-            Quick starters (copies &amp; adds to Queue)
+            Quick starters (adds straight to Queue)
           </div>
           {starters.map((s) => (
             <button
@@ -431,7 +434,7 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
               }`}
             >
               <span>{s}</span>
-              <Copy className="w-3 h-3 text-[#9ca3af] shrink-0" />
+              <Send className="w-3 h-3 text-[#9ca3af] shrink-0" />
             </button>
           ))}
         </div>
