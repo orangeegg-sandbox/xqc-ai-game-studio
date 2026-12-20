@@ -51,7 +51,7 @@ export interface GameBibleTabProps {
   onAddToReviewQueue: (item: {
     targetId: string;
     targetName: string;
-    tab: 'canvas';
+    tab: 'bible';
     note: string;
     attachments: { name: string; previewUrl?: string }[];
     action: 'note' | 'revert';
@@ -59,6 +59,7 @@ export interface GameBibleTabProps {
   dockedMode?: boolean;
   onExpandFullPage?: () => void;
   onCloseDocked?: () => void;
+  highlightSectionId?: string | null;
 }
 
 interface BibleBullet {
@@ -784,6 +785,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   dockedMode = false,
   onExpandFullPage,
   onCloseDocked,
+  highlightSectionId,
 }) => {
   const hideCanvasLink = currentTab === 'canvas';
 
@@ -875,6 +877,37 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   const editorMediaInputRef = useRef<HTMLInputElement | null>(null);
   const citeFileInputRef = useRef<HTMLInputElement | null>(null);
   const panelFileInputRef = useRef<HTMLInputElement | null>(null);
+  const timeoutIdsRef = useRef<number[]>([]);
+  const objectUrlsRef = useRef<string[]>([]);
+
+  const createTrackedObjectUrl = useCallback((file: File) => {
+    const url = URL.createObjectURL(file);
+    objectUrlsRef.current.push(url);
+    return url;
+  }, []);
+
+  const scheduleTrackedTimeout = useCallback((fn: () => void, delay: number) => {
+    const id = window.setTimeout(() => {
+      timeoutIdsRef.current = timeoutIdsRef.current.filter((t) => t !== id);
+      fn();
+    }, delay);
+    timeoutIdsRef.current.push(id);
+    return id;
+  }, []);
+
+  // Clear pending timers & revoke preview object URLs on unmount
+  useEffect(() => {
+    return () => {
+      for (const id of timeoutIdsRef.current) {
+        window.clearTimeout(id);
+      }
+      timeoutIdsRef.current = [];
+      for (const url of objectUrlsRef.current) {
+        URL.revokeObjectURL(url);
+      }
+      objectUrlsRef.current = [];
+    };
+  }, []);
 
   const editedSectionIds = editedSectionIdsByGame[activeGame] || [];
   const hasBibleEdits = editedSectionIds.length > 0;
@@ -979,6 +1012,39 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       scrollContainerRef.current.scrollTop = 0;
     }
   }, [activeGame]);
+
+  // Deep-link highlight from Ctrl+K quick-jump: switch to the owning doc & scroll to the section
+  useEffect(() => {
+    if (!highlightSectionId) return;
+    const targetId = highlightSectionId.startsWith('sb-')
+      ? 'sec-' + highlightSectionId.slice(3)
+      : highlightSectionId;
+    const docs = vaultByGameRef.current[activeGame] || [];
+    const owningDoc = docs.find((doc) => doc.sections.some((sec) => sec.id === targetId));
+    if (!owningDoc) return;
+
+    const currentDocId = activeDocIdByGameRef.current[activeGame];
+    if (owningDoc.id !== currentDocId) {
+      setDocHistory((prev) => (currentDocId ? [...prev.slice(-9), currentDocId] : prev));
+      setActiveDocIdByGame((prev) => ({ ...prev, [activeGame]: owningDoc.id }));
+    }
+    setFocusedSectionId(targetId);
+    setActiveSectionId(targetId);
+    setNoteSectionId(targetId);
+
+    const timerId = scheduleTrackedTimeout(() => {
+      programmaticScrollUntilRef.current = Date.now() + 650;
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 80);
+    return () => {
+      window.clearTimeout(timerId);
+      timeoutIdsRef.current = timeoutIdsRef.current.filter((t) => t !== timerId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightSectionId, activeGame]);
 
   // Keep AI panel target section dropdown synced with scrollspy unless user has active citations targeting something specific
   useEffect(() => {
@@ -1174,7 +1240,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     }
   }, []);
 
-  // Mark a section as edited & synced to docs/game-bible.md
+  // Mark a section as edited & synced to docs/game-bible/*.md
   const markSectionEdited = useCallback(
     (sectionId: string) => {
       setBibleEditQueued(false);
@@ -1290,7 +1356,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         id: `media-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         name: file.name,
         size: formatFileSize(file.size),
-        previewUrl: kind === 'image' ? URL.createObjectURL(file) : undefined,
+        previewUrl: kind === 'image' ? createTrackedObjectUrl(file) : undefined,
         kind,
       };
     });
@@ -1326,25 +1392,45 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     }));
     markSectionEdited(newId);
     setFocusedSectionId(newId);
-    window.setTimeout(() => handleJumpSection(newId), 60);
+    scheduleTrackedTimeout(() => handleJumpSection(newId), 60);
   };
 
   const handleQueueBibleEditsForAI = () => {
     if (!hasBibleEdits) return;
-    const editedTitles = sections
-      .filter((s) => editedSectionIds.includes(s.id))
-      .map((s) => s.title);
+    // Collect edited sections across ALL vault docs so edits in Doc A are never attributed to Doc B
+    const editedDocs = vaultDocs
+      .map((doc) => ({
+        doc,
+        titles: doc.sections
+          .filter((s) => editedSectionIds.includes(s.id))
+          .map((s) => s.title),
+      }))
+      .filter((entry) => entry.titles.length > 0);
+    const totalEditedSections = editedDocs.reduce((sum, entry) => sum + entry.titles.length, 0);
+    const singleDoc = editedDocs.length === 1 ? editedDocs[0].doc : null;
+    const firstEditedEntry =
+      editedDocs.find((entry) => entry.doc.sections.some((s) => s.id === editedSectionIds[0])) ??
+      editedDocs[0];
     const primarySection =
-      sections.find((s) => s.id === editedSectionIds[0]) || sections[0];
+      firstEditedEntry?.doc.sections.find((s) => s.id === editedSectionIds[0]) ||
+      firstEditedEntry?.doc.sections[0] ||
+      sections[0];
+    const docSummary =
+      editedDocs
+        .map((entry) => `docs/game-bible/${entry.doc.fileName} (${entry.titles.join(', ')})`)
+        .join('; ') || `docs/game-bible/${activeDoc.fileName} (${activeDoc.title})`;
+    const targetName = singleDoc
+      ? `Game Bible · docs/game-bible/${singleDoc.fileName} (${totalEditedSections} section${
+          totalEditedSections === 1 ? '' : 's'
+        })`
+      : `Game Bible · ${editedDocs.length} docs (${totalEditedSections} section${
+          totalEditedSections === 1 ? '' : 's'
+        })`;
     onAddToReviewQueue({
       targetId: primarySection?.linkedNodeId || 'n-human-1',
-      targetName: `Game Bible · docs/game-bible/${activeDoc.fileName} (${
-        editedTitles.length || 1
-      } section${editedTitles.length === 1 ? '' : 's'})`,
-      tab: 'canvas',
-      note: `Synced Game Bible edits to docs/game-bible/${activeDoc.fileName} (${
-        editedTitles.join(', ') || activeDoc.title
-      }). Update linked docs, Canvas cards, and downstream tasks to match.`,
+      targetName,
+      tab: 'bible',
+      note: `Synced Game Bible edits to ${docSummary}. Update linked docs, Canvas cards, and downstream tasks to match.`,
       attachments: [],
       action: 'note',
     });
@@ -1352,8 +1438,14 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     setSessionQueueLog((prev) => [
       {
         id: `log-${Date.now()}`,
-        sectionLabel: `docs/game-bible/${activeDoc.fileName}`,
-        summary: `Queued edits across ${editedTitles.join(', ') || activeDoc.title}`,
+        sectionLabel: singleDoc
+          ? `docs/game-bible/${singleDoc.fileName}`
+          : editedDocs.map((entry) => `docs/game-bible/${entry.doc.fileName}`).join(', '),
+        summary: `Queued edits across ${
+          editedDocs
+            .map((entry) => `${entry.doc.title}: ${entry.titles.join(', ')}`)
+            .join('; ') || activeDoc.title
+        }`,
         citationCount: 0,
         attachmentCount: 0,
         timeLabel: 'Just now',
@@ -1444,7 +1536,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         id: `cf-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         name: f.name,
         size: formatFileSize(f.size),
-        previewUrl: kind === 'image' ? URL.createObjectURL(f) : undefined,
+        previewUrl: kind === 'image' ? createTrackedObjectUrl(f) : undefined,
         kind,
       };
     });
@@ -1503,7 +1595,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         type: 'media',
         mediaName: f.name,
         mediaSize: formatFileSize(f.size),
-        mediaUrl: kind === 'image' ? URL.createObjectURL(f) : undefined,
+        mediaUrl: kind === 'image' ? createTrackedObjectUrl(f) : undefined,
       };
     });
     setPromptSegments((prev) => [...prev, ...added, { type: 'text', text: ' ' }]);
@@ -1585,7 +1677,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     onAddToReviewQueue({
       targetId: currentSection.linkedNodeId,
       targetName: `Game Bible · ${activeDoc.title} · ${currentSection.title}`,
-      tab: 'canvas',
+      tab: 'bible',
       note: `[docs/game-bible/${activeDoc.fileName}] ${finalNote}`,
       attachments,
       action: 'note',
@@ -1608,7 +1700,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     setPromptSegments([]);
     setPromptResetKey((k) => k + 1);
     setNoteSubmitted(true);
-    window.setTimeout(() => setNoteSubmitted(false), 2400);
+    scheduleTrackedTimeout(() => setNoteSubmitted(false), 2400);
   };
 
   // Semantic surface & ink classes (Linear / Notion craft + WCAG ≥4.5:1 Dark Mode contrast)
@@ -3304,7 +3396,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 <div className={`mt-1.5 flex items-center gap-1.5 text-[12px] ${inkMuted}`}>
                   <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] shrink-0" />
                   <span className="truncate">
-                    {hasBibleEdits ? 'Synced · docs/game-bible.md' : 'Synced from Canvas'}
+                    {hasBibleEdits
+                      ? `Synced · docs/game-bible/${activeDoc.fileName}`
+                      : 'Synced from Canvas'}
                   </span>
                 </div>
               </div>
@@ -3414,7 +3508,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                       <span className="truncate">{item.title}</span>
                       {isEdited && (
                         <span
-                          title="Edited & synced to docs/game-bible.md"
+                          title={`Edited & synced to docs/game-bible/${activeDoc.fileName}`}
                           className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"
                         />
                       )}

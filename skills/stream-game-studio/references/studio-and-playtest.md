@@ -21,7 +21,7 @@ Install once into `~/.stream-game-studio/app/` by copying `studio-template/` fro
 
 - **Build & swap**: install `studio-template/package.json` once, build to `releases/<buildId>/`, pass headless Playwright QA, atomically swap `~/.stream-game-studio/current-release.json` (`{ current, previous }`, NTFS retry). Keep `vN-1` for `/assets/*`, prune `vN-2+`, serve `index.html` with `Cache-Control: no-store`.
 - **Zero-restart UI updates**: only `server.mjs` edits restart Hub; emit `{ releaseId }` over SSE `hello`/updates so open tabs prompt `"Studio updated — Reload"` preserving drafts.
-- **Fallback & tabs**: if `studio-template/` is unreachable offline, run a 2-stage build using MIT/Apache libs (`references/ui-and-game-hud-craft.md`) or vendored ESM without Node. Every `src/tabs/<tab>/index.tsx` exports `{ id, label, icon, badgeCount?, Component }` and imports `src/theme.css`.
+- **Fallback & tabs**: if `studio-template/` is unreachable offline, run a 2-stage build using MIT/Apache libs (`references/ui-and-game-hud-craft.md`) or vendored ESM without Node. In `studio-template/`, tabs are flat `src/tabs/<Name>Tab.tsx` modules styled via `src/index.css` semantic Light/Dark tokens (`.studio-dark`); use `src/tabs/<tab>/index.tsx` + `src/theme.css` only when scaffolding from scratch offline.
 - **Preserve shell**: keep TopBar order, Light/Dark WCAG AA tokens, `Model Parts` tree + silhouette outline, UI Smart Picker + `Layers` + `Tools`, inline chips, Version Dropdown, dockable Game Bible, Thariq Canvas (left dock, Quick-Add, `+` branches), Entity Dossiers, and H+V splitters.
   Fix context mismatches proactively; add `.studio/custom-tabs/<tool>/` only when needed.
 
@@ -92,6 +92,7 @@ Retry Windows NTFS atomic renames 3–5× (25–50 ms backoff) on `EPERM`/`EACCE
 | `.studio/project-id` | Setup/Codex | Anti-mixup ID matched against pasted queue `projectId` |
 | `.studio/codex-heartbeat.json` | Lead agent | Active chat freshness per game (don't mutate `projects.json` per turn) |
 | `.studio/art-standard.md` | Codex | Upgrade-pass visual coherence standard (§4) |
+| `.studio/setup-log.md` | Codex | PII-scrubbed technical install/tool log (gitignored) |
 | `.studio/previews/` | Codex/pipeline | `vN`/`vN-1` `.glb`, `anim-meta.json`, `.mp4`/`.webm`, sheets, `.wav`/`.ogg`, `refs/`, `uploads/` |
 | `.studio/uploads/` | Studio | Gitignored custom robot face emotes / CEO image |
 | `.studio/flagged/` | `Shift+\`/Web | Full frame + region crop + 30 s CPU-only rolling JSON input/event buffer |
@@ -179,7 +180,7 @@ Global hub files under `~/.stream-game-studio/`: `projects.json`, `server.json`,
 
 ### Kanban + Pixel Studio Floor
 
-- **Kanban & Detail Drawer**: `Queued` → `In Progress` → `Ready for My Review` → `Done`; cards show title, status pill, worker count.
+- **Kanban & Detail Drawer**: `Queued` → `In Progress` → `Ready for Review` → `Done`; cards show title, status pill, worker count.
   Right-to-left Detail Drawer: agents/avatars, plain steps, elapsed heads-up (~15–20+ min) + `"Copy 'Wrap up & checkpoint'"`, First-Frame Hype WIP, inline preview + `Open in [Tab] →`, and Proof Cards (`github.com/saturadev/satura-space`, `saturaspace.com/docs/handles-and-reports`, `▶ Watch Before` / `▶ Watch After`).
   Dockable; no PC telemetry widget; notify only when outside Kanban.
 - **Pixel Studio Floor** (resizable bottom split + pop-out/collapse; Canvas 2D + A*, paused when hidden, silent default + chime toggle, ~0% GPU):
@@ -194,7 +195,7 @@ Global hub files under `~/.stream-game-studio/`: `projects.json`, `server.json`,
 
 - **Gallery**: Hover-Scrub 360° spritesheet (8–12 angles), `Space` Quick-Look + `←/→` keeping angle, marquee multi-select → `Compare (2–4)` at `1.7m` scale, moodboard (`.studio/previews/refs/`), `Redesign Look` (6–8 refs + 2–3 repaints), inline Auto-QA contact sheet, 3-column technique cards, `AI Pick` sub-parts, `What's New` strip.
 - **3D Inspector**:
-  - Optional `Edit in Humanoit ↗` (`http://localhost:5848/editor`) for MIT [Humanoit](https://github.com/azakhary/humanoit) (exports `.glb` to `assets/characters/`, not bundled in `studio-template/`).
+  - Optional `Edit in Humanoit ↗` (`http://localhost:5848/editor`, external app default; our own Studio Hub & web games always bind `127.0.0.1`) for MIT [Humanoit](https://github.com/azakhary/humanoit) (exports `.glb` to `assets/characters/`, not bundled in `studio-template/`).
   - Scalable Version Dropdown; Compare bar (Side-by-Side synced orbit + mirror pointer, 3D Split Wipe, Ghost Overlay, `Hold: Old (B)`, `Y=0` floor, `Set as Active`).
   - Anti-Lost-Camera (double-click part re-centers pivot; background or `R` resets); `Studio | Day | Night` + `Alt+Drag` light; Markup Auto-Lock saving `{ cameraPos, target, lighting }` for fly-to.
   - Collapsible searchable `Parts` tree + geometry-conforming 3D silhouette outline (`Select Part`), `Focus Region` box, 6-view capture (`Front/Back/Left/Right/Top/3/4`) inserting inline chips (`selectedParts: { meshName, zoneLabel, bounds3D }`).
@@ -235,7 +236,7 @@ Infinite per-game multi-board whiteboard (`x.com/trq212/status/21224383280795241
 - **5-part anatomy (`jinnfighter` flow)**: (1) grounded ref cluster + `✦ the game's look` anchor + roster strip; (2) frameless horizontal row of 4–5 takes (1 change each, `· locked` / `(rough)`);
   (3) per-option lavender **`Risk:`** mini-cards; (4) honest `My read:` + numbered `Questions:` admitting glitches; (5) live `✦ PLAYING · <move>` loops, `Try A / Try B`, and closing lavender **`Done:`** card.
 - **Left dock & Quick-Add**: draggable vertical left tool dock (double-click grip snaps left); click empty canvas → Quick-Add (`Pink Note`, `Upload Media`, `Idea Card`).
-  Hover any card → `+` branch connectors (`Pink Note`, `Upload Media`, `Ask AI to Branch`). Bottom-right Minimap + zoom pill; `canvasZones` bookmarks + `Fit All` + `Jump to Open Marks`.
+  Hover any card → `+` branch connectors (`Pink Note`, `Upload Media`, `Ask AI to Branch`). `Space+Drag` pans the board and `Undo (Ctrl+Z)` reverts drawn marks step-by-step. Bottom-right Minimap + zoom pill; `canvasZones` bookmarks + `Fit All` + `Jump to Open Marks`.
 - **`How Thariq from OpenAI uses Canvas` modal**: ONLY the YouTube iframe for `https://youtu.be/XQNxOS3xkVA?t=20245` (`https://www.youtube-nocookie.com/embed/XQNxOS3xkVA?start=20245`).
 - **`Sketch a Level`**: 5 flat-color brushes (`Path`, `Water`, `Spawn`, `Build Spot`, `Boss/Goal`) + `Show Gameplay Overlay`.
 

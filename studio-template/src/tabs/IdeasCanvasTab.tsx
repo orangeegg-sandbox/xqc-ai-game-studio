@@ -962,6 +962,23 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   const pendingUploadWorldRef = useRef<{ x: number; y: number } | null>(null);
   const spawnCounterRef = useRef<number>(0);
   const skipNextAutoFitRef = useRef<boolean>(false);
+  const mediaObjectUrlsRef = useRef<string[]>([]);
+
+  const createTrackedMediaUrl = useCallback((file: File) => {
+    const url = URL.createObjectURL(file);
+    mediaObjectUrlsRef.current.push(url);
+    return url;
+  }, []);
+
+  // Revoke tracked media object URLs on unmount
+  useEffect(() => {
+    return () => {
+      for (const url of mediaObjectUrlsRef.current) {
+        URL.revokeObjectURL(url);
+      }
+      mediaObjectUrlsRef.current = [];
+    };
+  }, []);
 
   const computeBounds = useCallback((list: BoardNode[]) => {
     if (list.length === 0) return { minX: 0, minY: 0, maxX: 980, maxY: 680, w: 980, h: 680 };
@@ -1200,7 +1217,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           y: 120,
           w: 320,
           title: 'xQc',
-          body: `Kickoff ideas for "${name}" — drop refs, sketch over cards, or click ✦ Iterate on Board!`,
+          body: `Kickoff ideas for "${name}" — drop refs, sketch over cards, or write a pink note and click ✦ Ask AI!`,
         },
       ],
       edges: [],
@@ -1315,7 +1332,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         }
 
         const objectUrl =
-          mediaKind === 'video' || mediaKind === 'audio' ? URL.createObjectURL(file) : undefined;
+          mediaKind === 'video' || mediaKind === 'audio'
+            ? createTrackedMediaUrl(file)
+            : undefined;
         const newNode: BoardNode = {
           id,
           kind: 'concept_card',
@@ -1709,9 +1728,17 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       const editing = isEditableTarget(e.target);
 
       if (e.code === 'Space' && !editing) {
-        e.preventDefault();
-        setSpacePressed(true);
-        return;
+        const el = e.target as HTMLElement | null;
+        const tag = el?.tagName?.toLowerCase();
+        const isInteractive =
+          tag === 'button' ||
+          tag === 'a' ||
+          Boolean(el?.closest('button, a, [role="button"], [role="menuitem"]'));
+        if (!isInteractive) {
+          e.preventDefault();
+          setSpacePressed(true);
+          return;
+        }
       }
 
       if (e.key === 'Escape') {

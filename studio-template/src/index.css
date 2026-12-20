@@ -67,7 +67,7 @@
   font-family: var(--font-mono);
 }
 
-/* Tariq-style warm-light dotted paper canvas */
+/* Thariq-style warm-light dotted paper canvas */
 .canvas-dot-grid {
   background-color: var(--canvas-bg);
   background-image: radial-gradient(var(--canvas-dot) 1.25px, transparent 1.25px);

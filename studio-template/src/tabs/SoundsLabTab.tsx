@@ -521,6 +521,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
   const synthProgressTimerRef = useRef<number | null>(null);
   const synthEndTimerRef = useRef<number | null>(null);
   const audioToastTimerRef = useRef<number | null>(null);
+  const takeGenTimersRef = useRef<number[]>([]);
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     gameSounds[0] ? [gameSounds[0].id] : []
@@ -634,6 +635,10 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
       if (audioToastTimerRef.current) {
         window.clearTimeout(audioToastTimerRef.current);
       }
+      for (const id of takeGenTimersRef.current) {
+        window.clearTimeout(id);
+      }
+      takeGenTimersRef.current = [];
       if (synthCtxRef.current) {
         void synthCtxRef.current.close().catch(() => {});
         synthCtxRef.current = null;
@@ -915,7 +920,8 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
     setSelectedIds([snd.id]);
     setGeneratingLabelById((prev) => ({ ...prev, [snd.id]: `Generating ${nextVersion}…` }));
 
-    window.setTimeout(() => {
+    const takeTimer = window.setTimeout(() => {
+      takeGenTimersRef.current = takeGenTimersRef.current.filter((id) => id !== takeTimer);
       setTakesBySoundId((prev) => {
         const list = prev[snd.id] ?? getInitialTakes(snd.version);
         return {
@@ -931,6 +937,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
       });
       showAudioToast(`Ready: ${snd.name} ${nextVersion}`);
     }, 620);
+    takeGenTimersRef.current.push(takeTimer);
   };
 
   const handleGenerateFirstSfx = (targetCategory?: SoundAssetItem['category']) => {

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface HorizontalResizeHandleProps {
   orientation?: 'horizontal';
@@ -32,7 +32,14 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = (props) => {
   const { darkMode = false, ariaLabel = 'Resize panel' } = props;
   const startCoordRef = useRef(0);
   const startValueRef = useRef(0);
+  const activeCleanupRef = useRef<(() => void) | null>(null);
   const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      activeCleanupRef.current?.();
+    };
+  }, []);
 
   if (props.orientation === 'vertical') {
     const { edge, height, minHeight, maxHeight, scalePxToValue, onResize } = props;
@@ -40,6 +47,7 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = (props) => {
     const handleMouseDown = (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      activeCleanupRef.current?.();
       startCoordRef.current = e.clientY;
       startValueRef.current = height;
       const factor = scalePxToValue ? scalePxToValue() : 1;
@@ -60,8 +68,10 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = (props) => {
         document.body.style.userSelect = '';
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
+        activeCleanupRef.current = null;
       };
 
+      activeCleanupRef.current = onUp;
       window.addEventListener('mousemove', onMove);
       window.addEventListener('mouseup', onUp);
     };
@@ -130,6 +140,7 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = (props) => {
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    activeCleanupRef.current?.();
     startCoordRef.current = e.clientX;
     startValueRef.current = width;
     setDragging(true);
@@ -149,8 +160,10 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = (props) => {
       document.body.style.userSelect = '';
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
+      activeCleanupRef.current = null;
     };
 
+    activeCleanupRef.current = onUp;
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
   };

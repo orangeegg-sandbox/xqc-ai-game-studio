@@ -240,6 +240,9 @@ export default function App() {
       if (undoTimerRef.current) {
         window.clearTimeout(undoTimerRef.current);
       }
+      if (infoTimerRef.current) {
+        window.clearTimeout(infoTimerRef.current);
+      }
     };
   }, []);
 
@@ -645,10 +648,6 @@ export default function App() {
         onToggleMasterMute={() => setMasterMuted((v) => !v)}
         smoothPlay={smoothPlay}
         onToggleSmoothPlay={() => setSmoothPlay((v) => !v)}
-        onOpenHelp={() => {
-          prevTabBeforeWelcomeRef.current = activeTab;
-          setHelpOpen(true);
-        }}
         askCodexOpen={askCodexOpen}
         onToggleAskCodex={() => setAskCodexOpen((v) => !v)}
         reviewQueueCount={currentQueue.length}
@@ -705,6 +704,7 @@ export default function App() {
               setHighlightId(nodeId);
             }}
             onAddToReviewQueue={handleAddToReviewQueue}
+            highlightSectionId={highlightId}
           />
         )}
 
@@ -839,6 +839,7 @@ export default function App() {
                   setHighlightId(nodeId);
                 }}
                 onAddToReviewQueue={handleAddToReviewQueue}
+                highlightSectionId={highlightId}
               />
             </div>
           </div>

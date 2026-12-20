@@ -54,7 +54,7 @@ Load **1 lean pack for the active engine** in Phase 2 (e.g., `awesome-gamedev-ag
 Pair frontier AI (logic, architecture, UI, 2D concepts, 4-view turnarounds, repainting, orchestration) with specialists for anatomy, shaders, retopo/rigging, cameras/juice/VFX, PBR, Foley, voice swap, and E2E. Pull tools just-in-time: defer multi-GB weights until needed, ask before desktop installs.
 
 - **Active Engine MCP + `@playwright/mcp` (`--headless`, Apache-2.0)**: UE5 (native UE 5.9+ Experimental MCP on `port 8000 /mcp`, `ChiR24/Unreal_mcp`, `db-lyon/ue-mcp`, `kevinpbuckley/VibeUE`); Unity (`CoplayDev/unity-mcp`, `IvanMurzak/Unity-MCP`); Godot (`IvanMurzak/Godot-MCP`, `tugcantopaloglu/godot-mcp`, `Coding-Solo/godot-mcp`); multi-engine ref `OpenDCAI/GameFactory-3A`.
-- **Visual Direction**: use Codex / latest Astra first for 2D concepts, in-engine repainting, and 4-view turnarounds (plus Nano Banana 3 / Kling 4.5 / Muse Video 2 for fast VFX keyframes & motion previews when available). Hand off 3D, anatomy, shaders, audio, and E2E to §5.
+- **Visual Direction**: use Codex / latest Astra first for 2D concepts, in-engine repainting, and 4-view turnarounds (plus Nano Banana 3 / Kling 4.5 / Muse Video 2 for fast VFX keyframes & motion previews when available). Hand off 3D, anatomy, shaders, audio, and E2E to §5 (never hand-code weak DIY approximations when a vetted specialist exists).
 - **Anti-Stock-Blender Routing**: even if asked to *"use Blender"*, route automatically—these beat stock GUI Blender on speed, stability, and stream safety:
 
 | Asset Type | Default Pipeline |

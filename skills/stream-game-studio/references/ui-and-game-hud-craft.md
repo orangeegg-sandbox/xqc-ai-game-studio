@@ -2,7 +2,7 @@
 
 **Part A:** visual web tools (`OPEN_STUDIO`: Studio, Kanban, Animation Lab, Canvas, Storyboard, Gallery, Sounds, Visual Game Bible) — Linear/Figma/Apple desktop feel on stream.
 **Part B:** in-game HUD, menus, Playtest Menu (`\`).
-**Pacing:** ship a populated Studio Shell V1 fast; polish visuals with parallel subagents + lead QA via `src/theme.css`.
+**Pacing:** ship a populated Studio Shell V1 fast; polish visuals with parallel subagents + lead QA via `src/index.css` (`src/theme.css` on scratch builds).
 
 ## Contents
 - [Part A — Studio Playbook](#part-a--studio-ui--ux-craft-playbook):
@@ -17,7 +17,7 @@
 For Studio tab layouts and controls (Kanban, Canvas, Bible, Sounds, Previewer), see `references/studio-and-playtest.md §3`.
 
 ### §0 Core Floor
-- **Reuse first:** compose from `src/theme.css` tokens, real primitives, and spacing scales.
+- **Reuse first:** compose from `src/index.css` tokens (`src/theme.css` on scratch builds), real primitives, and spacing scales.
 - **Remove first:** trim decorative borders, eyebrows, repeated titles, extra wrappers.
 - **One primary CTA/surface;** keep destructive actions secondary and distinct.
 - **Plain creator English:** active verbs matching trigger→confirm; keep dev jargon silent (`Lab b*`, `tris`, `GPU ms`, `Retopo`, `"Twitch 720p"` buttons).
@@ -47,13 +47,13 @@ Run `extract-taste` on best-in-class products: pull **4–12 role-named `:root` 
 - **Bundle once:** 2-stage Vite/React build in `~/.stream-game-studio/app/` → `releases/<buildId>/` (offline, zero-CDN); vendored ESM fallback if Node is missing.
 
 ### §2 Direction & Color
-- **Material vs. plan (`hallmark`):** `src/theme.css` owns materials (surfaces, ink, borders, radii, type), not tab layout. Design each tab around its one streamer question.
+- **Material vs. plan (`hallmark`):** `src/index.css` (`src/theme.css` on scratch builds) owns materials (surfaces, ink, borders, radii, type), not tab layout. Design each tab around its one streamer question.
 - **Anti-Algorithm:** name *"the default AI layout here is X"* (e.g., sidebar + KPI strip + 3 equal cards), then deviate with a 1-sentence game-workflow reason; avoid predictable opposites.
 - **5-second workspace:** open straight into Studio (no hero, fake KPIs, empty skeletons); max **5–6** top-bar controls; seed Shell V1 from real files (`Existing (Keep)`, initial Audit cards, Game Bible summary).
 - **Avoid AI clichés:**
   - Dark-slate + neon-purple/acid-green glow; beige + terracotta serif; uniform shadowed card grids; nested card cages (use whitespace, `1px` dividers, neutral tint).
   - `border-l-4` pastel callouts; `✨` sparkles; `.eyebrow`/`.kicker` labels; decorative non-interactive pills above headings/images; fake `"LIVE"` dots.
-- **Shared `src/theme.css` (2-layer tokens, imported by all tabs):**
+- **Shared `src/index.css` (`src/theme.css` on scratch builds; 2-layer tokens):**
   - *Primitives* (`--neutral-950`, `--accent-500`): internal only; keep primitives and ad-hoc hex out of components.
   - *Semantics* (`--bg-ground`, `--bg-surface`, `--bg-well`, `--border-subtle`, `--ink-primary`, `--ink-secondary`, `--ink-muted`, `--accent-solid`): 1 token/role; toggle via `.dark` on `<html>`.
 - **OKLCH & contrast:**

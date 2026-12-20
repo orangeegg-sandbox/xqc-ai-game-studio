@@ -50,7 +50,7 @@ const MODULE_TOURS: Partial<Record<StudioTab, { moduleTitle: string; steps: Tour
       {
         title: 'Use Canvas for characters, scenes, bosses, cars & UI',
         description:
-          'Works for way more than characters: brainstorm level layouts, car interiors, boss attack phases, or menu styles. Click "✦ Iterate on Board" to send your picks, cross-outs, and pink notes straight back to AI for the next row!',
+          'Works for way more than characters: brainstorm level layouts, car interiors, boss attack phases, or menu styles. Click "✦ Ask AI" right inside any pink note (or press Ctrl+Enter) to send your picks, cross-outs, and drawn marks straight to AI for the next row!',
         image: '/assets/thariq/thariq-02-iterate-branches.jpg',
         imageCaption: 'Clean top-to-bottom visual branches — pick what works and let AI generate the next pass.',
       },
@@ -67,7 +67,7 @@ const MODULE_TOURS: Partial<Record<StudioTab, { moduleTitle: string; steps: Tour
       {
         title: 'Edit directly with zero Markdown syntax',
         description:
-          'Click Edit to tweak headings, bold text, bullets, tables, or images visually like Notion. Every save syncs straight back to docs/game-bible.md so your AI always stays aligned.',
+          'Click Edit to tweak headings, bold text, bullets, tables, or images visually like Notion. Every save syncs straight back to your docs/game-bible/*.md vault with [[WikiLinks]] so your AI always stays aligned.',
       },
       {
         title: 'Peek at the Bible from any workspace',

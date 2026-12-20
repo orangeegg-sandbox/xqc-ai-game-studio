@@ -47,7 +47,6 @@ interface TopBarProps {
   onToggleMasterMute?: () => void;
   smoothPlay: boolean;
   onToggleSmoothPlay: () => void;
-  onOpenHelp?: () => void;
   askCodexOpen: boolean;
   onToggleAskCodex: () => void;
   reviewQueueCount: number;
@@ -393,7 +392,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         })}
       </nav>
 
-      {/* Right: Play Latest Split Pill + Compact Utility Controls + Tour + Guide + Ask + Queue */}
+      {/* Right: Play Latest Split Pill + Compact Utility Controls + Tour + Ask + Queue */}
       <div className="flex items-center gap-1 shrink-0">
         {/* Build Status / Play Latest Split Pill + Options Popover */}
         <div
