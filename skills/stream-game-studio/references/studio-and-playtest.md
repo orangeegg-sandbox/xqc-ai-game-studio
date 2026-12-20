@@ -31,13 +31,13 @@ Install once into `~/.stream-game-studio/app/` by copying `studio-template/` fro
 
 | View | Live Source | Wiring |
 |---|---|---|
-| Canvas | `.studio/canvas.json` + SSE | Persist boards, nodes, pink notes, picks, cross-outs, arrows, strokes, uploads |
+| Canvas | `.studio/canvas.json` + SSE | Persist boards, nodes, pink notes, picks, cross-outs, arrows, strokes, uploads; wire `✦ Ask AI` / `Ask AI to Branch` to `POST /api/queue/send` and merge AI-generated nodes/media (`.studio/previews/canvas/`) by `boardId`/`nodeId` via SSE (never clobbering live user edits) |
 | Game Bible | `docs/game-bible/*.md` | Read/write Markdown, `[[WikiLinks]]`, backlinks, WYSIWYG edits + citations |
 | Assets / 3D | `.studio/manifest.json`, `.studio/previews/` | Serve `.glb`, images, animations, `.mp4` (`206 Range`); drop mock items |
 | Tasks / Floor | `.studio/tasks.json` + SSE | Live subagent tasks, timers, Before/After proof, worker states |
 | Queue / Playtest | `review-queue.json`, `live-tweaks.json`, `last-session.json`, `last-crash.log` | Atomic writes (NTFS retry) + `projectId` guard |
 | Sounds Lab | `.studio/previews/audio/*` | Music, SFX, ambience, voice audition, mix, A/B, feedback tags |
-| UI / Story / Mocap | Real screenshots, HUD tree, dialogue, takes | Live HUD tree, story nodes, webcam/`GNM`/dual-angle rig takes |
+| UI / Story / Mocap | `.studio/ui-screens.json`, `.studio/story-rules.json`, `.studio/animations.json` + SSE | Real screenshots, HUD tree, dialogue/rules, webcam/`GNM`/dual-angle rig takes — 100% data-driven, zero hardcoded TSX demos |
 | `PLAY_GAME` | `play-wrapper.mjs` + `.studio/last-crash.log` | Borderless launch, scrubbed crash log, Build Status pill |
 
 ### No-Flash Launchers & Crash Shield
@@ -84,7 +84,10 @@ Retry Windows NTFS atomic renames 3–5× (25–50 ms backoff) on `EPERM`/`EACCE
 | `.studio/inbox-state.json` | Studio | `{ revision }` bump signaling unread queue changes |
 | `.studio/queue-acks.json` | Codex | `lastSeenRevision`, `lastSeenCrashMtime`, `lastSeenFlaggedMtime`, per-`itemId` `in_progress \| done \| skipped` |
 | `.studio/tasks.json` | Codex/bridge | Live Kanban tasks, subagent steps, timers, Before/After proof |
-| `.studio/canvas.json` | Studio+Codex | Boards, nodes, pink notes, lavender cards, picks, cross-outs, arrows, strokes, media |
+| `.studio/canvas.json` | Studio+Codex | `{ boards: [{ id, name, nodes[], edges[], strokes[], camera? }] }`; merge by `boardId`/`nodeId` (`POST /api/canvas/patch` or atomic read-merge-write) preserving user `human_prompt`, `selectedByBoss`, `crossedOut`, `strokes`, and `camera` while Astra adds `.studio/previews/canvas/` media, `ai_note`, `Risk:`, `animatedSprite`, `Done:` cards & `edges` |
+| `.studio/ui-screens.json` | Codex | Real HUD/menu captures, style variants & semantic `data-ui-id`/`label`/`widget` tree for Game UI |
+| `.studio/story-rules.json` | Studio+Codex | Story beats, chapters, branches, dialogue audio links, `When → Then` rules & Impact Recipes (merge by `nodeId`) |
+| `.studio/animations.json` | Codex+Studio | Character clips (`.glb` + `anim-meta.json` + `.mp4`) & `Body` / `Face (GNM)` / `Video → 3D` takes |
 | `.studio/live-tweaks.json` | `\` tuner | `{ updatedAt, projectId, scene, tweaks: [{ id, scene, objectPath, actorName?, category, property, label, oldValue, newValue }] }` |
 | `.studio/last-session.json` | Codex | `{ lastVerifiedAction, knownDefect, nextSingleChange }` |
 | `.studio/play-active.lock` | `play-wrapper`/Web | `{ mode: "standalone"\|"editor_pie"\|"web", pid?, startedAt, heartbeatAt }`; 3–5 s refresh, 12–15 s TTL |
@@ -234,7 +237,7 @@ Sources: `ndragun92/gamedev-craft`, `bmad-code-org/bmad-module-game-dev-studio`,
 Infinite per-game multi-board whiteboard (`x.com/trq212/status/2122438328079524159`; `Sketch a Level` from `kevintngo.github.io/game-dev-guide/guides/the-last-lantern/`):
 
 - **Layout**: collapsible left Boards/Folders sidebar (`+ New Board`, chat creates boards proactively); warm dot-grid paper (`#f5f4ef` Light); frameless tiles w/ `✦ caption` (incl. looping `✦ PLAYING` sprites); pink handwritten human notes (`#e11d74` border); soft-lavender `✦` AI cards; `1.5px` solid indigo curved top-to-bottom arrows.
-- **Direct live sync & inline `Ask AI`**: auto-saves to `.studio/canvas.json` (`● Live`). Each pink note IS an AI prompt with an inline **`✦ Ask AI`** button (`Ctrl+Enter` sends) in its bottom-right corner—reading that note + Picks (`✓`), Cross-outs (`✕`), drawn marks, and connected cards, spawning the lavender AI response + next option row below.
+- **Direct live sync & inline `Ask AI`**: auto-saves to `.studio/canvas.json` (`● Live`). Each pink note IS an AI prompt with an inline **`✦ Ask AI`** button (`Ctrl+Enter` sends) in its bottom-right corner—reading that note + Picks (`✓`), Cross-outs (`✕`), drawn marks, and connected cards. When wired live, `✦ Ask AI` and `Ask AI to Branch` dispatch immediately via `POST /api/queue/send` (`mode: "canvas-iterate"`, replacing the template's mock `isIterationPreview` card with a live generating state); Astra saves generated images/sprites to `.studio/previews/canvas/` and patches `.studio/canvas.json` so the lavender readback, option row, `Risk:` cards, sprites, and arrows appear live via SSE without reload.
 - **5-part anatomy (`jinnfighter` flow)**: (1) grounded ref cluster + `✦ the game's look` anchor + roster strip; (2) frameless horizontal row of 4–5 takes (1 change each, `· locked` / `(rough)`);
   (3) per-option lavender **`Risk:`** mini-cards; (4) honest `My read:` + numbered `Questions:` admitting glitches; (5) live `✦ PLAYING · <move>` loops, `Try A / Try B`, and closing lavender **`Done:`** card.
 - **Left dock & Quick-Add**: draggable vertical left tool dock (double-click grip snaps left); click empty canvas → Quick-Add (`Pink Note`, `Upload Media`, `Idea Card`).

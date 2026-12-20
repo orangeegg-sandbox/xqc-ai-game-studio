@@ -60,7 +60,7 @@ Save reusable upgrades to `~/.stream-game-studio/learned-playbook.md` and `~/.st
   Verify `[STUDIO_QUEUE projectId=<id> name="<name>" rev=<N>]` against `.studio/project-id`; on mismatch, warn naming both games and skip.
   Keep 1 engine-integrator writer (and 1 `app/` integrator); swarm only isolated tasks; auto-import QA-approved assets safely.
   Use risk-tiered review (green auto-apply, yellow live play, red backup + migration check) and route live feedback to the active worker; immediately cancel or redirect superseded subagents.
-- **Contract files:** `.studio/project-id`, `.studio/setup-state.json`, `.studio/tasks.json`, `.studio/canvas.json`, `.studio/manifest.json`,
+- **Contract files:** `.studio/project-id`, `.studio/setup-state.json`, `.studio/tasks.json`, `.studio/canvas.json`, `.studio/manifest.json`, `.studio/ui-screens.json`, `.studio/story-rules.json`, `.studio/animations.json`,
   `.studio/live-tweaks.json`, `.studio/review-queue.json`, `.studio/queue-acks.json`, `.studio/inbox-state.json`,
   `.studio/last-session.json`, `.studio/last-crash.log`, `.studio/art-standard.md`.
 - **Live-wired Studio:** `studio-template/` is a starting shell with demo data.
