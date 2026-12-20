@@ -15,6 +15,7 @@ import {
   List,
   ListTree,
   Maximize2,
+  Network,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -807,6 +808,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   // Collapsible AI Direction Chat (minimized by default in docked mode for max reading room!)
   const [dockedChatOpen, setDockedChatOpen] = useState<boolean>(false);
   const [fullChatOpen, setFullChatOpen] = useState<boolean>(true);
+  const [viewMode, setViewMode] = useState<'doc' | 'map'>('doc');
+  const [hoveredMapDocId, setHoveredMapDocId] = useState<string | null>(null);
 
   const vaultDocs = vaultByGame[activeGame];
   const activeDocId = activeDocIdByGame[activeGame] || vaultDocs[0]?.id || '';
@@ -832,6 +835,76 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       return titlePat.test(hay) || slugPat.test(hay);
     });
   }, [vaultDocs, activeDoc]);
+
+  // Visual Concept Map graph built dynamically from vault docs & [[WikiLinks]]
+  const vaultGraph = useMemo(() => {
+    const width = 760;
+    const rest = vaultDocs.slice(1);
+    const cols = Math.min(3, Math.max(1, rest.length));
+    const rows = rest.length > 0 ? Math.ceil(rest.length / cols) : 0;
+    const height = rows > 0 ? 286 + (rows - 1) * 204 + 108 : 220;
+
+    const nodes = vaultDocs.map((doc, idx) => {
+      let x = width / 2;
+      let y = 92;
+      if (idx > 0) {
+        const rIdx = idx - 1;
+        const row = Math.floor(rIdx / cols);
+        const col = rIdx % cols;
+        const inRow = Math.min(cols, rest.length - row * cols);
+        const spacing = inRow >= 3 ? 236 : 260;
+        x = width / 2 - ((inRow - 1) * spacing) / 2 + col * spacing;
+        y = 286 + row * 204;
+      }
+      const figureThumb = doc.sections.find((s) => s.figure?.src)?.figure?.src;
+      const mediaThumb = doc.sections
+        .flatMap((s) => s.insertedMedia || [])
+        .find((m) => m.kind === 'image' && m.previewUrl)?.previewUrl;
+      const rawSummary = (doc.sections[0]?.summary || '')
+        .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, a: string, b?: string) => b || a)
+        .replace(/<[^>]+>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return {
+        id: doc.id,
+        title: doc.title,
+        fileName: doc.fileName,
+        sectionCount: doc.sections.length,
+        thumbnail: figureThumb || mediaThumb,
+        summaryPreview:
+          rawSummary.length > 84 ? `${rawSummary.slice(0, 81).trimEnd()}…` : rawSummary,
+        x,
+        y,
+      };
+    });
+
+    const nodeById = new Map(nodes.map((n) => [n.id, n]));
+    const edges: { fromId: string; toId: string }[] = [];
+    const seenPairs = new Set<string>();
+    const connectionCounts = new Map<string, number>();
+
+    for (const srcDoc of vaultDocs) {
+      const hay = srcDoc.sections
+        .map((s) => `${s.summary} ${(s.bullets || []).map((b) => `${b.lead || ''} ${b.text}`).join(' ')}`)
+        .join(' ');
+      for (const targetDoc of vaultDocs) {
+        if (targetDoc.id === srcDoc.id) continue;
+        const titlePat = new RegExp(`\\[\\[${escapeWikiRegex(targetDoc.title)}(?:\\|[^\\]]+)?\\]\\]`, 'i');
+        const slugPat = new RegExp(`\\[\\[${escapeWikiRegex(targetDoc.slug)}(?:\\|[^\\]]+)?\\]\\]`, 'i');
+        if (titlePat.test(hay) || slugPat.test(hay)) {
+          const key = [srcDoc.id, targetDoc.id].sort().join('::');
+          if (!seenPairs.has(key)) {
+            seenPairs.add(key);
+            edges.push({ fromId: srcDoc.id, toId: targetDoc.id });
+            connectionCounts.set(srcDoc.id, (connectionCounts.get(srcDoc.id) || 0) + 1);
+            connectionCounts.set(targetDoc.id, (connectionCounts.get(targetDoc.id) || 0) + 1);
+          }
+        }
+      }
+    }
+
+    return { width, height, nodes, nodeById, edges, connectionCounts };
+  }, [vaultDocs]);
 
   // Layout pane widths (full-page 3-pane resizable layout)
   const [tocWidth, setTocWidth] = useState<number>(220);
@@ -1008,6 +1081,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     setPromptSegments([]);
     setPromptResetKey((k) => k + 1);
     setLinkPickerOpen(false);
+    setViewMode('doc');
+    setHoveredMapDocId(null);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
@@ -1031,6 +1106,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     setFocusedSectionId(targetId);
     setActiveSectionId(targetId);
     setNoteSectionId(targetId);
+    setViewMode('doc');
 
     const timerId = scheduleTrackedTimeout(() => {
       programmaticScrollUntilRef.current = Date.now() + 650;
@@ -2069,6 +2145,269 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     );
   };
 
+  const renderViewModeToggle = (compact = false) => (
+    <div
+      role="tablist"
+      aria-label="Game Bible view mode"
+      className={`inline-flex items-center p-0.5 rounded-lg border shrink-0 ${
+        darkMode
+          ? 'bg-[#141926] border-[#253046]'
+          : 'bg-[#f3f4f6] border-[#e5e7eb]'
+      }`}
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={viewMode === 'doc'}
+        onClick={() => setViewMode('doc')}
+        className={`inline-flex items-center gap-1 rounded-md font-medium transition-colors cursor-pointer ${
+          compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-[12px]'
+        } ${
+          viewMode === 'doc'
+            ? darkMode
+              ? 'bg-[#253046] text-white shadow-2xs'
+              : 'bg-white text-[#111827] shadow-2xs'
+            : darkMode
+              ? 'text-slate-400 hover:text-slate-200'
+              : 'text-[#6b7280] hover:text-[#111827]'
+        }`}
+      >
+        <FileText className="w-3 h-3" />
+        <span>Doc</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={viewMode === 'map'}
+        onClick={() => {
+          setCiteOverlay(null);
+          setViewMode('map');
+        }}
+        className={`inline-flex items-center gap-1 rounded-md font-medium transition-colors cursor-pointer ${
+          compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-[12px]'
+        } ${
+          viewMode === 'map'
+            ? darkMode
+              ? 'bg-indigo-500/30 text-indigo-100 shadow-2xs'
+              : 'bg-white text-indigo-700 shadow-2xs'
+            : darkMode
+              ? 'text-slate-400 hover:text-slate-200'
+              : 'text-[#6b7280] hover:text-[#111827]'
+        }`}
+      >
+        <Network className="w-3 h-3" />
+        <span>Map</span>
+      </button>
+    </div>
+  );
+
+  const renderVisualConceptMap = () => {
+    const activeHoverNeighbors = new Set<string>();
+    if (hoveredMapDocId) {
+      activeHoverNeighbors.add(hoveredMapDocId);
+      for (const edge of vaultGraph.edges) {
+        if (edge.fromId === hoveredMapDocId) activeHoverNeighbors.add(edge.toId);
+        if (edge.toId === hoveredMapDocId) activeHoverNeighbors.add(edge.fromId);
+      }
+    }
+
+    return (
+      <section className="py-5 space-y-3" aria-label="Visual Concept Map">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <h2 className={`text-[15px] font-semibold tracking-[-0.01em] ${inkPrimary}`}>
+              Visual Concept Map · {vaultGraph.nodes.length} linked docs
+            </h2>
+            <p className={`text-[12px] ${inkMuted}`}>
+              Hover any card to trace its [[WikiLinks]] · click to jump straight into that visual doc
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setViewMode('doc')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[12px] font-medium cursor-pointer transition-colors ${
+              darkMode
+                ? 'bg-[#141926] border-[#253046] text-slate-200 hover:bg-[#1e293b]'
+                : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#374151] hover:bg-[#eceef2]'
+            }`}
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Doc</span>
+          </button>
+        </div>
+
+        {dockedMode ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {vaultGraph.nodes.map((node) => {
+              const isCurrent = node.id === activeDoc.id;
+              const linksCount = vaultGraph.connectionCounts.get(node.id) || 0;
+              return (
+                <button
+                  key={node.id}
+                  type="button"
+                  onClick={() => {
+                    handleOpenDoc(node.id);
+                    setViewMode('doc');
+                  }}
+                  className={`text-left rounded-xl border overflow-hidden transition-all cursor-pointer flex flex-col ${
+                    isCurrent
+                      ? darkMode
+                        ? 'bg-[#161e2e] border-indigo-400/70 ring-1 ring-indigo-400/40'
+                        : 'bg-indigo-50/40 border-indigo-400 ring-1 ring-indigo-200'
+                      : darkMode
+                        ? 'bg-[#111623] border-[#253046] hover:border-indigo-400/60'
+                        : 'bg-white border-[#e5e7eb] hover:border-indigo-300'
+                  }`}
+                >
+                  {node.thumbnail ? (
+                    <img
+                      src={node.thumbnail}
+                      alt={node.title}
+                      className="w-full h-24 object-cover block"
+                    />
+                  ) : (
+                    <div
+                      className={`w-full h-16 flex items-center justify-center ${
+                        darkMode ? 'bg-[#182132] text-indigo-300' : 'bg-[#f3f4f6] text-indigo-500'
+                      }`}
+                    >
+                      <FileText className="w-5 h-5 opacity-75" />
+                    </div>
+                  )}
+                  <div className="p-2.5 space-y-1 flex-1">
+                    <div className={`text-[12.5px] font-semibold leading-snug ${inkPrimary}`}>
+                      {node.title}
+                    </div>
+                    <div className={`text-[10.5px] ${inkMuted}`}>
+                      {node.sectionCount} section{node.sectionCount === 1 ? '' : 's'} · {linksCount} link{linksCount === 1 ? '' : 's'}
+                    </div>
+                    {node.summaryPreview && (
+                      <p className={`text-[11px] leading-snug line-clamp-2 ${inkMuted}`}>
+                        {node.summaryPreview}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            className={`canvas-dot-grid rounded-2xl border overflow-x-auto ${
+              darkMode ? 'border-[#253046]' : 'border-[#e5e7eb]'
+            }`}
+          >
+            <div
+              className="relative mx-auto"
+              style={{ width: vaultGraph.width, height: vaultGraph.height }}
+            >
+              <svg
+                width={vaultGraph.width}
+                height={vaultGraph.height}
+                viewBox={`0 0 ${vaultGraph.width} ${vaultGraph.height}`}
+                className="absolute inset-0 pointer-events-none"
+                aria-hidden="true"
+              >
+                {vaultGraph.edges.map((edge) => {
+                  const from = vaultGraph.nodeById.get(edge.fromId);
+                  const to = vaultGraph.nodeById.get(edge.toId);
+                  if (!from || !to) return null;
+                  const isHighlighted =
+                    !hoveredMapDocId ||
+                    edge.fromId === hoveredMapDocId ||
+                    edge.toId === hoveredMapDocId;
+                  const midX = (from.x + to.x) / 2;
+                  const midY = (from.y + to.y) / 2;
+                  const curveOffset = Math.abs(from.x - to.x) < 40 ? 28 : 0;
+                  const d = `M ${from.x} ${from.y} Q ${midX + curveOffset} ${midY - 26} ${to.x} ${to.y}`;
+                  return (
+                    <path
+                      key={`${edge.fromId}-${edge.toId}`}
+                      d={d}
+                      fill="none"
+                      stroke={
+                        isHighlighted
+                          ? darkMode
+                            ? '#818cf8'
+                            : '#4f46e5'
+                          : darkMode
+                            ? '#334155'
+                            : '#cbd5e1'
+                      }
+                      strokeWidth={hoveredMapDocId && isHighlighted ? 2.5 : 1.75}
+                      strokeOpacity={isHighlighted ? 0.9 : 0.35}
+                    />
+                  );
+                })}
+              </svg>
+
+              {vaultGraph.nodes.map((node) => {
+                const isCurrent = node.id === activeDoc.id;
+                const isDimmed =
+                  hoveredMapDocId !== null && !activeHoverNeighbors.has(node.id);
+                const linksCount = vaultGraph.connectionCounts.get(node.id) || 0;
+                return (
+                  <button
+                    key={node.id}
+                    type="button"
+                    onMouseEnter={() => setHoveredMapDocId(node.id)}
+                    onMouseLeave={() => setHoveredMapDocId(null)}
+                    onFocus={() => setHoveredMapDocId(node.id)}
+                    onBlur={() => setHoveredMapDocId(null)}
+                    onClick={() => {
+                      handleOpenDoc(node.id);
+                      setViewMode('doc');
+                    }}
+                    style={{
+                      left: node.x - 102,
+                      top: node.y - 74,
+                      width: 204,
+                    }}
+                    className={`absolute rounded-xl border text-left overflow-hidden shadow-md transition-all cursor-pointer ${
+                      isDimmed ? 'opacity-40' : 'opacity-100'
+                    } ${
+                      isCurrent
+                        ? darkMode
+                          ? 'bg-[#161e2e] border-indigo-400 ring-2 ring-indigo-500/40 z-20'
+                          : 'bg-white border-indigo-500 ring-2 ring-indigo-200 z-20'
+                        : darkMode
+                          ? 'bg-[#111623] border-[#334155] hover:border-indigo-400 hover:shadow-lg z-10'
+                          : 'bg-white border-[#d6d3cb] hover:border-indigo-400 hover:shadow-lg z-10'
+                    }`}
+                  >
+                    {node.thumbnail ? (
+                      <img
+                        src={node.thumbnail}
+                        alt={node.title}
+                        className="w-full h-[80px] object-cover block"
+                      />
+                    ) : (
+                      <div
+                        className={`w-full h-[54px] flex items-center justify-center ${
+                          darkMode ? 'bg-[#1a2436] text-indigo-300' : 'bg-[#f4f5f7] text-indigo-500'
+                        }`}
+                      >
+                        <FileText className="w-5 h-5 opacity-80" />
+                      </div>
+                    )}
+                    <div className="px-2.5 py-2 space-y-0.5">
+                      <div className={`text-[12px] font-semibold leading-tight truncate ${inkPrimary}`}>
+                        {node.title}
+                      </div>
+                      <div className={`text-[10px] truncate ${inkMuted}`}>
+                        {node.sectionCount} sec · {linksCount} link{linksCount === 1 ? '' : 's'}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  };
+
   // Document body (shared between Full Page & Docked Slide-Over Drawer)
   const renderDocumentArticle = () => (
     <article
@@ -2077,7 +2416,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       className={
         dockedMode
           ? 'mx-auto max-w-full px-4 pr-8 pt-4 pb-10'
-          : 'mx-auto max-w-[740px] px-6 pr-10 pt-6 pb-16'
+          : viewMode === 'map'
+            ? 'mx-auto max-w-[920px] px-6 pt-6 pb-16'
+            : 'mx-auto max-w-[740px] px-6 pr-10 pt-6 pb-16'
       }
     >
       {/* Document H1 header + Back button + Edit Document toggle + Synced pill */}
@@ -2126,6 +2467,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
           {!dockedMode && (
             <div className="flex items-center gap-2 shrink-0">
+              {renderViewModeToggle()}
               {!fullChatOpen && (
                 <button
                   type="button"
@@ -2220,7 +2562,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         )}
       </header>
 
-      {/* Sections */}
+      {/* Sections or Visual Concept Map */}
+      {viewMode === 'map' ? (
+        renderVisualConceptMap()
+      ) : (
       <div>
         {sections.map((section, sectionIdx) => {
           const isLast = sectionIdx === sections.length - 1;
@@ -2672,6 +3017,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           );
         })}
       </div>
+      )}
 
       {/* Obsidian-style Backlinks ("Referenced in") Footer */}
       {backlinks.length > 0 && (
@@ -3009,6 +3355,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {renderViewModeToggle(true)}
             <button
               type="button"
               onClick={() => setDockedIndexOpen((v) => !v)}
@@ -3222,7 +3569,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             {renderFormattingToolbar()}
             {renderDocumentArticle()}
           </main>
-          {renderJumpRail()}
+          {viewMode === 'doc' && renderJumpRail()}
         </div>
 
         {/* Collapsible Bottom AI Direction Dock (Minimized by default for clean reading!) */}
@@ -3580,7 +3927,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           {renderDocumentArticle()}
         </main>
 
-        {renderJumpRail()}
+        {viewMode === 'doc' && renderJumpRail()}
       </div>
 
       {/* Resize handle between Document and Collapsible AI Direction Chat Panel */}

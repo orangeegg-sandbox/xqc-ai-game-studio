@@ -70,9 +70,9 @@ const MODULE_TOURS: Partial<Record<StudioTab, { moduleTitle: string; steps: Tour
           'Click Edit to tweak headings, bold text, bullets, tables, or images visually like Notion. Every save syncs straight back to your docs/game-bible/*.md vault with [[WikiLinks]] so your AI always stays aligned.',
       },
       {
-        title: 'Peek at the Bible from any workspace',
+        title: 'Switch between Doc & Visual Concept Map',
         description:
-          'Use the quick jump rail on the edge to hop between sections fast, or open the Game Bible as a slide-over drawer while working on Canvas, Assets, or Story.',
+          'Toggle Doc | Map anytime to browse your game as connected visual cards with thumbnails — or peek at the Bible as a slide-over drawer from Canvas, Assets, or Story.',
       },
     ],
   },
