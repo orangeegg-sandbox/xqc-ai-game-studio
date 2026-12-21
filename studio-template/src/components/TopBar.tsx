@@ -235,7 +235,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="flex items-center gap-1 min-w-0 shrink-0">
         <div
           className="flex items-center gap-1 shrink-0"
-          title="Open Studio · Game Workbench"
+          title="Local preview · No connection to Codex or a game project"
         >
           <div
             className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${
@@ -245,7 +245,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <Compass className="w-3.5 h-3.5" />
           </div>
           <span className="font-semibold text-[11px] tracking-[-0.015em] whitespace-nowrap">
-            Studio
+            Studio · Local demo
           </span>
         </div>
 
@@ -631,7 +631,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onToggleAskCodex}
-          title="Ask Codex a quick question in plain English"
+          title="Draft a question for the local review queue"
           className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shadow-2xs shrink-0 ${
             askCodexOpen
               ? darkMode
@@ -645,7 +645,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <MessageSquarePlus
             className={`w-3 h-3 shrink-0 ${darkMode ? 'text-slate-300' : 'text-[#4b5563]'}`}
           />
-          <span>Ask</span>
+          <span>Draft</span>
         </button>
 
         {/* Primary CTA: Docked Review Queue Toggle */}

@@ -16,7 +16,6 @@ import {
   AlertCircle,
   Check,
   Clock,
-  Copy,
   Eye,
   ChevronLeft,
   ChevronRight,
@@ -765,7 +764,6 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
   const [draftsByTaskId, setDraftsByTaskId] = useState<Record<string, InlinePromptSegment[]>>({});
   const [confirmingRevert, setConfirmingRevert] = useState<boolean>(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
-  const [wrapUpCopied, setWrapUpCopied] = useState<boolean>(false);
 
   // Review Inbox Stepper overlay state
   const [inboxOpen, setInboxOpen] = useState<boolean>(false);
@@ -809,7 +807,6 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
 
   // Cleanly reset transient UI confirmation/copy states on every task switch
   useEffect(() => {
-    setWrapUpCopied(false);
     setConfirmingRevert(false);
     setActionFeedback(null);
     stopPreviewAudio();
@@ -857,17 +854,6 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
       return true;
     }
     return inProgressTasks.length > 1 && inProgressTasks[1]?.id === task.id;
-  };
-
-  const handleCopyWrapUpNote = (task: KanbanTask) => {
-    const note = `Wrap up & checkpoint "${stripAudioJargon(task.title)}": save current progress cleanly, verify what works right now, and leave a short plain-English summary of what remains.`;
-    try {
-      navigator.clipboard?.writeText(note);
-    } catch {
-      // Clipboard may be restricted in headless mode
-    }
-    setWrapUpCopied(true);
-    setTimeout(() => setWrapUpCopied(false), 2200);
   };
 
   const reviewInboxTasks = useMemo(
@@ -1875,31 +1861,12 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       checkpoint ready
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyWrapUpNote(selectedTask)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                      wrapUpCopied
-                        ? darkMode
-                          ? 'bg-emerald-950 border-emerald-700 text-emerald-300'
-                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : darkMode
-                          ? 'bg-slate-900 border-slate-600 hover:bg-slate-800 text-slate-100'
-                          : 'bg-white border-amber-300 hover:bg-amber-100/60 text-[#111827] shadow-2xs'
-                    }`}
-                  >
-                    {wrapUpCopied ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-500 shrink-0" />
-                        <span>Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3 opacity-75 shrink-0" />
-                        <span>Copy &quot;Wrap up &amp; checkpoint&quot;</span>
-                      </>
-                    )}
-                  </button>
+                  <details className="w-full text-xs">
+                    <summary className="cursor-pointer">Review checkpoint note</summary>
+                    <p className="select-text mt-2">
+                      Checkpoint for {stripAudioJargon(selectedTask.title)}. Verify current progress and list what remains.
+                    </p>
+                  </details>
                 </div>
               );
             })()}

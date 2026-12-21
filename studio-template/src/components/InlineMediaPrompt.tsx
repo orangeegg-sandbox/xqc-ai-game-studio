@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { X, Image as ImageIcon, Paperclip, Crosshair, Layers } from 'lucide-react';
 import type { InlinePromptSegment } from '../types/studio';
 import { openMediaLightbox } from './MediaLightbox';
+import { pastePlainText } from '../utils/pastePlainText';
 
 interface InlineMediaPromptProps {
   segments: InlinePromptSegment[];
@@ -392,6 +393,10 @@ export const InlineMediaPrompt: React.FC<InlineMediaPromptProps> = ({
                 data-seg-idx={idx}
                 contentEditable
                 suppressContentEditableWarning
+                onPaste={(e) => {
+                  // File pastes bubble to the prompt's existing attachment handler.
+                  if (!e.clipboardData?.files?.length) pastePlainText(e);
+                }}
                 onFocus={(e) => captureCaretForSegment(idx, e.currentTarget)}
                 onClick={(e) => captureCaretForSegment(idx, e.currentTarget)}
                 onMouseUp={(e) => captureCaretForSegment(idx, e.currentTarget)}

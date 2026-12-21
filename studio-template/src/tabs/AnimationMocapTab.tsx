@@ -23,6 +23,7 @@ import type { StudioTab } from '../components/TopBar';
 import type { AttachedMedia } from '../components/FloatingPromptBox';
 import { InteractiveGlbStage } from '../components/InteractiveGlbStage';
 import { ResizeHandle } from '../components/ResizeHandle';
+import { pastePlainText } from '../utils/pastePlainText';
 
 type AddToReviewQueueFn = (entry: {
   targetId?: string;
@@ -3151,6 +3152,8 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                         key={seg.id}
                         contentEditable
                         suppressContentEditableWarning
+                        onPaste={pastePlainText}
+                        onDrop={(e) => e.preventDefault()}
                         onBlur={(e) =>
                           handleDirectionTextEdit(seg.id, e.currentTarget.textContent || '')
                         }

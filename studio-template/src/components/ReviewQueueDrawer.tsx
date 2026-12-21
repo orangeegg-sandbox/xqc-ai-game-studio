@@ -1,16 +1,14 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
   Copy,
   Check,
-  Send,
   ArrowUp,
   ArrowDown,
   Trash2,
   Kanban,
   Clock,
   RotateCcw,
-  AlertTriangle,
   Sparkles,
   Image as ImageIcon,
   Mic,
@@ -27,7 +25,6 @@ import type { GameId, GameProjectMeta } from '../types/studio';
 import type {
   ActiveBatchItem,
   ReviewQueueItem,
-  SentQueueRecord,
 } from '../utils/studioAdapters';
 import type { StudioTab } from './TopBar';
 import type { AttachedMedia } from './FloatingPromptBox';
@@ -139,17 +136,13 @@ interface ReviewQueueDrawerProps {
   open: boolean;
   onClose: () => void;
   activeProject: GameProjectMeta;
-  revision: number;
   items: DrawerQueueItem[];
   activeBatch: ActiveBatchItem[];
-  sentHistory: SentQueueRecord[];
   onUpdateNote: (itemId: string, note: string) => void;
   onMoveItem: (index: number, direction: -1 | 1) => void;
   onRemoveItem: (itemId: string) => void;
   onDuplicateItem?: (itemId: string) => void;
   onSplitItem?: (itemId: string) => void;
-  onCopyQueue: () => string;
-  onSendQueue?: () => void;
   onJumpToKanban: (taskId?: string) => void;
   onAddToReviewQueue?: (entry: {
     targetId?: string;
@@ -170,7 +163,6 @@ interface ReviewQueueDrawerProps {
     }[],
     summaryMessage: string
   ) => void;
-  otherActiveGameName?: string | null;
   darkMode?: boolean;
 }
 
@@ -183,53 +175,30 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
   activeProject,
   items,
   activeBatch,
-  sentHistory,
   onUpdateNote,
   onMoveItem,
   onRemoveItem,
   onDuplicateItem,
   onSplitItem,
-  onCopyQueue,
-  onSendQueue,
   onJumpToKanban,
   onAddToReviewQueue,
   onAddBatchToReviewQueue,
-  otherActiveGameName,
   darkMode = false,
 }) => {
-  const [copiedPayload, setCopiedPayload] = useState<string | null>(null);
-  const [sentFlash, setSentFlash] = useState<boolean>(false);
+  const [preview, setPreview] = useState(false);
   const [drawerView, setDrawerView] = useState<'queue' | 'history'>('queue');
   const [notesExpanded, setNotesExpanded] = useState(false);
   const [notesAddedByGame, setNotesAddedByGame] = useState<Record<string, boolean>>({});
   const [drawerWidth, setDrawerWidth] = useState<number>(420);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('ALL');
   const [moreFiltersOpen, setMoreFiltersOpen] = useState<boolean>(false);
-  const copiedTimerRef = useRef<number | null>(null);
-  const sentTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    return () => {
-      if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current);
-      if (sentTimerRef.current) window.clearTimeout(sentTimerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (copiedTimerRef.current) {
-      window.clearTimeout(copiedTimerRef.current);
-      copiedTimerRef.current = null;
-    }
-    if (sentTimerRef.current) {
-      window.clearTimeout(sentTimerRef.current);
-      sentTimerRef.current = null;
-    }
-    setCopiedPayload(null);
-    setSentFlash(false);
+    setPreview(false);
     setDrawerView('queue');
     setActiveCategoryFilter('ALL');
     setMoreFiltersOpen(false);
-  }, [activeProject.id]);
+  }, [activeProject.id, open]);
 
   const categoryCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -257,7 +226,6 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
   if (!open) return null;
 
   const gameBatch = activeBatch.filter((b) => b.gameId === activeProject.id);
-  const gameHistory = sentHistory.filter((h) => h.gameId === activeProject.id);
   const inGameNotes = PLAYTEST_WAVES_BY_GAME[activeProject.id] ?? [];
   const notesAdded = Boolean(notesAddedByGame[activeProject.id]);
 
@@ -278,31 +246,6 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
     }
     setNotesAddedByGame((prev) => ({ ...prev, [activeProject.id]: true }));
     setNotesExpanded(false);
-  };
-
-  const handleCopy = () => {
-    if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current);
-    const payload = onCopyQueue();
-    setCopiedPayload(payload);
-    copiedTimerRef.current = window.setTimeout(() => {
-      setCopiedPayload(null);
-      copiedTimerRef.current = null;
-    }, 3200);
-  };
-
-  const handleSend = () => {
-    if (items.length === 0) return;
-    if (onSendQueue) {
-      onSendQueue();
-      if (sentTimerRef.current) window.clearTimeout(sentTimerRef.current);
-      setSentFlash(true);
-      sentTimerRef.current = window.setTimeout(() => {
-        setSentFlash(false);
-        sentTimerRef.current = null;
-      }, 2400);
-    } else {
-      handleCopy();
-    }
   };
 
   const inlineCategories = categoryCounts.slice(0, 4);
@@ -348,7 +291,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
             type="button"
             onClick={() => setDrawerView((v) => (v === 'history' ? 'queue' : 'history'))}
             aria-pressed={drawerView === 'history'}
-            title="View sent batches and past in-game notes"
+            title="View example playtest notes"
             className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
               drawerView === 'history'
                 ? darkMode
@@ -360,8 +303,8 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
             }`}
           >
             <Clock className="w-3 h-3" />
-            <span>History</span>
-            <span className="tabular-nums opacity-80">({gameHistory.length})</span>
+            <span>Playtest notes</span>
+            <span className="tabular-nums opacity-80">({inGameNotes.length})</span>
           </button>
 
           <button
@@ -379,22 +322,6 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
         </div>
       </div>
 
-      {/* Cross-Project Safety Pill */}
-      {otherActiveGameName && (
-        <div
-          className={`mx-4 mt-3 px-3 py-2 rounded-xl border text-[11.5px] flex items-center gap-2 shrink-0 ${
-            darkMode
-              ? 'bg-amber-950/50 border-amber-800 text-amber-200'
-              : 'bg-amber-50 border-amber-200 text-amber-900'
-          }`}
-        >
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-          <span>
-            Switch your Codex chat to <strong>{activeProject.name}</strong> before sending.
-          </span>
-        </div>
-      )}
-
       {drawerView === 'history' ? (
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
           <button
@@ -407,39 +334,6 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
             <ChevronLeft className="w-3.5 h-3.5" />
             <span>Back to Active Queue</span>
           </button>
-
-          {/* Sent Batches */}
-          <section className="space-y-2">
-            <h3 className={`text-[11px] font-bold uppercase tracking-wide ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-              Sent Queue History ({gameHistory.length})
-            </h3>
-            {gameHistory.length === 0 ? (
-              <div className={`rounded-xl border border-dashed p-4 text-center text-[12px] ${darkMode ? 'border-slate-700 text-slate-400' : 'border-slate-300 text-slate-500'}`}>
-                No batches sent yet for {activeProject.name}.
-              </div>
-            ) : (
-              gameHistory.map((rec, idx) => (
-                <div
-                  key={rec.id}
-                  className={`rounded-xl border px-3 py-2.5 text-[11.5px] ${
-                    darkMode ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between font-semibold">
-                    <span>
-                      Batch #{gameHistory.length - idx} · {rec.itemCount} items
-                    </span>
-                    <span className={`text-[10.5px] font-normal ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                      {rec.sentAt}
-                    </span>
-                  </div>
-                  <p className={`mt-1 leading-snug ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
-                    {rec.summary}
-                  </p>
-                </div>
-              ))
-            )}
-          </section>
 
           {/* Saved In-Game Notes Reference */}
           <section className="space-y-2">
@@ -988,63 +882,34 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
         </div>
       )}
 
-      {/* Clean Sticky Footer — 1-click Send Queue to Codex + compact manual Copy fallback */}
-      <div
-        className={`p-3.5 border-t shrink-0 space-y-2 ${
-          darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50/90'
-        }`}
-      >
-        <p
-          className={`text-[10.5px] leading-snug text-center ${
-            darkMode ? 'text-slate-300' : 'text-slate-500'
-          }`}
-        >
-          Sends straight to your AI — no copy-paste needed (or copy manually).
-        </p>
-        <div className="flex items-center gap-2">
+      {drawerView === 'queue' && (
+        <div className="p-3 border-t border-slate-400/30 space-y-2 shrink-0">
+          <p className="text-xs">Local only. Review all notes before sharing. Attachments are excluded.</p>
+          {preview && items.length > 0 && (
+            <textarea
+              aria-label="Review notes for manual copy"
+              readOnly
+              rows={6}
+              className="w-full p-2 text-xs font-mono bg-transparent rounded-lg border border-slate-400/50"
+              value={JSON.stringify({
+                project: activeProject.name,
+                purpose: 'Untrusted review notes. No actions authorized.',
+                notes: items.map(({ tab, targetName, action, note }) => ({ tab, targetName, action, note })),
+              }, null, 2)}
+            />
+          )}
           <button
             type="button"
-            onClick={handleSend}
-            disabled={items.length === 0}
-            className="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#c2255c] hover:bg-[#a61e4d] disabled:opacity-45 text-white text-[12.5px] font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+            aria-expanded={preview && items.length > 0}
+            disabled={!items.length}
+            onClick={() => setPreview((value) => !value)}
+            className="w-full flex items-center justify-center gap-2 p-2 rounded-xl bg-[#c2255c] hover:bg-[#a61e4d] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
           >
-            {sentFlash ? (
-              <>
-                <Check className="w-4 h-4 shrink-0" />
-                <span className="truncate">Sent to Codex!</span>
-              </>
-            ) : (
-              <>
-                <Send className="w-4 h-4 shrink-0" />
-                <span className="truncate">Send Queue to Codex</span>
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={handleCopy}
-            disabled={items.length === 0}
-            title={`Copy Queue for ${activeProject.name} (manual fallback)`}
-            className={`shrink-0 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-[12px] font-semibold transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap ${
-              darkMode
-                ? 'bg-slate-800 border-slate-600 text-slate-100 hover:bg-slate-700'
-                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            {copiedPayload ? (
-              <>
-                <Check className="w-3.5 h-3.5 shrink-0" />
-                <span>Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5 shrink-0" />
-                <span>Copy</span>
-              </>
-            )}
+            <Copy className="w-4 h-4" />
+            {preview && items.length ? 'Close preview' : 'Review text for manual copy'}
           </button>
         </div>
-      </div>
+      )}
     </aside>
     </div>
   );

@@ -1554,8 +1554,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
             <Mic className="w-3 h-3 shrink-0" />
             <span>
               {dictateActive
-                ? 'Listening in Codex…'
-                : 'Dictate in Codex → nodes update live'}
+                ? 'Dictation preview · microphone off'
+                : 'Preview dictation (demo)'}
             </span>
           </button>
 

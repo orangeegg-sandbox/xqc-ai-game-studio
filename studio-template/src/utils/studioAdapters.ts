@@ -39,15 +39,6 @@ export interface ActiveBatchItem {
   updatedAgo: string;
 }
 
-export interface SentQueueRecord {
-  id: string;
-  gameId: GameId;
-  revision: number;
-  sentAt: string;
-  itemCount: number;
-  summary: string;
-}
-
 export interface NormalizedStudioDataset extends StudioSimulationDataset {
   manifestCategories: ManifestCategory[];
   gameZones: GameZoneMeta[];
@@ -622,35 +613,6 @@ export function getInitialActiveBatch(): ActiveBatchItem[] {
       workerName: 'Bot-02 · 3D Rig',
       linkedTaskId: 'task-sh-mech-retopo',
       updatedAgo: '2m ago',
-    },
-  ];
-}
-
-export function getInitialSentHistory(): SentQueueRecord[] {
-  return [
-    {
-      id: 'sent-3',
-      gameId: 'last-lantern',
-      revision: 3,
-      sentAt: 'Today · 21:42',
-      itemCount: 4,
-      summary: 'Marigold firelight grade, Archer silhouette fix, Level 1 road snap, Emberfall theme mix',
-    },
-    {
-      id: 'sent-2',
-      gameId: 'last-lantern',
-      revision: 2,
-      sentAt: 'Today · 20:55',
-      itemCount: 3,
-      summary: 'Locked warm storybook palette, rejected neon dungeon mood, approved 3 core towers',
-    },
-    {
-      id: 'sent-1',
-      gameId: 'space-hoops',
-      revision: 1,
-      sentAt: 'Today · 19:30',
-      itemCount: 2,
-      summary: 'Auto-rig Mech #21 + Guard #07 to 1.85m court scale, add holographic half-court lines',
     },
   ];
 }

@@ -15,20 +15,20 @@ const MODULE_TOURS: Partial<Record<StudioTab, { moduleTitle: string; steps: Tour
     moduleTitle: 'Tasks & Pixel Studio Floor',
     steps: [
       {
-        title: 'See everything your AI team is building live',
+        title: 'Explore a sample production board',
         description:
           'Queued, Working, Ready for Review, and Done tasks stay organized in 4 clean columns. Click any card to inspect what changed and jump straight to the finished asset or audio.',
         tip: 'Click the amber "N waiting" pill to review finished work 1-by-1.',
       },
       {
-        title: 'Watch your Pixel Studio team work in real time',
+        title: 'Explore the Pixel Studio team',
         description:
-          'Each robot on the floor represents a real active worker. Click any robot to see their task, rename them, or drop a custom emote on their face.',
+          'Each robot on the floor represents an example worker. Click any robot to see their task, rename them, or drop a custom emote on their face.',
       },
       {
-        title: 'Everything syncs live — no page reloads',
+        title: 'Preview the workspace layout',
         description:
-          'Whenever your AI finishes an asset or updates a task, it appears here automatically. Drag panel borders anytime to resize your view.',
+          'Activity is simulated locally. Drag panel borders anytime to resize your view.',
       },
     ],
   },
@@ -38,21 +38,21 @@ const MODULE_TOURS: Partial<Record<StudioTab, { moduleTitle: string; steps: Tour
       {
         title: 'Organize ideas into clean Boards & Folders',
         description:
-          'Keep big games tidy with separate boards (World & Mood, Hero & Enemies, Highway Scene). Just mention a new character or scene to your AI in chat — it creates a named board here and fills it with visual options for you.',
+          'Keep big games tidy with separate boards (World & Mood, Hero & Enemies, Highway Scene). Create a board and compare your own references side by side.',
       },
       {
         title: 'How Thariq (@trq212) iterates visually with AI',
         description:
-          'Drop a pink note with any idea (a character, mood, boss, mechanic, or UI) and hit ✦ Ask AI — your AI puts tailored references, visual options, and honest Risk notes on the board, then iterates from your ✓ Picks, ✕ Cross-outs, and next pink note.',
+          'Add a pink note for a character, mood, mechanic or UI. Pick and cross out options and queue a local note to compare them.',
         image: '/assets/thariq/thariq-03-pick-and-crossout.jpg',
         imageCaption: 'Thariq picking winners, crossing out rejects, and commenting directly on options.',
       },
       {
         title: 'Use Canvas for characters, scenes, bosses, cars & UI',
         description:
-          'Works for way more than characters: brainstorm level layouts, car interiors, boss attack phases, or menu styles. Click "✦ Ask AI" right inside any pink note (or press Ctrl+Enter) to send your picks, cross-outs, and drawn marks straight to AI for the next row!',
+          'Works for way more than characters: brainstorm level layouts, car interiors, boss attack phases, or menu styles. Click "Queue note" or press Ctrl+Enter to preview your selection locally. Review the text before manually sharing it.',
         image: '/assets/thariq/thariq-02-iterate-branches.jpg',
-        imageCaption: 'Clean top-to-bottom visual branches — pick what works and let AI generate the next pass.',
+        imageCaption: 'Clean top-to-bottom visual branches — pick what works and sketch the next pass.',
       },
     ],
   },
@@ -67,7 +67,7 @@ const MODULE_TOURS: Partial<Record<StudioTab, { moduleTitle: string; steps: Tour
       {
         title: 'Edit directly with zero Markdown syntax',
         description:
-          'Click Edit to tweak headings, bold text, bullets, tables, or images visually like Notion. Every save syncs straight back to your docs/game-bible/*.md vault with [[WikiLinks]] so your AI always stays aligned.',
+          'Click Edit to tweak headings, bold text, bullets, tables, or images visually like Notion. Links and edits are simulated here. Keep your own copy before switching views.',
       },
       {
         title: 'Switch between Doc & Visual Concept Map',

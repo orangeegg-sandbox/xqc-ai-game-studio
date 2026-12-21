@@ -142,7 +142,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
                 Welcome to Open Studio
               </h2>
               <p className={`text-[11.5px] leading-tight mt-0.5 ${darkMode ? 'text-slate-400' : 'text-[#6b7280]'}`}>
-                Direct your AI game team visually — zero code, zero messy chats
+                Explore game direction with local examples
               </p>
             </div>
           </div>
@@ -254,10 +254,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({
             </div>
             <div className="min-w-0 text-[12px] leading-snug">
               <div className="font-semibold">
-                Want to change something, add a new feature, or customize Open Studio?
+                What happens to my changes?
               </div>
               <p className={`mt-0.5 ${darkMode ? 'text-indigo-200/90' : 'text-indigo-900/85'}`}>
-                Just tell your AI in chat — Open Studio lives in one shared app, so any upgrade you ask for is <strong>automatically saved for this game and every future game you make</strong>.
+                The sample keeps edits in this window. Save your own notes before leaving. <strong>Nothing is sent to a chat or written into a game project.</strong>
               </p>
             </div>
           </section>
@@ -286,7 +286,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           }`}
         >
           <span>
-            Your AI guides each step in main chat based on what you start with.
+            Review your notes before sharing any text manually.
           </span>
           <span className="inline-flex items-center gap-1">
             Press{' '}
@@ -376,12 +376,12 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
       >
         <span className="text-[12px] font-semibold flex items-center gap-1.5">
           <MessageSquarePlus className="w-3.5 h-3.5 text-[#4b5563] dark:text-slate-300" />
-          <span>Ask Codex · {activeProject.name}</span>
+          <span>Draft question · {activeProject.name}</span>
         </span>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close Ask Codex"
+          aria-label="Close question draft"
           className="p-0.5 rounded text-[#6b7280] hover:text-[#111827] cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
@@ -397,7 +397,7 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleSubmit(question);
             }}
-            placeholder="Ask in plain English..."
+            placeholder="Draft a note for local review..."
             className={`flex-1 rounded-lg border px-3 py-1.5 text-[12px] outline-none ${
               darkMode
                 ? 'bg-slate-800 border-slate-700 text-slate-100'
@@ -406,6 +406,7 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
           />
           <button
             type="button"
+            aria-label="Queue question locally"
             onClick={() => handleSubmit(question)}
             disabled={!question.trim()}
             className={`px-2.5 py-1.5 rounded-lg disabled:opacity-40 text-[11.5px] font-medium flex items-center gap-1 cursor-pointer ${

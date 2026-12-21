@@ -41,6 +41,7 @@ import type { StudioTab } from '../components/TopBar';
 import { ResizeHandle } from '../components/ResizeHandle';
 import { InlineMediaPrompt } from '../components/InlineMediaPrompt';
 import { openMediaLightbox } from '../components/MediaLightbox';
+import { pastePlainText } from '../utils/pastePlainText';
 
 export interface GameBibleTabProps {
   dataset: StudioSimulationDataset;
@@ -758,13 +759,15 @@ const EditableRichText: React.FC<EditableRichTextProps> = ({
       }}
       contentEditable
       suppressContentEditableWarning
+      onPaste={pastePlainText}
+      onDrop={(e) => e.preventDefault()}
       data-placeholder={placeholder}
       onFocus={() => {
         focusedRef.current = true;
         onFocusBlock?.();
       }}
       onInput={(e: React.FormEvent<HTMLElement>) => {
-        onCommit(e.currentTarget.innerHTML);
+        onCommit(sanitizeInlineHtml(e.currentTarget.innerHTML));
       }}
       onBlur={(e: React.FocusEvent<HTMLElement>) => {
         focusedRef.current = false;
@@ -1316,7 +1319,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     }
   }, []);
 
-  // Mark a section as edited & synced to docs/game-bible/*.md
+  // Mark a section as edited in this preview
   const markSectionEdited = useCallback(
     (sectionId: string) => {
       setBibleEditQueued(false);
@@ -2442,7 +2445,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               )}
               <span
                 className={`text-[11px] font-medium ${inkMuted}`}
-                title={`Stored at docs/game-bible/${activeDoc.fileName}`}
+                title={`Example document · ${activeDoc.fileName}`}
               >
                 {activeDoc.fileName}
               </span>
@@ -2530,7 +2533,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-              <span>✓ Synced to docs/game-bible/{activeDoc.fileName}</span>
+              <span>Local draft · {activeDoc.fileName}</span>
             </span>
 
             <button
@@ -3744,7 +3747,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] shrink-0" />
                   <span className="truncate">
                     {hasBibleEdits
-                      ? `Synced · docs/game-bible/${activeDoc.fileName}`
+                      ? `Local draft · ${activeDoc.fileName}`
                       : 'Synced from Canvas'}
                   </span>
                 </div>
@@ -3855,7 +3858,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                       <span className="truncate">{item.title}</span>
                       {isEdited && (
                         <span
-                          title={`Edited & synced to docs/game-bible/${activeDoc.fileName}`}
+                          title={`Edited locally · ${activeDoc.fileName}`}
                           className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"
                         />
                       )}
@@ -4173,7 +4176,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         >
           <span className="inline-flex items-center gap-1.5 truncate">
             <Send className="w-3 h-3 shrink-0 opacity-75" />
-            <span className="truncate">Synced to Review Queue & Canvas</span>
+            <span className="truncate">Local preview only</span>
           </span>
           <span className="tabular-nums shrink-0">
             {citations.length > 0 ? `${citations.length} cited` : 'Ready'}

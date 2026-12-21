@@ -78,7 +78,7 @@ interface BoardNode extends CanvasNodeData {
   fileSizeLabel?: string;
   isIterationPreview?: boolean;
   aiQuestions?: string[];
-  aiSent?: boolean;
+  noteQueued?: boolean;
 }
 
 interface BoardEdge extends CanvasEdgeData {
@@ -114,7 +114,6 @@ interface IdeasCanvasTabProps {
   masterMuted?: boolean;
   darkMode: boolean;
   reviewQueueCount?: number;
-  queueRevision?: number;
   onAddToReviewQueue: (entry: {
     targetId?: string;
     targetName: string;
@@ -123,7 +122,6 @@ interface IdeasCanvasTabProps {
     attachments: AttachedMedia[];
     action: 'note' | 'revert';
   }) => void;
-  onCopyQueue?: () => string;
   onOpenReviewQueue?: () => void;
   onOpenGameBible?: () => void;
 }
@@ -1217,7 +1215,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           y: 120,
           w: 320,
           title: 'xQc',
-          body: `Kickoff ideas for "${name}" — drop refs, sketch over cards, or write a pink note and click ✦ Ask AI!`,
+          body: `Kickoff ideas for "${name}" — drop refs, sketch over cards, or write a pink note and click ✦ Queue note!`,
         },
       ],
       edges: [],
@@ -1395,7 +1393,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     setActiveTool('select');
   };
 
-  // Spawn pure Thariq Pink Handwritten Human Note (every pink note IS a direct AI prompt!)
+  // Spawn pure Thariq Pink Handwritten Human Note (pink notes can be added to the local review queue)
   const handleSpawnPinkNoteAt = (
     atWorld?: { x: number; y: number },
     connectFrom?: BoardNode
@@ -1445,7 +1443,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     return { x: Math.round(source.x), y: Math.round(source.y + srcH + 64) };
   };
 
-  // Run AI response directly from a Pink Note (reads this note + ALL Picks ✓ + Cross-outs ✕ + Marks + linked cards!)
+  // Build a local preview from a pink note (reads this note + ALL Picks ✓ + Cross-outs ✕ + Marks + linked cards!)
   const handleAskAiFromPinkNote = (source: BoardNode, dir: 'right' | 'bottom' = 'bottom') => {
     const promptBody = (source.body || '').trim() || getNodeDisplayName(source);
     const picked = nodes.filter((n) => n.selectedByBoss && n.id !== source.id);
@@ -1509,7 +1507,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       y: spawnPt.y,
       w: 416,
       title: '✦ How I read your note',
-      body: `Got it: "${promptBody.slice(0, 110)}${promptBody.length > 110 ? '…' : ''}" —${pickedRead}${crossRead}${strokeRead}. Generating the next row of options linked below.`,
+      body: `Got it: "${promptBody.slice(0, 110)}${promptBody.length > 110 ? '…' : ''}" —${pickedRead}${crossRead}${strokeRead}. Local example only. Review the queue before sharing.`,
       aiQuestions: [
         'Want 3 safer takes or 1 bold wildcard alongside this direction?',
       ],
@@ -1531,7 +1529,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     ];
 
     setNodes((prev) => [
-      ...prev.map((n) => (n.id === source.id ? { ...n, aiSent: true } : n)),
+      ...prev.map((n) => (n.id === source.id ? { ...n, noteQueued: true } : n)),
       replyNode,
     ]);
     setEdges((prev) => [...prev, ...newEdges]);
@@ -1555,7 +1553,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
     window.setTimeout(() => {
       setNodes((prev) =>
-        prev.map((n) => (n.id === source.id ? { ...n, aiSent: false } : n))
+        prev.map((n) => (n.id === source.id ? { ...n, noteQueued: false } : n))
       );
     }, 2400);
   };
@@ -1722,7 +1720,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     [edges, setEdges]
   );
 
-  // Global keyboard shortcuts: Space+Drag pan, Ctrl+Z undo strokes, Esc cancel/deselect, Ctrl+V paste media, Delete user cards
+  // Global keyboard shortcuts: Space+Drag pan, Ctrl+Z undo strokes, Esc cancel/deselect, Delete user cards
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const editing = isEditableTarget(e.target);
@@ -1809,31 +1807,11 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       }
     };
 
-    const onPaste = (e: ClipboardEvent) => {
-      if (isEditableTarget(e.target)) return;
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      const pastedFiles: File[] = [];
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (item.kind === 'file') {
-          const f = item.getAsFile();
-          if (f) pastedFiles.push(f);
-        }
-      }
-      if (pastedFiles.length > 0) {
-        e.preventDefault();
-        spawnMediaCardsFromFiles(pastedFiles);
-      }
-    };
-
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('paste', onPaste);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('paste', onPaste);
     };
   }, [
     activeTool,
@@ -1849,7 +1827,6 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     setNodes,
     setStrokes,
     showThariqModal,
-    spawnMediaCardsFromFiles,
     strokes.length,
   ]);
 
@@ -2815,12 +2792,10 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     darkMode ? 'text-indigo-300' : 'text-[#5b5fc7]'
                   }`}
                 />
-                <span>Got a new idea? Just tell your AI</span>
+                <span>Got a new idea?</span>
               </div>
               <p className="opacity-90">
-                Mention a new character, scene, or boss in chat — your AI will automatically create
-                a named board here and fill it with visual options for you to pick, cross out, drop
-                references on, and riff on.
+                Create a board for a character, scene or boss. Drop in references and queue a note to review locally.
               </p>
             </div>
           </div>
@@ -2840,6 +2815,13 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       {/* FULL-WIDTH SPATIAL IDEAS CANVAS (Warm off-white paper dot-grid / Rich slate Dark Mode) */}
       <div
         ref={viewportRef}
+        tabIndex={0}
+        aria-label="Ideas canvas"
+        onPaste={(event) => {
+          if (event.target !== event.currentTarget || !event.clipboardData.files.length) return;
+          event.preventDefault();
+          spawnMediaCardsFromFiles(Array.from(event.clipboardData.files));
+        }}
         onMouseDown={handleCanvasBackgroundMouseDown}
         onDoubleClick={handleCanvasBackgroundDoubleClick}
         onMouseMove={handleCanvasMouseMove}
@@ -2970,8 +2952,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             <button
               type="button"
               onClick={() => setShowThariqModal(true)}
-              title="Watch xQc open Thariq's Canvas demo"
-              aria-label="How Thariq from OpenAI uses Canvas"
+              title="View a local canvas example"
+              aria-label="Canvas example"
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xs text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 darkMode
                   ? 'bg-slate-900/90 border-slate-700/90 text-slate-300 hover:text-white hover:bg-slate-800'
@@ -2979,7 +2961,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               }`}
             >
               <HelpCircle className="w-3.5 h-3.5 opacity-80" />
-              <span>How Thariq from OpenAI uses Canvas</span>
+              <span>Canvas example</span>
             </button>
           </div>
         </div>
@@ -3054,7 +3036,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             const isSelected = selectedNodeIds.includes(node.id);
             const isConnectingSource = connectingFromId === node.id;
 
-            // 1. THARIQ PINK HANDWRITTEN PROMPT NOTE (clean — inline ✦ Ask AI right inside the pink block!)
+            // 1. THARIQ PINK HANDWRITTEN PROMPT NOTE (clean — inline ✦ Queue note right inside the pink block!)
             if (node.kind === 'human_prompt' || node.customKind === 'sticky_note') {
               const isEditing = editingNoteId === node.id;
               return (
@@ -3117,7 +3099,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       value={node.body || ''}
                       onChange={(e) => handleUpdateNodeField(node.id, { body: e.target.value })}
                       rows={Math.max(3, Math.ceil((node.body || '').length / 32))}
-                      placeholder="Write your idea or feedback — then click Ask AI (Ctrl+Enter)..."
+                      placeholder="Write your idea or feedback — then click Queue note (Ctrl+Enter)..."
                       className={`w-full bg-transparent font-hand italic text-[19px] leading-snug font-semibold outline-none resize-none placeholder:opacity-50 ${
                         darkMode ? 'text-rose-100' : 'text-[#9d174d]'
                       }`}
@@ -3137,7 +3119,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     </p>
                   )}
 
-                  {/* Inline ✦ Ask AI button right inside the pink block (sends note + Picks ✓ + Cross-outs ✕ + marks!) */}
+                  {/* Inline ✦ Queue note button right inside the pink block (sends note + Picks ✓ + Cross-outs ✕ + marks!) */}
                   <button
                     type="button"
                     onMouseDown={(e) => {
@@ -3148,24 +3130,24 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       e.stopPropagation();
                       handleAskAiFromPinkNote(node, 'bottom');
                     }}
-                    title="Ask AI using this note + all Picks (✓), Cross-outs (✕), drawn marks & connected cards (Ctrl+Enter)"
+                    title="Queue this note, picks, cross-outs, marks and connected cards locally (Ctrl+Enter)"
                     className={`absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold shadow-xs transition-all cursor-pointer ${
-                      node.aiSent
+                      node.noteQueued
                         ? 'opacity-100 bg-emerald-600 text-white'
                         : isEditing || isSelected
                           ? 'opacity-100 bg-[#e11d74] hover:bg-[#be185d] text-white'
                           : 'opacity-70 group-hover:opacity-100 bg-[#e11d74]/14 hover:bg-[#e11d74] text-[#9d174d] hover:text-white dark:bg-rose-500/25 dark:text-rose-100 dark:hover:bg-rose-500'
                     }`}
                   >
-                    {node.aiSent ? (
+                    {node.noteQueued ? (
                       <>
                         <Check className="w-2.5 h-2.5" />
-                        <span>Asked AI</span>
+                        <span>Queued locally</span>
                       </>
                     ) : (
                       <>
                         <Sparkles className="w-2.5 h-2.5" />
-                        <span>Ask AI</span>
+                        <span>Queue note</span>
                       </>
                     )}
                   </button>
@@ -4484,7 +4466,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         )}
       </div>
 
-      {/* Video-Only "How Thariq from OpenAI uses Canvas" Modal (exact xQc stream iframe) */}
+      {/* Bundled canvas example */}
       {showThariqModal && (
         <div
           role="dialog"
@@ -4502,12 +4484,12 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 id="thariq-canvas-modal-title"
                 className="text-[13px] font-semibold text-white whitespace-nowrap"
               >
-                How Thariq from OpenAI uses Canvas
+                Canvas example
               </h2>
               <button
                 type="button"
                 onClick={() => setShowThariqModal(false)}
-                aria-label="Close video"
+                aria-label="Close example"
                 title="Close (Esc)"
                 className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
               >
@@ -4516,12 +4498,10 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             </div>
 
             <div className="relative w-full aspect-video bg-black">
-              <iframe
-                src="https://www.youtube-nocookie.com/embed/XQNxOS3xkVA?start=20245&autoplay=1&rel=0"
-                title="How Thariq from OpenAI uses Canvas"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="w-full h-full border-0"
+              <img
+                src="/assets/thariq/thariq-02-iterate-branches.jpg"
+                alt="Comparing visual options by branching from a canvas note"
+                className="w-full h-full object-contain"
               />
             </div>
           </div>

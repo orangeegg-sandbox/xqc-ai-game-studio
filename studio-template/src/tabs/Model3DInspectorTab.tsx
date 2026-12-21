@@ -4040,21 +4040,6 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                 })}
               </div>
 
-              {/* Optional Humanoit 3D Human Character Editor link (MIT, localhost:5848/editor) */}
-              <a
-                href="http://localhost:5848/editor"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Optional: sculpt body/face/hair/clothes & export rigged .glb in Humanoit (github.com/azakhary/humanoit)"
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap ${
-                  darkMode
-                    ? 'bg-slate-800 border-slate-700 text-slate-200 hover:border-indigo-400 hover:text-white'
-                    : 'bg-white border-[#e5e7eb] text-[#374151] hover:border-indigo-300 hover:text-indigo-700'
-                }`}
-              >
-                <span>Edit in Humanoit</span>
-                <span aria-hidden="true">↗</span>
-              </a>
             </div>
           ) : (
             <div

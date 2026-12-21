@@ -5,10 +5,8 @@ import {
   getNormalizedStudioData,
   getInitialReviewQueue,
   getInitialActiveBatch,
-  getInitialSentHistory,
   type ActiveBatchItem,
   type NormalizedStudioDataset,
-  type SentQueueRecord,
 } from './utils/studioAdapters';
 import { TopBar, type StudioTab } from './components/TopBar';
 import { CommandPalette } from './components/CommandPalette';
@@ -167,17 +165,12 @@ export default function App() {
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [pendingGlbs, setPendingGlbs] = useState<number>(() => getPendingGlbCount());
 
-  // Isolated per-game Review Queues & Revisions (Cross-Project Safe!)
+  // Each demo project owns its local review notes.
   const [queuesByGame, setQueuesByGame] = useState<Record<GameId, DrawerQueueItem[]>>(() => ({
     'last-lantern': getInitialReviewQueue('last-lantern'),
     'space-hoops': getInitialReviewQueue('space-hoops'),
   }));
-  const [revisionsByGame, setRevisionsByGame] = useState<Record<GameId, number>>({
-    'last-lantern': 4,
-    'space-hoops': 2,
-  });
   const [activeBatch] = useState<ActiveBatchItem[]>(() => getInitialActiveBatch());
-  const [sentHistory, setSentHistory] = useState<SentQueueRecord[]>(() => getInitialSentHistory());
 
   const activeProject = useMemo(
     () => dataset.projects.find((p) => p.id === activeGame) ?? dataset.projects[0],
@@ -389,7 +382,6 @@ export default function App() {
   }, [activeGame, activeTab, inspected3DAssetId, pendingGlbs, helpOpen]);
 
   const currentQueue = queuesByGame[activeGame] || [];
-  const currentRevision = revisionsByGame[activeGame] || 1;
 
   const handleUpdateAssetDraft = useCallback(
     (assetId: string, segments: InlinePromptSegment[]) => {
@@ -423,10 +415,6 @@ export default function App() {
       setQueuesByGame((prev) => ({
         ...prev,
         [activeGame]: [newItem, ...(prev[activeGame] || [])],
-      }));
-      setRevisionsByGame((prev) => ({
-        ...prev,
-        [activeGame]: (prev[activeGame] || 1) + 1,
       }));
       const gameSnapshot = activeGame;
       const actionLabel =
@@ -473,10 +461,6 @@ export default function App() {
       setQueuesByGame((prev) => ({
         ...prev,
         [gameSnapshot]: [...newItems, ...(prev[gameSnapshot] || [])],
-      }));
-      setRevisionsByGame((prev) => ({
-        ...prev,
-        [gameSnapshot]: (prev[gameSnapshot] || 1) + 1,
       }));
       const addedIds = new Set(newItems.map((x) => x.itemId));
       triggerUndoToast(summaryMessage, () => {
@@ -571,60 +555,6 @@ export default function App() {
     }
   };
 
-  const handleCopyQueue = useCallback(() => {
-    const stamp = `[STUDIO_QUEUE projectId=${activeGame} name="${activeProject.name}" rev=${currentRevision}]`;
-    const lines = currentQueue.map(
-      (item, idx) =>
-        `${idx + 1}. [${item.tab.toUpperCase()}${item.action === 'revert' ? ' · REVERT' : ''}] ${
-          item.targetName
-        }: ${item.note}${
-          item.attachments.length > 0
-            ? ` (refs: ${item.attachments.map((a) => a.name).join(', ')})`
-            : ''
-        }`
-    );
-    const payload = `${stamp}\n${lines.join('\n')}`;
-    try {
-      navigator.clipboard?.writeText(payload);
-    } catch {
-      // Clipboard may be restricted in headless mode
-    }
-    return payload;
-  }, [activeGame, activeProject.name, currentRevision, currentQueue]);
-
-  const handleSendQueue = useCallback(() => {
-    const snapshot = [...currentQueue];
-    if (snapshot.length === 0) return;
-    const gameSnapshot = activeGame;
-    const sentRecordId = `sent-${Date.now()}`;
-    const summaryNames =
-      snapshot
-        .slice(0, 2)
-        .map((i) => i.targetName)
-        .join(' · ') + (snapshot.length > 2 ? ` + ${snapshot.length - 2} more` : '');
-    const newRecord: SentQueueRecord = {
-      id: sentRecordId,
-      gameId: gameSnapshot,
-      revision: currentRevision,
-      sentAt: 'Just now',
-      itemCount: snapshot.length,
-      summary: summaryNames,
-    };
-    setSentHistory((prev) => [newRecord, ...prev]);
-    setQueuesByGame((prev) => ({ ...prev, [gameSnapshot]: [] }));
-    setRevisionsByGame((prev) => ({
-      ...prev,
-      [gameSnapshot]: (prev[gameSnapshot] || 1) + 1,
-    }));
-    triggerUndoToast(
-      `Sent ${snapshot.length} item${snapshot.length === 1 ? '' : 's'} to Codex · ${activeProject.name}`,
-      () => {
-        setQueuesByGame((prev) => ({ ...prev, [gameSnapshot]: snapshot }));
-        setSentHistory((prev) => prev.filter((rec) => rec.id !== sentRecordId));
-      }
-    );
-  }, [activeGame, activeProject.name, currentQueue, currentRevision, triggerUndoToast]);
-
   const galleryNeedsLookCount = useMemo(
     () =>
       dataset.galleryAssets.filter(
@@ -642,11 +572,6 @@ export default function App() {
       ).length,
     [dataset.tasks, activeGame]
   );
-
-  const otherActiveGameName = useMemo(() => {
-    const other = dataset.projects.find((p) => p.id !== activeGame);
-    return activeGame === 'space-hoops' && other ? other.name : null;
-  }, [dataset.projects, activeGame]);
 
   return (
     <div
@@ -711,9 +636,7 @@ export default function App() {
             masterMuted={masterMuted}
             darkMode={darkMode}
             reviewQueueCount={currentQueue.length}
-            queueRevision={currentRevision}
             onAddToReviewQueue={handleAddToReviewQueue}
-            onCopyQueue={handleCopyQueue}
             onOpenReviewQueue={() => {
               setBibleDrawerOpen(false);
               setQueueDrawerOpen(true);
@@ -883,24 +806,19 @@ export default function App() {
           open={queueDrawerOpen}
           onClose={() => setQueueDrawerOpen(false)}
           activeProject={activeProject}
-          revision={currentRevision}
           items={currentQueue}
           activeBatch={activeBatch}
-          sentHistory={sentHistory}
           onUpdateNote={handleUpdateQueueNote}
           onMoveItem={handleMoveQueueItem}
           onRemoveItem={handleRemoveQueueItem}
           onDuplicateItem={handleDuplicateQueueItem}
           onSplitItem={handleSplitQueueItem}
-          onCopyQueue={handleCopyQueue}
-          onSendQueue={handleSendQueue}
           onJumpToKanban={(taskId) => {
             setActiveTab('kanban');
             if (taskId) setHighlightId(taskId);
           }}
           onAddToReviewQueue={handleAddToReviewQueue}
           onAddBatchToReviewQueue={handleAddBatchToReviewQueue}
-          otherActiveGameName={otherActiveGameName}
           darkMode={darkMode}
         />
       </main>

@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createServer, preview } from 'vite';
+
+async function checkPlainPaste(editor) {
+  await editor.click();
+  const result = await editor.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const selection = document.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Local scene notes');
+    clipboardData.setData('text/html', '<b>Formatted alternative</b>');
+    const paste = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
+    const drop = new DragEvent('drop', { dataTransfer: clipboardData, bubbles: true, cancelable: true });
+    return [el.dispatchEvent(paste), el.dispatchEvent(drop), el.textContent];
+  });
+  assert.deepEqual(result, [false, false, 'Local scene notes']);
+}
+
+// Use a disposable browser. No real clipboard, game project, or AI provider is needed.
+const browser = await chromium.launch({ channel: 'chrome' });
+try {
+  for (const mode of ['preview', 'dev']) {
+    const prod = mode === 'preview';
+    const server = prod
+      ? await preview({ preview: { port: 0 } })
+      : await createServer({ server: { port: 0 } });
+    try {
+      if (!prod) await server.listen();
+      const { address, port } = server.httpServer.address();
+      assert.equal(address, '127.0.0.1');
+      const origin = 'http://' + address + ':' + port;
+      const page = await browser.newPage({
+        viewport: { width: 1600, height: 960 },
+        serviceWorkers: 'block',
+      });
+      page.setDefaultTimeout(8500);
+      const unexpected = [];
+      page.on('pageerror', (error) => unexpected.push(error.message));
+      page.on('console', (msg) => {
+        if (/Content Security Policy/i.test(msg.text())) unexpected.push(msg.text());
+      });
+      await page.route('**/*', (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.origin === origin && request.method() === 'GET') return route.continue();
+        unexpected.push(request.method() + ' ' + url.origin);
+        return route.abort();
+      });
+      const open = async (tab) => {
+        const response = await page.goto(origin + '/?notour=1&tab=' + tab);
+        assert.equal(response.status(), 200);
+        assert.equal(response.headers()['referrer-policy'], 'no-referrer');
+        assert.match(response.headers()['content-security-policy'], /frame-ancestors 'none'/);
+        assert.equal(response.headers()['access-control-allow-origin'], undefined);
+        await page.locator('header').first().waitFor();
+      };
+
+      await open('canvas');
+      const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+      assert.ok(policy.includes("default-src 'none'"));
+      assert.ok(policy.includes("script-src 'self' 'wasm-unsafe-eval';"));
+      assert.ok(!policy.includes('https:'));
+
+      await page.getByRole('button', { name: 'Canvas example' }).click();
+      const image = page.getByRole('dialog').locator('img');
+      await image.evaluate((img) => img.decode());
+      assert.equal(await page.locator('iframe').count(), 0);
+      await page.getByRole('button', { name: 'Close example' }).click();
+
+      await page.getByRole('button', { name: 'Draft', exact: true }).click();
+      await page.getByPlaceholder('Draft a note for local review...').fill('Compare the two scenes.');
+      await page.getByLabel('Queue question locally').click();
+      await page.getByTitle('Open docked Review Queue beside workspace').click();
+      await page.getByText('Review text for manual copy', { exact: true }).click();
+      const handoff = page.getByLabel('Review notes for manual copy');
+      const text = await handoff.inputValue();
+      const notes = JSON.parse(text).notes;
+      assert.ok(notes.some((entry) => entry.note === 'Compare the two scenes.'));
+      assert.ok(notes.every((entry) => !('attachments' in entry)));
+      await page.getByRole('button', { name: 'Close preview', exact: true }).click();
+      await page.getByText('Review text for manual copy', { exact: true }).click();
+      assert.equal(await handoff.inputValue(), text);
+
+      await open('bible');
+      await page.getByText('Edit Document', { exact: true }).click();
+      const editor = page.locator('p[contenteditable="true"]').first();
+      await checkPlainPaste(editor);
+      await page.getByText('Done Editing', { exact: true }).click();
+      await page.getByText('Local scene notes', { exact: true }).first().waitFor();
+      for (const tab of ['gallery', '3d-inspect', 'ui-hud', 'systems', 'anim-mocap', 'kanban', 'sounds']) {
+        await open(tab);
+        if (tab === 'systems') await checkPlainPaste(page.locator('[data-seg-idx][contenteditable="true"]').first());
+        if (tab === 'anim-mocap') await checkPlainPaste(page.locator('span[contenteditable="true"]').first());
+      }
+      assert.deepEqual(unexpected, []);
+      await page.close();
+      console.log(mode + ' passed: loopback, nine tabs, local tutorial, review queue and plain-text paste.');
+    } finally {
+      await server.close();
+    }
+  }
+} finally {
+  await browser.close();
+}

@@ -2,10 +2,28 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+const local = {
+  host: '127.0.0.1',
+  strictPort: true,
+  cors: false,
+  headers: {
+    'Content-Security-Policy': "frame-ancestors 'none'",
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), clipboard-read=()',
+  },
+};
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // This sample has no server credentials or environment-based integrations.
+  envDir: false,
   server: {
+    ...local,
     port: 5173,
-    strictPort: true,
+    // Avoid the inline React refresh script under the same-origin script policy.
+    hmr: false,
+    fs: { strict: true, allow: ['.'] },
   },
+  preview: { ...local, port: 4173 },
 });
