@@ -29,6 +29,8 @@ function compare(expected, actual) {
 export async function executeChange({ store, ferry, record: r, signal, emit, dir, undo }) {
   const project = r.project;
   const state = store.get(project);
+  const planContent = digest(JSON.stringify(state.plan));
+  requireThat(undo || planContent === r.planContent, '畫面或設計內容有變更，請重新核對。', 409);
   const review = state.plan.reviews.find((a) => a.id === r.reference?.review);
   const note = review?.notes.find((n) => n.id === r.reference.mark);
   const source = review?.versions.find((v) => v.id === r.reference.right);
@@ -41,6 +43,12 @@ export async function executeChange({ store, ferry, record: r, signal, emit, dir
   requireThat(before.build === (undo ? r.applied : r.base), '遊戲檔案已變更，保留手動修改。', 409);
   requireThat(review && source && note && note.version === source.id, '找不到原本的審閱及記號。', 409);
   const proof = ferry.proof(project, source);
+  const reference = review.versions.find((v) => v.id === r.reference.left);
+  const verifyImages = () => {
+    store.image(project, source.blob);
+    if (!undo && reference) store.image(project, reference.blob);
+  };
+  verifyImages();
   requireThat(
     proof?.build === r.base &&
       proof.view === review.route &&
@@ -102,7 +110,13 @@ export async function executeChange({ store, ferry, record: r, signal, emit, dir
       nextRevision,
     };
     writeAtomic(join(dir, undo ? 'restore.json' : 'apply.json'), JSON.stringify(log));
+    requireThat(
+      digest(JSON.stringify(store.get(project).plan)) === planContent,
+      '工作期間專案被修改，未套用變更。',
+      409,
+    );
     requireThat(ferry.base(project).build === before.build, '操作期間遊戲已變更。保留新版本。', 409);
+    verifyImages();
     signal.throwIfAborted();
     writeAtomic(scene, bytes);
     try {

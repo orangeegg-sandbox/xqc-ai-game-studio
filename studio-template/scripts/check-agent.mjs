@@ -88,6 +88,21 @@ await fixture(
     await click('圈選');
     await markCrate();
     await attach();
+    if (!live) {
+      for (const [width, height] of [
+        [1024, 640],
+        [1366, 768],
+        [1440, 900],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const frame = await page.locator('.side-B .sf-frame').boundingBox();
+        const chat = await page.locator('.sf-chat').boundingBox();
+        const submit = await button('送出 Plan · 3 張圖').boundingBox();
+        const permission = await page.getByLabel(/此要求可改動/).boundingBox();
+        assert.ok(frame.x + frame.width <= chat.x, 'Chat must not obscure the reviewed image');
+        assert.ok(submit.y + submit.height <= height && permission.y >= 0);
+      }
+    }
     await click('連接 Codex');
     await button('中斷連接').waitFor();
     await shot(tag + '-draft');

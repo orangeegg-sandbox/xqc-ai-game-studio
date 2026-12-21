@@ -19,7 +19,7 @@ const local = {
 export default defineConfig({
   plugins: [react(), tailwindcss(), libraryPlugin(), studioPlugin()],
   build: { assetsInlineLimit: 0 }, // Fonts must be same-origin resources under the offline CSP.
-  // This sample has no server credentials or environment-based integrations.
+  // The browser never needs credentials or the host's project environment.
   envDir: false,
   server: {
     ...local,

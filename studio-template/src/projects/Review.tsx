@@ -15,7 +15,6 @@ import {
   Plus,
   Link2,
   Check,
-  Pencil,
   Trash2,
   MessageSquarePlus,
   X,
@@ -196,6 +195,13 @@ function ReviewDetail({
   const [dims, measure] = useState<Record<string, { width: number; height: number }>>({});
   const [pick, pickFrom] = useState<'A' | 'B'>();
   const noteInput = useRef<HTMLTextAreaElement>(null);
+  function focusNote(key: string) {
+    choose(key);
+    requestAnimationFrame(() => {
+      noteInput.current?.focus({ preventScroll: true });
+      noteInput.current?.closest('.rv-editor')?.scrollIntoView({ block: 'nearest' });
+    });
+  }
   const scroll = useRef<HTMLDivElement>(null);
   function attach(pick: AttachmentSelection) {
     queue(pick);
@@ -212,7 +218,10 @@ function ReviewDetail({
   const compatible = ready && Math.abs(aSize.width / aSize.height - bSize.width / bSize.height) < 0.003;
   const layout = compatible ? mode : 'pair';
   const cards = p.boards.flatMap((board) => board.cards.filter((c) => c.image));
-  const noteList = r.notes.filter((m) => all || m.version === a?.id || m.version === b?.id);
+  const noteList = r.notes.filter(
+    (m) => all || m.status === 'verify' || m.version === a?.id || m.version === b?.id,
+  );
+  const pending = r.notes.filter((m) => m.status === 'verify' && m.version !== a?.id && m.version !== b?.id);
   const ver = (key: string) => r.versions.find((v) => v.id === key)!;
   function resetZoom() {
     scale(1);
@@ -258,9 +267,8 @@ function ReviewDetail({
       status: 'open',
     };
     update({ ...r, notes: [...r.notes, mark] });
-    choose(mark.id);
+    focusNote(mark.id);
     hide(false);
-    setTimeout(() => noteInput.current?.focus(), 0);
   }
   function pair(mark: Mark, key: string) {
     const other = r.notes.find((m) => m.id === key);
@@ -327,7 +335,7 @@ function ReviewDetail({
           zoom={zoom}
           pan={pan}
           setPan={move}
-          select={choose}
+          select={focusNote}
           visible={layout !== 'overlay' || side === 'B'}
           hideMarks={hidden}
           measure={(k, s) => measure((old) => ({ ...old, [k]: s }))}
@@ -497,6 +505,22 @@ function ReviewDetail({
           </div>
         </div>
         {b && details?.(b)}
+        {pending.map((m) => (
+          <div className="rv-pending sf-line spread" key={m.id}>
+            <span>
+              <b>#{m.number} 待驗收</b>　{m.comment || '請檢視修改結果'}
+            </span>
+            <button
+              className="sf-btn"
+              onClick={() => {
+                before(m.version);
+                scroll.current?.scrollTo({ top: 0 });
+              }}
+            >
+              查看原標記與目前畫面
+            </button>
+          </div>
+        ))}
         <div className="rv-notes-grid">
           <section className="rv-panel rv-notes">
             <div className="sf-line spread">
@@ -582,7 +606,7 @@ function ReviewDetail({
                 className="rv-comment"
                 aria-pressed={m === n}
                 onClick={() => {
-                  choose(m.id);
+                  focusNote(m.id);
                   hide(false);
                 }}
               >

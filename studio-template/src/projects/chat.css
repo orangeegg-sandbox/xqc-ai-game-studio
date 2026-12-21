@@ -1,4 +1,5 @@
 .sf-chat {
+  width: clamp(320px, 27.7vw, 415px);
   background: var(--paper);
   display: flex;
   flex-direction: column;
@@ -57,6 +58,13 @@
   flex: 1;
   min-height: 112px;
   overscroll-behavior: contain;
+}
+.chat-log:empty {
+  display: none;
+}
+.chat-log:empty ~ .chat-compose {
+  max-height: none;
+  margin-top: auto;
 }
 .chat-turn {
   padding: 18px;
@@ -176,12 +184,21 @@
 .chat-compose > * {
   flex-shrink: 0;
 }
+.chat-send {
+  flex-shrink: 0;
+  display: grid;
+  gap: 9px;
+  padding: 10px 17px 14px;
+  border-top: 1px solid var(--line);
+}
+.chat-send label,
 .chat-compose label {
   display: flex;
   align-items: flex-start;
   gap: 7px;
   font-size: 12px;
 }
+.chat-send label input,
 .chat-compose label input {
   margin-top: 3px;
 }
@@ -201,6 +218,7 @@
   color: var(--accent);
   background: var(--pale);
 }
+.chat-send small,
 .chat-compose small {
   font-size: 11px;
   font-weight: 450;
@@ -235,7 +253,7 @@
   max-width: 85%;
   font-weight: 700;
 }
-@media (max-width: 1110px) {
+@media (max-width: 960px) {
   .sf-chat {
     position: absolute;
     right: 0;
@@ -248,14 +266,23 @@
     gap: 4px;
     padding: 7px 14px;
   }
-  .chat-compose {
+  .chat-compose,
+  .chat-send {
     padding: 9px 12px;
     gap: 6px;
   }
   .chat-compose textarea {
     height: 68px;
   }
-  .chat-compose .rv-previews img {
+  .chat-compose.attached .rv-previews img {
     height: 48px;
+  }
+  .chat-compose.attached .rv-note-ref {
+    margin: 0;
+    padding: 3px 0;
+    font-size: 12px;
+  }
+  .chat-compose.attached .rv-previews {
+    margin-top: 4px;
   }
 }

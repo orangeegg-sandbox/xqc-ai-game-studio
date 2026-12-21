@@ -134,7 +134,7 @@
   color: #5943bd;
   background: #f0ecff;
 }
-.side-b .rv-letter {
+.side-B .rv-letter {
   background: #e2f5ee;
   color: #217b67;
 }
@@ -369,9 +369,6 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.sf-chat {
-  width: clamp(320px, 27.7vw, 415px);
-}
 .rv-attachments {
   margin: 0;
   padding: 10px 12px;
@@ -422,4 +419,14 @@
   .rv-heading select {
     font-size: 19px;
   }
+}
+.rv-pending {
+  background: var(--pale);
+  color: var(--accent);
+  font-size: 13px;
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }

@@ -7,12 +7,12 @@
     "dev": "vite --port 5173",
     "build": "tsc -b && vite build",
     "preview": "vite preview --port 4173",
-    "capture": "node scripts/capture.mjs",
     "check:local": "node scripts/check-local.mjs",
     "check:studio": "node scripts/check-studio.mjs",
     "check:review": "node scripts/check-review.mjs",
     "check:ferry": "node scripts/check-ferry.mjs",
     "check:agent": "node scripts/check-agent.mjs",
+    "check:session": "node scripts/check-session.mjs",
     "test": "node --test tests/*.test.mjs",
     "library": "node scripts/library.mjs"
   },

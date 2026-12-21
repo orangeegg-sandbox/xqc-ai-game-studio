@@ -60,6 +60,12 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   await click('比較兩次實機');
   await shot('ferry-fixed');
   await click('回到參考對照');
+  await click('專案連接');
+  const download = page.waitForEvent('download');
+  await click('匯出目前場景設定');
+  const sceneData = readFileSync(await (await download).path());
+  assert.equal(JSON.parse(sceneData).prop.crate_02.x, 6.37);
+  await click('關閉');
   await click('新增審閱');
   await page.getByLabel('審閱名稱').fill('回望');
   await page.getByRole('combobox', { name: '實機視角' }).selectOption('return');
@@ -79,6 +85,16 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   await button('連接本機渡輪範例').waitFor();
   await click('關閉');
   assert.equal(await button('擷取實機').count(), 0);
+  assert.equal(readFileSync(scene, 'utf8'), '{}');
+  await click('我的專案');
+  await click('新增專案');
+  await page.getByLabel('專案名稱').fill('Import check');
+  await click('建立專案');
+  await click('專案連接');
+  await page
+    .locator('dialog input[type=file]')
+    .setInputFiles({ name: 'dock.scene.json', mimeType: 'application/json', buffer: sceneData });
+  await page.getByText(/木箱 X = 6.37/).waitFor();
   assert.equal(readFileSync(scene, 'utf8'), '{}');
   console.log(
     'Three.js verified twice at arrival, two keyboard routes, second camera, failed capture preserved, disconnect kept the file.',

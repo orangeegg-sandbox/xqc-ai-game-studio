@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { digest, pngInfo, requireThat } from './files.mjs';
 import { id } from './model.mjs';
 import { engineRevision } from './ferry-render.mjs';
+import { selectedText } from './selection.mjs';
 
 const imageRequest = z.strictObject({
   version: id,
@@ -17,6 +18,8 @@ const requestSchema = z.strictObject({
   consent: z.literal(true),
   edit: z.boolean(),
   textOnly: z.boolean(),
+  design: z.boolean().default(false),
+  reviewed: z.string().max(220000),
   reference: z
     .strictObject({ review: id, mark: id.optional(), left: id.optional(), right: id.optional() })
     .optional(),
@@ -56,21 +59,15 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     const info = pngInfo(bytes);
     return { kind, bytes, version: key, blob: digest(bytes), ...info };
   });
-  const context = {};
-  if (review) {
-    context.review = { title: review.name, route: review.route };
-    if (mark)
-      context.mark = {
-        number: mark.number,
-        side: version(mark.version).side,
-        shape: mark.shape,
-        x: mark.x,
-        y: mark.y,
-        rx: mark.rx,
-        ry: mark.ry,
-        comment: mark.comment,
-      };
-  }
+  const previous = req.follow ? lastExchange(req.follow) : null;
+  requireThat(!req.follow || previous?.reply, 'Previous exchange unavailable.', 409);
+  const selection = selectedText(item.plan, review, mark, req.design, previous);
+  requireThat(
+    JSON.stringify(selection) === req.reviewed,
+    '留言、設計摘要或引用問答有變更，未送出。請重新核對。',
+    409,
+  );
+  const { context, history } = selection;
   let base;
   if (req.edit) {
     requireThat(
@@ -92,6 +89,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     );
     base = ferry.base(project);
     requireThat(base.build === receipt.build, '場景已變更。請重新擷取，原圖仍然保留。', 409);
+    store.image(project, receipt.blob);
     const [x0, y0, x1, y1] = receipt.light.crateBounds;
     requireThat(
       mark.x >= x0 - 0.01 &&
@@ -116,13 +114,12 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
       preserve: 'camera, spawn, colliders, lighting, both access lanes and every other property',
     };
   }
-  const previous = req.follow ? lastExchange(req.follow) : null;
-  requireThat(!req.follow || previous?.reply, 'Previous exchange unavailable.', 409);
   return {
     record: {
       id: req.id,
       project,
       revision: item.revision,
+      planContent: digest(JSON.stringify(item.plan)),
       agent: req.agent,
       mode: req.mode,
       prompt: req.prompt,
@@ -141,7 +138,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
       mode: req.mode,
       context,
       images,
-      history: previous ? [{ user: previous.prompt, reply: previous.reply }] : [],
+      history,
     },
   };
 }

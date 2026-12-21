@@ -69,3 +69,8 @@
     display: none;
   }
 }
+.sf-path {
+  font-family: Consolas, monospace;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}

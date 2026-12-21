@@ -2,12 +2,12 @@ import { useRef, useState } from 'react';
 import { Camera, Check, Play, Plug, AlertTriangle, LogOut, ArrowUpRight } from 'lucide-react';
 import {
   api,
+  download,
   projectPath,
   message,
   request,
   type Connection,
   type Project,
-  type Proof,
   type Review,
   type Version,
 } from './api';
@@ -125,13 +125,32 @@ export function useEngine(editor: Editor) {
             {enabled && (
               <Info>
                 版本 {connection?.build?.slice(0, 12)} · 木箱 X = {connection?.x} m<br />
-                .studio/projects/{project.id}/game/dock.scene.json
+                <span className="sf-path">.studio/projects/{project.id}/game/dock.scene.json</span>
               </Info>
             )}
             {enabled && (
               <button className="sf-btn primary" onClick={() => run('play')} disabled={working}>
                 <Play />
                 開啟試玩
+              </button>
+            )}
+            {enabled && (
+              <button
+                className="sf-btn"
+                disabled={working}
+                onClick={async () => {
+                  try {
+                    const scene = await api(projectPath(project.id) + '/scene');
+                    download(
+                      'dock.scene.json',
+                      new Blob([JSON.stringify(scene, null, 2) + '\n'], { type: 'application/json' }),
+                    );
+                  } catch (e) {
+                    fail(message(e));
+                  }
+                }}
+              >
+                匯出目前場景設定
               </button>
             )}
             <button className="sf-btn" onClick={() => run('connection')} disabled={working}>

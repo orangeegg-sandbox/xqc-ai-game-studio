@@ -645,7 +645,7 @@ function MapEditor({ plan: p, change, kind, id, selected, select, compare }: Pro
     </div>
   );
 }
-export function Graph(props: Props) {
+export default function Graph(props: Props) {
   return (
     <ReactFlowProvider>
       <MapEditor {...props} />

@@ -93,6 +93,7 @@ export function studioHandler(storageRoot, options = {}) {
         const [, id, action] = project;
         if (req.method === 'GET') {
           if (!action) return send(ferry.describe(store.get(id)));
+          if (action === 'scene') return send(ferry.base(id).level);
           if (action === 'agent')
             return send({
               available: jobs.agent.available(),

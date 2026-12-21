@@ -28,6 +28,7 @@ export function usePlan(initial: Project) {
   const change: Change = (plan, key = '') => {
     const current = latest.current;
     if (plan === current.plan) return;
+    setError('');
     if (!key || key !== group.current.key || Date.now() - group.current.time > 1000) {
       past.current = [...past.current.slice(-59), current.plan];
     }
@@ -40,6 +41,7 @@ export function usePlan(initial: Project) {
       to = back ? future : past;
     const plan = from.current.pop();
     if (!plan) return;
+    setError('');
     to.current.push(latest.current.plan);
     group.current.key = '';
     show({ ...latest.current, plan });

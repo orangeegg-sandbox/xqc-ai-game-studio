@@ -1,20 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  Bot,
-  Check,
-  ChevronDown,
-  CircleStop,
-  FileDiff,
-  Image,
-  Link2,
-  MessageSquarePlus,
-  Play,
-  RotateCcw,
-  Send,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { designExcerpt, selectedText } from '../../projects/selection.mjs';
+import { ArrowRight, Bot, CircleStop, FileDiff, MessageSquarePlus, RotateCcw, Send, X } from 'lucide-react';
 import type { AttachmentSelection } from './Review';
 import { Attachments, type Prepared } from './Attachments';
 import { api, projectPath, uid, message, request, type Project, type Proof } from './api';
@@ -175,12 +161,15 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
   const [posting, post] = useState(false);
   const [showRequest, inspect] = useState<Job>();
   const [expanded, expand] = useState(false);
+  const [includeDesign, setDesign] = useState(false);
+  const [showContext, previewContext] = useState(false);
   const [restoring, confirmRestore] = useState<Job>();
   const list = useRef<HTMLDivElement>(null);
   const last = jobs.at(-1);
   const running = jobs.find(ongoing);
   const tied = project.plan.reviews.find((r) => r.id === selection?.review);
   const mark = tied?.notes.find((m) => m.id === selection?.mark);
+  const previous = jobs.find((j) => j.id === follow);
   const canEdit =
     tied?.active &&
     tied.active === selection?.right &&
@@ -194,12 +183,14 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
   current.current = editor;
   const activeAttach = useRef(selection);
   const seen = useRef(new Set<string>());
+  useEffect(() => agree(false), [draft, follow, images, mode, onlyText, edit, project.plan]);
   useEffect(() => {
     if (open) start(true);
   }, [open]);
   useEffect(() => {
     allow(false);
     agree(false);
+    setDesign(false);
     textOnly(false);
     activeAttach.current = selection;
   }, [selection]);
@@ -290,6 +281,8 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
         mode,
         prompt: draft,
         consent,
+        design: includeDesign,
+        reviewed: JSON.stringify(selectedText(project.plan, tied, mark, includeDesign, previous)),
         edit: !!canEdit && edit,
         textOnly: textual,
         reference: selection,
@@ -298,6 +291,7 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
       };
       await api<Job>(base + '/tasks', payload);
       compose('');
+      setDesign(false);
       setSelection();
       link('');
       agree(false);
@@ -335,6 +329,7 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
     (!selection || (!!tied && (!selection.mark || !!mark))) &&
     (textual || hasImages);
   const waiting = last?.status === 'waiting' && !selection && !draft && !follow;
+  const drafting = !running && (!waiting || expanded);
   return (
     <aside className="sf-chat" aria-label="Studio chat" hidden={!open}>
       <div className="chat-head">
@@ -489,8 +484,8 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
         )}
         {follow && (
           <div className="sf-line spread">
-            <small>引用問答 · {jobs.find((j) => j.id === follow)?.prompt}</small>
-            <button className="ic" onClick={() => link('')}>
+            <small>引用問答 · {previous?.prompt}</small>
+            <button className="ic" aria-label="移除問答引用" onClick={() => link('')}>
               <X />
             </button>
           </div>
@@ -514,12 +509,17 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
               ))}
               <small>{mode === 'Auto' ? '驗證通過即套用' : '先看方案，批准才執行'}</small>
             </div>
-            {waiting && !expanded ? (
+            {!drafting ? (
               <button className="sf-btn" onClick={() => expand(true)}>
                 另寫訊息
               </button>
             ) : (
               <>
+                {mark?.comment && !draft && (
+                  <button className="chat-link" onClick={() => compose(mark.comment.slice(0, 5000))}>
+                    用這則留言起草，送出前可修改
+                  </button>
+                )}
                 <textarea
                   aria-label="對話訊息"
                   rows={3}
@@ -539,29 +539,98 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                     只傳文字及相對座標
                   </label>
                 )}
-                {canEdit && (
+                <div className="sf-line spread">
                   <label>
-                    <input type="checkbox" checked={edit} onChange={(e) => allow(e.target.checked)} />
-                    此要求可改動渡輪範例的木箱 X 座標
+                    <input
+                      type="checkbox"
+                      checked={includeDesign}
+                      onChange={(e) => {
+                        setDesign(e.target.checked);
+                        agree(false);
+                      }}
+                    />
+                    附上設計摘要
                   </label>
-                )}
-                <small>
-                  {edit && canEdit ? '將附上木箱範圍、燈位和不可變條件。' : '目前只能討論，不改遊戲。'}
-                  {selection ? ' 包含視角及所選留言。' : ''}
-                </small>
-                <label>
-                  <input type="checkbox" checked={consent} onChange={(e) => agree(e.target.checked)} />
-                  同意把這次選定內容送往 Codex 模型
-                </label>
-                <button className="sf-btn primary" disabled={!canSend} onClick={send}>
-                  <Send />
-                  {mode === 'Plan' ? '送出 Plan' : '執行 Auto'} · {textual ? 0 : (images?.length ?? 0)} 張圖
-                </button>
+                  <button type="button" className="chat-link" onClick={() => previewContext(true)}>
+                    核對內容
+                  </button>
+                </div>
               </>
             )}
           </>
         )}
       </div>
+      {drafting && (
+        <div className="chat-send">
+          {canEdit && (
+            <label>
+              <input type="checkbox" checked={edit} onChange={(e) => allow(e.target.checked)} />
+              此要求可改動渡輪範例的木箱 X 座標
+            </label>
+          )}
+          <small>
+            {edit && canEdit ? '將附上木箱範圍、燈位和不可變條件。' : '目前只能討論，不改遊戲。'}
+            {selection ? ' 包含視角及所選留言。' : ''}
+          </small>
+          <label>
+            <input type="checkbox" checked={consent} onChange={(e) => agree(e.target.checked)} />
+            同意把這次選定內容送往 Codex 模型
+          </label>
+          <button className="sf-btn primary" disabled={!canSend} onClick={send}>
+            <Send />
+            {mode === 'Plan' ? '送出 Plan' : '執行 Auto'} · {textual ? 0 : (images?.length ?? 0)} 張圖
+          </button>
+        </div>
+      )}
+      {showContext && (
+        <Dialog title="將送給 Codex 的資料" close={() => previewContext(false)}>
+          <div className="sf-stack">
+            <h3>
+              {mode} · {textual ? '純文字' : (images?.length ?? 0) + ' 張圖片'}
+            </h3>
+            <p>{draft || '尚未輸入要求'}</p>
+            {tied && (
+              <p>
+                {tied.name} · {tied.route}
+              </p>
+            )}
+            {mark && (
+              <p>
+                #{mark.number} · {mark.shape} · ({mark.x.toFixed(3)}, {mark.y.toFixed(3)}) · {mark.comment}
+              </p>
+            )}
+            {!textual && (
+              <div className="rv-previews">
+                {images?.map((i) => (
+                  <div key={i.kind}>
+                    <img src={i.data} alt={i.label} />
+                    <small>{i.label}</small>
+                  </div>
+                ))}
+              </div>
+            )}
+            {follow && (
+              <p>
+                引用上次的文字問答 · {previous?.prompt}
+                <br />
+                {previous?.reply}
+              </p>
+            )}
+            {includeDesign && (
+              <>
+                <h3>設計摘要 · 最多三個相關段落和場景</h3>
+                <pre>{JSON.stringify(designExcerpt(project.plan, tied), null, 2)}</pre>
+              </>
+            )}
+            <Info>
+              {canEdit && edit
+                ? '允許向右移動裝飾木箱。會附上檔名、欄位、位置範圍、燈位、遮擋採樣和保留條件。'
+                : '只討論，不授權改動。'}{' '}
+              只傳送選定內容給本機 Codex 處理。Codex 使用雲端模型，請勿附上機密。
+            </Info>
+          </div>
+        </Dialog>
+      )}
       {showRequest && (
         <Dialog title="送出內容紀錄" close={() => inspect(undefined)}>
           <div className="sf-stack">

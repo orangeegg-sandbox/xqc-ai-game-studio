@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   BookOpen,
   Check,
-  CircleHelp,
   CloudOff,
   Download,
   FileUp,
@@ -22,15 +21,12 @@ import {
   Undo2,
   Workflow,
   Columns2,
-  NotebookPen,
   Link2,
-  Play,
 } from 'lucide-react';
 import { ResourceLibrary } from '../components/ResourceLibrary';
-import { api, message, projectPath, uid, type Project, type Recent, type Change, type Plan } from './api';
+import { api, message, projectPath, type Project, type Recent, type Change, type Plan } from './api';
 import { Brand, Dialog, Field, Info } from './ui';
 import { usePlan } from './usePlan';
-import { Graph } from './Graph';
 import { Bible } from './Bible';
 import { ReviewPage, type Origin, type AttachmentSelection } from './Review';
 import { Chat } from './Chat';
@@ -40,6 +36,7 @@ import '@fontsource-variable/noto-sans-tc';
 import './studio.css';
 
 const Demo = lazy(() => import('../App'));
+const Graph = lazy(() => import('./Graph'));
 const initial = new URLSearchParams(location.search);
 const views = [
   ['overview', 'Overview', Home],
@@ -456,6 +453,15 @@ function Workspace({
           {error || notice}
           {error && (
             <>
+              <button
+                onClick={() =>
+                  flush()
+                    .then(() => setNotice(''))
+                    .catch(() => {})
+                }
+              >
+                重試儲存
+              </button>
               <button onClick={() => editor.exportDraft().catch((e) => setNotice(message(e)))}>
                 匯出草稿
               </button>
@@ -474,8 +480,10 @@ function Workspace({
       <main className="sf-body">
         <div className="sf-page">
           {view === 'overview' && <Overview {...edit} go={go} />}
-          {view === 'canvas' && <Graph {...edit} kind="canvas" selected={board} select={boardId} />}
-          {view === 'story' && <Graph {...edit} kind="story" selected={selected} select={select} />}
+          <Suspense fallback={<p role="status">正在開啟畫布…</p>}>
+            {view === 'canvas' && <Graph {...edit} kind="canvas" selected={board} select={boardId} />}
+            {view === 'story' && <Graph {...edit} kind="story" selected={selected} select={select} />}
+          </Suspense>
           {view === 'bible' && <Bible {...edit} selected={chapter} select={section} />}
           {view === 'reviews' && (
             <ReviewPage

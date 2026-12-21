@@ -9,12 +9,12 @@ import { engineRevision } from './ferry-render.mjs';
 import { executeChange } from './changes.mjs';
 
 const busy = (status) => ['thinking', 'checking', 'applying', 'restoring'].includes(status);
-const owner = randomUUID();
 export const planDigest = (r) =>
   digest(
     JSON.stringify([
       r.project,
       r.revision,
+      r.planContent,
       r.id,
       r.base,
       r.engine,
@@ -28,6 +28,7 @@ export const planDigest = (r) =>
     ]),
   );
 export function createJobs(store, ferry, { agent = codex } = {}) {
+  const owner = randomUUID();
   const active = new Map(),
     listeners = new Map();
   const directoryFor = (project) => directory(join(store.folder(project), 'work'));
@@ -61,7 +62,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       if (!f.isDirectory() || !id.safeParse(f.name).success) continue;
       try {
         const job = read(project, f.name);
-        if (busy(job.status) && job.owner !== owner) {
+        if (busy(job.status) && (job.owner !== owner || !active.has(project))) {
           job.status = 'interrupted';
           job.error = '另一個服務曾開始此操作。請核對進度，系統不會自動重送。';
         }
@@ -176,6 +177,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
           action === 'approve' &&
             record.revision === body.revision &&
             store.get(project).revision === record.revision &&
+            digest(JSON.stringify(store.get(project).plan)) === record.planContent &&
             record.engine === engineRevision &&
             ferry.base(project).build === record.base,
           '計劃對應的圖片、企劃或遊戲版本已變更。請重新制定計劃。',

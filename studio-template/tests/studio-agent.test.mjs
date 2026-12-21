@@ -11,6 +11,7 @@ import { createFerry } from '../projects/ferry-plugin.mjs';
 import { engineRevision, parseLevel, moved, original } from '../projects/ferry-render.mjs';
 import { createJobs } from '../projects/jobs.mjs';
 import { parseEvent } from '../projects/codex.mjs';
+import { selectedText } from '../projects/selection.mjs';
 
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -94,6 +95,7 @@ async function setup(t, overrides = {}) {
     edit: true,
     textOnly: true,
     consent: true,
+    reviewed: JSON.stringify(selectedText(item.plan, r, mark, false)),
     reference: { review: r.id, mark: mark.id, left: r.target, right: r.active },
     images: [],
   };
@@ -209,11 +211,58 @@ test('updated project, game bytes or mismatched mark invalidates approval', asyn
   const c = await setup(t);
   c.item.plan.reviews[0].notes[0].x = 0.25;
   c.body.revision = c.store.save(c.item.id, c.item.revision, c.item.plan).revision;
+  const review = c.item.plan.reviews[0];
+  c.body.reviewed = JSON.stringify(selectedText(c.item.plan, review, review.notes[0], false));
   assert.throws(() => c.start(), /木箱/);
 });
 
+test('unreviewed changes to a selected excerpt never reach the model', async (t) => {
+  let calls = 0;
+  const a = await setup(t, {
+    run: async () => {
+      calls++;
+      return reply;
+    },
+  });
+  const plan = a.item.plan;
+  const review = plan.reviews[0];
+  a.body.edit = false;
+  a.body.design = true;
+  a.body.reviewed = JSON.stringify(selectedText(plan, review, review.notes[0], true));
+  plan.sections[0].text = 'A later private note';
+  writeFileSync(join(a.store.folder(a.item.id), 'project.json'), JSON.stringify(a.item));
+  assert.throws(() => a.start(), /未送出/);
+  assert.equal(calls, 0);
+  assert.equal(a.jobs.projectJobs(a.item.id).length, 0);
+});
+
+test('approval rejects altered review text or missing image integrity even when the revision is unchanged', async (t) => {
+  const a = await setup(t);
+  a.start();
+  const plan = await a.wait();
+  const folder = a.store.folder(a.item.id);
+  const file = join(folder, 'project.json');
+  const prior = readFileSync(file);
+  const changed = JSON.parse(prior);
+  const review = changed.plan.reviews[0];
+  review.notes[0].comment = 'Updated by another editor';
+  writeFileSync(file, JSON.stringify(changed));
+  assert.throws(() => a.act('approve', { planHash: plan.planHash }), /已變更/);
+  assert.deepEqual(readFileSync(a.path), original);
+  assert.equal(a.store.get(a.item.id).plan.reviews[0].notes[0].comment, 'Updated by another editor');
+
+  writeFileSync(file, prior);
+  const source = review.versions.find((v) => v.id === review.active);
+  writeFileSync(join(folder, 'media', source.blob + '.png'), 'corrupted image');
+  a.act('approve', { planHash: plan.planHash });
+  const blocked = await a.wait();
+  assert.equal(blocked.status, 'blocked');
+  assert.match(blocked.error, /Image is damaged/);
+  assert.deepEqual(readFileSync(a.path), original);
+});
+
 test('candidate validation and late conflict both fail closed', async (t) => {
-  for (const fault of ['paths', 'camera', 'lamp', 'scene', 'fail', 'write']) {
+  for (const fault of ['paths', 'camera', 'lamp', 'scene', 'plan', 'reference', 'fail', 'write']) {
     let path;
     const a = await setup(t, {
       render: async (bytes) => {
@@ -223,6 +272,16 @@ test('candidate validation and late conflict both fail closed', async (t) => {
         if (fault === 'camera') result.proof.camera.pitch = 56;
         if (fault === 'lamp') result.proof.light.lit = 4;
         if (fault === 'scene') writeFileSync(path, moved(original, 4.4));
+        if (fault === 'reference') {
+          const review = a.item.plan.reviews[0];
+          const target = review.versions.find((v) => v.id === review.target);
+          writeFileSync(join(a.store.folder(a.item.id), 'media', target.blob + '.png'), 'damaged');
+        }
+        if (fault === 'plan') {
+          const item = a.store.get(a.item.id);
+          item.plan.pitch = 'Manual edit during render';
+          writeFileSync(join(a.store.folder(a.item.id), 'project.json'), JSON.stringify(item));
+        }
         if (fault === 'fail') throw new StudioError('render failed');
         return result;
       },
@@ -243,6 +302,7 @@ test('candidate validation and late conflict both fail closed', async (t) => {
     assert.equal(blocked.status, 'blocked', fault);
     assert.deepEqual(readFileSync(path), fault === 'scene' ? moved(original, 4.4) : original);
     assert.equal(a.store.get(a.item.id).revision, a.item.revision);
+    if (fault === 'plan') assert.equal(a.store.get(a.item.id).plan.pitch, 'Manual edit during render');
   }
 });
 
