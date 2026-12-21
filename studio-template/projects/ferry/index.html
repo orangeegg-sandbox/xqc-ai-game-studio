@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>雨岸 · Ferry Gate</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071421;color:#fff;font-family:system-ui,"Microsoft JhengHei",sans-serif;overflow:hidden;display:grid;place-items:center;width:100vw;height:100dvh}
+main{isolation:isolate;position:relative;width:min(100vw,177.77778dvh);aspect-ratio:16/9;overflow:hidden;container-type:inline-size}
+canvas{width:100%;height:100%}
+.vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 53% 54%,transparent 48%,rgba(0,10,26,.34) 100%)}
+.info{position:absolute;bottom:2cqw;left:2.4cqw;border-left:.24cqw solid #ffcc76;padding:.55cqw 1cqw;background:#071421bc;box-shadow:0 3px 18px #0a182870;font-size:1.02cqw;letter-spacing:.05em}
+.info b{color:#ffe2a1;margin-right:.6em}
+.location{position:absolute;left:2.4cqw;top:2.3cqw;color:#d9eff6;font-size:.8cqw;letter-spacing:.24em}
+.location strong{display:block;font-size:2.1cqw;color:#f4ffff;letter-spacing:.33em;text-shadow:0 2px 8px #0f1a2a;margin-bottom:.2cqw}
+.end{position:absolute;inset:0;background:#08101f73;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4cqw;font-size:1.25cqw;letter-spacing:.22em}
+.end strong{font-size:3.2cqw;font-weight:600;color:#ffdeb2}
+.end[hidden]{display:none}
+</style>
+</head><body><main><canvas aria-label="渡輪閘口遊戲"></canvas><div class="vignette"></div>
+<div class="location"><strong>雨岸</strong>FERRY GATE　/　03</div>
+<div class="info"><b>前往登船閘口</b> WASD ／ 方向鍵移動　·　R 重試　·　C 切換鏡頭</div>
+<div class="end" hidden><strong>趕上了最後一班船</strong><span>渡輪閘口　／　R 再試另一條路</span></div>
+</main><script type="module" src="./game.mjs"></script></body></html>

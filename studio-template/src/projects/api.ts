@@ -8,7 +8,30 @@ export type Link = Plan['links'][number];
 export type Review = Plan['reviews'][number];
 export type Version = Review['versions'][number];
 export type Mark = Review['notes'][number];
-export type Project = { id: string; revision: string; updated: number; plan: Plan };
+export type Connection = { connected: boolean; error?: string; build?: string; x?: number };
+export type Proof = {
+  id: string;
+  build: string;
+  engineRevision: string;
+  view: 'arrival' | 'return';
+  time: number;
+  scene: string;
+  seed: number;
+  size: number[];
+  captured: number;
+  camera: { width: number; pitch: number; yaw: number; height: number };
+  crate: number;
+  paths: Record<'east' | 'west', { won: boolean; steps: [string, number][] }>;
+  light: { visible: number; lit: number; total: number; center: number[]; crateBounds: number[] };
+};
+export type Project = {
+  id: string;
+  revision: string;
+  updated: number;
+  plan: Plan;
+  connection?: Connection;
+  proofs?: Record<string, Proof>;
+};
 export type Recent = {
   id: string;
   name: string;

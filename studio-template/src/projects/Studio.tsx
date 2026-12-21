@@ -34,6 +34,7 @@ import { Graph } from './Graph';
 import { Bible } from './Bible';
 import { ReviewPage, type Origin, type AttachmentSelection } from './Review';
 import { Attachments } from './Attachments';
+import { useEngine, Evidence, capture } from './Engine';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/noto-sans-tc';
 import './studio.css';
@@ -143,11 +144,21 @@ function Projects({ open, tools }: { open: (p: Project) => void; tools: React.Re
               <p>雨夜裡，玩家找得到登船的路嗎？從同一個鏡頭比較概念與遊戲畫面，逐步修正場景。</p>
               <button
                 className="sf-btn"
-                onClick={() => run(() => api('projects', { name: '渡輪閘口', example: true }))}
+                onClick={() =>
+                  run(async () => {
+                    const sample = await api<Project>('projects', { name: '渡輪閘口', example: true });
+                    try {
+                      return await capture(sample, sample.plan.reviews[0]);
+                    } catch (e) {
+                      setRecent(await api<Recent[]>('projects'));
+                      throw Error('已建立專案，未能擷取。' + message(e));
+                    }
+                  })
+                }
                 disabled={busy}
               >
                 <Ship />
-                建立範例副本
+                {busy ? '正在準備…' : '建立範例並擷取'}
                 <ArrowRight />
               </button>
             </div>
@@ -317,6 +328,7 @@ function Workspace({
   home: () => void;
 }) {
   const editor = usePlan(initialProject);
+  const engine = useEngine(editor);
   const { project, dirty, change, step, flush, error } = editor;
   const { id, plan } = project;
   const [view, go] = useState<View>(
@@ -382,6 +394,15 @@ function Workspace({
         <span className="sf-project-title" title={id}>
           {plan.name || '未命名'}
         </span>
+        <button
+          className={'sf-engine ' + (engine.enabled ? 'on' : '')}
+          title="專案連接"
+          aria-label="專案連接"
+          onClick={engine.connect}
+        >
+          <Link2 />
+          <span>{engine.enabled ? 'Three.js' : 'Connections'}</span>
+        </button>
         <span className={'sf-save ' + (error ? 'bad' : '')} role="status">
           {error ? <CloudOff /> : dirty ? <span className="sf-dot" /> : <Check />}
           {error ? '未儲存' : dirty ? '儲存中' : '已儲存'}
@@ -428,6 +449,7 @@ function Workspace({
           </button>
         </div>
       </div>
+      {engine.panel}
       {(notice || error) && (
         <div className="sf-error sf-line" role="alert">
           {error || notice}
@@ -461,6 +483,8 @@ function Workspace({
               setReviewId={setReviewId}
               origin={origin}
               create={createReview}
+              captureControls={engine.controls}
+              details={(version) => <Evidence project={project} version={version} />}
               jump={(type, key) => {
                 if (type === 'section') {
                   section(key);
@@ -567,7 +591,7 @@ export function Studio() {
           <Projects
             tools={tools}
             open={(p) => {
-              setUrl(p.id);
+              setUrl(p.id, p.connection?.connected && p.plan.reviews.length ? 'reviews' : 'overview');
               fail('');
               set(p);
             }}

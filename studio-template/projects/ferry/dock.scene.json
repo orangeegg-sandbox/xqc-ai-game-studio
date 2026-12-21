@@ -1,0 +1,25 @@
+{
+  "format": "studio-ferry-1",
+  "scene": "ferry-gate",
+  "seed": 2417,
+  "spawn": [0, 3.35],
+  "gate": [2.02, -3.04],
+  "lamp": [3.67, 1.56, -3.08],
+  "cameras": {
+    "arrival": {"width": 17.4, "yaw": 0, "pitch": 20, "height": 1.94},
+    "return": {"width": 17.4, "yaw": -12, "pitch": 22, "height": 1.88}
+  },
+  "colliders": [
+    {"id": "divider", "x": 0, "z": 0.52, "width": 2.95, "depth": 1.08},
+    {"id": "cargo-strip", "x": 5.32, "z": -2.46, "width": 4.7, "depth": 2.9},
+    {"id": "tickets", "x": -5.45, "z": -2.65, "width": 4.2, "depth": 3}
+  ],
+  "prop": {
+    "crate_02": {
+      "x": 3.67,
+      "z": -1.92,
+      "size": [1.64, 2.42, 1.4],
+      "decorative": true
+    }
+  }
+}
