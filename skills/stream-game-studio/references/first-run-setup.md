@@ -1,10 +1,10 @@
 # First review of a local game project
 
-This guide is for reviewing a game idea or a single playable scene. The supplied
-Studio is a Vite and React frontend sample with demonstration data. Its local
-reference service supports offline searches and owner-initiated updates only.
-You can complete the review on paper or in an existing project note.
-No installation, account, device access or background process is required.
+This guide is for reviewing a game idea or a single playable scene. Studio's
+Projects workspace saves plans and reviews through a local Node service.
+The original demo tabs use temporary sample data. The reference library supports
+offline searches and owner-initiated updates. A manual review can also use
+paper or an existing project note without installing software or using an account.
 
 ## 1. Agree on scope before reviewing
 
@@ -50,9 +50,10 @@ unrelated material. The examples in this guide are fictional.
 ## 3. Check the experience on the target device
 
 If the owner already has a reviewed local build, they can open it manually
-using their usual project workflow. Otherwise record what the design predicts
-and leave runtime checks open. The Studio sample cannot launch or measure a
-game.
+using their usual project workflow. Studio can also play and capture its
+bundled Three.js ferry example. Its visibility and movement checks apply only
+to that scene. Without a tested build, record what the design predicts and
+leave runtime checks open.
 
 - Identify the target device class, display size and input method. Use the
   project's performance goals. Do not infer performance from a screenshot.

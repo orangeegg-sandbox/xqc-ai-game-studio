@@ -2,9 +2,9 @@
 
 [產品方向與審閱示意](README.md) · [插件與資料設計](integrations.zh-Hant.md)
 
-**本輪尚未啟動。** 以下工作在創作者明確啟動實作後才開始。範圍是 `orangeegg-sandbox/xqc-ai-game-studio` 這份 fork。建議在這個資料夾開啟 Persistent 對話，避免將新功能寫進原遊戲或另一份原型。
+**第一輪已完成。** 本頁保留原工作單和驗收條件。實作範圍是 `orangeegg-sandbox/xqc-ai-game-studio` 這份 fork。日常操作見[使用指南](guide.zh-Hant.md)，實際結果、接駁方式和限制見[驗收紀錄](progress.md)。
 
-## 建議的啟動指令
+## 第一輪啟動指令存檔
 
 > 請在目前的 xqc-ai-game-studio fork，先讀 docs/studio-plan/README.md、integrations.zh-Hant.md 和 persistent.zh-Hant.md。按第一輪工作單逐段實作 A 至 E。保留現有介面、離線資料庫和安全限制。用一個獨立的小型 Three.js 範例，完成可儲存的企劃、Game Bible 和故事節點共用的視覺審閱、在 Studio 內以本機 Codex 專用會話處理 Auto 和 Plan、同鏡頭重拍、核對及還原。每段先驗證再擴展。將已完成、證據、限制和下一步記在 docs/studio-plan/progress.md。不要改動我的其他遊戲、帳戶、全域設定或安裝第三方插件。若實際 Agent 受登入、資料授權或環境阻擋，先完成獨立功能，清楚標示尚未驗證的部分。不要以模擬結果宣稱整合完成。到第一輪驗收為止。
 

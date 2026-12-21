@@ -1,0 +1,9 @@
+--- a/game/dock.scene.json
++++ b/game/dock.scene.json
+@@ -17,5 +17,5 @@
+   "prop": {
+     "crate_02": {
+-      "x": 3.67,
++      "x": 6.37,
+       "z": -1.92,
+       "size": [1.64, 2.42, 1.4],

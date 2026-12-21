@@ -3,19 +3,20 @@
 Use this reference after [the first project review](first-run-setup.md). It
 describes a manual review workflow and design ideas for a game studio interface.
 
-## 1. What the sample can show
+## 1. What the workspace can show
 
-The supplied Studio is a **Vite and React frontend sample**. It illustrates
-workspaces using example data and mock interactions. The offline library and
-its manual updates use a separate local service. There is no game or AI backend.
-Sample projects, activity, previews and status badges illustrate a design.
-They cannot establish that a game was opened, an asset changed, a test passed
-or a reviewer received a request.
+The local **Projects** workspace saves boards, Game Bible sections, story
+routes and annotated reviews. Its bundled Three.js ferry example can produce
+real captures and keyboard route checks. The optional Windows Codex connection
+can discuss selected material and propose moving the example's decorative
+crate. It uses a cloud model and needs the owner's explicit consent. This
+manual review does not require a connection. The offline library and manual
+updates remain separate.
 
-The rest of this guide describes **proposed interface behaviour and manual
-checks**. Use a sketch or a project note for anything the sample does not do.
-Do not assume that an edit persists after closing a view. A game build, if
-available, stays separate from the sample and under the owner's control.
+The original sample tabs still show simulated activity and temporary edits.
+Their previews and badges cannot establish that a file changed, a test passed
+or someone received a request. The rest of this guide covers design targets
+and manual checks. Use a sketch or a project note for unimplemented features.
 
 Choose one project and one question. Work only with local material the owner
 has selected. No extra software, permissions, background services, external
@@ -232,8 +233,8 @@ versions in this scene before recommending a wider change.
 
 ## 5. Playtest menu and inspection ideas
 
-These are optional designs for a separate development build. The frontend
-sample has no control over a running game. Use only controls already available
+These are optional designs for a separate development build. Studio has no
+general control over other running games. Use only controls already available
 in an approved build. Leave missing capabilities on the proposal list.
 
 - Make pause, return to play and cursor release obvious. Offer visible buttons

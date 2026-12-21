@@ -2,7 +2,7 @@
 
 [產品方向與審閱示意](README.md) · [第一輪工作單](persistent.zh-Hant.md)
 
-**建議架構。** 先保留 React 工作台，用一個只在本機運行的 Studio 服務管理專案、權限和工作。先做兩個可替換的內置插件，一個連接 Codex，一個連接 Three.js。等 Godot 接入後，才把兩個引擎真正共用的操作固定成公開插件介面。
+**第一輪實作**　React 工作台由本機 Node 服務管理專案、權限和工作。內置[渡輪場景接駁](../../studio-template/projects/ferry-plugin.mjs)和[Codex 接駁](../../studio-template/projects/codex.mjs)已可使用。遊戲連接只接受指定格式的私人場景副本。下圖含後續構想。等 Godot 接入後，才把兩個引擎真正共用的操作固定成公開插件介面。[使用指南](guide.zh-Hant.md) · [驗收紀錄](progress.md)
 
 ## 一個動作如何走完整個流程
 
@@ -42,7 +42,9 @@ flowchart LR
 
 ## 第一個 Agent 插件
 
-[Codex App Server](https://developers.openai.com/codex/app-server/) 適合自建對話介面。官方 [SDK 說明](https://developers.openai.com/codex/sdk/) 也區分了自動化任務和完整互動客戶端。本次只確認本機 `codex-cli 0.172.0` 的說明列出 app-server 與標準輸入輸出（stdio）。登入、讀圖、權限和實際協議要在第一輪驗證。
+**現行方式**　驗收時的 `codex-cli 0.172.0` 在 app-server 模式下無法使用 `--ignore-user-config`。為了隔離既有組態，本版以 `codex exec` 在獨立臨時資料夾開啟唯讀工作，透過標準輸入交接指定內容，讀取 JSON 事件、進度和最終結構化回覆。Studio 保存問答，下一次只附上使用者明確引用的一組問答。取消時停止該程序，檔案操作由 Studio 驗證和執行。
+
+**後續通訊方案**　[Codex App Server](https://developers.openai.com/codex/app-server/) 和官方 [SDK 說明](https://developers.openai.com/codex/sdk/)可供日後評估。以下 thread、turn 和逐字串流的描述屬設計目標。
 
 - Studio 服務按需啟動已核准的本機 Codex 程式，經 stdio 通訊。先核對本機協議版本並初始化。不得直接控制使用者正在使用的 Codex 桌面對話，不讀剪貼簿，不接管任何原有對話。
 - Studio 自己保存對話索引。專案、Agent 及 Studio 對話共同決定可續接的 thread。切換專案、模式權限或工作副本時先確認隔離，無法確認就新建執行緒，只交接經選定的摘要。使用 `thread/start`、`turn/start`，按需要續接 Studio 建立的 thread。

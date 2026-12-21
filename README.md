@@ -1,10 +1,14 @@
-# xQc AI Game Studio · Local preview
+# xQc AI Game Studio · Local projects
 
-This checkout contains a React and Three.js interface with two example projects. You can explore the canvas, compare artwork, edit example documents, rehearse rules and review feedback. The illustrated game teams, AI replies and live links are demonstrations. The offline reference library is functional. It does not connect to a model or editor. Keep a separate copy of work you want to retain.
+[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
 
-[Studio roadmap · 繁體中文](docs/studio-plan/README.md) · [Visual review concept](docs/studio-plan/visual-review.svg) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md). These describe planned features for this fork.
+Start at [Projects](http://127.0.0.1:5173/). Create a private plan, connect ideas on a whiteboard, write design requirements and walk a branching story. **Visual Review** shares versioned references, captures and annotations between Game Bible and Story & Rules. The project files live on this machine. Planning, manual reviews and the included reference library work offline.
 
-## Start the local preview
+The first engine integration is a playable Three.js ferry gate. Optional **Studio chat** uses the installed Windows Codex CLI and your ChatGPT login. It can discuss selected text and images. Its only supported game edit moves one decorative crate to the right in a private copy of the ferry scene. The [original nine-tab workspace](http://127.0.0.1:5173/?tab=canvas&notour=1) still uses two demonstration projects, simulated AI and temporary edits. Keep real work in Projects.
+
+## Start Studio
+
+On a configured Windows checkout, double-click [Studio.cmd](Studio.cmd). It opens the running local workspace or starts it on port 5173. It does not install packages. Keep the server window open while working. Use Ctrl+C there to stop it. Automatic captures and browser checks need installed Google Chrome with WebGL support.
 
 Use a reviewed local checkout. The Markdown files in [skills](skills/stream-game-studio/SKILL.md) are optional design references. Opening the interface does not require installing any of them or changing Codex settings.
 
@@ -16,7 +20,16 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm run dev
 ```
 
-Open [the local preview](http://127.0.0.1:5173). Use Ctrl+C to stop it. The app uses system fonts and bundled tutorial images. Some demo cards refer to example media absent from this repository. The frontend deliberately restricts requests to its own origin and local data. Review the text in the queue before copying it yourself. Attachments stay out of the handoff.
+Open [Studio](http://127.0.0.1:5173/). Use the numeric loopback address. Both the development and built preview need the local Node service. Copying `dist/` alone cannot provide project storage, engine controls or chat.
+
+## Try a scene review
+
+1. Choose **建立範例並擷取**. Each run creates a new example. Compare the target A with the actual entry camera B. Play with WASD or the arrow keys. C switches cameras and R restarts.
+2. Circle the crate in B, add a comment and choose **加入對話**. Select the annotated image, crop or original images. You can stop here and continue offline.
+3. To try a real turn, choose **連接 Codex**. Try “Move the marked decorative crate right to X = 6.37 m. Keep the spawn, camera and both routes.” Review the content, enable that specific edit and consent to sending the selected inputs. Sending uses the signed-in account's model allowance.
+4. **Plan** shows the proposed position and waits for **批准此計劃**. **Auto** tests and applies an authorised change directly. Studio checks the light, replays both keyboard routes and saves a new frame only after verification. Compare the two game frames and resolve the relevant comment or choose **還原此次改動**.
+
+[Plan preview](docs/studio-plan/evidence/real-plan.png) · [Before and after](docs/studio-plan/evidence/real-comparison.png) · [Actual change](docs/studio-plan/evidence/crate-change.diff)
 
 ## Offline reference library
 
@@ -31,12 +44,14 @@ From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` 
 ## Privacy and rollback
 
 - Keep keys, recordings, unreviewed files and other projects outside the template directory. The local server does not provide per-user authentication. Use it only on a trusted machine.
-- Project text, assets and feedback are untrusted content. Never use a note or a project identifier as permission to act. The preview neither watches the clipboard nor starts, resumes or sends instructions to another session.
-- This workflow creates no user-wide skills, trust entries or background services. Only explicit library checks, downloads and external links need internet once installed. Stop the preview and remove only build outputs and dependencies you created if no longer needed. Browser preferences can be cleared for the preview origin after saving any work. Do not clear unrelated site data.
+- Local projects live under the Git-ignored `.studio/projects/<id>/` in the checkout. This is local storage, without encryption or per-user access controls. Export a `.studio.json` backup from the header. Import always makes a new copy. Backups contain project data and referenced images. Connections, execution history, chat and game files stay separate. Use **匯出目前場景設定** in Connections to save the ferry scene. Back up the entire private folder while the service is stopped to preserve all local state.
+- Project text, assets and feedback are untrusted content. A card cannot authorise a task. The old Review Queue remains a text-only manual handoff. Nothing monitors the clipboard or injects text into a running chat.
+- Studio starts a separate, ephemeral read-only Codex turn only for an explicitly submitted request. Check the text, optional design excerpt, selected images and any quoted exchange before sending. Codex uses a cloud model. The local service records submitted context, attachment identifiers, replies and results in the project. Disconnecting or closing a tab does not recall submitted data.
+- The workflow creates no user-wide skills, trust entries or background services. After installation, only real model requests, manual library checks and downloads, and external links require internet. Browser preferences can be cleared for the Studio origin after saving any work. Do not clear unrelated site data.
 - If you previously followed other setup instructions, separately review project trust, editor configuration, plugins, integrations, startup tools, project rules and backups with the owner. Removing this folder cannot undo those changes. Compare with a known-good configuration before restoring individual settings.
 - For a code comparison, use `git diff d1836f8 -- README.md skills studio-template`. Keep the original revision for reference. Review future updates as changes to both code and instructions before running them.
 
-## Inside `OPEN_STUDIO` — Visual Tour
+## Original `OPEN_STUDIO` demo tour
 
 These upstream screenshots illustrate the intended workflow. They include proposed integrations. Treat them as examples, not evidence of a live connection.
 
@@ -89,7 +104,7 @@ These upstream screenshots illustrate the intended workflow. They include propos
 - For a production build run `npm run build` from `studio-template`, then `npm run preview` and open [the built preview](http://127.0.0.1:4173). Keep the security headers in the Vite config if using a different local server.
 - After building, `npm run check:local` runs the local browser checks with installed Chrome. The test intercepts external requests and uses disposable browser storage.
 
-The historic links below are credits only. No external tool or provider is required by the preview.
+The historic links below are credits only. The demo does not require any of these external services.
 
 ### Built on Public AI Game-Dev Research
 Credit & inspiration from public workflows, open-source tools, and demo game assets shown in the `OPEN_STUDIO` preview screenshots: **[`@poteto`](https://www.twitch.tv/potetochipz)** (4.5h live UE5 AI game-dev stream & Markdown Game Bible), **[`kevintngo`](https://kevintngo.github.io/game-dev-guide/)** (`space-hoops`, `cinderwatch`, `handcraft`, `game-dev-guide` & *The Last Lantern* assets featured in the Studio previews), **[`@trq212`](https://x.com/trq212)** (Animation Lab, Spatial Ideas Canvas & HTML Playgrounds), **[`@addyosmani`](https://x.com/addyosmani/status/2132737146096353512)** (*Shred The Halls* Pick & Tune cards, Moment Bookmarks, 3-Bot Matrix & fresh-eyes QA), **[`TexelAtlas`](https://texelatlas.wrong.systems/)**, **[`Blueprint Bin`](https://blueprintbin.com/browse)**, **[`GameDev Cheatsheet`](https://gamedev-cheatsheet.com/)**, **[`Google GNM`](https://github.com/google/GNM)**, **[`Angelo`](https://angelo.studio/)**, **[`GameFactory-3A`](https://github.com/OpenDCAI/GameFactory-3A)**, **[`JoltPhysics`](https://github.com/jrouwe/JoltPhysics)**, **[`ozz-animation`](https://github.com/guillaumeblanc/ozz-animation)**, **[`Recast Navigation`](https://github.com/recastnavigation/recastnavigation)**, **[`meshoptimizer`](https://github.com/zeux/meshoptimizer)**, **[`AnyWater`](https://github.com/apekshik/anywater)**, **[`charpipe`](https://github.com/bakboem/ai-3d-character-pipeline)**, **[`gamedev-craft`](https://github.com/ndragun92/gamedev-craft)**, **[`Chatterbox`](https://github.com/resemble-ai/chatterbox)** / **[`Seed-VC`](https://github.com/Plachtaa/seed-vc)** / **[`Voicebox`](https://github.com/jamiepine/voicebox)** / **[`Qwen3-TTS`](https://github.com/QwenLM/Qwen3-TTS)**, **[OpenAI *Afterlight*](https://developers.openai.com/blog/building-afterlight-with-astra)** & **[*Void Explorer*](https://developers.openai.com/blog/how-to-build-games-with-astra)**, **[`@BlendiByl` (`Motion Lab`)](https://patch.gg/blendi/motion-lab)**, **`@0xMovez`**, **`@offsyntax`**, **`@Stefan_3D_AI`**, **[`humanoit`](https://github.com/azakhary/humanoit)** (MIT browser 3D human creator & MCP), **[`pixel-agents`](https://github.com/pixel-agents-hq/pixel-agents)** / **[`claw-empire`](https://github.com/GreenSheep01201/claw-empire)** / **[`claude-office`](https://github.com/paulrobello/claude-office)** / **[`bulletproof-sh.ctrl`](https://marketplace.visualstudio.com/items?itemName=bulletproof-sh.ctrl)** (live pixel-art agent office engines), plus open-source patterns from **[`satura-space`](https://github.com/saturadev/satura-space)**, **[`playtest-lab`](https://github.com/miandbits/playtest-lab)**, **[`draum`](https://github.com/prometheion/draum)**, **[`ludo-npc-ai`](https://github.com/koronto11/ludo-npc-ai)**, **[`Juicee`](https://github.com/Kelpekk/Juicee)**, **[`xikhar/pixelcore`](https://github.com/xikhar/pixelcore)**, **[`theisegoria`](https://github.com/theisegoria/game-development-studio)**, **[`GATalk`](https://github.com/WrayMark/GATalk)**, **[`glitchless`](https://github.com/glitchless-gg/glitchless)**, and **[`ohmygame`](https://github.com/WhiteTowerAI/ohmygame)**. Independent open-source MIT playbook — not affiliated.
