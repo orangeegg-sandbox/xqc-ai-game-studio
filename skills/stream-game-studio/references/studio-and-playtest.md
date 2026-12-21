@@ -13,7 +13,7 @@ crate. It uses a cloud model and needs the owner's explicit consent. This
 manual review does not require a connection. The offline library and manual
 updates remain separate.
 
-The original sample tabs still show simulated activity and temporary edits.
+The same tab bar opens the real Canvas, Game Bible and Story & Rules editors in a private project. Demo views still show simulated activity and temporary edits.
 Their previews and badges cannot establish that a file changed, a test passed
 or someone received a request. The rest of this guide covers design targets
 and manual checks. Use a sketch or a project note for unimplemented features.

@@ -5,7 +5,7 @@ description: Plan a game design review, compare local art or mechanics, and prep
 
 # Stream Game Studio
 
-Use the current project's approved references to help a creator decide what to prototype next. Projects saves private plans and shared reviews locally. The separate nine-tab demo uses sample data. Describe what was actually observed and label proposals as proposals.
+Use the current project's approved references to help a creator decide what to prototype next. Use the Studio menu to open a saved project. Last Lantern and Space Hoops use temporary data. The same workbench includes clickable demo tabs in private projects, identified by a Demo banner. Describe what was actually observed and label proposals as proposals.
 
 For a visual review, link one Game Bible requirement and one story node to the same camera. Identify reference A and game frame B, mark one issue and name the controls that must stay fixed. Compare the next capture with the previous frame and record which comments the creator accepted. The bundled Three.js ferry example supports two real routes and one reversible crate-position edit. Other games can use owner-supplied images. Studio chat is optional. This guide grants no authority to send material or modify a game.
 

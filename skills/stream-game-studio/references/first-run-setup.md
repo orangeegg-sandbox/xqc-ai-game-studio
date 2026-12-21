@@ -2,7 +2,7 @@
 
 This guide is for reviewing a game idea or a single playable scene. Studio's
 Projects workspace saves plans and reviews through a local Node service.
-The original demo tabs use temporary sample data. The reference library supports
+The Studio menu switches projects. The two examples and the views labelled Demo use temporary sample data. The reference library supports
 offline searches and owner-initiated updates. A manual review can also use
 paper or an existing project note without installing software or using an account.
 

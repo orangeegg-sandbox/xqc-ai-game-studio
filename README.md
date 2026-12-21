@@ -2,9 +2,14 @@
 
 [操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
 
-Start at [Projects](http://127.0.0.1:5173/). Create a private plan, connect ideas on a whiteboard, write design requirements and walk a branching story. **Visual Review** shares versioned references, captures and annotations between Game Bible and Story & Rules. The project files live on this machine. Planning, manual reviews and the included reference library work offline.
+Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last Lantern** and **Space Hoops** are interactive examples with temporary edits. Click the **Studio ▾** menu at top left or the **+** beside the games to open [Projects](http://127.0.0.1:5173/?projects=1). Choose **新增專案** for a saved local plan. The same eight tabs, resizable panels, command palette, light/dark themes and manual review queue serve both modes.
 
-The first engine integration is a playable Three.js ferry gate. Optional **Studio chat** uses the installed Windows Codex CLI and your ChatGPT login. It can discuss selected text and images. Its only supported game edit moves one decorative crate to the right in a private copy of the ferry scene. The [original nine-tab workspace](http://127.0.0.1:5173/?tab=canvas&notour=1) still uses two demonstration projects, simulated AI and temporary edits. Keep real work in Projects.
+- **Canvas** saves boards, notes, images, connections, picks, crosses and drawings. Use **New Board** or click on empty paper to add a card.
+- **Game Bible** opens beside your current view. **Full Page ↗** expands the same document. **Story & Rules** saves scenes, routes, gates and When/Then notes. **Compare** links both views to the same versioned image review.
+- **Tasks, Assets, Game UI, Animations and Sounds** remain clickable demos within the private workspace. The badge identifies the sample being displayed. Queue items, direction drafts and preview controls are temporary.
+- **Chat** in a local project uses the installed Windows Codex CLI on demand. It can discuss selected text and images. Its only supported edit moves one decorative crate to the right in the private Three.js ferry example. Planning, manual reviews and the included reference library work offline.
+
+[Canvas in this fork](docs/studio-plan/evidence/workbench-canvas.png) · [Visual Review](docs/studio-plan/evidence/workbench-review.png)
 
 ## Start Studio
 
@@ -24,12 +29,12 @@ Open [Studio](http://127.0.0.1:5173/). Use the numeric loopback address. Both th
 
 ## Try a scene review
 
-1. Choose **建立範例並擷取**. Each run creates a new example. Compare the target A with the actual entry camera B. Play with WASD or the arrow keys. C switches cameras and R restarts.
+1. Choose **Studio ▾ → 建立範例並擷取**. Each run creates a new example. Compare the target A with the actual entry camera B. Play with WASD or the arrow keys. C switches cameras and R restarts.
 2. Circle the crate in B, add a comment and choose **加入對話**. Select the annotated image, crop or original images. You can stop here and continue offline.
 3. To try a real turn, choose **連接 Codex**. Try “Move the marked decorative crate right to X = 6.37 m. Keep the spawn, camera and both routes.” Review the content, enable that specific edit and consent to sending the selected inputs. Sending uses the signed-in account's model allowance.
 4. **Plan** shows the proposed position and waits for **批准此計劃**. **Auto** tests and applies an authorised change directly. Studio checks the light, replays both keyboard routes and saves a new frame only after verification. Compare the two game frames and resolve the relevant comment or choose **還原此次改動**.
 
-[Plan preview](docs/studio-plan/evidence/real-plan.png) · [Before and after](docs/studio-plan/evidence/real-comparison.png) · [Actual change](docs/studio-plan/evidence/crate-change.diff)
+Original Codex verification, captured before the workspace was integrated — [Plan preview](docs/studio-plan/evidence/real-plan.png) · [Before and after](docs/studio-plan/evidence/real-comparison.png) · [Actual change](docs/studio-plan/evidence/crate-change.diff)
 
 ## Offline reference library
 
@@ -53,7 +58,7 @@ From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` 
 
 ## Original `OPEN_STUDIO` demo tour
 
-These upstream screenshots illustrate the intended workflow. They include proposed integrations. Treat them as examples, not evidence of a live connection.
+These upstream screenshots illustrate the intended workflow. Some original images, models and sounds were absent from the checkout. The [local preview service](studio-template/demo/previews.mjs) displays fixed regions of those bundled reference sheets in missing demo image slots. Missing GLBs use labelled 2D previews. These approximations can be low-resolution. They never supply private project media or verified captures.
 
 <p align="center">
   <img src="docs/studio-ideas-canvas.png" alt="Live Multi-Board Ideas Canvas faithful to Thariq (@trq212) with pink prompt notes, inline Ask AI, per-option Risk notes, draggable left toolbar, and + branch connectors" width="100%" /><br/>
@@ -102,7 +107,7 @@ These upstream screenshots illustrate the intended workflow. They include propos
 - [Design and production guidance](skills/stream-game-studio/SKILL.md) covers starting points, scene comparisons and playtest notes.
 - [Studio and playtest reference](skills/stream-game-studio/references/studio-and-playtest.md) distinguishes interface ideas from implemented behavior.
 - For a production build run `npm run build` from `studio-template`, then `npm run preview` and open [the built preview](http://127.0.0.1:4173). Keep the security headers in the Vite config if using a different local server.
-- After building, `npm run check:local` runs the local browser checks with installed Chrome. The test intercepts external requests and uses disposable browser storage.
+- After building, run `npm run check:local` and `npm run check:workspace` with installed Chrome. The checks use disposable browser storage, intercept external requests and exercise both demo and saved views. See [the full test list](docs/studio-plan/progress.md).
 
 The historic links below are credits only. The demo does not require any of these external services.
 
