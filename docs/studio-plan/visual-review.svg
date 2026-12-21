@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="832" viewBox="0 0 1440 832" role="img" aria-labelledby="title desc">
+  <title id="title">Studio visual review proposal for the harbour gate</title>
+  <desc id="desc">Schematic interface, not a running build. A lantern visible in concept art is hidden behind a crate in the game. Pin 01 connects a circle on the game view to a comment and a Codex conversation in Plan mode.</desc>
+  <defs>
+    <style>
+      text{font-family:"Segoe UI","Microsoft JhengHei UI",sans-serif;font-size:15px;fill:#202638}
+      .h1{font-size:24px;font-weight:700;letter-spacing:-.6px}.bold{font-weight:650}
+      .caps{font-size:12px;font-weight:700;letter-spacing:1.25px}.small{font-size:13px}
+      .muted{fill:#66718a}.white{fill:#fff}.purple{fill:#5442b9}.red{fill:#c34532}
+      .line{stroke:#dce1eb;stroke-width:1}.mono{font-family:Consolas,monospace;font-size:13px}
+    </style>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#122035"/><stop offset=".64" stop-color="#537c8a"/><stop offset="1" stop-color="#24394b"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#ffd889" stop-opacity=".85"/><stop offset="1" stop-color="#ff9f34" stop-opacity="0"/></radialGradient>
+    <pattern id="rain" width="39" height="44" patternUnits="userSpaceOnUse"><path d="M6 1l-4 10M35 18l-5 13M18 30l-2 6" stroke="#cbf2ff" opacity=".21" stroke-width=".85"/></pattern>
+    <pattern id="window" width="14" height="15" patternUnits="userSpaceOnUse"><rect width="5" height="6" x="3" y="5" fill="#719da8" opacity=".48"/></pattern>
+    <clipPath id="box"><rect width="466" height="262" rx="9"/></clipPath>
+    <g id="crate">
+      <path d="M0 0H58V58H0Z" fill="#392c2c" stroke="#151b27" stroke-width="3"/>
+      <path d="M4 4H54V54H4Z M5 5L53 53 M53 5L5 53" fill="none" stroke="#836353" stroke-width="5"/>
+      <path d="M0 0H58M0 0V58" fill="none" stroke="#bc9577" stroke-width="2"/>
+    </g>
+    <g id="harbour" clip-path="url(#box)">
+      <rect width="466" height="262" fill="url(#sky)"/>
+      <circle cx="256" cy="76" r="37" fill="#b3d8de" opacity=".46"/>
+      <path d="M0 170V85H70V63H115V115H158V81H189V110H239V135H272V90H327V72H410V36H466V190Z" fill="#314c60"/>
+      <path d="M0 170V85H70V63H115V115H158V81H189V110H239V135H272V90H327V72H410V36H466V190Z" fill="url(#window)"/>
+      <path d="M0 96L40 71H95L136 100V183H0M373 28H466V196H398V104H373Z" fill="#152638"/>
+      <path d="M12 114H126M12 122H126M20 130H120M20 138H120M20 146H120M20 154H120M20 162H120" stroke="#274256" stroke-width="4"/>
+      <path d="M0 176H466V262H0Z" fill="#213748"/>
+      <path d="M38 195H195M76 202H282M200 219H336M10 236H320M174 243H250M242 189H388" stroke="#508193" stroke-width="3" opacity=".58"/>
+      <path d="M0 0H466V12H0Z M0 10H105L61 39H0ZM370 8H466V43L400 30Z" fill="#0e1c2a"/>
+      <path d="M50 8Q230 97 353 2M106 9Q192 62 325 8M40 4V81M444 2V127" stroke="#102031" stroke-width="3" fill="none"/>
+      <path d="M28 81H115V107H28Z" fill="#174a5b" stroke="#5adada" stroke-width="2"/>
+      <text x="71" y="100" text-anchor="middle" class="white bold" style="letter-spacing:3px">渡輪</text>
+      <path d="M296 174V106H386V174M306 107V91H378V107" stroke="#142133" stroke-width="12" fill="none"/>
+      <path d="M298 90H384V110H298" fill="#152739"/><path d="M308 98H370" stroke="#80b2af" stroke-width="4"/>
+      <path d="M315 174V139M310 147H347M371 174V138" stroke="#152435" stroke-width="5"/>
+      <circle cx="340" cy="143" r="46" fill="url(#glow)"/>
+      <rect x="332" y="126" width="16" height="30" rx="3" fill="#ffaf50"/>
+      <rect x="335" y="129" width="10" height="23" rx="2" fill="#ffedaa"/>
+      <path d="M328 126H352M328 156H352M340 125V111" stroke="#25202a" stroke-width="4"/>
+      <path d="M330 181H350M324 189H353M312 200H348" stroke="#e2a05f" stroke-width="3" opacity=".69"/>
+      <ellipse cx="185" cy="191" rx="23" ry="5" fill="#0d1c2b"/>
+      <path d="M177 188L179 168H191L194 188M184 157L168 176L193 177Z" fill="#192135" stroke="#0a1423" stroke-width="5"/>
+      <path d="M184 156L166 176L192 171L192 157Z" fill="#29305c" stroke="#92eeee" stroke-width="2"/>
+      <circle cx="186" cy="147" r="9" fill="#e4b694"/><path d="M174 148L178 136H195L196 145H185V151Z" fill="#0c1729"/>
+      <path d="M189 162L214 154" stroke="#dfded4" stroke-width="4"/>
+      <rect width="466" height="262" fill="url(#rain)"/>
+      <path d="M0 262V221H67L124 251H397L466 224V262Z" fill="#101c2b"/>
+    </g>
+    <g id="right"><use xlink:href="#harbour"/><use xlink:href="#crate" x="309" y="133"/></g>
+    <g id="left"><use xlink:href="#harbour"/><use xlink:href="#crate" x="395" y="133"/></g>
+  </defs>
+  <rect width="1440" height="832" fill="#f5f6fa"/>
+  <rect width="1440" height="62" fill="#192132"/>
+  <path d="M31 22L44 15L57 22L44 29ZM31 30L44 37L57 30M31 38L44 45L57 38" fill="none" stroke="#bcafff" stroke-width="2.4"/>
+  <text x="70" y="37" class="white bold" style="font-size:18px">Studio</text>
+  <text x="173" y="37" fill="#d6deef" style="fill:#c4cde0">Harbour Run　 /　 Story &amp; Rules　 /　 03　 Ferry gate</text>
+  <text x="1410" y="37" text-anchor="end" class="caps" style="fill:#ccc4ff">DESIGN STUDY　 /　 ILLUSTRATIVE FRAMES</text>
+  <rect x="1020" y="62" width="420" height="770" fill="white"/>
+  <path d="M1020 62V832" class="line"/>
+  <text x="32" y="104" class="h1">Visual review</text>
+  <text x="32" y="132" class="muted">Ferry gate　 ·　 Arrival camera　 ·　 Linked from Game Bible / Wayfinding</text>
+  <rect x="666" y="86" width="321" height="41" rx="9" fill="#e7e9f1"/>
+  <rect x="670" y="90" width="116" height="33" rx="7" fill="white"/>
+  <text x="728" y="112" class="purple bold small" text-anchor="middle">Side by side</text>
+  <text x="837" y="112" class="muted small" text-anchor="middle">Wipe</text>
+  <text x="934" y="112" class="muted small" text-anchor="middle">Overlay</text>
+  <rect x="32" y="160" width="956" height="410" rx="14" fill="#fff" stroke="#e1e5ee"/>
+  <text x="44" y="193" class="caps purple">A　 CONCEPT</text>
+  <text x="498" y="193" class="small muted" text-anchor="end">v3　 ·　 Approved target</text>
+  <text x="522" y="193" class="caps">B　 GAME CAPTURE</text>
+  <text x="973" y="193" class="small muted" text-anchor="end">Build 18　 ·　 1600 × 900</text>
+  <use xlink:href="#left" x="44" y="211"/>
+  <use xlink:href="#right" x="522" y="211"/>
+  <ellipse cx="861" cy="363" rx="49" ry="54" fill="none" stroke="white" stroke-width="6"/>
+  <ellipse cx="861" cy="363" rx="49" ry="54" fill="none" stroke="#dc5135" stroke-width="3.5"/>
+  <circle cx="903" cy="320" r="17" fill="#d74229" stroke="white" stroke-width="2"/>
+  <text x="903" y="325" class="white bold" text-anchor="middle">1</text>
+  <text x="52" y="498" class="muted small">Concept layout only · pixel difference unavailable</text>
+  <text x="966" y="498" class="small red bold" text-anchor="end">1 open note on B</text>
+  <path d="M47 514H973" class="line"/>
+  <text x="57" y="549" class="muted">Move</text>
+  <rect x="131" y="524" width="106" height="34" rx="7" fill="#fff0eb"/>
+  <ellipse cx="153" cy="541" rx="9" ry="7" stroke="#c34532" fill="none" stroke-width="2"/>
+  <text x="171" y="546" class="red bold">Circle</text>
+  <text x="265" y="547">Arrow</text><text x="350" y="547">Pin</text><text x="413" y="547">Pen</text>
+  <text x="958" y="547" text-anchor="end" class="muted">Undo　 ·　 Hide marks　 ·　 Fit</text>
+  <text x="33" y="610" class="bold" style="font-size:18px">Review history</text>
+  <text x="984" y="610" text-anchor="end" class="muted small">Approving a target does not approve a change.</text>
+  <rect x="32" y="630" width="956" height="152" rx="14" fill="#fff" stroke="#e1e5ee"/>
+  <use xlink:href="#left" transform="translate(50 650) scale(.4)"/>
+  <use xlink:href="#right" transform="translate(361 650) scale(.4)"/>
+  <rect x="357" y="646" width="194" height="113" rx="7" fill="none" stroke="#6552d4" stroke-width="2"/>
+  <text x="250" y="689" class="bold">Target v3</text><text x="250" y="716" class="small muted">Approved</text>
+  <text x="568" y="689" class="bold">Build 18</text><text x="568" y="716" class="small red">Needs work</text>
+  <rect x="697" y="650" width="268" height="105" rx="9" fill="#f6f7fb" stroke="#b9c2d4" stroke-dasharray="6 5"/>
+  <text x="831" y="695" class="muted bold" text-anchor="middle">Next capture</text>
+  <text x="831" y="721" class="muted small" text-anchor="middle">After the approved change</text>
+  <text x="1048" y="104" class="h1">Studio chat</text>
+  <rect x="1304" y="81" width="107" height="35" rx="8" fill="#f0f2f7"/>
+  <text x="1358" y="104" class="bold" text-anchor="middle">Codex　⌄</text>
+  <text x="1048" y="135" class="small muted">Three.js　 /　 Ferry gate　 /　 Arrival</text>
+  <rect x="1046" y="164" width="367" height="166" rx="12" fill="#fff5ef" stroke="#f0dacf"/>
+  <text x="1064" y="194" class="caps red">01　 GAME CAPTURE　 /　 BUILD 18</text>
+  <text x="1064" y="226" class="bold" style="font-size:17px">木箱擋住了引路的燈。</text>
+  <text x="1064" y="253">把木箱移到右邊，保留鏡頭、碰撞範圍</text>
+  <text x="1064" y="278">和角色位置。入場時要看清整盞燈。</text>
+  <text x="1064" y="308" class="red small">A · Target v3　 /　 B · Build 18　 /　 Mark 01</text>
+  <text x="1048" y="368" class="bold">Codex</text>
+  <text x="1122" y="368" class="purple small bold">Plan · awaiting your decision</text>
+  <text x="1048" y="401">先核對木箱是否純裝飾。若有碰撞，停下來</text>
+  <text x="1048" y="427">讓你選擇處理方式。否則只改木箱的位置，</text>
+  <text x="1048" y="453">在同一鏡頭重拍，再測試兩條通道。</text>
+  <rect x="1048" y="477" width="362" height="58" rx="9" fill="#f1efff"/>
+  <text x="1062" y="501" class="purple bold small">Planned scope</text>
+  <text x="1062" y="522" class="mono">dock.scene.json　 ·　 prop.crate_02</text>
+  <rect x="1048" y="557" width="158" height="38" fill="#5847bb" rx="8"/>
+  <text x="1127" y="581" text-anchor="middle" class="white bold">Approve plan</text>
+  <text x="1237" y="581" text-anchor="middle" class="purple bold">Revise</text>
+  <text x="1368" y="581" text-anchor="middle" class="muted">Cancel</text>
+  <path d="M1047 625H1413" class="line"/>
+  <text x="1048" y="656" class="caps muted">NEXT MESSAGE</text>
+  <rect x="1048" y="672" width="363" height="121" rx="11" fill="#fafbfe" stroke="#cdd3e1"/>
+  <text x="1065" y="704" class="muted">補充要求或修改計劃…</text>
+  <rect x="1064" y="737" width="158" height="38" rx="8" fill="#eceef5"/>
+  <text x="1103" y="761" class="muted small" text-anchor="middle">Auto</text>
+  <rect x="1141" y="741" width="76" height="30" rx="6" fill="white"/>
+  <text x="1179" y="761" text-anchor="middle" class="purple bold small">Plan</text>
+  <text x="1392" y="761" text-anchor="end" class="muted small">2 images attached</text>
+</svg>

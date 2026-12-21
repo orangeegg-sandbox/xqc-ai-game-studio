@@ -2,6 +2,8 @@
 
 This checkout contains a React and Three.js interface with two example projects. You can explore the canvas, compare artwork, edit example documents, rehearse rules and review feedback. The illustrated game teams, AI replies and live links are demonstrations. The offline reference library is functional. It does not connect to a model or editor. Keep a separate copy of work you want to retain.
 
+[Studio roadmap · 繁體中文](docs/studio-plan/README.md) · [Visual review concept](docs/studio-plan/visual-review.svg) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md). These describe planned features for this fork.
+
 ## Start the local preview
 
 Use a reviewed local checkout. The Markdown files in [skills](skills/stream-game-studio/SKILL.md) are optional design references. Opening the interface does not require installing any of them or changing Codex settings.
