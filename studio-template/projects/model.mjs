@@ -1,0 +1,165 @@
+import { z } from 'zod';
+
+export const id = z.uuid();
+export const hash = z.string().regex(/^[a-f0-9]{64}$/);
+const title = z.string().max(160);
+const text = z.string().max(8192);
+const position = { x: z.number().min(-100000).max(100000), y: z.number().min(-100000).max(100000) };
+const card = z.strictObject({
+  id,
+  title,
+  text,
+  ...position,
+  image: hash.nullable(),
+  color: z.enum(['ink', 'lilac', 'mint', 'apricot', 'rose']),
+});
+const edge = z.strictObject({ id, from: id, to: id });
+const board = z.strictObject({ id, title, cards: z.array(card).max(500), edges: z.array(edge).max(2000) });
+const section = z.strictObject({ id, title, text: z.string().max(65536) });
+const scene = z.strictObject({
+  id,
+  title,
+  ...position,
+  kind: z.enum(['story', 'choice', 'combat', 'explore', 'rest', 'ending']),
+  action: text,
+  intent: text,
+  outcome: text,
+  grants: title,
+  image: hash.nullable(),
+});
+const link = edge.extend({ label: title, requires: title, both: z.boolean() });
+const rule = z.strictObject({ id, when: text, then: text });
+const imageVersion = z.strictObject({
+  id,
+  blob: hash,
+  side: z.enum(['A', 'B']),
+  label: title,
+  source: z.enum(['reference', 'manual', 'capture']),
+  captureId: id.nullable(),
+  created: z.number().int().nonnegative(),
+});
+const unit = z.number().min(0).max(1);
+const note = z.strictObject({
+  id,
+  version: id,
+  number: z.number().int().positive(),
+  shape: z.enum(['circle', 'pin', 'text']),
+  x: unit,
+  y: unit,
+  rx: unit,
+  ry: unit,
+  comment: text,
+  status: z.enum(['open', 'verify', 'resolved']),
+  pair: id.nullable(),
+  author: title,
+});
+const review = z.strictObject({
+  id,
+  name: title,
+  route: z.enum(['arrival', 'return']),
+  sections: z.array(id).max(200),
+  scenes: z.array(id).max(500),
+  versions: z.array(imageVersion).max(300),
+  target: id.nullable(),
+  active: id.nullable(),
+  notes: z.array(note).max(1000),
+});
+export const planSchema = z
+  .strictObject({
+    name: title.refine((s) => s.trim().length > 0),
+    pitch: text,
+    audience: text,
+    question: text,
+    platform: title,
+    budget: title,
+    scope: text,
+    core: text,
+    boards: z.array(board).min(1).max(60),
+    sections: z.array(section).max(200),
+    scenes: z.array(scene).max(500),
+    start: id.nullable(),
+    links: z.array(link).max(2000),
+    rules: z.array(rule).max(500),
+    reviews: z.array(review).max(500),
+  })
+  .superRefine((p, ctx) => {
+    const used = new Set();
+    const check = (ok, message) => {
+      if (!ok) ctx.addIssue({ code: 'custom', message });
+    };
+    const ids = (rows) => {
+      const keys = rows.map((r) => r.id);
+      for (const key of keys) {
+        check(!used.has(key), 'Duplicate identity');
+        used.add(key);
+      }
+      return new Set(keys);
+    };
+    const connections = (rows, nodes) => {
+      ids(rows);
+      for (const e of rows)
+        check(e.from !== e.to && nodes.has(e.from) && nodes.has(e.to), 'Invalid connection');
+    };
+    ids(p.boards);
+    for (const b of p.boards) connections(b.edges, ids(b.cards));
+    const sections = ids(p.sections),
+      scenes = ids(p.scenes);
+    connections(p.links, scenes);
+    ids(p.rules);
+    check(!p.start || scenes.has(p.start), 'Missing start');
+    ids(p.reviews);
+    for (const r of p.reviews) {
+      check(
+        r.sections.length + r.scenes.length > 0 &&
+          r.sections.every((a) => sections.has(a)) &&
+          r.scenes.every((a) => scenes.has(a)),
+        'Invalid review links',
+      );
+      ids(r.versions);
+      ids(r.notes);
+      const versions = new Map(r.versions.map((v) => [v.id, v]));
+      const notes = new Map(r.notes.map((n) => [n.id, n]));
+      check(!r.target || versions.get(r.target)?.side === 'A', 'Missing reference');
+      check(!r.active || versions.get(r.active)?.side === 'B', 'Missing game view');
+      check(new Set(r.notes.map((n) => n.number)).size === r.notes.length, 'Duplicate note number');
+      for (const n of r.notes) {
+        const pair = n.pair && notes.get(n.pair);
+        check(versions.has(n.version), 'Missing annotation image');
+        check(
+          !n.pair ||
+            (pair?.pair === n.id && versions.get(pair.version)?.side !== versions.get(n.version)?.side),
+          'Invalid paired annotation',
+        );
+      }
+    }
+  });
+
+export function imagesOf(plan) {
+  return new Set(
+    [
+      ...plan.boards.flatMap((b) => b.cards.map((c) => c.image)),
+      ...plan.scenes.map((s) => s.image),
+      ...plan.reviews.flatMap((r) => r.versions.map((v) => v.blob)),
+    ].filter(Boolean),
+  );
+}
+
+export function emptyPlan(name) {
+  return planSchema.parse({
+    name,
+    pitch: '',
+    audience: '',
+    question: '',
+    platform: '',
+    budget: '',
+    scope: '',
+    core: '',
+    boards: [{ id: crypto.randomUUID(), title: 'Ideas', cards: [], edges: [] }],
+    sections: [],
+    scenes: [],
+    links: [],
+    start: null,
+    rules: [],
+    reviews: [],
+  });
+}

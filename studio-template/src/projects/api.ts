@@ -1,0 +1,104 @@
+import type { z } from 'zod';
+import type { planSchema } from '../../projects/model.mjs';
+export type Plan = z.infer<typeof planSchema>;
+export type Board = Plan['boards'][number];
+export type Card = Board['cards'][number];
+export type Scene = Plan['scenes'][number];
+export type Link = Plan['links'][number];
+export type Review = Plan['reviews'][number];
+export type Version = Review['versions'][number];
+export type Mark = Review['notes'][number];
+export type Project = { id: string; revision: string; updated: number; plan: Plan };
+export type Recent = {
+  id: string;
+  name: string;
+  updated: number;
+  scenes: number;
+  reviews: number;
+  pitch?: string;
+  issue?: boolean;
+  recoverable?: boolean;
+};
+export type Change = (next: Plan, batch?: string) => void;
+export const uid = () => crypto.randomUUID();
+export const projectPath = (id: string) => 'projects/' + id;
+const root = '/api/studio/';
+const baseHeaders = { 'X-Studio-Client': 'local' };
+let session: Promise<string> | undefined;
+async function start() {
+  const res = await fetch(root + 'session', { headers: baseHeaders });
+  if (!res.ok || !res.headers.get('content-type')?.includes('application/json'))
+    throw Error('請從本機 Studio 服務開啟專案。');
+  return (await res.json()).token as string;
+}
+export async function request(path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  const method = body === undefined ? 'GET' : 'POST';
+  const binary = body instanceof Blob;
+  const data = binary ? body : JSON.stringify(body);
+  for (let i = 0; i < 2; i++) {
+    session ??= start().catch((e) => {
+      session = undefined;
+      throw e;
+    });
+    const token = await session;
+    let res: Response;
+    try {
+      res = await fetch(root + path, {
+        method,
+        signal,
+        headers: {
+          ...baseHeaders,
+          'X-Studio-Session': token,
+          ...(method === 'POST' ? { 'Content-Type': binary ? 'image/png' : 'application/json' } : {}),
+        },
+        body: data,
+      });
+    } catch {
+      throw Error('本機服務未連線。請確認 Studio 仍在運行。');
+    }
+    // Only the session guard returns 401, before a request can perform any work.
+    if (res.status === 401 && i === 0) {
+      session = undefined;
+      continue;
+    }
+    if (!res.ok) {
+      const problem = await res.json().catch(() => null);
+      throw Error(problem?.error || 'Studio request failed.');
+    }
+    return res;
+  }
+  throw Error('Session unavailable.');
+}
+export async function api<T>(path: string, body?: unknown): Promise<T> {
+  return (await request(path, body)).json();
+}
+export function download(name: string, blob: Blob) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = name.replace(/[<>:"/\\|?*]/g, '-');
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+export async function backup({ id, plan }: Project) {
+  const res = await request(projectPath(id) + '/backup', { plan });
+  download((plan.name || 'studio') + '.studio.json', await res.blob());
+}
+export async function upload(project: string, file: File) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 16 * 1024 * 1024)
+    throw Error('請選擇 16 MB 內的 PNG、JPG 或 WebP 圖片。');
+  const img = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1920 / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(scale * img.width));
+    canvas.height = Math.max(1, Math.round(scale * img.height));
+    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const png = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Unable to decode image.'))), 'image/png'),
+    );
+    return await api<{ blob: string; width: number; height: number }>(projectPath(project) + '/images', png);
+  } finally {
+    img.close();
+  }
+}
+export const message = (error: unknown) => (error instanceof Error ? error.message : '操作失敗，請重試。');

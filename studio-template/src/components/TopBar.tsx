@@ -236,9 +236,11 @@ export const TopBar: React.FC<TopBarProps> = ({
     >
       {/* Left: Brand + Game Switcher */}
       <div className="flex items-center gap-1 min-w-0 shrink-0">
-        <div
+        <a
           className="flex items-center gap-1 shrink-0"
-          title="Local preview · No connection to Codex or a game project"
+          href="/"
+          title="Back to projects · these are local demos"
+          aria-label="Back to projects"
         >
           <div
             className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${
@@ -247,10 +249,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             <Compass className="w-3.5 h-3.5" />
           </div>
-          <span className="hidden min-[1450px]:inline font-semibold text-[11px] tracking-[-0.015em] whitespace-nowrap">
-            Studio · Local demo
+          <span className="font-semibold text-[11px] tracking-[-0.015em] whitespace-nowrap">
+            Projects · Demo
           </span>
-        </div>
+        </a>
 
         <button
           type="button"
