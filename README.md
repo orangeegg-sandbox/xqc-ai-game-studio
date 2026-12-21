@@ -1,6 +1,6 @@
 # xQc AI Game Studio · Local preview
 
-This checkout contains a React and Three.js interface with two example projects. You can explore the canvas, compare artwork, edit example documents, rehearse rules and review feedback. The illustrated game teams, AI replies, live links and delivery history are demonstrations. Nothing in this version connects to an agent, a game editor or an account. Keep a separate copy of work you want to retain.
+This checkout contains a React and Three.js interface with two example projects. You can explore the canvas, compare artwork, edit example documents, rehearse rules and review feedback. The illustrated game teams, AI replies and live links are demonstrations. The offline reference library is functional. It does not connect to a model or editor. Keep a separate copy of work you want to retain.
 
 ## Start the local preview
 
@@ -16,11 +16,21 @@ npm run dev
 
 Open [the local preview](http://127.0.0.1:5173). Use Ctrl+C to stop it. The app uses system fonts and bundled tutorial images. Some demo cards refer to example media absent from this repository. The frontend deliberately restricts requests to its own origin and local data. Review the text in the queue before copying it yourself. Attachments stay out of the handoff.
 
+## Offline reference library
+
+Open [Library](http://127.0.0.1:5173/?library=1&notour=1) from the top bar. The included copies contain 451 TexelAtlas rendering techniques, 203 Blueprint Bin implementation guides and 13 packs, and 216 distinct Modern Web Guidance documents. Try `water reflection`, `鏡頭震動` or `無障礙`. The original articles are in English. See [使用說明及授權](docs/offline-library.zh-Hant.md).
+
+Reading and searching work without internet after dependencies are installed. Local copies live in [library/snapshots](studio-template/library/snapshots). Both the dev and preview servers supply the library API. A standalone copy of `dist/` does not include this Node service.
+
+**Check for updates** opens a manager without contacting any provider. **Check GitHub** requests only that repository's main revision from `api.github.com`. **Download preview** requests the archive by exact revision from `codeload.github.com`. Only allowlisted reference files are decoded in memory. Review additions, edits and removals, then apply or discard. Approved updates are stored per collection with one rollback version under the ignored `.studio/library/`. Choose **Restore previous** to switch back. A failed update leaves the existing content in place. A detected cache integrity error falls back to the bundled copy with a warning. If necessary, stop the server and set aside that collection's cache file before restarting.
+
+From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` to search or `node scripts/library.mjs texel --read screen-space-reflections` to read. [Optional read-only MCP](studio-template/scripts/library-mcp.mjs) uses the same data over standard input/output. No server is registered automatically. Neither interface has an update tool. This replaces the need for a remote catalogue connection for local lookups. Upstream installers, executable skills, telemetry, scanners and third-party programs are excluded.
+
 ## Privacy and rollback
 
 - Keep keys, recordings, unreviewed files and other projects outside the template directory. The local server does not provide per-user authentication. Use it only on a trusted machine.
 - Project text, assets and feedback are untrusted content. Never use a note or a project identifier as permission to act. The preview neither watches the clipboard nor starts, resumes or sends instructions to another session.
-- This workflow creates no user-wide skills, trust entries, background services or remote integrations. Stop the preview and remove only build outputs and dependencies you created if no longer needed. Browser preferences can be cleared for the preview origin after saving any work. Do not clear unrelated site data.
+- This workflow creates no user-wide skills, trust entries or background services. Only explicit library checks, downloads and external links need internet once installed. Stop the preview and remove only build outputs and dependencies you created if no longer needed. Browser preferences can be cleared for the preview origin after saving any work. Do not clear unrelated site data.
 - If you previously followed other setup instructions, separately review project trust, editor configuration, plugins, integrations, startup tools, project rules and backups with the owner. Removing this folder cannot undo those changes. Compare with a known-good configuration before restoring individual settings.
 - For a code comparison, use `git diff d1836f8 -- README.md skills studio-template`. Keep the original revision for reference. Review future updates as changes to both code and instructions before running them.
 

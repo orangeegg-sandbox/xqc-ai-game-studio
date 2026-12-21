@@ -1,8 +1,9 @@
 # First review of a local game project
 
 This guide is for reviewing a game idea or a single playable scene. The supplied
-Studio is a Vite and React frontend sample with demonstration data. It has no
-backend. You can complete the review on paper or in an existing project note.
+Studio is a Vite and React frontend sample with demonstration data. Its local
+reference service supports offline searches and owner-initiated updates only.
+You can complete the review on paper or in an existing project note.
 No installation, account, device access or background process is required.
 
 ## 1. Agree on scope before reviewing

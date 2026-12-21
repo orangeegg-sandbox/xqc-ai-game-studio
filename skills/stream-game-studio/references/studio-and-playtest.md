@@ -6,7 +6,8 @@ describes a manual review workflow and design ideas for a game studio interface.
 ## 1. What the sample can show
 
 The supplied Studio is a **Vite and React frontend sample**. It illustrates
-workspaces using example data and mock interactions. There is no backend.
+workspaces using example data and mock interactions. The offline library and
+its manual updates use a separate local service. There is no game or AI backend.
 Sample projects, activity, previews and status badges illustrate a design.
 They cannot establish that a game was opened, an asset changed, a test passed
 or a reviewer received a request.

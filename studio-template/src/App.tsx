@@ -9,6 +9,7 @@ import {
   type NormalizedStudioDataset,
 } from './utils/studioAdapters';
 import { TopBar, type StudioTab } from './components/TopBar';
+import { ResourceLibrary } from './components/ResourceLibrary';
 import { CommandPalette } from './components/CommandPalette';
 import { ReviewQueueDrawer, type DrawerQueueItem } from './components/ReviewQueueDrawer';
 import { HelpModal, AskCodexPopover } from './components/HelpAndAskModals';
@@ -153,6 +154,7 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState<boolean>(initial.openGuide);
   const [askCodexOpen, setAskCodexOpen] = useState<boolean>(false);
   const [queueDrawerOpen, setQueueDrawerOpen] = useState<boolean>(false);
+  const [libraryOpen, setLibraryOpen] = useState(() => new URLSearchParams(location.search).get('library') === '1');
   const [bibleDrawerOpen, setBibleDrawerOpen] = useState<boolean>(false);
   const [bibleDrawerWidth, setBibleDrawerWidth] = useState<number>(500);
   const [tourOpenNonce, setTourOpenNonce] = useState<number>(0);
@@ -600,6 +602,7 @@ export default function App() {
           setHighlightId(null);
         }}
         onOpenSearch={() => setSearchOpen(true)}
+        onOpenLibrary={() => setLibraryOpen(true)}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((v) => !v)}
         masterMuted={masterMuted}
@@ -857,6 +860,8 @@ export default function App() {
         }}
         darkMode={darkMode}
       />
+
+      {libraryOpen && <ResourceLibrary dark={darkMode} close={() => setLibraryOpen(false)} />}
 
       {/* Clickable Ask Codex Anything Micro-Popover */}
       <AskCodexPopover

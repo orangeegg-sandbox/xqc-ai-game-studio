@@ -26,8 +26,8 @@ try {
   for (const mode of ['preview', 'dev']) {
     const prod = mode === 'preview';
     const server = prod
-      ? await preview({ preview: { port: 0 } })
-      : await createServer({ server: { port: 0 } });
+      ? await preview({ preview: { port: 0, strictPort: false } })
+      : await createServer({ cacheDir: 'node_modules/.vite-check', server: { port: 0, strictPort: false } });
     try {
       if (!prod) await server.listen();
       const { address, port } = server.httpServer.address();
@@ -65,6 +65,20 @@ try {
       assert.ok(policy.includes("script-src 'self' 'wasm-unsafe-eval';"));
       assert.ok(!policy.includes('https:'));
 
+      await page.getByRole('button', {name:'Library',exact:true}).click();
+      const library=page.getByRole('dialog',{name:'Resource library'});
+      const search=library.getByLabel('Search resources');
+      await search.fill('screen-space-reflections');
+      await library.getByRole('heading',{name:'Screen-space reflections',exact:true}).waitFor();
+      await search.fill('鏡頭震動');
+      await library.getByRole('heading',{name:/Camera shake/}).first().waitFor();
+      await library.getByRole('button',{name:/Modern Web Guidance/}).click();
+      await search.fill('無障礙');
+      await library.getByRole('heading',{name:'Accessibility Coding Guidelines'}).waitFor();
+      await library.getByRole('button',{name:'Check for updates'}).click();
+      assert.equal(await library.getByRole('button',{name:'Check GitHub'}).count(),3);
+      await library.getByLabel('Close library').click();
+
       await page.getByRole('button', { name: 'Canvas example' }).click();
       const image = page.getByRole('dialog').locator('img');
       await image.evaluate((img) => img.decode());
@@ -98,7 +112,7 @@ try {
       }
       assert.deepEqual(unexpected, []);
       await page.close();
-      console.log(mode + ' passed: loopback, nine tabs, local tutorial, review queue and plain-text paste.');
+      console.log(mode + ' passed: loopback, offline library, nine tabs, local tutorial, review queue and plain-text paste.');
     } finally {
       await server.close();
     }

@@ -20,6 +20,7 @@ import {
   Play,
   Square,
   Sparkles,
+  Library,
 } from 'lucide-react';
 import type { GameId, GameProjectMeta } from '../types/studio';
 
@@ -41,6 +42,7 @@ interface TopBarProps {
   activeTab: StudioTab;
   onSelectTab: (tab: StudioTab) => void;
   onOpenSearch: () => void;
+  onOpenLibrary: () => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
   masterMuted?: boolean;
@@ -85,6 +87,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   activeTab,
   onSelectTab,
   onOpenSearch,
+  onOpenLibrary,
   darkMode,
   onToggleDarkMode,
   smoothPlay,
@@ -244,10 +247,19 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             <Compass className="w-3.5 h-3.5" />
           </div>
-          <span className="font-semibold text-[11px] tracking-[-0.015em] whitespace-nowrap">
+          <span className="hidden min-[1450px]:inline font-semibold text-[11px] tracking-[-0.015em] whitespace-nowrap">
             Studio · Local demo
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenLibrary}
+          title="Offline resources & skill guides"
+          className={`flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold ${darkMode ? 'bg-indigo-950 text-indigo-200 hover:bg-indigo-900' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'}`}
+        >
+          <Library className="h-3.5 w-3.5" /> Library
+        </button>
 
         <div className={`h-4 w-px shrink-0 ${darkMode ? 'bg-slate-700' : 'bg-[#e5e7eb]'}`} />
 
@@ -316,7 +328,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Center: 8 Crisp Scannable Primary Tabs */}
       <nav
-        className={`flex items-center gap-0.5 p-0.5 rounded-lg border shrink-0 ${railBg}`}
+        className={`flex items-center gap-0.5 p-0.5 rounded-lg border min-w-0 overflow-x-auto ${railBg}`}
         aria-label="Primary workspace views"
       >
         {tabs.map((tab) => {

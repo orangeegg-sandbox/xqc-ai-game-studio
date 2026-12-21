@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { libraryPlugin } from './library/server.mjs';
 
 const local = {
   host: '127.0.0.1',
@@ -15,7 +16,7 @@ const local = {
 };
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), libraryPlugin()],
   // This sample has no server credentials or environment-based integrations.
   envDir: false,
   server: {
