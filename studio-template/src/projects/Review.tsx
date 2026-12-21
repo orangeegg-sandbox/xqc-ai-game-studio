@@ -180,7 +180,7 @@ function ReviewDetail({
   jump,
   create,
   setReviewId,
-  attach,
+  attach: queue,
   captureControls,
   details,
 }: Props & { review: Review; update: (r: Review, key?: string) => void; setup: () => void }) {
@@ -196,6 +196,11 @@ function ReviewDetail({
   const [dims, measure] = useState<Record<string, { width: number; height: number }>>({});
   const [pick, pickFrom] = useState<'A' | 'B'>();
   const noteInput = useRef<HTMLTextAreaElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  function attach(pick: AttachmentSelection) {
+    queue(pick);
+    scroll.current?.scrollTo({ top: 0 });
+  }
   const a = r.versions.find((v) => v.id === (prior || r.target));
   const b = r.versions.find((v) => v.id === r.active);
   const n = r.notes.find((v) => v.id === selected);
@@ -348,7 +353,7 @@ function ReviewDetail({
     );
   }
   return (
-    <div className="sf-scroll">
+    <div className="sf-scroll" ref={scroll}>
       <div className="rv-page">
         <div className="sf-line spread rv-heading">
           <div>

@@ -1,0 +1,229 @@
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
+import { answerSchema, codex } from './codex.mjs';
+import { id } from './model.mjs';
+import { parseRequest } from './requests.mjs';
+import { digest, directory, locked, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
+import { engineRevision } from './ferry-render.mjs';
+import { executeChange } from './changes.mjs';
+
+const busy = (status) => ['thinking', 'checking', 'applying', 'restoring'].includes(status);
+const owner = randomUUID();
+export const planDigest = (r) =>
+  digest(
+    JSON.stringify([
+      r.project,
+      r.revision,
+      r.id,
+      r.base,
+      r.engine,
+      r.reference,
+      r.context,
+      r.prompt,
+      r.reply,
+      r.x,
+      r.checks,
+      r.images,
+    ]),
+  );
+export function createJobs(store, ferry, { agent = codex } = {}) {
+  const active = new Map(),
+    listeners = new Map();
+  const directoryFor = (project) => directory(join(store.folder(project), 'work'));
+  const jobDir = (project, key) => join(directoryFor(project), id.parse(key));
+  const file = (project, key) => {
+    const dir = jobDir(project, key);
+    requireThat(existsSync(dir), 'Job not found.', 404);
+    return join(directory(dir), 'record.json');
+  };
+  const read = (project, key) => {
+    const r = JSON.parse(readFile(file(project, key), 256000));
+    requireThat(
+      r?.id === key && r.project === project && r.agent === agent.id,
+      'Job belongs to a different workspace.',
+      409,
+    );
+    return r;
+  };
+  function remember(r) {
+    r.updated = Date.now();
+    writeAtomic(file(r.project, r.id), JSON.stringify(r));
+    for (const cb of listeners.get(r.project) || []) cb(r);
+  }
+  function event(r, stage, label) {
+    r.events = [...r.events.slice(-31), { stage, label, time: Date.now() }];
+    remember(r);
+  }
+  function projectJobs(project) {
+    const entries = [];
+    for (const f of readdirSync(directoryFor(project), { withFileTypes: true })) {
+      if (!f.isDirectory() || !id.safeParse(f.name).success) continue;
+      try {
+        const job = read(project, f.name);
+        if (busy(job.status) && job.owner !== owner) {
+          job.status = 'interrupted';
+          job.error = '另一個服務曾開始此操作。請核對進度，系統不會自動重送。';
+        }
+        entries.push(job);
+      } catch {}
+    }
+    return entries.sort((a, b) => a.created - b.created).slice(-80);
+  }
+
+  function dispatch(r, task) {
+    const controller = new AbortController();
+    r.owner = owner;
+    active.set(r.project, { id: r.id, controller });
+    const emit = (stage, label) => event(r, stage, label);
+    const signal = controller.signal;
+    const run = async () => {
+      try {
+        await task({ signal, emit, dir: directory(jobDir(r.project, r.id)) });
+      } catch (e) {
+        r.status =
+          r.status === 'restoring' && r.applied ? 'applied' : signal.aborted ? 'cancelled' : 'blocked';
+        r.error = signal.aborted
+          ? '已停止，未套用新改動。'
+          : e instanceof StudioError
+            ? e.message
+            : '操作未完成。請核對本機檔案及連線，沒有自動重試。';
+        remember(r);
+      } finally {
+        active.delete(r.project);
+      }
+    };
+    void run().catch(() => {});
+  }
+  async function execute(r, control, undo = false) {
+    r.status = undo ? 'restoring' : 'checking';
+    control.emit('verify', undo ? '檢查復原基準及原畫面' : '驗證工作副本、鏡頭與兩條通道');
+    const result = await executeChange({ store, ferry, record: r, undo, ...control });
+    Object.assign(r, result, { status: undo ? 'restored' : 'applied', error: undefined });
+    control.emit(r.status, undo ? '已還原並重拍' : '已套用並重拍，等待人手驗收');
+  }
+  function start(project, body) {
+    requireThat(!active.has(project), '此企劃已有進行中的工作。', 409);
+    const { record: r, input } = parseRequest(store, ferry, project, body, (key) => read(project, key));
+    const path = jobDir(project, r.id);
+    requireThat(!existsSync(path), 'This request already exists. Check history before retrying.', 409);
+    directory(path);
+    event(r, 'queued', '已收到選定內容，啟動唯讀會話');
+    dispatch(r, async (control) => {
+      const reply = answerSchema.parse(await agent.run(input, control));
+      control.signal.throwIfAborted();
+      r.reply = reply.reply;
+      r.checks = reply.checks;
+      if (reply.decision !== 'move') {
+        r.status = 'answered';
+        return control.emit('answered', reply.decision === 'clarify' ? '需要釐清' : '回覆完成 · 沒有改檔');
+      }
+      requireThat(
+        r.base && reply.nextX !== null,
+        '唯讀會話不能套用修改。請先選中實機批註，並明確允許修改。',
+        403,
+      );
+      r.x = Math.round(reply.nextX * 1000) / 1000;
+      requireThat(r.x > r.context.editScope.currentX, '木箱必須向右移動才符合本次操作。');
+      requireThat(
+        store.get(project).revision === r.revision && ferry.base(project).build === r.base,
+        '專案或關卡已變更，請重新核對。',
+        409,
+      );
+      if (r.mode === 'Plan') {
+        r.status = 'waiting';
+        r.planHash = planDigest(r);
+        return control.emit('waiting', '等待你批准此版本，遊戲檔案未變更');
+      }
+      await execute(r, control);
+    });
+    return r;
+  }
+  function control(project, key, action, body) {
+    if (action === 'cancel') {
+      const current = active.get(project);
+      requireThat(current?.id === key, '工作已結束或由另一個服務執行。', 409);
+      current.controller.abort();
+      return { ok: true };
+    }
+    requireThat(!active.has(project), '請先等候進行中的操作完成。', 409);
+    const r = locked(store.folder(project), () => {
+      const record = read(project, key);
+      if (action === 'restore') {
+        requireThat(
+          record.status === 'applied' && body.applied === record.applied,
+          '只能還原已套用且版本一致的修改。',
+          409,
+        );
+        requireThat(store.get(project).revision === body.revision, '企劃已更新。請重新開啟。', 409);
+        record.restoreRevision = body.revision;
+        record.status = 'restoring';
+      } else {
+        requireThat(
+          record.mode === 'Plan' &&
+            record.status === 'waiting' &&
+            body.planHash === record.planHash &&
+            planDigest(record) === body.planHash,
+          '請重新檢查正確版本的計劃。',
+          409,
+        );
+        if (action === 'decline') {
+          record.status = 'declined';
+          event(record, 'declined', '已取消計劃，遊戲檔案未變更');
+          return record;
+        }
+        requireThat(
+          action === 'approve' &&
+            record.revision === body.revision &&
+            store.get(project).revision === record.revision &&
+            record.engine === engineRevision &&
+            ferry.base(project).build === record.base,
+          '計劃對應的圖片、企劃或遊戲版本已變更。請重新制定計劃。',
+          409,
+        );
+        record.status = 'checking';
+      }
+      record.owner = owner;
+      remember(record);
+      return record;
+    });
+    if (action !== 'decline') dispatch(r, (c) => execute(r, c, action === 'restore'));
+    return r;
+  }
+
+  function watch(project, res) {
+    res.writeHead(200, {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    const push = (r) => {
+      if (!res.destroyed) res.write(JSON.stringify(r) + '\n');
+    };
+    const list = listeners.get(project) ?? new Set();
+    list.add(push);
+    listeners.set(project, list);
+    res.write('\n');
+    for (const r of projectJobs(project)) push(r);
+    const pulse = setInterval(() => {
+      if (!res.destroyed) res.write('\n');
+    }, 15000);
+    pulse.unref();
+    res.once('close', () => {
+      clearInterval(pulse);
+      list.delete(push);
+      if (!list.size) listeners.delete(project);
+    });
+  }
+  return {
+    agent,
+    start,
+    control,
+    watch,
+    projectJobs,
+    active,
+    dispose() {
+      for (const run of active.values()) run.controller.abort();
+    },
+  };
+}

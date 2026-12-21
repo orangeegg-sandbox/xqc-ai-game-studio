@@ -138,7 +138,7 @@ export function createStore(storageRoot) {
       })
       .sort((a, b) => b.updated - a.updated);
   }
-  function save(projectId, revision, plan) {
+  function save(projectId, revision, plan, publish) {
     const dir = folder(projectId);
     return locked(dir, () => {
       const prior = get(projectId);
@@ -171,7 +171,9 @@ export function createStore(storageRoot) {
         413,
       );
       writeAtomic(join(dir, 'previous.json'), encode(prior));
-      writeAtomic(join(dir, 'project.json'), bytes);
+      const commit = () => writeAtomic(join(dir, 'project.json'), bytes);
+      if (publish) publish(commit, next.revision);
+      else commit();
       return next;
     });
   }

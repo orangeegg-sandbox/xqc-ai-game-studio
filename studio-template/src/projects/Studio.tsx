@@ -33,7 +33,7 @@ import { usePlan } from './usePlan';
 import { Graph } from './Graph';
 import { Bible } from './Bible';
 import { ReviewPage, type Origin, type AttachmentSelection } from './Review';
-import { Attachments } from './Attachments';
+import { Chat } from './Chat';
 import { useEngine, Evidence, capture } from './Engine';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/noto-sans-tc';
@@ -342,7 +342,7 @@ function Workspace({
   const [reviewId, setReviewId] = useState(() => new URLSearchParams(location.search).get('review') || '');
   const [origin, createReview] = useState<Origin>();
   const [attachment, setAttachment] = useState<AttachmentSelection>();
-  const [draft, setDraft] = useState('');
+  const [agentBusy, setAgentBusy] = useState(false);
   useEffect(() => {
     setUrl(id, view, reviewId);
   }, [view, id, reviewId]);
@@ -379,6 +379,7 @@ function Workspace({
         <button
           className="ic"
           aria-label="我的專案"
+          disabled={agentBusy}
           title="儲存並回到專案列表"
           onClick={async () => {
             try {
@@ -445,7 +446,7 @@ function Workspace({
           {tools}
           <button className="sf-btn primary" aria-pressed={chat} onClick={() => toggleChat(!chat)}>
             <Sparkles />
-            Studio chat
+            {agentBusy ? '處理中…' : 'Studio chat'}
           </button>
         </div>
       </div>
@@ -501,26 +502,18 @@ function Workspace({
             />
           )}
         </div>
-        {chat && (
-          <aside className="sf-rail sf-chat">
-            <div className="sf-line spread">
-              <h3>Studio chat</h3>
-              <button className="ic" aria-label="收起對話" onClick={() => toggleChat(false)}>
-                ×
-              </button>
-            </div>
-            {attachment && (
-              <Attachments
-                key={[attachment.review, attachment.mark, attachment.left, attachment.right].join('-')}
-                project={project}
-                selection={attachment}
-                clear={() => setAttachment(undefined)}
-              />
-            )}
-            <Field rows={4} label="本機草稿" value={draft} update={setDraft} />
-            <Info>送出前請檢查圖片和留言。草稿不會自動傳送。</Info>
-          </aside>
-        )}
+        <Chat
+          editor={editor}
+          open={chat}
+          close={() => toggleChat(false)}
+          selection={attachment}
+          setSelection={setAttachment}
+          go={(id) => {
+            setReviewId(id);
+            go('reviews');
+          }}
+          busy={setAgentBusy}
+        />
       </main>
     </>
   );

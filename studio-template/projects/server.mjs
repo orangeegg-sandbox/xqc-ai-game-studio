@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { ZodError } from 'zod';
+import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
 import { createFerry } from './ferry-plugin.mjs';
+import { createJobs } from './jobs.mjs';
 import { imageLimit, requireThat, StudioError } from './files.mjs';
 
 async function readBody(req, limit, raw = false) {
@@ -34,6 +36,8 @@ async function readBody(req, limit, raw = false) {
 export function studioHandler(storageRoot, options = {}) {
   const store = createStore(storageRoot);
   const ferry = createFerry(store, options);
+  const jobs = createJobs(store, ferry, options);
+  const authorised = new Map();
   const sessions = new Map();
   async function handle(req, res, next) {
     const url = req.url || '';
@@ -61,7 +65,11 @@ export function studioHandler(storageRoot, options = {}) {
       );
       if (url === '/api/studio/session' && req.method === 'GET') {
         const token = randomBytes(32).toString('hex');
-        if (sessions.size >= 128) sessions.delete(sessions.keys().next().value);
+        if (sessions.size >= 128) {
+          const old = sessions.keys().next().value;
+          sessions.delete(old);
+          authorised.delete(old);
+        }
         sessions.set(token, Date.now());
         return send({ token });
       }
@@ -85,9 +93,34 @@ export function studioHandler(storageRoot, options = {}) {
         const [, id, action] = project;
         if (req.method === 'GET') {
           if (!action) return send(ferry.describe(store.get(id)));
+          if (action === 'agent')
+            return send({
+              available: jobs.agent.available(),
+              connected: authorised.get(token)?.project === id ? authorised.get(token).info : null,
+              jobs: jobs.projectJobs(id),
+            });
+          if (action === 'agent/events') {
+            store.folder(id);
+            return jobs.watch(id, res);
+          }
           if (/^images\/[a-f0-9]{64}$/.test(action)) return send(store.image(id, action.slice(7)), 200, true);
         }
         if (req.method === 'POST') {
+          if (action === 'agent/connect') {
+            store.get(id);
+            const { enabled } = await readBody(req, 2048);
+            authorised.delete(token);
+            if (!enabled) return send({ connected: false });
+            const info = await jobs.agent.check();
+            authorised.set(token, { project: id, info });
+            return send(info);
+          }
+          if (action === 'agent/tasks') {
+            requireThat(authorised.get(token)?.project === id, '請先在這個專案連接本機 Codex。', 403);
+            return send(jobs.start(id, await readBody(req, 36 * 1024 * 1024)), 202);
+          }
+          const job = /^agent\/([a-f0-9-]{36})\/(approve|cancel|decline|restore)$/.exec(action ?? '');
+          if (job) return send(jobs.control(id, job[1], job[2], await readBody(req, 2048)));
           if (action === 'connect') {
             const { enabled, scene, revision } = await readBody(req, 24000);
             requireThat(
@@ -110,7 +143,7 @@ export function studioHandler(storageRoot, options = {}) {
           if (action === 'backup') return send(store.backup(id, (await readBody(req, 7 * 1024 * 1024)).plan));
           if (!action) {
             const { revision, plan } = await readBody(req, 7 * 1024 * 1024);
-            ferry.checkClaims(id, plan);
+            ferry.checkClaims(id, planSchema.parse(plan));
             const saved = store.save(id, revision, plan);
             return send({ revision: saved.revision, updated: saved.updated });
           }
@@ -133,7 +166,10 @@ export function studioHandler(storageRoot, options = {}) {
         send({ error: 'Studio could not complete this operation. Check local storage and try again.' }, 500);
     }
   }
-  handle.dispose = () => ferry.dispose();
+  handle.dispose = () => {
+    jobs.dispose();
+    ferry.dispose();
+  };
   return handle;
 }
 

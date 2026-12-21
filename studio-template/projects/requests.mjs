@@ -1,0 +1,147 @@
+import { z } from 'zod';
+import { digest, pngInfo, requireThat } from './files.mjs';
+import { id } from './model.mjs';
+import { engineRevision } from './ferry-render.mjs';
+
+const imageRequest = z.strictObject({
+  version: id,
+  kind: z.enum(['left', 'right', 'marked', 'detail']),
+  data: z.string().max(11500000),
+});
+const requestSchema = z.strictObject({
+  id,
+  revision: id,
+  agent: z.literal('codex'),
+  mode: z.enum(['Auto', 'Plan']),
+  prompt: z.string().trim().min(1).max(5000),
+  consent: z.literal(true),
+  edit: z.boolean(),
+  textOnly: z.boolean(),
+  reference: z
+    .strictObject({ review: id, mark: id.optional(), left: id.optional(), right: id.optional() })
+    .optional(),
+  images: z.array(imageRequest).max(4),
+  follow: id.optional(),
+});
+
+export function parseRequest(store, ferry, project, input, lastExchange) {
+  const req = requestSchema.parse(input);
+  const item = store.get(project);
+  requireThat(item.revision === req.revision, '企劃已更新。請重新核對畫面和要求。', 409);
+  const link = req.reference;
+  const review = link ? item.plan.reviews.find((r) => r.id === link.review) : null;
+  const version = (key) => review?.versions.find((v) => v.id === key);
+  const mark = review?.notes.find((n) => n.id === link?.mark);
+  requireThat(
+    !link ||
+      (review &&
+        (!link.mark || mark) &&
+        (!link.left || version(link.left)) &&
+        (!link.right || version(link.right))),
+    'This annotation or image no longer exists.',
+    409,
+  );
+  requireThat(req.reference || req.images.length === 0, 'Select a review first.');
+  requireThat(!req.textOnly || !req.images.length, 'Text only cannot carry images.');
+  requireThat(req.textOnly || req.images.length > 0, 'Choose images or enable text only.');
+  requireThat(new Set(req.images.map((i) => i.kind)).size === req.images.length, 'Duplicate attachment.');
+  const images = req.images.map(({ version: key, kind, data }) => {
+    const expected = kind === 'left' ? link.left : kind === 'right' ? link.right : mark?.version;
+    requireThat(
+      expected === key && data.startsWith('data:image/png;base64,'),
+      'The selected image changed.',
+      409,
+    );
+    const bytes = Buffer.from(data.slice('data:image/png;base64,'.length), 'base64');
+    const info = pngInfo(bytes);
+    return { kind, bytes, version: key, blob: digest(bytes), ...info };
+  });
+  const context = {};
+  if (review) {
+    context.review = { title: review.name, route: review.route };
+    if (mark)
+      context.mark = {
+        number: mark.number,
+        side: version(mark.version).side,
+        shape: mark.shape,
+        x: mark.x,
+        y: mark.y,
+        rx: mark.rx,
+        ry: mark.ry,
+        comment: mark.comment,
+      };
+  }
+  let base;
+  if (req.edit) {
+    requireThat(
+      review &&
+        mark &&
+        mark.status !== 'resolved' &&
+        link.right === review.active &&
+        mark.version === review.active,
+      '請先選擇目前實機圖 B 上仍未解決的批註。',
+      409,
+    );
+    const receipt = ferry.proof(project, version(mark.version));
+    requireThat(
+      receipt?.reviewId === review.id &&
+        receipt.view === review.route &&
+        receipt.engineRevision === engineRevision,
+      '需要經核實的渡輪實機畫面。請重新擷取。',
+      409,
+    );
+    base = ferry.base(project);
+    requireThat(base.build === receipt.build, '場景已變更。請重新擷取，原圖仍然保留。', 409);
+    const [x0, y0, x1, y1] = receipt.light.crateBounds;
+    requireThat(
+      mark.x >= x0 - 0.01 &&
+        mark.x <= x1 + 0.01 &&
+        mark.y >= y0 - 0.01 &&
+        mark.y <= y1 + 0.01 &&
+        mark.rx < 0.3 &&
+        mark.ry < 0.4,
+      '所選位置未能確定是木箱。請在 B 圖的木箱上重新標記，或改用唯讀討論。',
+      409,
+    );
+    context.editScope = {
+      file: 'dock.scene.json',
+      property: 'prop.crate_02.x',
+      currentX: receipt.crate,
+      units: 'metres, +X is right',
+      min: 3.67,
+      max: 6.75,
+      crateWidth: base.level.prop.crate_02.size[0],
+      lampX: base.level.lamp[0],
+      lampVisible: receipt.light.visible + '/' + receipt.light.total,
+      preserve: 'camera, spawn, colliders, lighting, both access lanes and every other property',
+    };
+  }
+  const previous = req.follow ? lastExchange(req.follow) : null;
+  requireThat(!req.follow || previous?.reply, 'Previous exchange unavailable.', 409);
+  return {
+    record: {
+      id: req.id,
+      project,
+      revision: item.revision,
+      agent: req.agent,
+      mode: req.mode,
+      prompt: req.prompt,
+      reference: link,
+      context,
+      images: images.map(({ bytes, ...rest }) => rest),
+      follow: req.follow,
+      base: base?.build,
+      engine: req.edit ? engineRevision : undefined,
+      created: Date.now(),
+      status: 'thinking',
+      events: [],
+    },
+    input: {
+      prompt: req.prompt,
+      mode: req.mode,
+      context,
+      images,
+      history: previous ? [{ user: previous.prompt, reply: previous.reply }] : [],
+    },
+  };
+}
