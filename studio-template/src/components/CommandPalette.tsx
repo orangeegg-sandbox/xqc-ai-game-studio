@@ -21,7 +21,10 @@ import type { GameId } from '../types/studio';
 import type { NormalizedStudioDataset } from '../utils/studioAdapters';
 import type { StudioTab } from './TopBar';
 
+import type { Workspace } from '../projects/workspace';
+
 interface CommandPaletteProps {
+  local?:Workspace;
   open: boolean;
   onClose: () => void;
   dataset: NormalizedStudioDataset;
@@ -56,6 +59,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   open,
   onClose,
   dataset,
+  local,
   activeGame = 'last-lantern',
   darkMode = false,
   onToggleDarkMode,
@@ -113,6 +117,75 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     ];
 
+    if (local) {
+      out.push(
+        {
+          id: 'local-overview',
+          label: 'Project overview',
+          sublabel: local.plan.name,
+          group: 'Actions',
+          action: () => local.showOverview(true),
+        },
+        {
+          id: 'local-review',
+          label: 'Visual Review',
+          sublabel: 'Compare · 概念圖與實機',
+          group: 'Go to',
+          action: () => local.openReview(),
+        }
+      );
+      for (const b of local.plan.boards) {
+        out.push({
+          id: b.id,
+          label: b.title,
+          sublabel: 'Canvas',
+          group: 'Canvas Zones',
+          action: () => {
+            local.selectBoard(b.id);
+            onNavigate({ tab: 'canvas' });
+          },
+        });
+        for (const c of b.cards)
+          out.push({
+            id: c.id,
+            label: c.title || c.text.slice(0, 80) || 'Card',
+            sublabel: b.title,
+            keywords: c.text,
+            group: 'Canvas Zones',
+            tab: 'canvas',
+            targetId: c.id,
+          });
+      }
+      for (const s of local.plan.sections)
+        out.push({
+          id: s.id,
+          label: s.title,
+          sublabel: 'Game Bible',
+          keywords: s.text,
+          group: 'Game Bible',
+          tab: 'bible',
+          targetId: s.id,
+        });
+      for (const s of local.plan.scenes)
+        out.push({
+          id: s.id,
+          label: s.title,
+          sublabel: 'Story & Rules',
+          keywords: s.action,
+          group: 'Go to',
+          tab: 'systems',
+          targetId: s.id,
+        });
+      for (const r of local.plan.reviews)
+        out.push({
+          id: r.id,
+          label: r.name,
+          sublabel: 'Visual Review',
+          group: 'Go to',
+          action: () => local.openReview(r.id),
+        });
+      return out;
+    }
     for (const z of dataset.canvasZones) {
       out.push({
         id: `zone-${z.id}`,
@@ -169,7 +242,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       });
     }
     return out;
-  }, [dataset, darkMode, onToggleDarkMode, onToggleQueue, onOpenWelcome]);
+  }, [dataset, local, onNavigate, darkMode, onToggleDarkMode, onToggleQueue, onOpenWelcome]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -289,6 +362,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           />
           <button
             type="button"
+            disabled={!!local}
             onClick={() => setShowAllGames((v) => !v)}
             className={`px-2 py-0.5 rounded-md border text-[10.5px] font-medium whitespace-nowrap cursor-pointer ${
               darkMode
@@ -296,7 +370,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
             }`}
           >
-            {showAllGames ? 'All games' : activeGame === 'last-lantern' ? 'Last Lantern' : 'Space Hoops'}
+            {local?'This project':showAllGames ? 'All games' : activeGame === 'last-lantern' ? 'Last Lantern' : 'Space Hoops'}
           </button>
           <button
             type="button"

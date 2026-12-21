@@ -1,5 +1,4 @@
 .sf-chat {
-  width: clamp(320px, 27.7vw, 415px);
   background: var(--paper);
   display: flex;
   flex-direction: column;
@@ -28,7 +27,7 @@
   flex-shrink: 0;
 }
 .chat-head h2 {
-  font-size: 18px;
+  font-size: 15px;
 }
 .chat-head select {
   font-size: 13px;
@@ -252,14 +251,6 @@
 .chat-compose .rv-attachments > div > b {
   max-width: 85%;
   font-weight: 700;
-}
-@media (max-width: 960px) {
-  .sf-chat {
-    position: absolute;
-    right: 0;
-    inset-block: 0;
-    box-shadow: -6px 0 26px #10203020;
-  }
 }
 @media (max-height: 780px) {
   .chat-head {

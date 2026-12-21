@@ -1,5 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 
+// Measure the available workspace, which can shrink without a window
+// resize when the user docks a document, the review queue, or Studio chat.
+export function usePanelWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, measure] = useState(window.innerWidth);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new ResizeObserver(([entry]) => measure(entry.contentRect.width));
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
 interface HorizontalResizeHandleProps {
   orientation?: 'horizontal';
   /** 'right' means dragging right increases width (for left sidebars); 'left' means dragging left increases width (for right panels/drawers). */

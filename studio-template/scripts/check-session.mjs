@@ -26,14 +26,21 @@ const agent = {
 await fixture(
   async ({ page, click, save, button, context, url }) => {
     async function create(name) {
+      const oldId = new URL(page.url()).searchParams.get('project');
       await click('新增專案');
       await page.getByLabel('專案名稱').fill(name);
       await click('建立專案');
-      await page.locator('nav').waitFor();
+      await page.waitForURL(
+        (url) => url.searchParams.has('project') && url.searchParams.get('project') !== oldId,
+      );
+      await button('Overview').waitFor();
       return new URL(page.url()).searchParams.get('project');
     }
+    await click('我的專案');
     const first = await create('First private project');
+    await click('Overview');
     await page.getByLabel('一句話構思').fill('Unique optional pitch');
+    await click('完成');
     await click('Game Bible');
     await click('新增段落');
     await page.getByLabel('設計要求和驗收條件').fill('Selected design');

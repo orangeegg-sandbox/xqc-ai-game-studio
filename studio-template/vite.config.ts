@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { libraryPlugin } from './library/server.mjs';
+import { demoPreviews } from './demo/previews.mjs';
 import { studioPlugin } from './projects/server.mjs';
 
 const local = {
@@ -17,7 +18,7 @@ const local = {
 };
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), libraryPlugin(), studioPlugin()],
+  plugins: [react(), tailwindcss(), libraryPlugin(), demoPreviews(), studioPlugin()],
   build: { assetsInlineLimit: 0 }, // Fonts must be same-origin resources under the offline CSP.
   // The browser never needs credentials or the host's project environment.
   envDir: false,

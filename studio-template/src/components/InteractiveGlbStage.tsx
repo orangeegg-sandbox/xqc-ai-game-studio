@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { DemoReference } from './DemoReference';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -552,15 +553,7 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
         </div>
       )}
 
-      {error && (
-        <div
-          className={`absolute inset-0 flex items-center justify-center text-[12px] text-rose-500 font-medium ${
-            darkMode ? 'bg-slate-950/80' : 'bg-slate-50/80'
-          }`}
-        >
-          {error}
-        </div>
-      )}
+      {error && <DemoReference path={glbPath}/>}
     </div>
   );
 };

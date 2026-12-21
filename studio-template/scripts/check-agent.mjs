@@ -27,6 +27,7 @@ const fake = {
 await fixture(
   async ({ page, click, button, save, root, shot }) => {
     page.setDefaultTimeout(28000);
+    await click('我的專案');
     await click('建立範例並擷取');
     await page.locator('.rv-proof summary').filter({ hasText: '0/15' }).waitFor();
     const project = new URL(page.url()).searchParams.get('project');

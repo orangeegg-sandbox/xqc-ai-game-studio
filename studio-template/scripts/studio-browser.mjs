@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { demoPreviews } from '../demo/previews.mjs';
 import { studioPlugin } from '../projects/server.mjs';
 import { libraryPlugin } from '../library/server.mjs';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ export async function fixture(run, options = {}) {
     server = await preview({
       configFile: false,
       preview: { host: '127.0.0.1', port: 0, cors: false },
-      plugins: [libraryPlugin(), studioPlugin({ storageRoot: root, ...options })],
+      plugins: [libraryPlugin(), demoPreviews(), studioPlugin({ storageRoot: root, ...options })],
     });
     return server.resolvedUrls.local[0];
   }

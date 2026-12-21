@@ -18,6 +18,48 @@ function fixture(t) {
   return { root, store: createStore(root) };
 }
 
+test('legacy plans and native tab content share the same portable format and private media ownership', (t) => {
+  const { store } = fixture(t);
+  const original = store.create('Draft');
+  const { blob } = store.putImage(original.id, png);
+  const uuid = () => crypto.randomUUID();
+  const section = { id: uuid(), title: 'Lighting', text: 'Keep the sky blue' };
+  original.plan.sections.push(section);
+  const legacy = store.copy(store.backup(original.id, original.plan));
+  assert.deepEqual(legacy.plan, original.plan);
+  const document = { id: uuid(), title: 'Player', slug: 'player' };
+  original.plan.documents = [document];
+  original.plan.sections.push({
+    id: uuid(),
+    document: document.id,
+    title: 'Movement',
+    text: '<b>Turn</b>',
+    rich: true,
+    media: [{ id: uuid(), name: 'turn.png', size: '1 KB', blob }],
+    bullets: [{ id: 'key-a', text: 'A moves left' }],
+    table: { headers: ['Action'], alignments: ['left'], rows: [{ id: 'move', cells: ['Jump'] }] },
+  });
+  original.plan.boards[0].strokes = [
+    { id: uuid(), kind: 'pin', points: [{ x: -2, y: 100 }], pinIndex: 1, color: '#e11d74' },
+  ];
+  const archive = store.backup(original.id, original.plan);
+  assert.deepEqual(Object.keys(archive.images), [blob]);
+  const copy = store.copy(archive);
+  assert.deepEqual(copy.plan, original.plan);
+  assert.deepEqual(store.image(copy.id, blob), png);
+  for (const invalidate of [
+    (p) => (p.documents = []),
+    (p) => (p.sections[1].media[0].previewUrl = 'https://example.invalid/stale'),
+    (p) => (p.boards[0].strokes[0].color = 'url(https://example.invalid/image)'),
+    (p) => (p.boards[0].strokes[0].points = []),
+  ]) {
+    const invalid = structuredClone(archive);
+    invalidate(invalid.plan);
+    assert.throws(() => store.copy(invalid));
+  }
+  assert.deepEqual(store.get(copy.id).plan, original.plan);
+});
+
 test('two namesakes, media, independent backup and optimistic saves survive restart', (t) => {
   const { root, store } = fixture(t);
   const a = store.create('霧岸'),

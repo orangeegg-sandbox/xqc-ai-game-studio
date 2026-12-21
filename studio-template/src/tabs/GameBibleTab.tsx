@@ -43,7 +43,12 @@ import { InlineMediaPrompt } from '../components/InlineMediaPrompt';
 import { openMediaLightbox } from '../components/MediaLightbox';
 import { pastePlainText } from '../utils/pastePlainText';
 
+import type { Workspace } from '../projects/workspace';
+import { uid, message, upload, type Plan } from '../projects/api';
+import { useImageUrls } from '../projects/ui';
+
 export interface GameBibleTabProps {
+  local?: Workspace;
   dataset: StudioSimulationDataset;
   activeGame: GameId;
   currentTab?: StudioTab;
@@ -93,6 +98,7 @@ interface BibleFigure {
 }
 
 interface BibleInsertedMedia {
+  blob?:string;
   id: string;
   name: string;
   size: string;
@@ -198,6 +204,7 @@ function sanitizeInlineHtml(raw: string): string {
         return safeEl;
       }
       const frag = document.createDocumentFragment();
+      if ((tag === 'DIV' || tag === 'P') && el.previousSibling) frag.appendChild(document.createElement('br'));
       el.childNodes.forEach((child) => frag.appendChild(cleanNode(child)));
       return frag;
     }
@@ -207,6 +214,41 @@ function sanitizeInlineHtml(raw: string): string {
   const out = document.createElement('div');
   template.content.childNodes.forEach((child) => out.appendChild(cleanNode(child)));
   return out.innerHTML;
+}
+
+function escapeText(text: string) {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replace(/\r?\n/g, '<br>');
+}
+
+function openSection(s: Plan['sections'][number], urls: Record<string, string>): BibleSection {
+  return {
+    id: s.id,
+    title: s.title,
+    summary: s.rich ? sanitizeInlineHtml(s.text) : escapeText(s.text),
+    linkedNodeId: s.id,
+    showCanvasLink: false,
+    origin: 'Streamer pick',
+    bullets: s.bullets,
+    table: s.table,
+    insertedMedia: s.media?.map((m) => ({ ...m, previewUrl: urls[m.blob], kind: 'image' as const })),
+  };
+}
+function openVault(plan: Plan, urls: Record<string, string>): BibleDoc[] {
+  const headings = [
+    { id: 'overview', slug: 'overview', title: 'Overview & Core Loop' },
+    ...(plan.documents ?? []),
+  ];
+  return headings.map((doc) => ({
+    ...doc,
+    fileName: doc.slug + '.md',
+    sections: plan.sections
+      .filter((s) => (s.document ?? 'overview') === doc.id)
+      .map((s) => openSection(s, urls)),
+  }));
 }
 
 function classifyFileKind(file: File): 'image' | 'video' | 'file' {
@@ -693,6 +735,7 @@ function renderWikiLinkedContent(
 }
 
 interface EditableRichTextProps {
+  label?:string;
   html: string;
   isEditing: boolean;
   resetKey: string;
@@ -708,6 +751,7 @@ interface EditableRichTextProps {
 }
 
 const EditableRichText: React.FC<EditableRichTextProps> = ({
+  label,
   html,
   isEditing,
   resetKey,
@@ -757,7 +801,7 @@ const EditableRichText: React.FC<EditableRichTextProps> = ({
       ref={(node: HTMLElement | null) => {
         elRef.current = node;
       }}
-      contentEditable
+      contentEditable aria-label={label} role="textbox"
       suppressContentEditableWarning
       onPaste={pastePlainText}
       onDrop={(e) => e.preventDefault()}
@@ -780,6 +824,7 @@ const EditableRichText: React.FC<EditableRichTextProps> = ({
 
 export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   dataset,
+  local,
   activeGame,
   currentTab,
   darkMode,
@@ -794,14 +839,27 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   const hideCanvasLink = currentTab === 'canvas';
 
   // Obsidian-style Multi-Document Vault per game (docs/game-bible/*.md + [[WikiLinks]] + Backlinks)
-  const [vaultByGame, setVaultByGame] = useState<Record<GameId, BibleDoc[]>>(() => ({
-    'last-lantern': buildLastLanternVault(dataset),
-    'space-hoops': buildSpaceHoopsVault(dataset),
+  const [demoVault, setVaultByGame] = useState<Record<GameId, BibleDoc[]>>(() => ({
+    'last-lantern': local ? [] : buildLastLanternVault(dataset),
+    'space-hoops': local ? [] : buildSpaceHoopsVault(dataset),
   }));
-  const [activeDocIdByGame, setActiveDocIdByGame] = useState<Record<GameId, string>>({
+  const urls = useImageUrls(
+    local?.id,
+    local?.plan.sections.flatMap((s) => s.media?.map((m) => m.blob) ?? []) ?? []
+  );
+  const vaultByGame = useMemo(
+    () => (local ? { ...demoVault, [activeGame]: openVault(local.plan, urls) } : demoVault),
+    [activeGame, local?.plan.sections, local?.plan.documents, urls, demoVault]
+  );
+  const [activeDocIdByGame, setActiveDocIdByGame] = useState<Record<GameId, string>>(() => ({
     'last-lantern': 'll-overview',
     'space-hoops': 'sh-overview',
-  });
+    [activeGame]: local
+      ? (vaultByGame[activeGame].find(
+          (d) => d.id === local.chapter || d.sections.some((s) => s.id === local.chapter)
+        )?.id ?? 'overview')
+      : vaultByGame[activeGame][0].id,
+  }));
   const [docHistory, setDocHistory] = useState<string[]>([]);
   const [creatingDoc, setCreatingDoc] = useState<boolean>(false);
   const [newDocTitle, setNewDocTitle] = useState<string>('');
@@ -810,17 +868,24 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
   // Collapsible AI Direction Chat (minimized by default in docked mode for max reading room!)
   const [dockedChatOpen, setDockedChatOpen] = useState<boolean>(false);
-  const [fullChatOpen, setFullChatOpen] = useState<boolean>(true);
+  const [directionOpen, setFullChatOpen] = useState<boolean>(true);
+  const fullChatOpen=directionOpen&&!local?.chat;
   const [viewMode, setViewMode] = useState<'doc' | 'map'>('doc');
   const [hoveredMapDocId, setHoveredMapDocId] = useState<string | null>(null);
 
   const vaultDocs = vaultByGame[activeGame];
-  const activeDocId = activeDocIdByGame[activeGame] || vaultDocs[0]?.id || '';
+  const activeDocId =
+    vaultDocs.find((d) => d.id === activeDocIdByGame[activeGame])?.id ?? vaultDocs[0]?.id ?? '';
   const activeDoc = useMemo(
     () => vaultDocs.find((d) => d.id === activeDocId) ?? vaultDocs[0],
     [vaultDocs, activeDocId]
   );
   const sections = activeDoc.sections;
+  const edit = local?.edit;
+  const remember = local?.selectChapter;
+  useEffect(() => {
+    remember?.(activeDocId);
+  }, [remember, activeDocId]);
   const wikiDocRefs = useMemo(
     () => vaultDocs.map((d) => ({ id: d.id, slug: d.slug, title: d.title })),
     [vaultDocs]
@@ -987,7 +1052,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
   const editedSectionIds = editedSectionIdsByGame[activeGame] || [];
   const hasBibleEdits = editedSectionIds.length > 0;
-  const activeProject = dataset.projects.find((p) => p.id === activeGame);
+  const activeProject = local ? {name:local.plan.name, engine:local.engine.enabled?'Three.js':'Planning'} : dataset.projects.find((p) => p.id === activeGame);
 
   const vaultByGameRef = useRef(vaultByGame);
   vaultByGameRef.current = vaultByGame;
@@ -1030,14 +1095,15 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   }, [activeGame]);
 
   const handleCreateNewDoc = useCallback(() => {
-    const rawTitle = newDocTitle.trim();
+    const rawTitle = newDocTitle.trim().slice(0, 160);
     if (!rawTitle) return;
-    const slug = rawTitle
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || `doc-${Date.now()}`;
-    const newId = `${activeGame}-${slug}-${Date.now().toString(36).slice(-3)}`;
-    const secId = `sec-${Date.now()}`;
+    const slug =
+      rawTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || `doc-${Date.now()}`;
+    const newId = uid();
+    const secId = uid();
     const newDoc: BibleDoc = {
       id: newId,
       slug,
@@ -1054,10 +1120,13 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         },
       ],
     };
-    setVaultByGame((prev) => ({
-      ...prev,
-      [activeGame]: [...prev[activeGame], newDoc],
-    }));
+    if (edit) {
+      edit((p) => ({
+        ...p,
+        documents: [...(p.documents ?? []), { id: newId, title: rawTitle, slug }],
+        sections: [...p.sections, { id: secId, document: newId, title: rawTitle, text: '' }],
+      }));
+    } else setVaultByGame((prev) => ({ ...prev, [activeGame]: [...prev[activeGame], newDoc] }));
     setDocHistory((prev) => [...prev.slice(-9), activeDocId]);
     setActiveDocIdByGame((prev) => ({ ...prev, [activeGame]: newId }));
     setActiveSectionId(secId);
@@ -1337,20 +1406,48 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
   const updateSection = useCallback(
     (sectionId: string, updater: (sec: BibleSection) => BibleSection) => {
-      setVaultByGame((prev) => ({
-        ...prev,
-        [activeGame]: prev[activeGame].map((doc) =>
-          doc.id === activeDocId
-            ? {
-                ...doc,
-                sections: doc.sections.map((sec) => (sec.id === sectionId ? updater(sec) : sec)),
-              }
-            : doc
-        ),
-      }));
+      if (edit) {
+        edit(
+          (p) => ({
+            ...p,
+            sections: p.sections.map((s) => {
+              if (s.id !== sectionId) return s;
+              const previous = openSection(s, urls);
+              const next = updater(previous);
+              const changed = previous.summary !== next.summary;
+              return {
+                ...s,
+                title: next.title.slice(0, 160),
+                text: changed ? sanitizeInlineHtml(next.summary) : s.text,
+                rich: changed ? true : s.rich,
+                bullets: next.bullets,
+                table: next.table,
+                media: next.insertedMedia?.map((m) => ({
+                  id: m.id,
+                  blob: m.blob!,
+                  name: m.name,
+                  size: m.size,
+                })),
+              };
+            }),
+          }),
+          'section:' + sectionId
+        );
+      } else
+        setVaultByGame((prev) => ({
+          ...prev,
+          [activeGame]: prev[activeGame].map((doc) =>
+            doc.id === activeDocId
+              ? {
+                  ...doc,
+                  sections: doc.sections.map((sec) => (sec.id === sectionId ? updater(sec) : sec)),
+                }
+              : doc
+          ),
+        }));
       markSectionEdited(sectionId);
     },
-    [activeGame, activeDocId, markSectionEdited]
+    [activeGame, activeDocId, markSectionEdited, edit, urls]
   );
 
   // WYSIWYG toolbar actions (zero raw Markdown syntax!)
@@ -1429,6 +1526,27 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
   const handleInsertMediaFiles = (files: FileList | null) => {
     if (!files || files.length === 0 || !targetEditSectionId) return;
+    if (local) {
+      const target = targetEditSectionId;
+      void Promise.all(
+        Array.from(files).map(async (file) => ({
+          id: uid(),
+          name: file.name.slice(0, 160),
+          size: formatFileSize(file.size),
+          blob: (await upload(local.id, file)).blob,
+        }))
+      )
+        .then((media) =>
+          local.edit((p) => ({
+            ...p,
+            sections: p.sections.map((s) =>
+              s.id === target ? { ...s, media: [...(s.media ?? []), ...media] } : s
+            ),
+          }))
+        )
+        .catch((e) => local.notify(message(e)));
+      return;
+    }
     const added: BibleInsertedMedia[] = Array.from(files).map((file) => {
       const kind = classifyFileKind(file);
       return {
@@ -1447,14 +1565,37 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
   const handleAddNewSection = () => {
     const nextIndex = sections.length + 1;
-    const newId = `sec-custom-${Date.now()}`;
+    const newId = uid();
+    if (edit) {
+      edit((p) => ({
+        ...p,
+        sections: [
+          ...p.sections,
+          {
+            id: newId,
+            title: nextIndex + '. New Design Section',
+            text: '',
+            document: activeDocId === 'overview' ? undefined : activeDocId,
+          },
+        ],
+      }));
+      setIsEditing(true);
+      setFocusedSectionId(newId);
+      setNoteSectionId(newId);
+      scheduleTrackedTimeout(() => {
+        handleJumpSection(newId);
+        document.getElementById(newId)?.querySelector<HTMLElement>('h2[contenteditable]')?.focus();
+      }, 60);
+      return;
+    }
     const newSection: BibleSection = {
       id: newId,
       title: `${nextIndex}. New Design Section`,
       origin: 'Streamer pick',
       linkedNodeId: sections[0]?.linkedNodeId || 'n-human-1',
       showCanvasLink: false,
-      summary: 'Capture mechanics, tuning goals, or art direction notes here — automatically synced for your AI.',
+      summary:
+        'Capture mechanics, tuning goals, or art direction notes here — automatically synced for your AI.',
       bullets: [
         {
           id: `b-${Date.now()}`,
@@ -1641,6 +1782,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     setCitations((prev) => [...prev, newChip]);
     setNoteSectionId(citeOverlay.sectionId);
     setDockedChatOpen(true);
+    local?.showChat(false);
     setFullChatOpen(true);
 
     // Attach uploaded files directly into the AI Direction prompt as inline media tokens
@@ -1696,7 +1838,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   );
 
   const canSubmitDirection =
-    citations.length > 0 || promptTextOnly.length > 0 || promptMediaSegments.length > 0;
+    sections.length>0 && (citations.length > 0 || promptTextOnly.length > 0 || promptMediaSegments.length > 0);
 
   const handleQueueDirection = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -1754,7 +1896,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     const finalNote = parts.join(' | ');
 
     onAddToReviewQueue({
-      targetId: currentSection.linkedNodeId,
+      targetId: local?currentSection.id:currentSection.linkedNodeId,
       targetName: `Game Bible · ${activeDoc.title} · ${currentSection.title}`,
       tab: 'bible',
       note: `[docs/game-bible/${activeDoc.fileName}] ${finalNote}`,
@@ -2135,9 +2277,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
         <input
           ref={editorMediaInputRef}
+          aria-label="插入圖片檔案"
           type="file"
           multiple
-          accept="image/*,video/*,.gif,.pdf,.txt,.json,.md,.mp3,.wav"
+          accept={local?'image/jpeg,image/png,image/webp':'image/*,video/*,.gif,.pdf,.txt,.json,.md,.mp3,.wav'}
           className="hidden"
           onChange={(e) => {
             handleInsertMediaFiles(e.target.files);
@@ -2445,7 +2588,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               )}
               <span
                 className={`text-[11px] font-medium ${inkMuted}`}
-                title={`Example document · ${activeDoc.fileName}`}
+                title={activeDoc.fileName}
               >
                 {activeDoc.fileName}
               </span>
@@ -2458,7 +2601,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               {activeDoc.title}
             </h1>
             <p className={`mt-1.5 text-[13px] ${inkMuted}`}>
-              {activeGame === 'last-lantern' ? 'The Last Lantern' : 'Space Hoops'} · Vault Doc
+              {activeProject?.name} · Vault Doc
               {activeProject ? ` · ${activeProject.engine}` : ''}
               {!isEditing && (
                 <span className="ml-2 opacity-85">
@@ -2471,7 +2614,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           {!dockedMode && (
             <div className="flex items-center gap-2 shrink-0">
               {renderViewModeToggle()}
-              {!fullChatOpen && (
+              {!fullChatOpen && !local?.chat && (
                 <button
                   type="button"
                   onClick={() => setFullChatOpen(true)}
@@ -2570,6 +2713,20 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         renderVisualConceptMap()
       ) : (
       <div>
+        {local && sections.length === 0 && (
+          <div className="my-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-[13px]">
+            <p className={inkMuted}>
+              {local.plan.pitch || '寫下第一個設計決定，以及玩家會在哪一幕看見它。'}
+            </p>
+            <button
+              className="mt-3 cursor-pointer font-medium text-indigo-600 dark:text-indigo-300"
+              onClick={handleAddNewSection}
+              aria-label="新增段落"
+            >
+              + Add Section
+            </button>
+          </div>
+        )}
         {sections.map((section, sectionIdx) => {
           const isLast = sectionIdx === sections.length - 1;
           return (
@@ -2586,7 +2743,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <EditableRichText
                     as="h2"
-                    html={section.title}
+                    html={local?escapeText(section.title):section.title} label="段落標題"
                     isEditing={isEditing}
                     resetKey={`${activeGame}-${section.id}-title`}
                     className={`${
@@ -2595,15 +2752,52 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                     editClassName={editRingCls}
                     onFocusBlock={() => setFocusedSectionId(section.id)}
                     onCommit={(nextTitle) => {
-                      const plain = nextTitle.replace(/<[^>]+>/g, '').trim();
+                      const template=document.createElement('template');
+                      template.innerHTML=sanitizeInlineHtml(nextTitle);
+                      const plain = template.content.textContent?.trim()||'';
                       updateSection(section.id, (sec) => ({
                         ...sec,
                         title: plain || sec.title,
                       }));
                     }}
                   />
-                  {originBadge(section.origin)}
+                  {!local&&originBadge(section.origin)}
                 </div>
+                {local && (
+                  <div className="flex gap-2 shrink-0 flex-wrap items-center">
+                    {local.plan.reviews
+                      .filter((r) => r.sections.includes(section.id))
+                      .map((r) => (
+                        <button
+                          key={r.id}
+                          className="studio-text-link"
+                          onClick={() => local.compare('section', section.id, r.id)}
+                        >
+                          {r.name}
+                        </button>
+                      ))}
+                    <button className="studio-mini" onClick={() => local.compare('section', section.id)}>
+                      Compare
+                    </button>
+                    {isEditing && (
+                      <button
+                        className="studio-text-link text-red-500"
+                        title="刪除段落"
+                        aria-label="刪除段落"
+                        disabled={local.plan.reviews.some((r) => r.sections.includes(section.id))}
+                        onClick={() => {
+                          if (confirm('刪除這個段落？'))
+                            local.edit((p) => ({
+                              ...p,
+                              sections: p.sections.filter((s) => s.id !== section.id),
+                            }));
+                        }}
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                )}
                 {!hideCanvasLink &&
                   section.showCanvasLink !== false &&
                   canvasLinkButton(section.linkedNodeId)}
@@ -2612,7 +2806,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               {/* Section summary paragraph */}
               <EditableRichText
                 as="p"
-                html={section.summary}
+                html={section.summary} label="設計要求和驗收條件" placeholder="Add design notes…"
                 isEditing={isEditing}
                 resetKey={`${activeGame}-${activeDoc.id}-${section.id}-summary`}
                 docs={wikiDocRefs}
@@ -3489,7 +3683,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   <input
                     type="text"
                     autoFocus
-                    value={newDocTitle}
+                    value={newDocTitle} maxLength={160} aria-label="Document name"
                     onChange={(e) => setNewDocTitle(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleCreateNewDoc();
@@ -3748,7 +3942,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   <span className="truncate">
                     {hasBibleEdits
                       ? `Local draft · ${activeDoc.fileName}`
-                      : 'Synced from Canvas'}
+                      : local?'Local project':'Synced from Canvas'}
                   </span>
                 </div>
               </div>
@@ -3779,7 +3973,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                     <input
                       type="text"
                       autoFocus
-                      value={newDocTitle}
+                      value={newDocTitle} maxLength={160} aria-label="Document name"
                       onChange={(e) => setNewDocTitle(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleCreateNewDoc();
@@ -3886,7 +4080,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
             {/* Quiet footer metadata */}
             <div className={`pt-4 border-t px-2 text-[12px] leading-[1.5] ${hairline} ${inkMuted}`}>
-              <div>Auto-updated when Canvas picks change</div>
+              <div>{local?'Saved with this project':'Auto-updated when Canvas picks change'}</div>
             </div>
           </aside>
 
@@ -4176,7 +4370,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         >
           <span className="inline-flex items-center gap-1.5 truncate">
             <Send className="w-3 h-3 shrink-0 opacity-75" />
-            <span className="truncate">Local preview only</span>
+            <span className="truncate">{local?'Local review queue · session only':'Local preview only'}</span>
           </span>
           <span className="tabular-nums shrink-0">
             {citations.length > 0 ? `${citations.length} cited` : 'Ready'}

@@ -133,6 +133,7 @@ const PLAYTEST_WAVES_BY_GAME: Record<GameId, PlaytestWaveNote[]> = {
 };
 
 interface ReviewQueueDrawerProps {
+  privateProject?:boolean;
   open: boolean;
   onClose: () => void;
   activeProject: GameProjectMeta;
@@ -175,6 +176,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
   activeProject,
   items,
   activeBatch,
+  privateProject,
   onUpdateNote,
   onMoveItem,
   onRemoveItem,
@@ -226,7 +228,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
   if (!open) return null;
 
   const gameBatch = activeBatch.filter((b) => b.gameId === activeProject.id);
-  const inGameNotes = PLAYTEST_WAVES_BY_GAME[activeProject.id] ?? [];
+  const inGameNotes = privateProject?[]:PLAYTEST_WAVES_BY_GAME[activeProject.id] ?? [];
   const notesAdded = Boolean(notesAddedByGame[activeProject.id]);
 
   const handleAddInGameNotesToQueue = () => {
@@ -282,12 +284,12 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
             Review Queue · {activeProject.name}
           </h2>
           <p className={`text-[11px] mt-0.5 truncate ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-            Pinned beside your workspace until closed.
+            {privateProject?'Manual draft · this session only':'Pinned beside your workspace until closed.'}
           </p>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
+          {!privateProject&&<button
             type="button"
             onClick={() => setDrawerView((v) => (v === 'history' ? 'queue' : 'history'))}
             aria-pressed={drawerView === 'history'}
@@ -305,7 +307,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
             <Clock className="w-3 h-3" />
             <span>Playtest notes</span>
             <span className="tabular-nums opacity-80">({inGameNotes.length})</span>
-          </button>
+          </button>}
 
           <button
             type="button"

@@ -48,7 +48,10 @@ import type {
 import type { NormalizedStudioDataset } from '../utils/studioAdapters';
 import { FloatingPromptBox, type AttachedMedia } from '../components/FloatingPromptBox';
 import { openMediaLightbox } from '../components/MediaLightbox';
-import { ResizeHandle } from '../components/ResizeHandle';
+import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import { message, uid, upload, type Board } from '../projects/api';
+import { useImageUrls } from '../projects/ui';
+import type { Workspace } from '../projects/workspace';
 
 type CanvasTool =
   | 'select'
@@ -69,6 +72,8 @@ interface AnimatedSpriteConfig {
 }
 
 interface BoardNode extends CanvasNodeData {
+  blob?: string;
+  color?: Board['cards'][number]['color'];
   customKind?: 'idea_card' | 'sticky_note' | 'image_ref';
   caption?: string;
   userCreated?: boolean;
@@ -107,7 +112,69 @@ interface CanvasBoard {
   camera?: BoardCamera;
 }
 
+// Map only trusted, durable fields between the project's format and the
+// existing interactive board. Media URLs live only as long as this tab.
+function openBoard(board: Board, urls: Record<string, string>): CanvasBoard {
+  return {
+    id: board.id,
+    name: board.title,
+    camera: board.camera,
+    strokes: board.strokes ?? [],
+    edges: board.edges.map((e) => ({ ...e, tone: e.tone ?? 'human', userCreated: true })),
+    nodes: board.cards.map((c) => {
+      const customKind = c.image
+        ? 'image_ref'
+        : (c.kind ?? (c.color === 'rose' ? 'sticky_note' : 'idea_card'));
+      return {
+        id: c.id,
+        x: c.x,
+        y: c.y,
+        w: c.width ?? 288,
+        kind: c.image ? 'concept_card' : customKind === 'sticky_note' ? 'human_prompt' : 'ai_note',
+        customKind,
+        title: c.title,
+        caption: c.image ? c.title : undefined,
+        body: c.text,
+        color: c.color,
+        userCreated: true,
+        blob: c.image ?? undefined,
+        mediaKind: c.image ? 'image' : undefined,
+        image: c.image ? urls[c.image] : undefined,
+        selectedByBoss: c.picked,
+        crossedOut: c.crossed,
+      };
+    }),
+  };
+}
+
+function saveBoard(b: CanvasBoard): Board {
+  const keys = new Set(b.nodes.map((n) => n.id));
+  return {
+    id: b.id,
+    title: b.name,
+    camera: b.camera,
+    cards: b.nodes.map((n) => ({
+      id: n.id,
+      x: n.x,
+      y: n.y,
+      width: n.w,
+      kind: n.customKind,
+      title: (n.caption ?? n.title ?? '').slice(0, 160),
+      text: n.body ?? '',
+      image: n.blob ?? null,
+      color: n.color ?? (n.customKind === 'sticky_note' ? 'rose' : 'lilac'),
+      picked: n.selectedByBoss,
+      crossed: n.crossedOut,
+    })),
+    edges: b.edges
+      .filter((e) => keys.has(e.from) && keys.has(e.to))
+      .map(({ id, from, to, label, tone }) => ({ id, from, to, label, tone })),
+    strokes: b.strokes.map((s) => ({ ...s, color: '#e11d74' as const })),
+  };
+}
+
 interface IdeasCanvasTabProps {
+  local?: Workspace;
   dataset: NormalizedStudioDataset;
   activeProject: GameProjectMeta;
   highlightNodeId?: string | null;
@@ -340,14 +407,9 @@ function buildInitialBoards(): Record<GameId, CanvasBoard[]> {
             y: 232,
             w: 280,
             title: 'Strawjack · 8-Frame Walk Cycle',
-            subtitle: 'Live looping 8-frame sprite strip (walk-cycle.webp)',
-            caption: 'PLAYING · Walk cycle (live loop)',
+            subtitle: 'Walk-cycle reference · demo still',
+            caption: 'Walk cycle · demo still',
             image: '/assets/last-lantern/walk-cycle.webp',
-            animatedSprite: {
-              src: '/assets/last-lantern/walk-cycle.webp',
-              frames: 8,
-              fps: 8,
-            },
             selectedByBoss: true,
           },
           {
@@ -652,7 +714,7 @@ function buildInitialBoards(): Record<GameId, CanvasBoard[]> {
 function estimateNodeHeight(node: BoardNode): number {
   if (node.customKind === 'sticky_note') return 148;
   if (node.customKind === 'idea_card') return 154;
-  if (node.customKind === 'image_ref') return Math.round(node.w * 0.625) + 34;
+  if (node.customKind === 'image_ref') return Math.round(node.w * 0.625) + (node.blob ? 76 : 34);
   switch (node.kind) {
     case 'human_prompt': {
       const len = (node.body || '').length;
@@ -808,6 +870,7 @@ const AnimatedSpriteStage: React.FC<{
 
 export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   activeProject,
+  local,
   highlightNodeId,
   darkMode,
   onAddToReviewQueue,
@@ -818,24 +881,42 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Per-game isolated multi-board state (each board keeps its own nodes, edges, strokes, camera)
-  const [boardsByGame, setBoardsByGame] = useState<Record<GameId, CanvasBoard[]>>(() =>
-    buildInitialBoards()
-  );
-  const [activeBoardIdByGame, setActiveBoardIdByGame] = useState<Record<GameId, string>>({
+  const [demoBoards, setDemoBoards] = useState(() => (local ? null : buildInitialBoards()));
+  const [demoActive, setDemoActive] = useState<Record<GameId, string>>({
     'last-lantern': 'll-world',
     'space-hoops': 'sh-court',
   });
+  const localBoards = local?.plan.boards;
+  const urls = useImageUrls(local?.id, localBoards?.flatMap((b) => b.cards.map((c) => c.image)) ?? []);
+  const gameBoards = useMemo(
+    () => localBoards?.map((b) => openBoard(b, urls)) ?? demoBoards![gameId],
+    [localBoards, urls, demoBoards, gameId]
+  );
+  const edit = local?.edit;
+  const selectBoard = local?.selectBoard;
+  const selectedBoardId = local ? local.board : demoActive[gameId];
+  const activeBoardId = gameBoards.find((b) => b.id === selectedBoardId)?.id ?? gameBoards[0].id;
+  const switchBoard = useCallback(
+    (next: string) => {
+      if (selectBoard) selectBoard(next);
+      else setDemoActive((prev) => ({ ...prev, [gameId]: next }));
+    },
+    [selectBoard, gameId]
+  );
+  const [renaming, rename] = useState(false);
 
   // Collapsible & Resizable Left Sidebar state
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [panelRef, panelWidth] = usePanelWidth();
+  const collapsed = panelWidth < 940;
+  const [sidebarChoice, setSidebarOpen] = useState<boolean>();
+  useEffect(() => setSidebarOpen(undefined), [collapsed]);
+  const sidebarOpen = sidebarChoice ?? !collapsed;
   const [sidebarWidth, setSidebarWidth] = useState<number>(232);
   const [showThariqModal, setShowThariqModal] = useState<boolean>(false);
   const [sidebarSearch, setSidebarSearch] = useState<string>('');
   const [creatingBoard, setCreatingBoard] = useState<boolean>(false);
   const [newBoardName, setNewBoardName] = useState<string>('');
 
-  const gameBoards = boardsByGame[gameId];
-  const activeBoardId = activeBoardIdByGame[gameId] || gameBoards[0]?.id || '';
   const currentBoard = useMemo(
     () => gameBoards.find((b) => b.id === activeBoardId) ?? gameBoards[0],
     [gameBoards, activeBoardId]
@@ -846,21 +927,39 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   const strokes = currentBoard.strokes;
 
   const updateCurrentBoard = useCallback(
-    (updater: (prev: CanvasBoard) => CanvasBoard) => {
-      setBoardsByGame((prev) => ({
-        ...prev,
-        [gameId]: prev[gameId].map((b) => (b.id === activeBoardId ? updater(b) : b)),
-      }));
+    (updater: (prev: CanvasBoard) => CanvasBoard, batch = '') => {
+      if (edit) {
+        edit(
+          (p) => ({
+            ...p,
+            boards: p.boards.map((b) =>
+              b.id === activeBoardId ? saveBoard(updater(openBoard(b, urls))) : b
+            ),
+          }),
+          batch
+        );
+      } else {
+        setDemoBoards(
+          (prev) =>
+            prev && {
+              ...prev,
+              [gameId]: prev[gameId].map((b) => (b.id === activeBoardId ? updater(b) : b)),
+            }
+        );
+      }
     },
-    [gameId, activeBoardId]
+    [gameId, activeBoardId, edit, urls]
   );
 
   const setNodes = useCallback(
-    (updater: BoardNode[] | ((prev: BoardNode[]) => BoardNode[])) => {
-      updateCurrentBoard((prev) => ({
-        ...prev,
-        nodes: typeof updater === 'function' ? updater(prev.nodes) : updater,
-      }));
+    (updater: BoardNode[] | ((prev: BoardNode[]) => BoardNode[]), batch?: string) => {
+      updateCurrentBoard(
+        (prev) => ({
+          ...prev,
+          nodes: typeof updater === 'function' ? updater(prev.nodes) : updater,
+        }),
+        batch
+      );
     },
     [updateCurrentBoard]
   );
@@ -877,10 +976,13 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
   const setStrokes = useCallback(
     (updater: CanvasStroke[] | ((prev: CanvasStroke[]) => CanvasStroke[])) => {
-      updateCurrentBoard((prev) => ({
-        ...prev,
-        strokes: typeof updater === 'function' ? updater(prev.strokes) : updater,
-      }));
+      updateCurrentBoard(
+        (prev) => ({
+          ...prev,
+          strokes: typeof updater === 'function' ? updater(prev.strokes) : updater,
+        }),
+        activeStrokeIdRef.current ?? ''
+      );
     },
     [updateCurrentBoard]
   );
@@ -1041,18 +1143,19 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     fitBounds(worldBoundsRef.current);
   }, [fitBounds]);
 
-  // Measure viewport on resize or sidebar toggle
+  // Keep the minimap aligned when a docked panel changes the usable size.
   useEffect(() => {
-    const measure = () => {
-      const vp = viewportRef.current;
-      if (vp) {
-        setViewportSize({ w: vp.clientWidth || 1200, h: vp.clientHeight || 800 });
-      }
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [sidebarOpen]);
+    const vp = viewportRef.current;
+    if (!vp) return;
+    let previous = vp.clientWidth;
+    const observer = new ResizeObserver(() => {
+      setViewportSize({ w: vp.clientWidth, h: vp.clientHeight });
+      if (Math.abs(vp.clientWidth - previous) > 150 && !highlightNodeIdRef.current) fitAll();
+      previous = vp.clientWidth;
+    });
+    observer.observe(vp);
+    return () => observer.disconnect();
+  }, [fitAll]);
 
   // Initial Fit All on game/board change ONLY when highlightNodeId is NOT set and not suppressed
   useEffect(() => {
@@ -1068,7 +1171,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     }
     if (highlightNodeIdRef.current) return;
 
-    const board = boardsByGame[gameId].find((b) => b.id === activeBoardId) ?? boardsByGame[gameId][0];
+    const board = currentBoard;
     if (board?.camera) {
       setScale(board.camera.scale);
       setPan(board.camera.pan);
@@ -1179,21 +1282,17 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         if (focusNodeAfter) focusNode(focusNodeAfter, false);
         return;
       }
-      setBoardsByGame((prev) => ({
-        ...prev,
-        [gameId]: prev[gameId].map((b) =>
-          b.id === activeBoardId ? { ...b, camera: { pan, scale } } : b
-        ),
-      }));
+      if (!edit) updateCurrentBoard((b) => ({ ...b, camera: { pan, scale } }));
+      rename(false);
       if (focusNodeAfter) {
         skipNextAutoFitRef.current = true;
       }
-      setActiveBoardIdByGame((prev) => ({ ...prev, [gameId]: targetBoardId }));
+      switchBoard(targetBoardId);
       if (focusNodeAfter) {
         window.setTimeout(() => focusNode(focusNodeAfter, false), 16);
       }
     },
-    [activeBoardId, gameId, pan, scale, focusNode]
+    [activeBoardId, edit, switchBoard, updateCurrentBoard, pan, scale, focusNode]
   );
 
   // Create a fresh blank named board in the sidebar
@@ -1201,40 +1300,46 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     const trimmed = newBoardName.trim();
     const nextIdx = gameBoards.length + 1;
     const name = trimmed || `${nextIdx}. New Canvas Board`;
-    const newId = `board-${gameId}-${Date.now()}`;
-    const starterNoteId = `note-${Date.now()}`;
+    const newId = uid();
+    const starterNoteId = uid();
     const freshBoard: CanvasBoard = {
       id: newId,
       name,
-      nodes: [
-        {
-          id: starterNoteId,
-          kind: 'human_prompt',
-          userCreated: true,
-          x: 120,
-          y: 120,
-          w: 320,
-          title: 'xQc',
-          body: `Kickoff ideas for "${name}" — drop refs, sketch over cards, or write a pink note and click ✦ Queue note!`,
-        },
-      ],
+      nodes: edit
+        ? []
+        : [
+            {
+              id: starterNoteId,
+              kind: 'human_prompt',
+              userCreated: true,
+              x: 120,
+              y: 120,
+              w: 320,
+              title: 'xQc',
+              body: `Kickoff ideas for "${name}" — drop refs, sketch over cards, or write a pink note and click ✦ Queue note!`,
+            },
+          ],
       edges: [],
       strokes: [],
     };
-    setBoardsByGame((prev) => ({
-      ...prev,
-      [gameId]: [
-        ...prev[gameId].map((b) =>
-          b.id === activeBoardId ? { ...b, camera: { pan, scale } } : b
-        ),
-        freshBoard,
-      ],
-    }));
-    setActiveBoardIdByGame((prev) => ({ ...prev, [gameId]: newId }));
+    if (edit) edit((p) => ({ ...p, boards: [...p.boards, saveBoard(freshBoard)] }));
+    else
+      setDemoBoards(
+        (prev) =>
+          prev && {
+            ...prev,
+            [gameId]: [
+              ...prev[gameId].map((b) => (b.id === activeBoardId ? { ...b, camera: { pan, scale } } : b)),
+              freshBoard,
+            ],
+          }
+      );
+    switchBoard(newId);
+    rename(false);
     setNewBoardName('');
     setCreatingBoard(false);
-    setEditingNoteId(starterNoteId);
-  }, [newBoardName, gameBoards.length, gameId, activeBoardId, pan, scale]);
+    if (!edit) setEditingNoteId(starterNoteId);
+  }, [newBoardName, gameBoards.length, gameId, activeBoardId, pan, scale, edit, switchBoard]);
 
   // Jump to node if triggered from Ctrl+K or Game Bible "View on Canvas" (across ANY board!)
   useEffect(() => {
@@ -1247,13 +1352,13 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         ? SPACE_HOOPS_LEGACY_NODE_MAP[highlightNodeId] ?? highlightNodeId
         : highlightNodeId;
 
-    const boards = boardsByGame[gameId];
+    const boards = gameBoards;
     for (const board of boards) {
       const found = board.nodes.find((n) => n.id === mappedId);
       if (found) {
         if (board.id !== activeBoardId) {
           skipNextAutoFitRef.current = true;
-          setActiveBoardIdByGame((prev) => ({ ...prev, [gameId]: board.id }));
+          switchBoard(board.id);
         }
         focusNode(found, true);
         return;
@@ -1279,13 +1384,44 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     const vp = viewportRef.current;
     const vw = vp?.clientWidth || 1200;
     const vh = vp?.clientHeight || 800;
+    // Explicit drops keep their position. Toolbar additions take the nearest
+    // free tile so a new image doesn't hide the note that prompted it.
+    const center = { x: Math.round((vw / 2 - pan.x) / scale), y: Math.round((vh / 2 - pan.y) / scale) };
+    if (local) {
+      for (const [dx, dy] of [
+        [0, 0],
+        [-342, 0],
+        [342, 0],
+        [0, -284],
+        [0, 284],
+        [-342, -284],
+        [342, -284],
+        [-342, 284],
+        [342, 284],
+      ]) {
+        const x = center.x + dx,
+          y = center.y + dy;
+        if ((Math.abs(dx) + 159) * scale > vw / 2 - 40 || (Math.abs(dy) + 134) * scale > vh / 2 - 22)
+          continue;
+        if (
+          nodes.every(
+            (n) =>
+              x + 170 <= n.x ||
+              x - 170 >= n.x + n.w ||
+              y + 175 <= n.y ||
+              y - 124 >= n.y + estimateNodeHeight(n)
+          )
+        )
+          return { x, y };
+      }
+    }
     spawnCounterRef.current += 1;
     const jitter = ((spawnCounterRef.current % 5) - 2) * 24;
     return {
       x: Math.round((vw / 2 - pan.x) / scale + jitter),
       y: Math.round((vh / 2 - pan.y) / scale + jitter),
     };
-  }, [pan, scale]);
+  }, [pan, scale, nodes, local?.id]);
 
   // Spawn helper: Media / Image / Video / Audio / GLB / File cards from File(s)
   const spawnMediaCardsFromFiles = useCallback(
@@ -1293,6 +1429,37 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       if (files.length === 0) return;
       const basePt = dropWorldPt ?? getViewportCenterWorld();
 
+      if (local) {
+        const target = activeBoardId;
+        void Promise.all(
+          files.map(async (file, i) => {
+            const { blob } = await upload(local.id, file);
+            const c: Board['cards'][number] = {
+              id: uid(),
+              kind: 'image_ref',
+              image: blob,
+              title: file.name.replace(/\.[^.]+$/, '').slice(0, 160),
+              text: '',
+              color: 'mint',
+              width: 310,
+              x: Math.round(basePt.x - 155 + i * 326),
+              y: Math.round(basePt.y - 103),
+            };
+            return c;
+          })
+        )
+          .then((cards) => {
+            local.edit((p) => ({
+              ...p,
+              boards: p.boards.map((b) => (b.id === target ? { ...b, cards: [...b.cards, ...cards] } : b)),
+            }));
+            setSelectedNodeIds(cards.map((c) => c.id));
+            setActiveTool('select');
+            setShowPromptBox(false);
+          })
+          .catch((e) => local.notify(message(e)));
+        return;
+      }
       files.forEach((file, idx) => {
         const mediaKind = classifyDroppedFile(file);
         const sizeLabel = formatFileSize(file.size);
@@ -1330,9 +1497,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         }
 
         const objectUrl =
-          mediaKind === 'video' || mediaKind === 'audio'
-            ? createTrackedMediaUrl(file)
-            : undefined;
+          mediaKind === 'video' || mediaKind === 'audio' ? createTrackedMediaUrl(file) : undefined;
         const newNode: BoardNode = {
           id,
           kind: 'concept_card',
@@ -1354,13 +1519,13 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         setActiveTool('select');
       });
     },
-    [getViewportCenterWorld, setNodes]
+    [getViewportCenterWorld, setNodes, local?.id, activeBoardId]
   );
 
   // Spawn Idea Card (optionally at an exact world point & connected from a parent node)
   const handleSpawnIdeaCard = (atWorld?: { x: number; y: number }, connectFrom?: BoardNode) => {
     const pt = atWorld ?? getViewportCenterWorld();
-    const id = `idea-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    const id = uid();
     const newNode: BoardNode = {
       id,
       kind: 'ai_note',
@@ -1377,7 +1542,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       setEdges((prev) => [
         ...prev,
         {
-          id: `b-edge-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          id: uid(),
           from: connectFrom.id,
           to: id,
           tone: 'human',
@@ -1399,7 +1564,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     connectFrom?: BoardNode
   ) => {
     const pt = atWorld ?? getViewportCenterWorld();
-    const id = `sticky-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    const id = uid();
     const newNode: BoardNode = {
       id,
       kind: 'human_prompt',
@@ -1408,7 +1573,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       x: Math.round(atWorld ? pt.x : pt.x - 136),
       y: Math.round(atWorld ? pt.y : pt.y - 70),
       w: 292,
-      title: 'xQc',
+      title: local?'Note':'xQc',
       body: '',
     };
     setNodes((prev) => [...prev, newNode]);
@@ -1416,7 +1581,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       setEdges((prev) => [
         ...prev,
         {
-          id: `b-edge-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          id: uid(),
           from: connectFrom.id,
           to: id,
           tone: 'human',
@@ -1486,6 +1651,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       action: 'note',
     });
 
+    if(local)return;
     const spawnPt = computeBranchCoords(source, dir);
     const iterId = `ai-reply-${Date.now()}-${Math.random().toString(36).slice(2, 4)}`;
     const pickedRead =
@@ -1599,8 +1765,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
   // Direct In-Canvas Iteration: Comment button on ANY option/image tile -> spawns connected pink note beside it!
   const handleCommentOnTile = (tile: BoardNode) => {
-    const id = `comment-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-    const edgeId = `c-edge-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    const id = uid();
+    const edgeId = uid();
     const tileH = estimateNodeHeight(tile);
     // Check if space to the right is free; if occupied, drop neatly right below
     const rightX = tile.x + tile.w + 34;
@@ -1624,7 +1790,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       x: Math.round(spawnX),
       y: Math.round(spawnY),
       w: 292,
-      title: 'xQc',
+      title: local?'Note':'xQc',
       body: '',
     };
     const linkEdge: BoardEdge = {
@@ -1690,7 +1856,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   );
 
   const handleUpdateNodeField = (nodeId: string, patch: Partial<BoardNode>) => {
-    setNodes((prev) => prev.map((n) => (n.id === nodeId ? { ...n, ...patch } : n)));
+    setNodes((prev) => prev.map((n) => (n.id === nodeId ? { ...n, ...patch } : n)),nodeId+Object.keys(patch).join());
   };
 
   const handleCreateConnection = useCallback(
@@ -1702,7 +1868,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         setConnectCursorWorld(null);
         return;
       }
-      const edgeId = `u-edge-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+      const edgeId = uid();
       const newEdge: BoardEdge = {
         id: edgeId,
         from: fromId,
@@ -1781,7 +1947,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       }
 
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !editing) {
-        if (strokes.length > 0) {
+        if (!local && strokes.length > 0) {
           e.preventDefault();
           setStrokes((prev) => prev.slice(0, -1));
         }
@@ -1918,7 +2084,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     }
     e.stopPropagation();
     const pt = clientToWorld(e.clientX, e.clientY);
-    const id = `stroke-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    const id = uid();
     const drawKind = activeTool as DrawTool;
 
     if (drawKind === 'pin') {
@@ -2038,7 +2204,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             x: Math.round(orig.x + dxWorld),
             y: Math.round(orig.y + dyWorld),
           };
-        })
+        }), 'drag:'+drag.ids.join()
       );
       return;
     }
@@ -2512,12 +2678,13 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   );
 
   return (
-    <div className="flex-1 flex min-h-0 overflow-hidden">
+    <div ref={panelRef} className="flex-1 flex min-h-0 overflow-hidden">
       {/* Hidden Real File Picker for Drop Media (images, videos, GIFs, audio, 3D models, text) */}
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*,video/*,.gif,.mp4,.webm,.glb,.wav,.mp3,.txt,.md,.json"
+        aria-label="加入圖片檔案"
+        accept={local?'image/png,image/jpeg,image/webp':'image/*,video/*,.gif,.mp4,.webm,.glb,.wav,.mp3,.txt,.md,.json'}
         multiple
         className="hidden"
         onChange={(e) => {
@@ -2720,7 +2887,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   <input
                     type="text"
                     autoFocus
-                    value={newBoardName}
+                    aria-label="New board name" maxLength={160} value={newBoardName}
                     onChange={(e) => setNewBoardName(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleCreateNewBoard();
@@ -2885,7 +3052,32 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   : 'bg-white/95 border-[#e4e2da] text-[#1c1917]'
               }`}
             >
-              <span className="font-semibold whitespace-nowrap">{currentBoard.name}</span>
+              {local && renaming ? (
+                <input
+                  autoFocus
+                  aria-label="白板名稱"
+                  className="w-40 outline-none"
+                  maxLength={160}
+                  value={currentBoard.name}
+                  onChange={(e) =>
+                    updateCurrentBoard((b) => ({ ...b, name: e.target.value }), 'board:' + activeBoardId)
+                  }
+                  onBlur={() => rename(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === 'Escape') rename(false);
+                  }}
+                />
+              ) : local ? (
+                <button
+                  className="font-semibold cursor-text max-w-[200px] truncate"
+                  title="Rename board"
+                  onClick={() => rename(true)}
+                >
+                  {currentBoard.name || 'Untitled board'}
+                </button>
+              ) : (
+                <span className="font-semibold whitespace-nowrap">{currentBoard.name}</span>
+              )}
               <span
                 className={`text-[11px] tabular-nums whitespace-nowrap ${
                   darkMode ? 'text-slate-400' : 'text-stone-500'
@@ -2905,7 +3097,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 </span>
               )}
               <span
-                title="Auto-saved · Your AI sees every pick, note, and mark live on this board"
+                title={local?'Local project · no automatic sharing':'Demo · changes are temporary'}
                 className={`inline-flex items-center gap-1 pl-1.5 border-l text-[10.5px] font-medium whitespace-nowrap ${
                   darkMode
                     ? 'border-slate-700 text-emerald-300'
@@ -2913,7 +3105,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>Live</span>
+                <span>{local?'Local':'Demo'}</span>
               </span>
             </div>
           </div>
@@ -2923,7 +3115,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenGameBible}
-                title="Open visual Game Bible document"
+                title="Open visual Game Bible document" style={panelWidth<680?{display:"none"}:undefined}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xs text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   darkMode
                     ? 'bg-slate-900/95 border-slate-700 text-slate-100 hover:bg-slate-800'
@@ -2946,14 +3138,14 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               }`}
             >
               <Maximize2 className="w-3.5 h-3.5 opacity-80" />
-              <span>Fit All</span>
+              {panelWidth>700&&<span>Fit All</span>}
             </button>
 
             <button
               type="button"
               onClick={() => setShowThariqModal(true)}
               title="View a local canvas example"
-              aria-label="Canvas example"
+              aria-label="Canvas example" style={panelWidth<960?{display:"none"}:undefined}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xs text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 darkMode
                   ? 'bg-slate-900/90 border-slate-700/90 text-slate-300 hover:text-white hover:bg-slate-800'
@@ -2966,6 +3158,37 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           </div>
         </div>
 
+        {local && !nodes.length && !strokes.length && !quickAddMenu && !isDrawingToolActive && (
+          <div className="absolute z-20 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
+            <p className="text-[15px] font-semibold text-stone-800 dark:text-slate-100">Start a board</p>
+            <p className="mt-1 mb-3 text-[12px] text-stone-500 dark:text-slate-400">
+              點一下空白處，或把參考圖拖到這裏。
+            </p>
+            <div
+              className="flex justify-center gap-2 pointer-events-auto"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <button
+                className="cursor-pointer rounded-lg border border-pink-300 bg-pink-50 px-3 py-1.5 text-pink-700 text-xs hover:bg-pink-100"
+                onClick={() => handleSpawnPinkNoteAt()}
+              >
+                + Note
+              </button>
+              <button
+                className="cursor-pointer rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-amber-800 text-xs hover:bg-amber-100"
+                onClick={() => handleSpawnIdeaCard()}
+              >
+                + Idea
+              </button>
+              <button
+                className="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-indigo-700 text-xs hover:bg-indigo-100"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                + Image
+              </button>
+            </div>
+          </div>
+        )}
         {/* Active Mode Hint Pill (Connect / Draw) */}
         {(connectingFromId || activeTool === 'connect' || isDrawingToolActive) && (
           <div className="absolute top-[56px] left-1/2 -translate-x-1/2 z-40 pointer-events-none px-3 py-1 rounded-full bg-[#111827]/95 border border-slate-700 text-white text-[11px] font-medium shadow-md">
@@ -3096,7 +3319,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                           handleAskAiFromPinkNote(node, 'bottom');
                         }
                       }}
-                      value={node.body || ''}
+                      maxLength={8192} aria-label="Note" value={node.body || ''}
                       onChange={(e) => handleUpdateNodeField(node.id, { body: e.target.value })}
                       rows={Math.max(3, Math.ceil((node.body || '').length / 32))}
                       placeholder="Write your idea or feedback — then click Queue note (Ctrl+Enter)..."
@@ -3207,7 +3430,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     }}
                     onMouseDown={(e) => e.stopPropagation()}
                     onClick={(e) => e.stopPropagation()}
-                    value={node.title || ''}
+                    maxLength={160} aria-label="卡片名稱" value={node.title || ''}
                     onChange={(e) => handleUpdateNodeField(node.id, { title: e.target.value })}
                     placeholder="Idea title..."
                     className={`w-full bg-transparent text-[13px] font-semibold outline-none border-b pb-1 mb-1.5 ${
@@ -3219,7 +3442,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   <textarea
                     onMouseDown={(e) => e.stopPropagation()}
                     onClick={(e) => e.stopPropagation()}
-                    value={node.body || ''}
+                    maxLength={8192} aria-label="內容" value={node.body || ''}
                     onChange={(e) => handleUpdateNodeField(node.id, { body: e.target.value })}
                     rows={3}
                     placeholder="Describe the mechanic, visual vibe, or direction..."
@@ -3404,6 +3627,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                           : 'border-[#e5e2d9] bg-stone-100'
                       }`}
                     >
+                      {local && node.blob && !node.image && <span className="text-xs p-2">{node.image===''?'圖片無法讀取':'載入中…'}</span>}
                       {node.image && (
                         <img
                           src={node.image}
@@ -3679,6 +3903,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                           : 'bg-stone-200/70'
                       }`}
                     >
+                      {local && node.blob && !node.image && <span className="text-xs p-2">{node.image===''?'圖片無法讀取':'載入中…'}</span>}
                       {node.image && (
                         <img
                           src={node.image}
@@ -3795,7 +4020,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       }}
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => e.stopPropagation()}
-                      value={node.caption || ''}
+                      maxLength={160} aria-label="圖片名稱" value={node.caption || ''}
                       onChange={(e) => handleUpdateNodeField(node.id, { caption: e.target.value })}
                       placeholder="Add caption..."
                       className={`w-full bg-transparent text-[11.5px] font-medium outline-none ${
@@ -3820,6 +4045,18 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     </span>
                   )}
                 </div>
+                {local && node.blob && (
+                  <textarea
+                    aria-label="圖片說明"
+                    rows={node.body ? 2 : 1}
+                    value={node.body || ''}
+                    placeholder="Add a note…"
+                    maxLength={8192}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    className="text-[11.5px] w-full px-2 leading-5 resize-y outline-none focus:bg-white dark:focus:bg-slate-800 rounded"
+                    onChange={(e) => handleUpdateNodeField(node.id, { body: e.target.value })}
+                  />
+                )}
               </div>
             );
           })}
@@ -3862,7 +4099,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     <input
                       type="text"
                       autoFocus
-                      value={edge.label || ''}
+                      maxLength={160} value={edge.label || ''}
                       onChange={(e) =>
                         setEdges((prev) =>
                           prev.map((ed) =>
@@ -4300,8 +4537,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               pendingUploadWorldRef.current = null;
               fileInputRef.current?.click();
             }}
-            title="Drop Media — upload images, videos, GIFs, or files (or drag-drop / Ctrl+V)"
-            aria-label="Drop images, videos, GIFs, or files"
+            title={local?"Drop an image · PNG, JPEG, WebP":"Drop Media — upload images, videos, GIFs, or files (or drag-drop / Ctrl+V)"}
+            aria-label={local?'Drop images':'Drop images, videos, GIFs, or files'}
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
               darkMode
                 ? 'text-indigo-300 hover:bg-slate-800'

@@ -33,6 +33,7 @@ import {
   getCachedGlbSnapshot,
   type GlbRenderResult,
 } from '../components/glbThumbnailEngine';
+import { DemoReference } from '../components/DemoReference';
 import { InteractiveGlbStage } from '../components/InteractiveGlbStage';
 import { FloatingPromptBox, type AttachedMedia } from '../components/FloatingPromptBox';
 import { openMediaLightbox } from '../components/MediaLightbox';
@@ -105,7 +106,7 @@ const GlbCardThumbnail: React.FC<{
           className="w-full h-full object-contain p-1 select-none"
         />
       ) : failed ? (
-        <div className="text-[11px] text-rose-500 font-medium">3D preview unavailable</div>
+        <DemoReference path={glbPath} compact/>
       ) : (
         <div
           className={`flex items-center gap-1.5 text-[11px] ${

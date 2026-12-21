@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DemoReference } from '../components/DemoReference';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -46,7 +47,6 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { InlineMediaPrompt } from '../components/InlineMediaPrompt';
-import { openMediaLightbox } from '../components/MediaLightbox';
 import { ResizeHandle } from '../components/ResizeHandle';
 import {
   getCachedGlbSnapshot,
@@ -152,7 +152,6 @@ function buildSelectable3DParts(
   const fullBox = new THREE.Box3().setFromObject(root);
   if (fullBox.isEmpty()) return meshParts;
   const min = fullBox.min;
-  const max = fullBox.max;
   const sz = new THREE.Vector3();
   fullBox.getSize(sz);
 
@@ -4593,21 +4592,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             </div>
           )}
 
-          {/* Error overlay */}
-          {loadError && (
-            <div className="absolute inset-0 flex items-center justify-center bg-[#f2f4f7]/90 px-6 text-center">
-              <div className="max-w-sm">
-                <p className="text-[14px] font-medium text-[#111827]">{loadError}</p>
-                <button
-                  type="button"
-                  onClick={onBackToGallery}
-                  className="mt-3 h-8 px-3 rounded-lg bg-[#111827] text-white text-[13px] font-medium cursor-pointer"
-                >
-                  Back to Gallery
-                </button>
-              </div>
-            </div>
-          )}
+          {loadError && <DemoReference path={glbUrl}/>}
 
           {/* Bottom Floating Stack: Unified Close-By Drawing Dock + Main Tool Pill (Model / Look only) */}
           {dossierTab === 'model' && (

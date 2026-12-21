@@ -24,7 +24,7 @@ import type { StudioTab } from '../components/TopBar';
 import type { AttachedMedia } from '../components/FloatingPromptBox';
 import { InlineMediaPrompt } from '../components/InlineMediaPrompt';
 import { openMediaLightbox } from '../components/MediaLightbox';
-import { ResizeHandle } from '../components/ResizeHandle';
+import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
 
 type AddToReviewQueueFn = (entry: {
   targetId?: string;
@@ -35,7 +35,13 @@ type AddToReviewQueueFn = (entry: {
   action: 'note' | 'revert';
 }) => void;
 
+import { SceneProperties, types } from '../projects/SceneProperties';
+import { uid, type Plan, type Scene } from '../projects/api';
+import { useImageUrls } from '../projects/ui';
+import type { Workspace } from '../projects/workspace';
+
 interface SystemsStoryTabProps {
+  local?: Workspace;
   activeGame: GameId;
   activeProject: GameProjectMeta;
   darkMode: boolean;
@@ -118,6 +124,7 @@ interface StoryEdge {
 }
 
 interface WalkthroughChoice {
+  requires?:string;
   label: string;
   targetId: string;
   edgeKey: string;
@@ -435,10 +442,32 @@ function getPortPoint(node: StoryNode, port: 'right' | 'bottom' | 'left' | 'top'
   return { x: node.x + NODE_W / 2, y: node.y };
 }
 
-function buildEdgePath(fromNode: StoryNode, toNode: StoryNode, preferredPort: 'right' | 'bottom'): string {
+function buildEdgePath(
+  fromNode: StoryNode,
+  toNode: StoryNode,
+  preferredPort: 'right' | 'bottom',
+  nodes: StoryNode[]
+): string {
   const dx = toNode.x - fromNode.x;
   const dy = toNode.y - fromNode.y;
 
+  // Route a shortcut around intermediate cards on the same row.
+  if (
+    Math.abs(dy) < NODE_H / 2 &&
+    nodes.some(
+      (n) =>
+        n !== fromNode &&
+        n !== toNode &&
+        n.x > Math.min(fromNode.x, toNode.x) &&
+        n.x < Math.max(fromNode.x, toNode.x) &&
+        Math.abs(n.y - fromNode.y) < NODE_H / 2
+    )
+  ) {
+    const start = getPortPoint(fromNode, 'bottom'),
+      end = getPortPoint(toNode, 'bottom');
+    const y = Math.max(start.y, end.y) + 50;
+    return `M ${start.x} ${start.y} C ${start.x} ${y}, ${end.x} ${y}, ${end.x} ${end.y}`;
+  }
   const isVertical =
     preferredPort === 'bottom'
       ? Math.abs(dy) > 90 && Math.abs(dx) < NODE_W * 0.85
@@ -461,7 +490,7 @@ function buildEdgePath(fromNode: StoryNode, toNode: StoryNode, preferredPort: 'r
 
 function findOpenNodePosition(existing: StoryNode[]): { x: number; y: number } {
   const cols = [24, 288, 552];
-  const rows = [528, 32, 288, 768];
+  const rows = [32, 288, 528, 768];
   for (const y of rows) {
     for (const x of cols) {
       const collides = existing.some(
@@ -570,30 +599,145 @@ function serializeSegments(segments: InlinePromptSegment[]): string {
     .trim();
 }
 
+function projectNodes(
+  p: Plan,
+  urls: Record<string, string>,
+  offset: { x: number; y: number }
+): StoryNode[] {
+  return p.scenes.map((s) => {
+    const review = p.reviews.find((r) => r.scenes.includes(s.id));
+    const thumb = s.image || review?.versions.find((v) => v.id === (review.active || review.target))?.blob;
+    return {
+      id: s.id,
+      title: s.title,
+      kind: types[s.kind],
+      scene: s.chapter ?? 'Chapter 1',
+      image: thumb ? urls[thumb] || '' : '',
+      tone: s.kind === 'choice' ? 'amber' : s.kind === 'ending' ? 'emerald' : 'neutral',
+      x: s.x + offset.x,
+      y: s.y + offset.y,
+      subtitle: s.action,
+      defaultDirection: '',
+    };
+  });
+}
+function projectRules(p: Plan): MechanicRule[] {
+  return p.rules.map((r) => ({
+    ...r,
+    scene: r.chapter ?? 'Chapter 1',
+    defaultDirection: '',
+    pieces: [
+      { id: 'pause', label: 'Hit Pause', kind: 'pause' },
+      { id: 'shake', label: 'Shake', kind: 'shake' },
+      { id: 'vfx', label: 'Burst VFX', kind: 'vfx' },
+      { id: 'sfx', label: 'Impact SFX', kind: 'sfx' },
+    ],
+  }));
+}
+function sceneArt(node: StoryNode, cls: string) {
+  return node.image ? (
+    <img src={node.image} alt={node.title || 'Story event'} draggable={false} className={cls} />
+  ) : (
+    <div className={cls + ' scene-no-image'}>
+      <MapPin className="w-5 h-5" />
+    </div>
+  );
+}
+
 export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
   activeGame,
+  local,
   darkMode,
   masterMuted,
   onAddToReviewQueue,
 }) => {
   const [activeView, setActiveView] = useState<ActiveView>('story');
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [panelRef, width] = usePanelWidth();
+  const [sidebarChoice, setSidebarOpen] = useState<boolean>();
+  const compact = width < 1180;
+  useEffect(() => setSidebarOpen(undefined), [compact]);
+  const sidebarOpen = sidebarChoice ?? !compact;
   const [sidebarWidth, setSidebarWidth] = useState<number>(228);
   const [rightPanelWidth, setRightPanelWidth] = useState<number>(360);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sceneFilter, setSceneFilter] = useState<string>('all');
   const [catFilter, setCatFilter] = useState<SystemsCatFilter>('all');
-  const [rules, setRules] = useState<MechanicRule[]>(() =>
-    activeGame === 'last-lantern' ? LAST_LANTERN_RULES : SPACE_HOOPS_RULES
+  const [demoRules, setDemoRules] = useState<MechanicRule[]>([]);
+  const [demoNodes, setDemoNodes] = useState<StoryNode[]>([]);
+  const [demoEdges, setDemoEdges] = useState<StoryEdge[]>([]);
+  const [demoSelected, setDemoSelected] = useState<string | null>(null);
+  const [properties, openProperties] = useState(false);
+  const plan = local?.plan;
+  const [offset] = useState(() => ({
+    x: 16 - Math.min(0, ...(plan?.scenes.map((n) => n.x) ?? [])),
+    y: 16 - Math.min(0, ...(plan?.scenes.map((n) => n.y) ?? [])),
+  }));
+  const media = useImageUrls(
+    local?.id,
+    plan
+      ? [
+          ...plan.scenes.map((n) => n.image),
+          ...plan.reviews.map((r) => r.versions.find((v) => v.id === (r.active || r.target))?.blob),
+        ]
+      : []
   );
-  const [nodes, setNodes] = useState<StoryNode[]>(() =>
-    activeGame === 'last-lantern' ? LAST_LANTERN_NODES : SPACE_HOOPS_NODES
+  const nodes = useMemo(
+    () => (plan ? projectNodes(plan, media, offset) : demoNodes),
+    [plan?.scenes, plan?.reviews, media, offset, demoNodes]
   );
-  const [edges, setEdges] = useState<StoryEdge[]>(() => buildInitialEdges(activeGame));
-
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
-    activeGame === 'last-lantern' ? 'll-n3' : 'sh-n3'
+  const rules = useMemo(() => (plan ? projectRules(plan) : demoRules), [plan?.rules, demoRules]);
+  const edges = useMemo<StoryEdge[]>(
+    () =>
+      plan
+        ? plan.links.map((l) => ({
+            id: l.id,
+            fromId: l.from,
+            toId: l.to,
+            key: l.id,
+            fromPort: l.port ?? 'right',
+            label: l.label,
+            dashed: !!l.requires,
+            tone: l.requires ? 'amber' : l.both ? 'emerald' : 'default',
+          }))
+        : demoEdges,
+    [plan?.links, demoEdges]
   );
+  const selectedNodeId = local ? local.scene : demoSelected;
+  const setSelectedNodeId = local?.selectScene ?? setDemoSelected;
+  const scene = plan?.scenes.find((s) => s.id === selectedNodeId);
+  const setNodes = (update: (prev: StoryNode[]) => StoryNode[]) => {
+    if (!local) return setDemoNodes(update);
+    local.edit(
+      (p) => {
+        const before = projectNodes(p, media, offset);
+        const after = update(before);
+        return {
+          ...p,
+          scenes: p.scenes.map((s, i) =>
+            after[i] === before[i]
+              ? s
+              : { ...s, title: after[i].title, x: after[i].x - offset.x, y: after[i].y - offset.y }
+          ),
+        };
+      },
+      'scene:' + (dragStateRef.current?.nodeId ?? selectedNodeId)
+    );
+  };
+  const setRules = (update: (prev: MechanicRule[]) => MechanicRule[]) => {
+    if (!local) return setDemoRules(update);
+    local.edit(
+      (p) => ({
+        ...p,
+        rules: update(projectRules(p)).map((r) => ({
+          id: r.id,
+          when: r.when,
+          then: r.then,
+          chapter: r.scene,
+        })),
+      }),
+      'rule:' + selectedRuleId
+    );
+  };
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
   const [showQuickTips, setShowQuickTips] = useState<boolean>(true);
 
@@ -603,6 +747,22 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
 
   // Dragging Story Nodes (16px grid snap)
   const boardRef = useRef<HTMLDivElement | null>(null);
+  const viewRef=useRef<HTMLDivElement|null>(null);
+  const [viewSize, measure] = useState({ w: 0, h: 0 });
+  const [fit, autoFit] = useState(true);
+  useEffect(() => {
+    const el = viewRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) =>
+      measure({ w: entry.contentRect.width, h: entry.contentRect.height })
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [activeView]);
+  const actualScale = () => {
+    const board = boardRef.current;
+    return board && board.offsetWidth ? board.getBoundingClientRect().width / board.offsetWidth : 1;
+  };
   const dragStateRef = useRef<{
     nodeId: string;
     startClientX: number;
@@ -635,12 +795,14 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
 
   const [nodeSegmentsMap, setNodeSegmentsMap] = useState<Record<string, InlinePromptSegment[]>>(
     () => {
+      if(local)return {};
       const list = activeGame === 'last-lantern' ? LAST_LANTERN_NODES : SPACE_HOOPS_NODES;
       return Object.fromEntries(list.map((n) => [n.id, buildSegmentsForText(n.defaultDirection)]));
     }
   );
   const [ruleSegmentsMap, setRuleSegmentsMap] = useState<Record<string, InlinePromptSegment[]>>(
     () => {
+      if(local)return {};
       const list = activeGame === 'last-lantern' ? LAST_LANTERN_RULES : SPACE_HOOPS_RULES;
       return Object.fromEntries(list.map((r) => [r.id, buildSegmentsForText(r.defaultDirection)]));
     }
@@ -667,11 +829,12 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
   };
 
   useEffect(() => {
+    if(local) return;
     const nextRules = activeGame === 'last-lantern' ? LAST_LANTERN_RULES : SPACE_HOOPS_RULES;
     const nextNodes = activeGame === 'last-lantern' ? LAST_LANTERN_NODES : SPACE_HOOPS_NODES;
-    setRules(nextRules);
-    setNodes(nextNodes);
-    setEdges(buildInitialEdges(activeGame));
+    setDemoRules(nextRules);
+    setDemoNodes(nextNodes);
+    setDemoEdges(buildInitialEdges(activeGame));
     setSelectedNodeId(nextNodes[2]?.id ?? null);
     setSelectedRuleId(null);
     setSearchQuery('');
@@ -724,8 +887,9 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
     const onMouseMove = (e: MouseEvent) => {
       const ds = dragStateRef.current;
       if (ds) {
-        const dx = e.clientX - ds.startClientX;
-        const dy = e.clientY - ds.startClientY;
+        const scale=actualScale();
+        const dx = (e.clientX - ds.startClientX)/scale;
+        const dy = (e.clientY - ds.startClientY)/scale;
         if (!ds.moved && Math.hypot(dx, dy) > 4) {
           ds.moved = true;
           setDraggingNodeId(ds.nodeId);
@@ -741,8 +905,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
 
       if (connectingFrom && boardRef.current) {
         const rect = boardRef.current.getBoundingClientRect();
-        const cx = e.clientX - rect.left;
-        const cy = e.clientY - rect.top;
+        const cx = (e.clientX - rect.left)/actualScale();
+        const cy = (e.clientY - rect.top)/actualScale();
         setConnectingFrom((prev) => (prev ? { ...prev, cursorX: cx, cursorY: cy } : null));
       }
     };
@@ -817,7 +981,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
       tone: toNode.tone === 'neutral' ? 'default' : toNode.tone,
       label: `Continue → ${toNode.title || 'Event'}`,
     };
-    setEdges((prev) => [...prev, newEdge]);
+    if(local)local.edit(p=>({...p,links:[...p.links,{id:uid(),from:fromId,to:toId,label:'',port:fromPort,requires:'',both:false}]}));
+    else setDemoEdges(prev=>[...prev,newEdge]);
     showToast(`Connected "${fromNode.title || 'Event'}" → "${toNode.title || 'Event'}"`);
   };
 
@@ -887,16 +1052,52 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
   };
 
   // Smart + Add: Zero Hardcoded Duplicates + Auto-Focused Inline Editing
+  const addScene = (source?: Scene) => {
+    if (!local) return;
+    const pos = findOpenNodePosition(nodes);
+    const id = uid();
+    const next: Scene = {
+      id,
+      kind: 'story',
+      chapter: source?.chapter ?? (sceneFilter === 'all' ? 'Chapter 1' : sceneFilter),
+      title: '',
+      x: pos.x - offset.x,
+      y: pos.y - offset.y,
+      image: null,
+      action: '',
+      intent: '',
+      outcome: '',
+      grants: '',
+    };
+    local.edit((p) => ({
+      ...p,
+      scenes: [...p.scenes, next],
+      start: p.start ?? id,
+      links: source
+        ? [...p.links, { id: uid(), from: source.id, to: id, requires: '', label: '', both: false }]
+        : p.links,
+    }));
+    setSelectedNodeId(id);
+    setEditingNodeId(id);
+    openProperties(false);
+    setShowQuickTips(false);
+  };
   const handleAddItem = () => {
+    if (local && activeView === 'story') {
+      addScene();
+      return;
+    }
     const defaultScene =
       sceneFilter !== 'all'
         ? sceneFilter
-        : activeGame === 'last-lantern'
-          ? 'Stage 1 · Emberfall'
-          : 'Tip-Off & 1v1';
+        : local
+          ? 'Chapter 1'
+          : activeGame === 'last-lantern'
+            ? 'Stage 1 · Emberfall'
+            : 'Tip-Off & 1v1';
 
     if (activeView === 'mechanics') {
-      const id = `custom-rule-${Date.now()}`;
+      const id = uid();
       const newRule: MechanicRule = {
         id,
         scene: defaultScene,
@@ -909,10 +1110,15 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
         ],
         defaultDirection: 'Tune the timing and feedback so this hit feels crisp in gameplay.',
       };
-      setRules((prev) => [...prev, newRule]);
+      if (local)
+        local.edit((p) => ({
+          ...p,
+          rules: [...p.rules, { id, when: '', then: '', chapter: defaultScene }],
+        }));
+      else setDemoRules((prev) => [...prev, newRule]);
       setRuleSegmentsMap((prev) => ({
         ...prev,
-        [id]: buildSegmentsForText(newRule.defaultDirection),
+        [id]: buildSegmentsForText(local ? '' : newRule.defaultDirection),
       }));
       setSelectedRuleId(id);
       setEditingRuleId(id);
@@ -936,7 +1142,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
       y: pos.y,
       defaultDirection: 'Describe when this event triggers and what happens next.',
     };
-    setNodes((prev) => [...prev, newNode]);
+    setDemoNodes((prev) => [...prev, newNode]);
     setNodeSegmentsMap((prev) => ({
       ...prev,
       [id]: buildSegmentsForText(newNode.defaultDirection),
@@ -958,22 +1164,43 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
   );
 
   // Dynamic walkthrough choices built directly from live edges (includes custom connected edges!)
+  const inventory = new Set(
+    visitedNodeIds.map((id) => plan?.scenes.find((s) => s.id === id)?.grants.trim()).filter(Boolean)
+  );
+  const stepScene = plan?.scenes.find((s) => s.id === playNodeId);
   const walkthroughChoices = useMemo<WalkthroughChoice[]>(() => {
-    if (!playNode) return [];
-    const outgoing = edges.filter((e) => e.fromId === playNode.id);
-    return outgoing
-      .map((edge) => {
-        const target = nodes.find((n) => n.id === edge.toId);
-        if (!target) return null;
-        return {
-          label: edge.label || `Go to ${target.title || 'Untitled Event'}`,
+    if (!playNode || stepScene?.kind === 'ending') return [];
+    const choices: WalkthroughChoice[] = [];
+    for (const edge of edges) {
+      const link = plan?.links.find((l) => l.id === edge.id);
+      const target = nodes.find(
+        (n) =>
+          n.id ===
+          (edge.fromId === playNode.id
+            ? edge.toId
+            : link?.both && edge.toId === playNode.id
+              ? edge.fromId
+              : undefined)
+      );
+      if (target)
+        choices.push({
+          label: edge.label || target.title || 'Untitled Event',
           targetId: target.id,
           edgeKey: edge.key,
           tone: edge.tone,
-        };
-      })
-      .filter(Boolean) as WalkthroughChoice[];
-  }, [playNode, edges, nodes]);
+          requires: link?.requires.trim(),
+        });
+    }
+    return choices;
+  }, [playNode, edges, nodes, plan?.links, stepScene?.kind]);
+  const backOneStep = () => {
+    if (visitedNodeIds.length < 2) return;
+    const previous = visitedNodeIds.at(-2)!;
+    setVisitedNodeIds((prev) => prev.slice(0, -1));
+    setActiveEdgeKeys((prev) => prev.slice(0, -1));
+    setPlayNodeId(previous);
+    setSelectedNodeId(previous);
+  };
 
   const handleStartWalkthrough = (startId: string) => {
     setPlayNodeId(startId);
@@ -985,12 +1212,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
   const handlePickWalkthroughChoice = (choice: WalkthroughChoice) => {
     setPlayNodeId(choice.targetId);
     setSelectedNodeId(choice.targetId);
-    setVisitedNodeIds((prev) =>
-      prev.includes(choice.targetId) ? prev : [...prev, choice.targetId]
-    );
-    setActiveEdgeKeys((prev) =>
-      prev.includes(choice.edgeKey) ? prev : [...prev, choice.edgeKey]
-    );
+    setVisitedNodeIds((prev) => [...prev, choice.targetId]);
+    setActiveEdgeKeys((prev) => [...prev, choice.edgeKey]);
   };
 
   const handleCloseWalkthrough = () => {
@@ -1037,12 +1260,12 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
       onAddToReviewQueue({
         targetId: selectedNode.id,
         targetName: label,
-        tab: 'bible' as StudioTab,
+        tab: 'systems',
         note: `[${label}] ${note}`,
         attachments:
           segAttachments.length > 0
             ? segAttachments
-            : [{ name: `${selectedNode.id}.webp`, previewUrl: selectedNode.image }],
+            : selectedNode.image && !local ? [{ name: `${selectedNode.id}.webp`, previewUrl: selectedNode.image }]:[],
         action: 'note',
       });
     } else if (activeView === 'mechanics' && selectedRule) {
@@ -1051,7 +1274,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
       onAddToReviewQueue({
         targetId: selectedRule.id,
         targetName: whenLabel,
-        tab: 'bible' as StudioTab,
+        tab: 'systems',
         note: `[When: ${whenLabel} -> ${thenLabel}] ${note}`,
         attachments: segAttachments,
         action: 'note',
@@ -1124,11 +1347,11 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
     (activeView === 'story' && selectedNode !== null) ||
     (activeView === 'mechanics' && selectedRule !== null);
 
-  const showRightColumn = showSelectionCard || showQuickTips;
+  const showRightColumn = (showSelectionCard || showQuickTips) && !local?.chat && width>=900 && (!compact||!sidebarOpen);
 
   // Dynamic board dimensions expanding smoothly when nodes are dragged or added
   const boardWidth = useMemo(
-    () => Math.max(960, ...nodes.map((n) => n.x + NODE_W + 48)),
+    () => Math.max(local?560:960, ...nodes.map((n) => n.x + NODE_W + (local?16:48))),
     [nodes]
   );
   const boardHeight = useMemo(
@@ -1136,11 +1359,15 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
     [nodes]
   );
 
+  const boardScale =
+    fit && viewSize.w > 0 && viewSize.h > 0
+      ? Math.max(0.45, Math.min(1, viewSize.w / boardWidth, viewSize.h / boardHeight))
+      : 1;
   const isEdgeLit = (edgeKey: string) => activeEdgeKeys.includes(edgeKey);
 
   // Scenes / Chapters + Categories sidebar aggregations
   const sceneChapters = useMemo(() => {
-    const baseOrder: string[] =
+    const baseOrder: string[] = local?[]:
       activeGame === 'last-lantern' ? [...LAST_LANTERN_SCENES] : [...SPACE_HOOPS_SCENES];
     const extras = new Set<string>();
     nodes.forEach((n) => {
@@ -1249,7 +1476,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
     }`;
 
   return (
-    <div className={`h-full w-full flex overflow-hidden ${groundCls}`}>
+    <div ref={panelRef} className={`h-full w-full flex overflow-hidden ${groundCls}`}>
       <style>{`
         @keyframes sys-hit-shake {
           0%, 100% { transform: translate3d(0, 0, 0); }
@@ -1270,7 +1497,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
         <>
         <aside
           aria-label="Story and mechanics navigator"
-          style={{ width: sidebarWidth }}
+          style={{ width: compact?Math.min(196,sidebarWidth):sidebarWidth }}
           className={`shrink-0 border-r flex flex-col p-3 select-none overflow-y-auto ${
             darkMode
               ? 'bg-slate-950 border-slate-800 text-slate-200'
@@ -1459,10 +1686,10 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
       {/* TOP SLIM BAR */}
       <div
-        className={`shrink-0 border-b px-4 py-2 flex items-center justify-between gap-3 ${panelCls}`}
+        className={`shrink-0 border-b px-4 py-2 flex items-center justify-between gap-3 overflow-x-auto ${panelCls}`}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          {!sidebarOpen && (
+        <div className="flex items-center gap-2 shrink-0">
+          {!sidebarOpen && !local?.chat && (
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
@@ -1515,6 +1742,28 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {activeView === 'story' && (
+            <button
+              className="studio-mini"
+              title="Fit story to window or view at full size"
+              aria-label="Fit story"
+              aria-pressed={fit}
+              onClick={() => autoFit(!fit)}
+            >
+              {fit ? Math.round(boardScale * 100) + '%' : 'Fit All'}
+            </button>
+          )}
+          {local && activeView === 'story' && plan?.start && (
+            <button
+              type="button"
+              className="studio-mini"
+              aria-label="試走"
+              onClick={() => handleStartWalkthrough(plan.start!)}
+            >
+              <Play className="w-3 h-3" />
+              Play story
+            </button>
+          )}
           {connectingFrom && (
             <div
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium ${
@@ -1540,7 +1789,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
 
           <button
             type="button"
-            onClick={() => setDictateActive((v) => !v)}
+            onClick={() => setDictateActive((v) => !v)} data-demo-dictation style={width<1220?{display:'none'}:undefined}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
               dictateActive
                 ? darkMode
@@ -1561,6 +1810,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
 
           <button
             type="button"
+            aria-label={local?(activeView==='story'?'新增場景':'新增規則'):'Add'}
             onClick={handleAddItem}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
               darkMode
@@ -1608,6 +1858,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
           >
             {/* FULL-WIDTH CLEAN DOT-GRID GRAPH */}
             <div
+              ref={viewRef}
               className={`flex-1 min-w-0 min-h-0 overflow-auto rounded-xl border canvas-dot-grid flex p-4 ${
                 darkMode ? 'border-slate-800 bg-slate-950/60' : 'border-[#e5e7eb] bg-[#fafbfc]'
               }`}
@@ -1615,8 +1866,17 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
               <div
                 ref={boardRef}
                 className="relative shrink-0 m-auto"
-                style={{ width: `${boardWidth}px`, height: `${boardHeight}px` }}
+                style={{ width: boardWidth, height: boardHeight, zoom:boardScale }} data-story-board
               >
+                {local && !nodes.length && (
+                  <div className="absolute left-10 top-10 text-sm space-y-3">
+                    <p className={mutedCls}>從第一幕開始，加入玩家的選擇和結果。</p>
+                    <button type="button" className="studio-mini" onClick={handleAddItem}>
+                      <Plus className="w-3.5 h-3.5" />
+                      Add first event
+                    </button>
+                  </div>
+                )}
                 {/* Live Dynamic SVG Bezier Edges + Live Connection Preview Wire */}
                 <svg
                   viewBox={`0 0 ${boardWidth} ${boardHeight}`}
@@ -1630,7 +1890,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                       markerHeight="8"
                       refX="6"
                       refY="4"
-                      orient="auto"
+                      orient="auto-start-reverse"
                     >
                       <path d="M 1 1 L 7 4 L 1 7 z" fill={darkMode ? '#94a3b8' : '#9ca3af'} />
                     </marker>
@@ -1640,7 +1900,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                       markerHeight="8"
                       refX="6"
                       refY="4"
-                      orient="auto"
+                      orient="auto-start-reverse"
                     >
                       <path d="M 1 1 L 7 4 L 1 7 z" fill={darkMode ? '#f8fafc' : '#111827'} />
                     </marker>
@@ -1650,7 +1910,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                     const fromNode = nodes.find((n) => n.id === edge.fromId);
                     const toNode = nodes.find((n) => n.id === edge.toId);
                     if (!fromNode || !toNode) return null;
-                    const d = buildEdgePath(fromNode, toNode, edge.fromPort);
+                    const d = buildEdgePath(fromNode, toNode, edge.fromPort, nodes);
                     const lit = isEdgeLit(edge.key);
                     const strokeColor =
                       edge.tone === 'amber'
@@ -1680,6 +1940,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         strokeOpacity={edgeMatchesFilter ? 1 : 0.18}
                         strokeWidth={lit ? '3' : '1.85'}
                         strokeDasharray={edge.dashed && !lit ? '5 4' : undefined}
+                        markerStart={plan?.links.find(l=>l.id===edge.id)?.both?'url(#sys-arrow)':undefined}
                         markerEnd={lit ? 'url(#sys-arrow-lit)' : 'url(#sys-arrow)'}
                       />
                     );
@@ -1721,7 +1982,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
 
                   return (
                     <div
-                      key={node.id}
+                      key={node.id} data-story-node={node.id}
                       role="button"
                       tabIndex={0}
                       onMouseDown={(e) => {
@@ -1805,18 +2066,13 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                       }`}
                     >
                       <div className="relative h-[104px] w-full shrink-0 overflow-hidden rounded-t-[11px] bg-slate-800">
-                        <img
-                          src={node.image}
-                          alt={node.title || 'Story event'}
-                          draggable={false}
-                          className="w-full h-full object-cover pointer-events-none"
-                        />
+                        {sceneArt(node,"w-full h-full object-cover pointer-events-none")}
                         <span
                           className={`absolute top-2 left-2 px-2 py-0.5 rounded-md border text-[10.5px] font-semibold ${tonePillCls(
                             node.tone
                           )}`}
                         >
-                          {node.kind}
+                          {node.kind}{node.id===plan?.start?' · Start':''}
                         </span>
 
                         <div className="absolute top-2 right-2 flex items-center gap-1">
@@ -1849,7 +2105,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         {isEditing ? (
                           <input
                             autoFocus
-                            value={node.title}
+                            aria-label="場景名稱" maxLength={160} value={node.title}
                             placeholder="Name this story event..."
                             onChange={(e) => {
                               const val = e.target.value;
@@ -2072,11 +2328,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
 
                 <div className="p-3 space-y-2.5">
                   <div className="flex items-center gap-2.5">
-                    <img
-                      src={playNode.image}
-                      alt={playNode.title || 'Story node'}
-                      className="w-11 h-9 rounded-md object-cover border border-black/10 shrink-0"
-                    />
+                    {sceneArt(playNode,"w-11 h-9 rounded-md object-cover border border-black/10 shrink-0")}
                     <div className="min-w-0">
                       <p className={`text-[11.5px] leading-snug ${mutedCls}`}>
                         {playNode.subtitle}
@@ -2087,12 +2339,34 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                     </div>
                   </div>
 
+                  {local && (
+                    <div className="space-y-1 text-xs">
+                      {stepScene?.outcome && <p>{stepScene.outcome}</p>}
+                      {!!inventory.size && <p>已取得　{Array.from(inventory).join(' · ')}</p>}
+                      {stepScene?.kind === 'ending' ? (
+                        <p>已到達結局</p>
+                      ) : (
+                        !walkthroughChoices.some((c) => !c.requires || inventory.has(c.requires)) && (
+                          <p className="text-amber-600">沒有可用出口。檢查連線及解鎖條件。</p>
+                        )
+                      )}
+                      <button
+                        className="studio-mini"
+                        disabled={visitedNodeIds.length < 2}
+                        type="button"
+                        onClick={backOneStep}
+                      >
+                        上一步
+                      </button>
+                    </div>
+                  )}
                   {walkthroughChoices.length > 0 ? (
                     <div className="space-y-1.5">
                       {walkthroughChoices.map((choice) => (
                         <button
                           key={choice.edgeKey}
                           type="button"
+                          disabled={!!choice.requires&&!inventory.has(choice.requires)}
                           onClick={() => handlePickWalkthroughChoice(choice)}
                           className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-medium text-left transition-colors cursor-pointer ${
                             choice.tone === 'amber'
@@ -2112,7 +2386,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                                     : 'border-[#e5e7eb] bg-[#f8f9fb] text-[#111827] hover:bg-[#f3f4f6]'
                           }`}
                         >
-                          <span className="truncate">{choice.label}</span>
+                          <span className="truncate">{choice.label}{choice.requires&&!inventory.has(choice.requires)?'（需要 '+choice.requires+'）':''}</span>
                           <ArrowRight className="w-3 h-3 shrink-0 opacity-75" />
                         </button>
                       ))}
@@ -2123,7 +2397,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         type="button"
                         onClick={() =>
                           handleStartWalkthrough(
-                            activeGame === 'last-lantern' ? 'll-n1' : 'sh-n1'
+                            plan?.start ?? (activeGame === 'last-lantern' ? 'll-n1' : 'sh-n1')
                           )
                         }
                         className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-medium cursor-pointer transition-colors ${
@@ -2229,7 +2503,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         {isEditingRule ? (
                           <input
                             autoFocus
-                            value={rule.when}
+                            aria-label="When · 觸發" maxLength={8192} value={rule.when}
                             placeholder="When this happens in-game..."
                             onClick={(e) => e.stopPropagation()}
                             onChange={(e) => {
@@ -2285,7 +2559,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         {isEditingRule ? (
                           <div className="flex-1 flex items-center gap-1.5 min-w-0">
                             <input
-                              value={rule.then}
+                              aria-label="Then · 反應" maxLength={8192} value={rule.then}
                               placeholder="Then trigger hit-pause, VFX, SFX..."
                               onClick={(e) => e.stopPropagation()}
                               onChange={(e) => {
@@ -2410,7 +2684,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
               ariaLabel="Resize direction panel"
             />
             <div
-              style={{ width: rightPanelWidth }}
+              style={{ width: compact?Math.min(288,rightPanelWidth):rightPanelWidth }}
               className="ml-2 shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto"
             >
             {showSelectionCard && (
@@ -2469,14 +2743,10 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                             subtitle: selectedNode.subtitle,
                           })
                         }
-                        title="Click to inspect image"
+                        disabled={!selectedNode.image} title="Click to inspect image"
                         className="w-11 h-9 rounded-lg overflow-hidden border border-black/10 shrink-0 cursor-zoom-in"
                       >
-                        <img
-                          src={selectedNode.image}
-                          alt={selectedNode.title || 'Story Event'}
-                          className="w-full h-full object-cover"
-                        />
+                        {sceneArt(selectedNode,"w-full h-full object-cover")}
                       </button>
                       <div className="min-w-0">
                         <div className={`text-[11.5px] leading-snug truncate ${mutedCls}`}>
@@ -2492,6 +2762,67 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                     )
                   )}
 
+                  {local && activeView === 'story' && scene && (
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="studio-mini"
+                          onClick={() => openProperties(true)}
+                        >
+                          <Pencil className="w-3 h-3" />
+                          Edit scene
+                        </button>
+                        <button
+                          type="button"
+                          className="studio-mini"
+                          onClick={() => local.compare('scene', scene.id)}
+                        >
+                          Compare
+                        </button>
+                        {local.plan.reviews
+                          .filter((r) => r.scenes.includes(scene.id))
+                          .map((r) => (
+                            <button
+                              type="button"
+                              className="studio-text-link"
+                              key={r.id}
+                              onClick={() => local.compare('scene', scene.id, r.id)}
+                            >
+                              {r.name}
+                            </button>
+                          ))}
+                      </div>
+                      {properties && (
+                        <SceneProperties
+                          key={scene.id}
+                          local={local}
+                          scene={scene}
+                          close={() => openProperties(false)}
+                          add={() => addScene(scene)}
+                        />
+                      )}
+                    </>
+                  )}
+                  {local && activeView === 'mechanics' && selectedRule && (
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className={mutedCls}>Hit-Juice preview · demo</span>
+                      <button
+                        type="button"
+                        className="studio-text-link"
+                        aria-label="刪除規則"
+                        onClick={() => {
+                          local.edit((p) => ({
+                            ...p,
+                            rules: p.rules.filter((r) => r.id !== selectedRule.id),
+                          }));
+                          setSelectedRuleId(null);
+                        }}
+                      >
+                        Delete rule
+                      </button>
+                    </div>
+                  )}
                   <div className="space-y-1.5">
                     <span
                       className={`text-[12px] font-medium block ${

@@ -29,7 +29,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={'sf-dialog' + (wide ? ' wide' : '')}
+      className={'workbench sf-dialog' + (wide ? ' wide' : '')}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
@@ -99,6 +99,51 @@ export function useImage(project: string, blob?: string | null) {
     };
   }, [key, blob]);
   return image?.key === key ? image.url : undefined;
+}
+
+// The original tabs need object URLs for lightboxes and inline previews.
+// Keep these URLs inside the mounted view. Only media IDs enter the plan.
+export function useImageUrls(project: string | undefined, images: (string | null | undefined)[]) {
+  const keys = Array.from(new Set(images.filter(Boolean)))
+    .sort()
+    .join(',');
+  const [urls, update] = useState<Record<string, string>>({});
+  const current = useRef(new Map<string, string>());
+  useEffect(() => {
+    const entries = current.current;
+    return () => {
+      entries.forEach((url) => URL.revokeObjectURL(url));
+      entries.clear();
+    };
+  }, [project]);
+  useEffect(() => {
+    if (!project) return;
+    const wanted = new Set(keys.split(',').filter(Boolean));
+    const entries = current.current;
+    const stop = new AbortController();
+    entries.forEach((url, key) => {
+      if (!wanted.has(key)) {
+        URL.revokeObjectURL(url);
+        entries.delete(key);
+      }
+    });
+    update(Object.fromEntries(entries));
+    for (const key of wanted) {
+      if (entries.has(key)) continue;
+      request(projectPath(project) + '/images/' + key, undefined, stop.signal)
+        .then((r) => r.blob())
+        .then((b) => {
+          if (stop.signal.aborted) return;
+          entries.set(key, URL.createObjectURL(b));
+          update(Object.fromEntries(entries));
+        })
+        .catch(() => {
+          if (!stop.signal.aborted) update((old) => ({ ...old, [key]: '' }));
+        });
+    }
+    return () => stop.abort();
+  }, [keys, project]);
+  return urls;
 }
 export function Picture({
   id,

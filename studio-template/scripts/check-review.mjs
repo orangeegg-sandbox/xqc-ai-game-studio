@@ -41,12 +41,15 @@ await fixture(async ({ page, click, button, save, shot }) => {
     assert.ok(Math.abs((circle.y + circle.height / 2 - p.y) / p.height - 0.5) < 0.01);
   }
 
+  await click('我的專案');
   await click('新增專案');
   await page.getByLabel('專案名稱').fill('海港');
   await click('建立專案');
+  await button('Overview').waitFor();
   await click('Game Bible');
-  await click('建立第一段');
+  await click('新增段落');
   await page.getByLabel('段落標題').fill('地標');
+  await click('Close Game Bible drawer');
   await click('Story & Rules');
   await click('新增場景');
   await page.getByLabel('場景名稱').fill('碼頭');
@@ -87,7 +90,7 @@ await fixture(async ({ page, click, button, save, shot }) => {
   await click('並排');
   await click('收起對話');
   await click('Game Bible');
-  await click('Compare');
+  await click('Compare', page.getByRole('article'));
   await mark(2).click();
   assert.equal(await page.getByLabel('批註留言').inputValue(), '修正燈位');
   await click('刪除記號');
@@ -123,17 +126,21 @@ await fixture(async ({ page, click, button, save, shot }) => {
   assert.equal(review.notes[1].version, review.versions[1].id);
   assert.equal(review.versions[2].source, 'manual');
   assert.ok(!archive.agent && !archive.projectId && !archive.connection);
+  const sourceProject = new URL(page.url()).searchParams.get('project');
   await click('我的專案');
   await page
     .getByLabel('匯入備份檔案')
     .setInputFiles({ name: 'review.json', mimeType: 'application/json', buffer: data });
+  await page.waitForURL(
+    (u) => u.searchParams.get('project') !== sourceProject && !!u.searchParams.get('project'),
+  );
   await click('Game Bible');
-  await click('Compare');
+  await click('Compare', page.getByRole('article'));
   await page.getByLabel('B 圖片版本').selectOption({ label: 'arrival.png' });
   await mark(2).waitFor();
   await aligned();
   await click('Story & Rules');
-  await page.locator('.sf-node').click();
+  await page.locator('[data-story-node]').click();
   await click('Compare');
   await mark(2).waitFor();
   await shot('compare');

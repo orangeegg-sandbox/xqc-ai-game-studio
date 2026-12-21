@@ -25,7 +25,7 @@ export function usePlan(initial: Project) {
     setError('');
     show(value);
   }
-  const change: Change = (plan, key = '') => {
+  const change: Change = useCallback((plan, key = '') => {
     const current = latest.current;
     if (plan === current.plan) return;
     setError('');
@@ -35,7 +35,7 @@ export function usePlan(initial: Project) {
     group.current = { key, time: Date.now() };
     future.current = [];
     show({ ...current, plan });
-  };
+  }, []);
   function step(back: boolean) {
     const from = back ? past : future,
       to = back ? future : past;

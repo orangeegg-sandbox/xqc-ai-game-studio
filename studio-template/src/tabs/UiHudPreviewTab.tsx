@@ -45,7 +45,6 @@ import type { GameId, GameProjectMeta, InlinePromptSegment } from '../types/stud
 import type { StudioTab } from '../components/TopBar';
 import type { AttachedMedia } from '../components/FloatingPromptBox';
 import { InlineMediaPrompt } from '../components/InlineMediaPrompt';
-import { openMediaLightbox } from '../components/MediaLightbox';
 import { ResizeHandle } from '../components/ResizeHandle';
 import {
   VISION_SIM_OPTIONS,

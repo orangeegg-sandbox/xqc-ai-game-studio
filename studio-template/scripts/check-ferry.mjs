@@ -6,6 +6,7 @@ import { moved } from '../projects/ferry-render.mjs';
 
 await fixture(async ({ context, page, url, root, click, shot, button }) => {
   page.setDefaultTimeout(35000);
+  await click('我的專案');
   await button('建立範例並擷取').waitFor();
   await shot('projects');
   await click('建立範例並擷取');
@@ -90,6 +91,7 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   await click('新增專案');
   await page.getByLabel('專案名稱').fill('Import check');
   await click('建立專案');
+  await button('Overview').waitFor();
   await click('專案連接');
   await page
     .locator('dialog input[type=file]')

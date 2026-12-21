@@ -21,7 +21,7 @@ import {
   Flag,
   ArrowRight,
 } from 'lucide-react';
-import type { Editing } from './Studio';
+import type { Editing } from './workspace';
 import { uid, type Review, type Version, type Mark, type Plan } from './api';
 import { Dialog, Field, ImageInput, Picture } from './ui';
 import { Frame, blankPan, type Layout, type Geometry, type Tool } from './Frames';
@@ -399,7 +399,7 @@ function ReviewDetail({
           ))}
           {cards.length > 0 && <button onClick={() => pickFrom('A')}>＋ 從白板選參考</button>}
         </div>
-        <div className="rv-panel">
+        <div className="rv-panel rv-stage">
           <div className="sf-line spread rv-controls">
             <div className="sf-line rv-modes">
               {(
@@ -504,23 +504,25 @@ function ReviewDetail({
             </button>
           </div>
         </div>
-        {b && details?.(b)}
-        {pending.map((m) => (
-          <div className="rv-pending sf-line spread" key={m.id}>
-            <span>
-              <b>#{m.number} 待驗收</b>　{m.comment || '請檢視修改結果'}
-            </span>
-            <button
-              className="sf-btn"
-              onClick={() => {
-                before(m.version);
-                scroll.current?.scrollTo({ top: 0 });
-              }}
-            >
-              查看原標記與目前畫面
-            </button>
-          </div>
-        ))}
+        <div className="rv-result">
+          {b && details?.(b)}
+          {pending.map((m) => (
+            <div className="rv-pending sf-line spread" key={m.id}>
+              <span>
+                <b>#{m.number} 待驗收</b>　{m.comment || '請檢視修改結果'}
+              </span>
+              <button
+                className="sf-btn"
+                onClick={() => {
+                  before(m.version);
+                  scroll.current?.scrollTo({ top: 0 });
+                }}
+              >
+                查看原標記與目前畫面
+              </button>
+            </div>
+          ))}
+        </div>
         <div className="rv-notes-grid">
           <section className="rv-panel rv-notes">
             <div className="sf-line spread">

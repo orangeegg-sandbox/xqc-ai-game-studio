@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import type { GalleryAssetItem, GameId, InlinePromptSegment } from './types/studio';
 import {
@@ -8,6 +8,9 @@ import {
   type ActiveBatchItem,
   type NormalizedStudioDataset,
 } from './utils/studioAdapters';
+import type { Workspace } from './projects/workspace';
+import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
+import { Chat } from './projects/Chat';
 import { TopBar, type StudioTab } from './components/TopBar';
 import { ResourceLibrary } from './components/ResourceLibrary';
 import { CommandPalette } from './components/CommandPalette';
@@ -18,18 +21,29 @@ import { ResizeHandle } from './components/ResizeHandle';
 import { ModuleTour } from './components/ModuleTour';
 import { IdeasCanvasTab } from './tabs/IdeasCanvasTab';
 import { GameBibleTab } from './tabs/GameBibleTab';
-import { GalleryTab } from './tabs/GalleryTab';
-import { Model3DInspectorTab } from './tabs/Model3DInspectorTab';
-import { UiHudPreviewTab } from './tabs/UiHudPreviewTab';
+
 import { SystemsStoryTab } from './tabs/SystemsStoryTab';
-import { AnimationMocapTab } from './tabs/AnimationMocapTab';
-import { KanbanOfficeTab } from './tabs/KanbanOfficeTab';
-import { SoundsLabTab } from './tabs/SoundsLabTab';
-import {
-  getPendingGlbCount,
-  subscribeGlbQueue,
-} from './components/glbThumbnailEngine';
+
 import type { AttachedMedia } from './components/FloatingPromptBox';
+
+const GalleryTab = lazy(() =>
+  import('./tabs/GalleryTab').then(({ GalleryTab }) => ({ default: GalleryTab }))
+);
+const Model3DInspectorTab = lazy(() =>
+  import('./tabs/Model3DInspectorTab').then(({ Model3DInspectorTab }) => ({ default: Model3DInspectorTab }))
+);
+const UiHudPreviewTab = lazy(() =>
+  import('./tabs/UiHudPreviewTab').then(({ UiHudPreviewTab }) => ({ default: UiHudPreviewTab }))
+);
+const AnimationMocapTab = lazy(() =>
+  import('./tabs/AnimationMocapTab').then(({ AnimationMocapTab }) => ({ default: AnimationMocapTab }))
+);
+const KanbanOfficeTab = lazy(() =>
+  import('./tabs/KanbanOfficeTab').then(({ KanbanOfficeTab }) => ({ default: KanbanOfficeTab }))
+);
+const SoundsLabTab = lazy(() =>
+  import('./tabs/SoundsLabTab').then(({ SoundsLabTab }) => ({ default: SoundsLabTab }))
+);
 
 declare global {
   interface Window {
@@ -45,14 +59,12 @@ function parseUrlParams(): {
 } {
   const params = new URLSearchParams(window.location.search);
   const rawGame = params.get('game');
-  const rawTab = params.get('tab');
+  const view = params.get('view');
+  const rawTab = params.get('tab') ?? (view === 'story' ? 'systems' : view);
   const rawAsset = params.get('asset');
   const rawGuide = params.get('guide');
 
-  const game: GameId =
-    rawGame === 'space-hoops' || rawGame === 'last-lantern'
-      ? rawGame
-      : 'last-lantern';
+  const game: GameId = rawGame === 'space-hoops' || rawGame === 'last-lantern' ? rawGame : 'last-lantern';
 
   const openGuide = rawTab === 'welcome' || rawGuide === '1' || rawGuide === 'true';
 
@@ -93,8 +105,7 @@ function buildInitialDraftsByAssetId(
   const drafts: Record<string, InlinePromptSegment[]> = {};
   const lanternPrimaryId =
     dataset.floatingPromptExample['last-lantern']?.targetItemIds?.[0] ?? 'll-marigold-grade';
-  const hoopsPrimaryId =
-    dataset.floatingPromptExample['space-hoops']?.targetItemIds?.[0] ?? 'sh-mech-v2';
+  const hoopsPrimaryId = dataset.floatingPromptExample['space-hoops']?.targetItemIds?.[0] ?? 'sh-mech-v2';
 
   for (const asset of dataset.galleryAssets) {
     if (asset.id === 'sh-mech-v2') {
@@ -107,10 +118,7 @@ function buildInitialDraftsByAssetId(
         : buildFallbackDraftForAsset(asset);
     } else if (asset.id === hoopsPrimaryId && dataset.inlinePromptExamples['space-hoops']?.length) {
       drafts[asset.id] = dataset.inlinePromptExamples['space-hoops'].map((seg) => ({ ...seg }));
-    } else if (
-      asset.id === lanternPrimaryId &&
-      dataset.inlinePromptExamples['last-lantern']?.length
-    ) {
+    } else if (asset.id === lanternPrimaryId && dataset.inlinePromptExamples['last-lantern']?.length) {
       drafts[asset.id] = dataset.inlinePromptExamples['last-lantern'].map((seg) => ({ ...seg }));
     } else {
       drafts[asset.id] = buildFallbackDraftForAsset(asset);
@@ -126,7 +134,10 @@ interface UndoToastState {
   undo: () => void;
 }
 
-export default function App() {
+export default function App({local,startupError}:{local?:Workspace; startupError?:string}) {
+  const [projectsOpen, setProjectsOpen] = useState(
+    () => !!startupError || new URLSearchParams(location.search).get('projects') === '1'
+  );
   const dataset = useMemo(() => getNormalizedStudioData(), []);
   const initial = useMemo(() => parseUrlParams(), []);
 
@@ -156,6 +167,7 @@ export default function App() {
   const [queueDrawerOpen, setQueueDrawerOpen] = useState<boolean>(false);
   const [libraryOpen, setLibraryOpen] = useState(() => new URLSearchParams(location.search).get('library') === '1');
   const [bibleDrawerOpen, setBibleDrawerOpen] = useState<boolean>(false);
+  const [chatWidth,setChatWidth]=useState(372);
   const [bibleDrawerWidth, setBibleDrawerWidth] = useState<number>(500);
   const [tourOpenNonce, setTourOpenNonce] = useState<number>(0);
   const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
@@ -165,20 +177,64 @@ export default function App() {
   const prevTabBeforeWelcomeRef = useRef<StudioTab>(initial.tab);
 
   const [highlightId, setHighlightId] = useState<string | null>(null);
-  const [pendingGlbs, setPendingGlbs] = useState<number>(() => getPendingGlbCount());
+  const [pendingGlbs, setPendingGlbs] = useState(0);
 
   // Each demo project owns its local review notes.
   const [queuesByGame, setQueuesByGame] = useState<Record<GameId, DrawerQueueItem[]>>(() => ({
-    'last-lantern': getInitialReviewQueue('last-lantern'),
-    'space-hoops': getInitialReviewQueue('space-hoops'),
+    'last-lantern': local ? [] : getInitialReviewQueue('last-lantern'),
+    'space-hoops': local ? [] : getInitialReviewQueue('space-hoops'),
   }));
-  const [activeBatch] = useState<ActiveBatchItem[]>(() => getInitialActiveBatch());
+  const [activeBatch] = useState<ActiveBatchItem[]>(() => local ? [] : getInitialActiveBatch());
 
   const activeProject = useMemo(
     () => dataset.projects.find((p) => p.id === activeGame) ?? dataset.projects[0],
     [dataset.projects, activeGame]
   );
 
+  const projectMeta = local
+    ? {
+        ...activeProject,
+        name: local.plan.name,
+        tagline: local.plan.pitch,
+        engine: local.engine.enabled ? 'Three.js' : 'Planning',
+        status: 'Local',
+        aiSummary: '',
+      }
+    : activeProject;
+  const reviewing = local?.reviewOpen;
+  const demoTab = !!local && !reviewing && !['bible', 'canvas', 'systems'].includes(activeTab);
+  const closeDocks = () => {
+    setBibleDrawerOpen(false);
+    setQueueDrawerOpen(false);
+    local?.showChat(false);
+  };
+  const toggleQueue = () => {
+    closeDocks();
+    setQueueDrawerOpen(!queueDrawerOpen);
+  };
+  const toggleBible = () => {
+    closeDocks();
+    local?.review(false);
+    setBibleDrawerOpen(!bibleDrawerOpen);
+  };
+  const openChat = () => {
+    closeDocks();
+    local?.showChat(true);
+  };
+  const navigate = (tab: StudioTab, target?: string | null) => {
+    local?.review(false);
+    if (tab === 'bible') setBibleDrawerOpen(false);
+    if (local && tab === 'systems' && target) local.selectScene(target);
+    if (local && tab === 'bible' && target) local.selectChapter(target);
+    setActiveTab(tab);
+    setHighlightId(target ?? null);
+  };
+  useEffect(() => {
+    if (reviewing) {
+      setBibleDrawerOpen(false);
+      setQueueDrawerOpen(false);
+    }
+  }, [reviewing]);
   const inspected3DAsset = useMemo<GalleryAssetItem>(() => {
     const exact = dataset.galleryAssets.find((a) => a.id === inspected3DAssetId);
     if (exact) {
@@ -244,7 +300,18 @@ export default function App() {
   // Sync URL query params cleanly on switch
   useEffect(() => {
     const url = new URL(window.location.href);
-    url.searchParams.set('game', activeGame);
+    if (!projectsOpen) url.searchParams.delete('projects');
+    if (local) {
+      url.searchParams.delete('game');
+      url.searchParams.set('view', reviewing ? 'reviews' : activeTab === 'systems' ? 'story' : activeTab);
+      if (reviewing && local.reviewId) url.searchParams.set('review', local.reviewId);
+      else url.searchParams.delete('review');
+    } else {
+      url.searchParams.delete('project');
+      url.searchParams.delete('view');
+      url.searchParams.delete('review');
+      url.searchParams.set('game', activeGame);
+    }
     if (helpOpen && url.searchParams.get('tab') === 'welcome') {
       // Preserve ?tab=welcome while the Welcome Guide is open
     } else {
@@ -254,7 +321,7 @@ export default function App() {
       url.searchParams.delete('guide');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [activeGame, activeTab, helpOpen]);
+  }, [activeGame, activeTab, helpOpen, local?.reviewId, reviewing, projectsOpen]);
 
   // Apply Light/Dark class & persist to localStorage
   useEffect(() => {
@@ -270,21 +337,32 @@ export default function App() {
   // Global Ctrl+K & Ctrl+Z shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || (e.target as HTMLElement).closest?.('dialog')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((v) => !v);
       } else if (
+        local &&
+        !demoTab &&
+        !queueDrawerOpen &&
+        !searchOpen &&
+        !helpOpen &&
         (e.ctrlKey || e.metaKey) &&
+        ['z', 'y'].includes(e.key.toLowerCase()) &&
+        !(e.target as HTMLElement).closest?.('input,select,textarea,[contenteditable]')
+      ) {
+        e.preventDefault();
+        local.editor.step(!e.shiftKey && e.key.toLowerCase() === 'z');
+      } else if (
+        (e.ctrlKey || e.metaKey) &&
+        (!local || demoTab || queueDrawerOpen) &&
         !e.shiftKey &&
         e.key.toLowerCase() === 'z' &&
         undoToast
       ) {
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase();
-        const isEditable =
-          tag === 'input' ||
-          tag === 'textarea' ||
-          Boolean(target?.isContentEditable);
+        const isEditable = tag === 'input' || tag === 'textarea' || Boolean(target?.isContentEditable);
         if (!isEditable) {
           e.preventDefault();
           handleRunUndo();
@@ -300,16 +378,26 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undoToast, handleRunUndo, helpOpen]);
+  }, [undoToast, handleRunUndo, helpOpen, local, demoTab, queueDrawerOpen, searchOpen]);
 
-  // Subscribe to offscreen GLB thumbnail queue
+  // Keep Three.js out of the planning workspace until a 3D demo is opened.
+  const watchModels = !reviewing && ['gallery', '3d-inspect', 'anim-mocap'].includes(activeTab);
   useEffect(() => {
-    return subscribeGlbQueue(() => {
-      setPendingGlbs(getPendingGlbCount());
+    if (!watchModels) return;
+    let closed = false;
+    let unsubscribe: (() => void) | undefined;
+    void import('./components/glbThumbnailEngine').then((queue) => {
+      if (closed) return;
+      const update = () => setPendingGlbs(queue.getPendingGlbCount());
+      unsubscribe = queue.subscribeGlbQueue(update);
+      update();
     });
-  }, []);
+    return () => {
+      closed = true;
+      unsubscribe?.();
+    };
+  }, [watchModels]);
 
-  // Deterministic readiness signal for Playwright capture.mjs:
   // Wait for fonts + all DOM <img> elements + zero pending Three.js GLB renders (+ 3D inspector ready)!
   useEffect(() => {
     let cancelled = false;
@@ -347,15 +435,13 @@ export default function App() {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       if (cancelled) return;
 
-      // Poll until all GLB offscreen renders settle
-      const start = Date.now();
-      while (getPendingGlbCount() > 0 && Date.now() - start < 12000) {
-        await new Promise((r) => setTimeout(r, 80));
-        if (cancelled) return;
+      while(document.querySelector('[data-loading-workspace]')){
+        await new Promise(r=>requestAnimationFrame(r));
+        if(cancelled)return;
       }
-
+      if(watchModels && pendingGlbs>0)return;
       // If on live 3D Inspector or Animation/Mocap tab, wait for [data-3d-ready="true"]
-      if (activeTab === '3d-inspect' || activeTab === 'anim-mocap') {
+      if (watchModels && (activeTab === '3d-inspect' || activeTab === 'anim-mocap')) {
         const inspectStart = Date.now();
         while (
           !document.querySelector('[data-3d-ready="true"]') &&
@@ -381,7 +467,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [activeGame, activeTab, inspected3DAssetId, pendingGlbs, helpOpen]);
+  }, [activeGame, activeTab, inspected3DAssetId, pendingGlbs, helpOpen,watchModels,reviewing]);
 
   const currentQueue = queuesByGame[activeGame] || [];
 
@@ -407,7 +493,7 @@ export default function App() {
       const newItem: DrawerQueueItem = {
         itemId: `rq-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         targetId: entry.targetId,
-        targetName: entry.targetName,
+        targetName: local&&!['canvas','bible','systems'].includes(entry.tab) ? 'Demo · '+entry.targetName:entry.targetName,
         tab: entry.tab,
         note: entry.note,
         attachments: entry.attachments ?? [],
@@ -432,7 +518,7 @@ export default function App() {
         }));
       });
     },
-    [activeGame, triggerUndoToast]
+    [activeGame, !!local, triggerUndoToast]
   );
 
   const handleAddBatchToReviewQueue = useCallback(
@@ -452,7 +538,7 @@ export default function App() {
       const newItems: DrawerQueueItem[] = entries.map((entry, idx) => ({
         itemId: `rq-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
         targetId: entry.targetId,
-        targetName: entry.targetName,
+        targetName: local&&!['canvas','bible','systems'].includes(entry.tab) ? 'Demo · '+entry.targetName:entry.targetName,
         tab: entry.tab,
         note: entry.note,
         attachments: entry.attachments ?? [],
@@ -472,7 +558,7 @@ export default function App() {
         }));
       });
     },
-    [activeGame, triggerUndoToast]
+    [activeGame, !!local, triggerUndoToast]
   );
 
   const handleDuplicateQueueItem = (itemId: string) => {
@@ -583,6 +669,8 @@ export default function App() {
     >
       {/* Top Studio Header Bar */}
       <TopBar
+        local={local}
+        onProjects={() => setProjectsOpen(true)}
         projects={dataset.projects}
         activeGame={activeGame}
         onSelectGame={(game) => {
@@ -596,10 +684,8 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={(tab) => {
           setHelpOpen(false);
-          if (tab === 'bible') setBibleDrawerOpen(false);
           prevTabBeforeWelcomeRef.current = tab;
-          setActiveTab(tab);
-          setHighlightId(null);
+          navigate(tab);
         }}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenLibrary={() => setLibraryOpen(true)}
@@ -609,159 +695,229 @@ export default function App() {
         onToggleMasterMute={() => setMasterMuted((v) => !v)}
         smoothPlay={smoothPlay}
         onToggleSmoothPlay={() => setSmoothPlay((v) => !v)}
-        askCodexOpen={askCodexOpen}
-        onToggleAskCodex={() => setAskCodexOpen((v) => !v)}
+        askCodexOpen={local ? local.chat : askCodexOpen}
+        onToggleAskCodex={() => {
+          if (local) {
+            if (local.chat) local.showChat(false);
+            else openChat();
+          } else setAskCodexOpen((v) => !v);
+        }}
         reviewQueueCount={currentQueue.length}
         queueOpen={queueDrawerOpen}
-        onOpenReviewQueue={() => {
-          setBibleDrawerOpen(false);
-          setQueueDrawerOpen((v) => !v);
-        }}
+        onOpenReviewQueue={toggleQueue}
         bibleDrawerOpen={bibleDrawerOpen && activeTab !== 'bible'}
-        onToggleBibleDrawer={() => {
-          setQueueDrawerOpen(false);
-          setBibleDrawerOpen((v) => !v);
-        }}
+        onToggleBibleDrawer={toggleBible}
         onOpenModuleTour={() => setTourOpenNonce((n) => n + 1)}
         onNotifyPlaytest={triggerInfoToast}
-        galleryNeedsLookCount={galleryNeedsLookCount}
-        kanbanReviewCount={kanbanReviewCount}
+        galleryNeedsLookCount={local ? 0 : galleryNeedsLookCount}
+        kanbanReviewCount={local ? 0 : kanbanReviewCount}
       />
 
+      {projectsOpen && (
+        <ProjectPicker local={local} close={() => setProjectsOpen(false)} startupError={startupError} />
+      )}
+      {local && (
+        <>
+          <SaveIssue local={local} />
+          {local.overview && (
+            <Overview
+              local={local}
+              close={() => local.showOverview(false)}
+              openProjects={() => {
+                local.showOverview(false);
+                setProjectsOpen(true);
+              }}
+            />
+          )}
+          {local.engine.panel}
+          {demoTab && (
+            <div className="studio-demo-notice">
+              <b>Demo · {activeProject.name}</b>
+              <span>示範資料只供操作預覽，這裏的修改不會寫入「{local.plan.name}」。</span>
+              <button type="button" onClick={() => navigate('canvas')}>
+                Back to Canvas
+              </button>
+            </div>
+          )}
+        </>
+      )}
       {/* Main Active Studio Workspace + Docked Push-Aside Review Queue */}
       <main className="flex-1 flex min-h-0 overflow-hidden">
-        <div className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
-        {activeTab === 'canvas' && (
-          <IdeasCanvasTab
-            dataset={dataset}
-            activeProject={activeProject}
-            highlightNodeId={highlightId}
-            masterMuted={masterMuted}
-            darkMode={darkMode}
-            reviewQueueCount={currentQueue.length}
-            onAddToReviewQueue={handleAddToReviewQueue}
-            onOpenReviewQueue={() => {
-              setBibleDrawerOpen(false);
-              setQueueDrawerOpen(true);
-            }}
-            onOpenGameBible={() => {
-              setQueueDrawerOpen(false);
-              setBibleDrawerOpen((v) => !v);
-            }}
+        {local && reviewing ? (
+          <LocalReview
+            local={local}
+            back={() => local.review(false)}
+            jump={(type, key) => navigate(type === 'section' ? 'bible' : 'systems', key)}
+            attach={openChat}
           />
-        )}
-
-        {activeTab === 'bible' && (
-          <GameBibleTab
-            dataset={dataset}
-            activeGame={activeGame}
-            currentTab={activeTab}
-            darkMode={darkMode}
-            masterMuted={masterMuted}
-            onJumpToCanvasNode={(nodeId) => {
-              setActiveTab('canvas');
-              setHighlightId(nodeId);
-            }}
-            onAddToReviewQueue={handleAddToReviewQueue}
-            highlightSectionId={highlightId}
-          />
-        )}
-
-        {activeTab === 'gallery' && (
-          <GalleryTab
-            dataset={dataset}
-            activeGame={activeGame}
-            activeProject={activeProject}
-            highlightAssetId={highlightId}
-            preferredAssetId={returnToGalleryAssetId}
-            draftsByAssetId={draftsByAssetId}
-            onUpdateAssetDraft={handleUpdateAssetDraft}
-            darkMode={darkMode}
-            onAddToReviewQueue={handleAddToReviewQueue}
-            onInspect3DModel={(asset, options) => {
-              setInspected3DAssetId(asset.id);
-              setInspectStartInMarkup(options?.startInMarkup ?? true);
-              setActiveTab('3d-inspect');
-            }}
-          />
-        )}
-
-        {activeTab === '3d-inspect' && inspected3DAsset && (
-          <Model3DInspectorTab
-            dataset={dataset}
-            asset={inspected3DAsset}
-            draftsByAssetId={draftsByAssetId}
-            onUpdateAssetDraft={handleUpdateAssetDraft}
-            initialMarkupMode={inspectStartInMarkup}
-            darkMode={darkMode}
-            onBackToGallery={() => {
-              if (inspected3DAsset.gameId !== activeGame) {
-                setActiveGame(inspected3DAsset.gameId);
+        ) : (
+          <div className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
+            <Suspense
+              fallback={
+                <div role="status" data-loading-workspace className="m-auto text-xs text-slate-500">
+                  Opening workspace…
+                </div>
               }
-              setReturnToGalleryAssetId(inspected3DAsset.id);
-              setActiveTab('gallery');
-            }}
-            onAddToReviewQueue={handleAddToReviewQueue}
-          />
+            >
+              {activeTab === 'canvas' && (
+                <IdeasCanvasTab
+                  local={local}
+                  dataset={dataset}
+                  activeProject={projectMeta}
+                  highlightNodeId={highlightId}
+                  masterMuted={masterMuted}
+                  darkMode={darkMode}
+                  reviewQueueCount={currentQueue.length}
+                  onAddToReviewQueue={handleAddToReviewQueue}
+                  onOpenReviewQueue={() => {
+                    setBibleDrawerOpen(false);
+                    setQueueDrawerOpen(true);
+                  }}
+                  onOpenGameBible={toggleBible}
+                />
+              )}
+
+              {activeTab === 'bible' && (
+                <GameBibleTab
+                  local={local}
+                  dataset={dataset}
+                  activeGame={activeGame}
+                  currentTab={activeTab}
+                  darkMode={darkMode}
+                  masterMuted={masterMuted}
+                  onJumpToCanvasNode={(nodeId) => {
+                    navigate('canvas', nodeId);
+                  }}
+                  onAddToReviewQueue={handleAddToReviewQueue}
+                  highlightSectionId={highlightId}
+                />
+              )}
+
+              {activeTab === 'gallery' && (
+                <GalleryTab
+                  dataset={dataset}
+                  activeGame={activeGame}
+                  activeProject={activeProject}
+                  highlightAssetId={highlightId}
+                  preferredAssetId={returnToGalleryAssetId}
+                  draftsByAssetId={draftsByAssetId}
+                  onUpdateAssetDraft={handleUpdateAssetDraft}
+                  darkMode={darkMode}
+                  onAddToReviewQueue={handleAddToReviewQueue}
+                  onInspect3DModel={(asset, options) => {
+                    setInspected3DAssetId(asset.id);
+                    setInspectStartInMarkup(options?.startInMarkup ?? true);
+                    setActiveTab('3d-inspect');
+                  }}
+                />
+              )}
+
+              {activeTab === '3d-inspect' && inspected3DAsset && (
+                <Model3DInspectorTab
+                  dataset={dataset}
+                  asset={inspected3DAsset}
+                  draftsByAssetId={draftsByAssetId}
+                  onUpdateAssetDraft={handleUpdateAssetDraft}
+                  initialMarkupMode={inspectStartInMarkup}
+                  darkMode={darkMode}
+                  onBackToGallery={() => {
+                    if (inspected3DAsset.gameId !== activeGame) {
+                      setActiveGame(inspected3DAsset.gameId);
+                    }
+                    setReturnToGalleryAssetId(inspected3DAsset.id);
+                    setActiveTab('gallery');
+                  }}
+                  onAddToReviewQueue={handleAddToReviewQueue}
+                />
+              )}
+
+              {activeTab === 'ui-hud' && (
+                <UiHudPreviewTab
+                  activeGame={activeGame}
+                  activeProject={activeProject}
+                  darkMode={darkMode}
+                  onAddToReviewQueue={handleAddToReviewQueue}
+                />
+              )}
+
+              {activeTab === 'systems' && (
+                <SystemsStoryTab
+                  local={local}
+                  activeGame={activeGame}
+                  activeProject={projectMeta}
+                  darkMode={darkMode}
+                  masterMuted={masterMuted}
+                  onAddToReviewQueue={handleAddToReviewQueue}
+                />
+              )}
+
+              {activeTab === 'anim-mocap' && (
+                <AnimationMocapTab
+                  activeGame={activeGame}
+                  activeProject={activeProject}
+                  darkMode={darkMode}
+                  onAddToReviewQueue={handleAddToReviewQueue}
+                />
+              )}
+
+              {activeTab === 'kanban' && (
+                <KanbanOfficeTab
+                  dataset={dataset}
+                  activeGame={activeGame}
+                  highlightTaskId={highlightId}
+                  darkMode={darkMode}
+                  onAddToReviewQueue={handleAddToReviewQueue}
+                  onTriggerUndoToast={triggerUndoToast}
+                  onJumpToResult={(tab, targetId) => {
+                    if (tab === 'bible') setBibleDrawerOpen(false);
+                    setActiveTab(tab);
+                    setHighlightId(targetId ?? null);
+                  }}
+                />
+              )}
+
+              {activeTab === 'sounds' && (
+                <SoundsLabTab
+                  dataset={dataset}
+                  activeGame={activeGame}
+                  activeProject={activeProject}
+                  highlightSoundId={highlightId}
+                  masterMuted={masterMuted}
+                  onToggleMasterMute={() => setMasterMuted((v) => !v)}
+                  darkMode={darkMode}
+                  onAddToReviewQueue={handleAddToReviewQueue}
+                />
+              )}
+            </Suspense>
+          </div>
         )}
 
-        {activeTab === 'ui-hud' && (
-          <UiHudPreviewTab
-            activeGame={activeGame}
-            activeProject={activeProject}
-            darkMode={darkMode}
-            onAddToReviewQueue={handleAddToReviewQueue}
-          />
+        {local && (
+          <>
+            {local.chat && (
+              <ResizeHandle
+                side="left"
+                width={chatWidth}
+                minWidth={302}
+                maxWidth={520}
+                onResize={setChatWidth}
+                darkMode={darkMode}
+                ariaLabel="Resize Studio chat"
+              />
+            )}
+            <div className="workbench project-chat" hidden={!local.chat} style={{ width: chatWidth }}>
+              <Chat
+                editor={local.editor}
+                open={local.chat}
+                close={() => local.showChat(false)}
+                selection={local.attachment}
+                setSelection={local.attach}
+                busy={local.setAgentBusy}
+                go={local.openReview}
+              />
+            </div>
+          </>
         )}
-
-        {activeTab === 'systems' && (
-          <SystemsStoryTab
-            activeGame={activeGame}
-            activeProject={activeProject}
-            darkMode={darkMode}
-            masterMuted={masterMuted}
-            onAddToReviewQueue={handleAddToReviewQueue}
-          />
-        )}
-
-        {activeTab === 'anim-mocap' && (
-          <AnimationMocapTab
-            activeGame={activeGame}
-            activeProject={activeProject}
-            darkMode={darkMode}
-            onAddToReviewQueue={handleAddToReviewQueue}
-          />
-        )}
-
-        {activeTab === 'kanban' && (
-          <KanbanOfficeTab
-            dataset={dataset}
-            activeGame={activeGame}
-            highlightTaskId={highlightId}
-            darkMode={darkMode}
-            onAddToReviewQueue={handleAddToReviewQueue}
-            onTriggerUndoToast={triggerUndoToast}
-            onJumpToResult={(tab, targetId) => {
-              if (tab === 'bible') setBibleDrawerOpen(false);
-              setActiveTab(tab);
-              setHighlightId(targetId ?? null);
-            }}
-          />
-        )}
-
-        {activeTab === 'sounds' && (
-          <SoundsLabTab
-            dataset={dataset}
-            activeGame={activeGame}
-            activeProject={activeProject}
-            highlightSoundId={highlightId}
-            masterMuted={masterMuted}
-            onToggleMasterMute={() => setMasterMuted((v) => !v)}
-            darkMode={darkMode}
-            onAddToReviewQueue={handleAddToReviewQueue}
-          />
-        )}
-        </div>
 
         {/* Docked Slide-Over Game Bible Drawer (Right-to-Left beside any workspace!) */}
         {bibleDrawerOpen && activeTab !== 'bible' && (
@@ -782,6 +938,7 @@ export default function App() {
               }`}
             >
               <GameBibleTab
+                local={local}
                 dataset={dataset}
                 activeGame={activeGame}
                 currentTab={activeTab}
@@ -791,11 +948,10 @@ export default function App() {
                 onCloseDocked={() => setBibleDrawerOpen(false)}
                 onExpandFullPage={() => {
                   setBibleDrawerOpen(false);
-                  setActiveTab('bible');
+                  navigate('bible');
                 }}
                 onJumpToCanvasNode={(nodeId) => {
-                  setActiveTab('canvas');
-                  setHighlightId(nodeId);
+                  navigate('canvas', nodeId);
                 }}
                 onAddToReviewQueue={handleAddToReviewQueue}
                 highlightSectionId={highlightId}
@@ -806,9 +962,10 @@ export default function App() {
 
         {/* Docked Push-Aside Review Queue Panel (No Backdrop Blur!) */}
         <ReviewQueueDrawer
+          privateProject={!!local}
           open={queueDrawerOpen}
           onClose={() => setQueueDrawerOpen(false)}
-          activeProject={activeProject}
+          activeProject={projectMeta}
           items={currentQueue}
           activeBatch={activeBatch}
           onUpdateNote={handleUpdateQueueNote}
@@ -834,15 +991,15 @@ export default function App() {
         activeGame={activeGame}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((v) => !v)}
-        onToggleQueue={() => setQueueDrawerOpen((v) => !v)}
+        local={local}
+        onToggleQueue={toggleQueue}
         onOpenWelcome={() => {
           prevTabBeforeWelcomeRef.current = activeTab;
           setHelpOpen(true);
         }}
         onNavigate={({ game, tab, selectId }) => {
-          if (game) setActiveGame(game);
-          setActiveTab(tab);
-          setHighlightId(selectId ?? null);
+          if (game && !local) setActiveGame(game);
+          navigate(tab,selectId);
         }}
       />
 
@@ -855,8 +1012,7 @@ export default function App() {
         }}
         onSelectTab={(tab) => {
           prevTabBeforeWelcomeRef.current = tab;
-          setActiveTab(tab);
-          setHighlightId(null);
+          navigate(tab);
         }}
         darkMode={darkMode}
       />
@@ -889,11 +1045,7 @@ export default function App() {
         darkMode={darkMode}
         manualOpenNonce={tourOpenNonce}
         hideFloatingReopen
-        autoShowOnFirstVisit={
-          !helpOpen &&
-          typeof window !== 'undefined' &&
-          !new URLSearchParams(window.location.search).get('notour')
-        }
+        autoShowOnFirstVisit={false}
       />
 
       {/* Top-Center Playtest Info Toast (Never covers bottom toolbars!) */}

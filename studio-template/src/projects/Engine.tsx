@@ -212,7 +212,13 @@ export function useEngine(editor: Editor) {
       </div>
     </Dialog>
   );
-  return { panel, controls, connect: () => show('connection'), enabled };
+  return {
+    panel,
+    controls,
+    connect: () => show('connection'),
+    play: (r?: Review) => (enabled ? void run('play', r) : show('connection')),
+    enabled,
+  };
 }
 
 export function Evidence({ project, version }: { project: Project; version: Version }) {

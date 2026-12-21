@@ -1,7 +1,7 @@
 .rv-page {
-  padding: 24px clamp(16px, 2.3vw, 38px) 32px;
+  padding: 14px 16px 18px;
   margin: auto;
-  max-width: 1600px;
+  max-width: 1960px;
   container-type: inline-size;
 }
 .rv-heading,
@@ -17,8 +17,8 @@
   border: 0;
   background: transparent;
   padding: 0 20px 0 0;
-  font-size: 23px;
-  font-weight: 730;
+  font-size: 15px;
+  font-weight: 600;
   max-width: min(480px, 62vw);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -47,17 +47,17 @@
 .rv-panel {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 10px;
   box-shadow: var(--lift);
   min-width: 0;
 }
 .rv-page > .rv-panel {
-  margin: 18px 0;
+  margin: 12px 0;
 }
 .rv-controls {
-  padding: 12px 15px;
+  padding: 9px 12px;
   color: var(--sub);
-  font-size: 13px;
+  font-size: 12px;
 }
 .rv-modes {
   gap: 4px;
@@ -73,7 +73,7 @@
   padding: 6px 10px;
   border-radius: 6px;
   color: var(--sub);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 570;
 }
 .rv-modes button[aria-pressed='true'] {
@@ -96,7 +96,7 @@
 }
 .rv-frame,
 .sf-frame {
-  height: clamp(190px, 27.4cqw, 520px);
+  height: clamp(162px, calc(28.125cqw - 12px), 660px);
   width: 100%;
   position: relative;
   display: grid;
@@ -153,7 +153,7 @@
 }
 .sf-placeholder {
   color: #c3cada;
-  font-size: 13px;
+  font-size: 12px;
   display: flex;
   gap: 9px;
   align-items: center;
@@ -241,10 +241,10 @@
 .rv-frames:not(.pair) .sf-frame {
   height: min(56.25cqw, 59dvh);
 }
-.rv-frames:not(.pair) .side-a {
+.rv-frames:not(.pair) .side-A {
   z-index: 2;
 }
-.rv-frames.overlay .side-a {
+.rv-frames.overlay .side-A {
   pointer-events: none;
 }
 .rv-frames.wipe > i {
@@ -272,7 +272,7 @@
 }
 .rv-notes,
 .rv-history {
-  padding: 16px 18px;
+  padding: 12px;
   overflow-wrap: anywhere;
 }
 .rv-notes > .sf-line,
@@ -284,7 +284,7 @@
 .rv-notes label,
 .rv-comment,
 .rv-thumb {
-  font-size: 13px;
+  font-size: 12px;
 }
 .rv-history {
   max-height: 485px;
@@ -296,7 +296,7 @@
   border-radius: 9px;
   padding: 10px 13px;
   margin: 12px 0;
-  font-size: 13px;
+  font-size: 12px;
 }
 .rv-editor textarea {
   margin: 6px 0;
@@ -313,7 +313,7 @@
   align-items: center;
   border-radius: 8px;
   width: 100%;
-  padding: 11px;
+  padding: 8px;
   text-align: left;
 }
 .rv-comment > span:nth-child(2),
@@ -366,7 +366,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 13px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .rv-attachments {
@@ -417,16 +417,112 @@
     align-items: flex-start;
   }
   .rv-heading select {
-    font-size: 19px;
+    font-size: 14px;
   }
 }
 .rv-pending {
   background: var(--pale);
   color: var(--accent);
-  font-size: 13px;
+  font-size: 12px;
   padding: 10px 16px;
   margin-bottom: 14px;
   border-radius: 10px;
   flex-wrap: wrap;
   overflow-wrap: anywhere;
+}
+.review-workspace {
+  container: review / inline-size;
+}
+.rv-stage {
+  container: stage / inline-size;
+}
+.rv-stage .rv-controls:first-child {
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.review-workspace .rv-stage .rv-tools {
+  justify-content: center;
+  padding: 16px 8px;
+}
+.rv-tools .rv-modes {
+  border-radius: 24px;
+  background: #111827;
+  padding: 5px 6px;
+  gap: 1px;
+}
+.rv-tools .rv-modes button {
+  color: #f8fafc;
+  border-radius: 18px;
+  padding: 6px 12px;
+}
+.rv-tools .rv-modes button[aria-pressed='true'] {
+  background: #fff;
+  color: #111827;
+}
+.rv-tools small {
+  display: none;
+}
+.rv-stage .rv-modes button {
+  font-size: 11.5px;
+}
+.rv-heading .kicker {
+  letter-spacing: 0.02em;
+  font-size: 10px;
+}
+.rv-notes-grid {
+  gap: 12px;
+}
+.rv-comment > b {
+  overflow: hidden;
+}
+.rv-history .rv-thumb img {
+  width: 67px;
+  height: 40px;
+}
+@container review (min-width:1120px) {
+  .rv-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(304px, 23cqw, 390px);
+    column-gap: 16px;
+    grid-template-rows: auto auto auto 1fr;
+    align-items: start;
+  }
+  .rv-page > :not(.rv-notes-grid) {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .rv-page .rv-notes-grid {
+    grid-area: 1 / 2 / 5 / 3;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    position: sticky;
+    top: 12px;
+    max-height: calc(100dvh - 132px);
+    overflow: auto;
+  }
+  .rv-notes-grid .rv-history {
+    max-height: none;
+    overflow: visible;
+  }
+  .rv-editor select {
+    width: 100%;
+    flex-basis: 100%;
+  }
+}
+@container stage (max-width:620px) {
+  .rv-controls {
+    padding-inline: 6px;
+  }
+  .rv-stage .rv-tools {
+    padding: 8px 4px;
+  }
+  .rv-tools .rv-modes button {
+    padding-inline: 7px;
+  }
+  .rv-slider {
+    padding: 8px;
+  }
+  .rv-legend {
+    flex-wrap: wrap;
+  }
 }

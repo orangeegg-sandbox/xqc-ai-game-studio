@@ -12,10 +12,60 @@ const card = z.strictObject({
   ...position,
   image: hash.nullable(),
   color: z.enum(['ink', 'lilac', 'mint', 'apricot', 'rose']),
+  kind: z.enum(['idea_card', 'sticky_note', 'image_ref']).optional(),
+  picked: z.boolean().optional(),
+  crossed: z.boolean().optional(),
+  width: z.number().min(80).max(1400).optional(),
 });
 const edge = z.strictObject({ id, from: id, to: id });
-const board = z.strictObject({ id, title, cards: z.array(card).max(500), edges: z.array(edge).max(2000) });
-const section = z.strictObject({ id, title, text: z.string().max(65536) });
+const point = z.strictObject(position);
+const stroke = z.strictObject({
+  id,
+  kind: z.enum(['pencil', 'circle', 'rect', 'arrow', 'pin']),
+  points: z.array(point).min(1).max(20000),
+  color: z.literal('#e11d74'),
+  pinIndex: z.number().int().positive().optional(),
+});
+const board = z.strictObject({
+  id,
+  title,
+  cards: z.array(card).max(500),
+  edges: z
+    .array(edge.extend({ label: title.optional(), tone: z.enum(['human', 'ai', 'sync']).optional() }))
+    .max(2000),
+  strokes: z.array(stroke).max(2000).optional(),
+  camera: z.strictObject({ pan: point, scale: z.number().min(0.01).max(12) }).optional(),
+});
+const section = z.strictObject({
+  id,
+  title,
+  text: z.string().max(65536),
+  document: id.optional(),
+  rich: z.boolean().optional(),
+  bullets: z
+    .array(z.strictObject({ id: title, lead: title.optional(), text }))
+    .max(500)
+    .optional(),
+  table: z
+    .strictObject({
+      headers: z.array(title).max(12),
+      alignments: z.array(z.enum(['left', 'right'])).max(12),
+      rows: z
+        .array(
+          z.strictObject({
+            id: title,
+            cells: z.array(text).max(12),
+            statusColumnIndex: z.number().int().min(0).max(11).optional(),
+          }),
+        )
+        .max(500),
+    })
+    .optional(),
+  media: z
+    .array(z.strictObject({ id, name: title, blob: hash, size: title }))
+    .max(100)
+    .optional(),
+});
 const scene = z.strictObject({
   id,
   title,
@@ -25,10 +75,16 @@ const scene = z.strictObject({
   intent: text,
   outcome: text,
   grants: title,
+  chapter: title.optional(),
   image: hash.nullable(),
 });
-const link = edge.extend({ label: title, requires: title, both: z.boolean() });
-const rule = z.strictObject({ id, when: text, then: text });
+const link = edge.extend({
+  label: title,
+  requires: title,
+  both: z.boolean(),
+  port: z.enum(['right', 'bottom']).optional(),
+});
+const rule = z.strictObject({ id, when: text, then: text, chapter: title.optional() });
 const imageVersion = z.strictObject({
   id,
   blob: hash,
@@ -76,6 +132,10 @@ export const planSchema = z
     scope: text,
     core: text,
     boards: z.array(board).min(1).max(60),
+    documents: z
+      .array(z.strictObject({ id, title, slug: title }))
+      .max(200)
+      .optional(),
     sections: z.array(section).max(200),
     scenes: z.array(scene).max(500),
     start: id.nullable(),
@@ -102,7 +162,15 @@ export const planSchema = z
         check(e.from !== e.to && nodes.has(e.from) && nodes.has(e.to), 'Invalid connection');
     };
     ids(p.boards);
-    for (const b of p.boards) connections(b.edges, ids(b.cards));
+    for (const b of p.boards) {
+      connections(b.edges, ids(b.cards));
+      ids(b.strokes ?? []);
+    }
+    const docs = ids(p.documents ?? []);
+    for (const section of p.sections) {
+      check(!section.document || docs.has(section.document), 'Missing document');
+      ids(section.media ?? []);
+    }
     const sections = ids(p.sections),
       scenes = ids(p.scenes);
     connections(p.links, scenes);
@@ -140,6 +208,7 @@ export function imagesOf(plan) {
   return new Set(
     [
       ...plan.boards.flatMap((b) => b.cards.map((c) => c.image)),
+      ...plan.sections.flatMap((s) => s.media?.map((m) => m.blob) ?? []),
       ...plan.scenes.map((s) => s.image),
       ...plan.reviews.flatMap((r) => r.versions.map((v) => v.blob)),
     ].filter(Boolean),
