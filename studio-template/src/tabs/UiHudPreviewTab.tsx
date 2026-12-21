@@ -1,3 +1,4 @@
+import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -729,6 +730,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
   // Keyboard shortcuts: Ctrl (Deep Select), ArrowUp/Down or [/] (Parent/Child step), Ctrl+Z (Undo stroke), Esc
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (workspaceCovered()) return;
       if (e.key === 'Control') setCtrlHeld(true);
 
       const target = e.target as HTMLElement | null;

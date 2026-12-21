@@ -18,7 +18,6 @@ import {
   Film,
   ChevronDown,
   Play,
-  Square,
   Sparkles,
   Library,
   Plus,
@@ -41,6 +40,7 @@ export type StudioTab =
 
 import type { Workspace } from '../projects/workspace';
 import { message } from '../projects/api';
+import { launchHotaru } from '../projects/Engine';
 
 interface TopBarProps {
   local?:Workspace;
@@ -56,8 +56,6 @@ interface TopBarProps {
   onToggleDarkMode: () => void;
   masterMuted?: boolean;
   onToggleMasterMute?: () => void;
-  smoothPlay: boolean;
-  onToggleSmoothPlay: () => void;
   askCodexOpen: boolean;
   onToggleAskCodex: () => void;
   reviewQueueCount: number;
@@ -73,19 +71,17 @@ interface TopBarProps {
 
 const GAME_ACTIVITY_META: Record<
   GameId,
-  { count: number; dotCls: string; tooltip: string; buildNumber: number }
+  { count: number; dotCls: string; tooltip: string }
 > = {
   'last-lantern': {
     count: 4,
     dotCls: 'bg-emerald-500',
     tooltip: '4 active tasks · 2 ready',
-    buildNumber: 14,
   },
   'space-hoops': {
     count: 2,
     dotCls: 'bg-blue-500',
     tooltip: '2 active tasks · 1 ready',
-    buildNumber: 14,
   },
 };
 
@@ -101,8 +97,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenLibrary,
   darkMode,
   onToggleDarkMode,
-  smoothPlay,
-  onToggleSmoothPlay,
   askCodexOpen,
   onToggleAskCodex,
   reviewQueueCount,
@@ -115,63 +109,13 @@ export const TopBar: React.FC<TopBarProps> = ({
   galleryNeedsLookCount,
   kanbanReviewCount,
 }) => {
-  const [gameRunning, setGameRunning] = useState(false);
-  const [playMenuOpen, setPlayMenuOpen] = useState(false);
-  const [playMenuPos, setPlayMenuPos] = useState<{ top: number; right: number } | null>(null);
-  const playGroupRef = useRef<HTMLDivElement | null>(null);
-  const playMenuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    setGameRunning(false);
-    setPlayMenuOpen(false);
-  }, [activeGame]);
-
-  useEffect(() => {
-    if (!playMenuOpen) return;
-
-    const updatePos = () => {
-      const rect = playGroupRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      setPlayMenuPos({
-        top: Math.round(rect.bottom + 6),
-        right: Math.max(12, Math.round(window.innerWidth - rect.right)),
-      });
-    };
-
-    updatePos();
-
-    const handlePointerDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        playGroupRef.current?.contains(target) ||
-        playMenuRef.current?.contains(target)
-      ) {
-        return;
-      }
-      setPlayMenuOpen(false);
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPlayMenuOpen(false);
-    };
-
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('resize', updatePos);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('resize', updatePos);
-    };
-  }, [playMenuOpen]);
-
+  const [launching,setLaunching]=useState(false);
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
     navRef.current
       ?.querySelector('button[aria-pressed="true"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeTab]);
-  const activeBuild = GAME_ACTIVITY_META[activeGame]?.buildNumber ?? 14;
 
   const tabs: {
     id: StudioTab;
@@ -513,188 +457,17 @@ export const TopBar: React.FC<TopBarProps> = ({
             </button>
           </div>
         ) : (
-          <>
-            {/* Build Status / Play Latest Split Pill + Options Popover */}
-            <div
-              ref={playGroupRef}
-              className={`inline-flex items-stretch rounded-lg border transition-colors shrink-0 ${
-                gameRunning
-                  ? darkMode
-                    ? 'border-emerald-700/70 bg-emerald-950/60 text-emerald-200'
-                    : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : darkMode
-                    ? 'border-slate-700 bg-slate-800 text-slate-100'
-                    : 'border-[#e5e7eb] bg-white text-[#111827] shadow-2xs'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !gameRunning;
-                  setGameRunning(next);
-                  onNotifyPlaytest?.(
-                    next
-                      ? `Playtest Build #${activeBuild} launched${smoothPlay ? ' · Smooth Play ON' : ''}`
-                      : `Playtest Build #${activeBuild} stopped`
-                  );
-                }}
-                title={
-                  gameRunning
-                    ? `Build #${activeBuild} Running · Click to stop or switch focus`
-                    : `Build #${activeBuild} Ready to Play · Click to launch playtest`
-                }
-                className={`flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-l-lg text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                  gameRunning
-                    ? darkMode
-                      ? 'hover:bg-emerald-900/70'
-                      : 'hover:bg-emerald-100/80'
-                    : darkMode
-                      ? 'hover:bg-slate-700'
-                      : 'hover:bg-[#f8f9fb]'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500 ${
-                    gameRunning ? 'animate-pulse' : ''
-                  }`}
-                />
-                <span>{gameRunning ? `Playing v${activeBuild}` : `Play v${activeBuild}`}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPlayMenuOpen((v) => !v)}
-                title={
-                  smoothPlay
-                    ? 'Play options · Pause heavy builds while playing is ON'
-                    : 'Play options · Launch playtest & smooth play settings'
-                }
-                aria-label="Playtest options"
-                aria-haspopup="menu"
-                aria-expanded={playMenuOpen}
-                className={`relative flex items-center justify-center px-1.5 rounded-r-lg border-l transition-colors cursor-pointer ${
-                  gameRunning
-                    ? darkMode
-                      ? 'border-emerald-700/60 hover:bg-emerald-900/70'
-                      : 'border-emerald-200 hover:bg-emerald-100/80'
-                    : darkMode
-                      ? 'border-slate-700 text-slate-300 hover:bg-slate-700 hover:text-white'
-                      : 'border-[#e5e7eb] text-[#6b7280] hover:bg-[#f8f9fb] hover:text-[#111827]'
-                }`}
-              >
-                <ChevronDown className={`w-3 h-3 transition-transform ${playMenuOpen ? 'rotate-180' : ''}`} />
-                {smoothPlay && (
-                  <span
-                    className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500"
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            </div>
-
-            {/* Playtest Options Popover (fixed-positioned so header stays overflow-safe) */}
-            {playMenuOpen && playMenuPos && (
-              <div
-                ref={playMenuRef}
-                role="menu"
-                aria-label="Playtest options"
-                style={{ top: playMenuPos.top, right: playMenuPos.right }}
-                className={`fixed z-50 w-[264px] rounded-xl border shadow-xl p-1.5 select-none ${
-                  darkMode
-                    ? 'bg-slate-900 border-slate-700 text-slate-100'
-                    : 'bg-white border-[#e5e7eb] text-[#111827]'
-                }`}
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    const next = !gameRunning;
-                    setGameRunning(next);
-                    setPlayMenuOpen(false);
-                    onNotifyPlaytest?.(
-                      next
-                        ? `Playtest Build #${activeBuild} launched${smoothPlay ? ' · Smooth Play ON' : ''}`
-                        : `Playtest Build #${activeBuild} stopped`
-                    );
-                  }}
-                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-[12px] font-medium transition-colors cursor-pointer ${
-                    darkMode ? 'hover:bg-slate-800 text-slate-100' : 'hover:bg-[#f8f9fb] text-[#111827]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${
-                        gameRunning
-                          ? darkMode
-                            ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60'
-                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : darkMode
-                            ? 'bg-slate-800 text-slate-200 border border-slate-700'
-                            : 'bg-[#f8f9fb] text-[#111827] border border-[#e5e7eb]'
-                      }`}
-                    >
-                      {gameRunning ? (
-                        <Square className="w-3 h-3 fill-current" />
-                      ) : (
-                        <Play className="w-3 h-3 fill-current ml-0.5" />
-                      )}
-                    </span>
-                    <span className="truncate">
-                      {gameRunning
-                        ? `Stop Playtest (Build #${activeBuild})`
-                        : `Launch Playtest (Build #${activeBuild})`}
-                    </span>
-                  </span>
-                </button>
-
-                <div className={`my-1 border-t ${darkMode ? 'border-slate-800' : 'border-[#e5e7eb]'}`} />
-
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={smoothPlay}
-                  onClick={onToggleSmoothPlay}
-                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
-                    darkMode ? 'hover:bg-slate-800' : 'hover:bg-[#f8f9fb]'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="text-[11.5px] font-medium leading-snug">
-                      Pause heavy builds while playing
-                    </div>
-                    <div className="text-[10.5px] text-[#6b7280] leading-tight mt-0.5">
-                      Smooth Play · keeps frame rate steady
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span
-                      className={`text-[10px] font-bold uppercase ${
-                        smoothPlay
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : darkMode
-                            ? 'text-slate-400'
-                            : 'text-slate-500'
-                      }`}
-                    >
-                      {smoothPlay ? 'On' : 'Off'}
-                    </span>
-                    <span
-                      className={`relative inline-flex h-4.5 w-8 shrink-0 items-center rounded-full transition-colors ${
-                        smoothPlay ? 'bg-emerald-600' : darkMode ? 'bg-slate-700' : 'bg-[#d1d5db]'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-2xs transition-transform ${
-                          smoothPlay ? 'translate-x-4' : 'translate-x-0.5'
-                        }`}
-                      />
-                    </span>
-                  </div>
-                </button>
-              </div>
-            )}
-          </>
+          <button
+            type="button" className={`flex items-center gap-1.5 border rounded-lg px-2 py-1 font-medium text-[10.5px] whitespace-nowrap cursor-pointer ${utilBtnCls}`}
+            title="試玩外部遊戲螢火橋，並在 Studio 開啟概念圖對照"
+            aria-label="Play · 螢火橋" disabled={launching}
+            onClick={async()=>{
+              setLaunching(true);
+              try{await launchHotaru()}catch(e){onNotifyPlaytest?.(message(e))}
+              finally{setLaunching(false)}
+            }}>
+            <Play className="w-3 h-3 text-emerald-500 fill-current"/>{launching?'開啟中…':'Play · 螢火橋'}
+          </button>
         )}
         {/* Global Ctrl+K Quick-Jump */}
         <button

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useRef } from 'react';
 import { type Plan, type Project } from './api';
 import { usePlan } from './usePlan';
 import { useEngine } from './Engine';
@@ -6,13 +6,20 @@ import type { AttachmentSelection, Origin } from './Review';
 
 export function useWorkspace(initial: Project) {
   const editor = usePlan(initial);
-  const engine = useEngine(editor);
   const { project, latest, change } = editor;
   const { plan, id } = project;
   const [notice, notify] = useState('');
   const [chat, showChat] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
+  const comparison = useRef<AttachmentSelection | undefined>(undefined);
   const [attachment, attach] = useState<AttachmentSelection>();
+  const syncPair = useCallback((next: AttachmentSelection) => {
+    attach((prev) =>
+      !prev || (prev.review === next.review && prev.left === next.left && prev.right === next.right)
+        ? prev
+        : next,
+    );
+  }, []);
   const [board, selectBoard] = useState('');
   const [chapter, selectChapter] = useState('');
   const [scene, selectScene] = useState<string | null>(plan.start);
@@ -22,6 +29,15 @@ export function useWorkspace(initial: Project) {
     () => new URLSearchParams(location.search).get('view') === 'overview',
   );
   const [origin, createReview] = useState<Origin>();
+  const engine = useEngine(
+    editor,
+    (review) => {
+      attach(undefined);
+      showChat(false);
+      openReview(review);
+    },
+    notify,
+  );
   // Several original tab actions (e.g. add card + wire it) dispatch multiple
   // updates in one event. Compose those changes against the newest plan.
   const edit = useCallback(
@@ -61,6 +77,8 @@ export function useWorkspace(initial: Project) {
     showChat,
     agentBusy,
     setAgentBusy,
+    comparison,
+    syncPair,
     attachment,
     attach,
     board,

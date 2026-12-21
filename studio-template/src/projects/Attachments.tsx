@@ -1,187 +1,148 @@
-import { useEffect, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
-import { message, projectPath, request, type Project, type Mark, type Review, type Version } from './api';
+import { useLayoutEffect, useState } from 'react';
+import { Images, X } from 'lucide-react';
+import { comparisonNotes } from '../../projects/selection.mjs';
+import { message, projectPath, request, type Project, type Mark, type Version } from './api';
 import type { AttachmentSelection } from './Review';
-import { Dialog } from './ui';
 
-export type AttachmentType = 'marked' | 'detail' | 'left' | 'right';
-export type Prepared = { kind: AttachmentType; version: string; label: string; data: string };
-const labels = { marked: '標註圖', detail: '局部放大', left: '左圖原圖', right: '右圖原圖' };
+export type Prepared = { kind: 'left' | 'right'; version: string; label: string; data: string };
+function drawMark(g: CanvasRenderingContext2D, m: Mark) {
+  const { width: w, height: h } = g.canvas;
+  const x = m.x * w,
+    y = m.y * h;
+  const r = Math.max(9, Math.min(w, h) * 0.026);
+  const rx = m.rx * w,
+    ry = m.ry * h;
+  const outline = (path: () => void) => {
+    g.beginPath();
+    path();
+    g.strokeStyle = '#fff';
+    g.lineWidth = Math.max(2, r * 0.35);
+    g.stroke();
+    g.strokeStyle = '#df3e24';
+    g.lineWidth = Math.max(1, r * 0.21);
+    g.stroke();
+  };
+  if (m.shape === 'circle' && rx && ry) outline(() => g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2));
+  const px = Math.min(w - r - 2, Math.max(r + 2, x + rx * 0.7)),
+    py = Math.min(h - r - 2, Math.max(r + 2, y - ry * 0.7));
+  g.beginPath();
+  g.arc(px, py, r, 0, Math.PI * 2);
+  g.fillStyle = '#cd341e';
+  g.fill();
+  g.lineWidth = Math.max(1, r * 0.12);
+  g.strokeStyle = 'white';
+  g.stroke();
+  g.fillStyle = 'white';
+  g.font = 'bold ' + r * 1.09 + 'px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(String(m.number), px, py, r * 1.7);
+}
 async function render(
   project: string,
   version: Version,
-  kind: AttachmentType,
-  mark?: Mark,
+  kind: Prepared['kind'],
+  marks: Mark[],
+  signal: AbortSignal,
 ): Promise<Prepared> {
-  const response = await request(projectPath(project) + '/images/' + version.blob);
-  const file = await response.blob();
-  const bitmap = await createImageBitmap(file);
+  const res = await request(projectPath(project) + '/images/' + version.blob, undefined, signal);
+  const bitmap = await createImageBitmap(await res.blob());
   try {
+    signal.throwIfAborted();
     const canvas = document.createElement('canvas');
-    const w = bitmap.width,
-      h = bitmap.height;
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
     const g = canvas.getContext('2d')!;
-    if (mark && kind === 'detail') {
-      const width = Math.min(w, Math.max(220, w * 0.2, mark.rx * w * 3));
-      const height = Math.min(h, Math.max(160, h * 0.2, mark.ry * h * 3));
-      canvas.width = Math.round(Math.min(width * 2, 1024));
-      canvas.height = Math.round((canvas.width * height) / width);
-      g.drawImage(
-        bitmap,
-        Math.min(w - width, Math.max(0, mark.x * w - width / 2)),
-        Math.min(h - height, Math.max(0, mark.y * h - height / 2)),
-        width,
-        height,
-        0,
-        0,
-        canvas.width,
-        canvas.height,
-      );
-    } else {
-      canvas.width = w;
-      canvas.height = h;
-      g.drawImage(bitmap, 0, 0);
-      if (mark && kind === 'marked') {
-        const x = mark.x * w,
-          y = mark.y * h;
-        const r = Math.max(9, Math.min(w, h) * 0.022);
-        const rx = mark.rx * w || r * 1.3,
-          ry = mark.ry * h || r * 1.3;
-        g.beginPath();
-        g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-        g.strokeStyle = '#fff';
-        g.lineWidth = r * 0.35;
-        g.stroke();
-        g.strokeStyle = '#db412e';
-        g.lineWidth = r * 0.21;
-        g.stroke();
-        const dx = Math.min(w - r, Math.max(r, x + rx * 0.7)),
-          dy = Math.min(h - r, Math.max(r, y - ry * 0.7));
-        g.beginPath();
-        g.arc(dx, dy, r, 0, Math.PI * 2);
-        g.fillStyle = '#cd3a24';
-        g.fill();
-        g.fillStyle = 'white';
-        g.font = 'bold ' + r + 'px sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(String(mark.number), dx, dy);
-      }
-    }
-    return {
-      kind,
-      version: version.id,
-      label: labels[kind] + ' · ' + version.label,
-      data: canvas.toDataURL('image/png'),
-    };
+    g.drawImage(bitmap, 0, 0);
+    for (const mark of marks) if (mark.version === version.id) drawMark(g, mark);
+    const data = await new Promise<string>((resolve, reject) =>
+      canvas.toBlob((blob) => {
+        if (!blob || blob.size > 8 * 1024 * 1024) {
+          reject(new Error('標註圖過大，請換用較小的圖片。'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('未能載入標註圖。'));
+        reader.readAsDataURL(blob);
+      }, 'image/png'),
+    );
+    return { kind, version: version.id, label: (kind === 'left' ? 'A' : 'B') + ' · ' + version.label, data };
   } finally {
     bitmap.close();
   }
-}
-
-export function selectedContext(review: Review, selection: AttachmentSelection, mark?: Mark) {
-  const rows: { kind: AttachmentType; version: Version }[] = [];
-  for (const kind of ['marked', 'detail', 'left', 'right'] as const) {
-    const key = kind === 'left' ? selection.left : kind === 'right' ? selection.right : mark?.version;
-    const v = review.versions.find((v) => v.id === key);
-    if (v) rows.push({ kind, version: v });
-  }
-  return rows;
 }
 
 type Props = {
   project: Project;
   selection: AttachmentSelection;
   clear: () => void;
-  changed?: (data: Prepared[] | null) => void;
+  changed: (data: Prepared[] | null) => void;
+  inspect: () => void;
+  textual: boolean;
 };
-export function Attachments({ project, selection, clear, changed }: Props) {
+export function Attachments({ project, selection, clear, changed, inspect, textual }: Props) {
   const review = project.plan.reviews.find((r) => r.id === selection.review);
-  const mark = review?.notes.find((n) => n.id === selection.mark);
-  const [checked, pick] = useState<AttachmentType[]>(
-    selection.mark ? ['marked', 'detail'] : ['left', 'right'],
+  const marks: Mark[] = comparisonNotes(review, selection);
+  const [problem, fail] = useState('');
+  const sides = (['left', 'right'] as const).filter((kind) => !!selection[kind]);
+  const valid =
+    review &&
+    sides.every((kind) => review.versions.some((v) => v.id === selection[kind])) &&
+    (!selection.mark || review.notes.some((m) => m.id === selection.mark));
+  // Text edits don't change the numbered pixels. Recompose only when a
+  // frame, coordinate, shape or membership changes.
+  const layout = JSON.stringify(
+    marks.map(({ version, number, shape, x, y, rx, ry }) => [version, number, shape, x, y, rx, ry]),
   );
-  const [images, set] = useState<Prepared[]>([]);
-  const [problem, fail] = useState(''),
-    [preview, view] = useState<Prepared>();
-  const rows = useMemo(
-    () => (review ? selectedContext(review, selection, mark) : []),
-    [review, selection, mark],
-  );
-  const valid = !!review && (!selection.mark || !!mark);
-  useEffect(() => {
-    let stale = false;
-    changed?.(null);
-    set([]);
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    changed(null);
     fail('');
-    if (valid) {
+    if (valid && review && !textual) {
       Promise.all(
-        rows.filter((x) => checked.includes(x.kind)).map((x) => render(project.id, x.version, x.kind, mark)),
+        sides.map((kind) =>
+          render(
+            project.id,
+            review.versions.find((v) => v.id === selection[kind])!,
+            kind,
+            marks,
+            signal,
+          ),
+        ),
       )
         .then((ready) => {
-          if (!stale) {
-            set(ready);
-            changed?.(ready);
-          }
+          if (!signal.aborted) changed(ready);
         })
         .catch((e) => {
-          if (!stale) fail(message(e));
+          if (!signal.aborted) fail(message(e));
         });
     }
-    return () => {
-      stale = true;
-    };
-  }, [rows, checked, project.id, mark, valid, changed]);
+    return () => controller.abort();
+  }, [project.id, selection, review?.versions, valid, layout, changed, textual]);
   return (
-    <div className="rv-attachments">
-      <div className="sf-line spread">
-        <b>{review?.name || '審閱已移除'}</b>
-        <button className="ic" aria-label="移除對話附件" onClick={clear}>
-          <X />
-        </button>
-      </div>
-      {!valid && <p className="problem">找不到原本的記號。請重新選擇。</p>}
-      {mark && (
-        <p className="rv-note-ref">
-          <b>#{mark.number} </b>
-          {mark.comment || '位置批註'}
-        </p>
-      )}
-      <div className="sf-line rv-tags">
-        {rows.map(({ kind }) => (
-          <label key={kind}>
-            <input
-              type="checkbox"
-              checked={checked.includes(kind)}
-              onChange={() =>
-                pick((current) =>
-                  current.includes(kind) ? current.filter((k) => k !== kind) : [...current, kind],
-                )
-              }
-            />{' '}
-            {labels[kind]}
-          </label>
-        ))}
-      </div>
-      {!!images.length && (
-        <div className="rv-previews">
-          {images.map((image) => (
-            <button key={image.kind} onClick={() => view(image)} title={image.label}>
-              <img alt={image.label} src={image.data} />
-              <small>{labels[image.kind]}</small>
-            </button>
-          ))}
-        </div>
-      )}
-      {problem && (
+    <div className="compare-chip">
+      <button type="button" className="compare-summary" onClick={inspect} title="檢視這次對照">
+        <Images />
+        <span>
+          {textual
+            ? '只傳文字'
+            : sides.length === 2
+              ? 'A + B 對照'
+              : sides[0] === 'left'
+                ? '參考圖 A'
+                : '遊戲畫面 B'}
+          {marks.length > 0 && ' · ' + marks.length + ' 個標記'}
+        </span>
+      </button>
+      <button type="button" className="ic" aria-label="移除對話附件" onClick={clear}>
+        <X />
+      </button>
+      {(!valid || problem) && (
         <p role="alert" className="problem">
-          {problem}
+          {problem || '這組對照已變更，請重新選擇。'}
         </p>
-      )}
-      {preview && (
-        <Dialog title={preview.label} wide close={() => view(undefined)}>
-          <img src={preview.data} alt={preview.label} />
-        </Dialog>
       )}
     </div>
   );

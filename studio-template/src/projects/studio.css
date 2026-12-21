@@ -313,6 +313,34 @@
   gap: 12px;
   margin: 16px 0;
 }
+.bible-dock {
+  container: bible / inline-size;
+}
+.bible-dock > header {
+  padding: 9px 10px;
+  gap: 5px;
+}
+.bible-dock > header > div:last-child {
+  gap: 4px;
+}
+@container bible (max-width: 510px) {
+  .bible-dock > header button[aria-label='Full Page ↗'] span {
+    display: none;
+  }
+}
+@container bible (max-width: 460px) {
+  .bible-dock > header button[aria-label='Index'] span {
+    display: none;
+  }
+  .bible-dock > header button {
+    padding-inline: 6px;
+  }
+}
+@container bible (max-width: 405px) {
+  .bible-dock > header > div:first-child span {
+    display: none;
+  }
+}
 .studio-demo-notice {
   font-size: 11px;
   background: var(--surface-2);

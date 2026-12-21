@@ -60,19 +60,19 @@ await fixture(
     await click('連接 Codex');
     await button('中斷連接').waitFor();
     const area = page.getByLabel('對話訊息');
+    await click('核對內容');
     await click('用這則留言起草，送出前可修改');
     assert.equal(await area.inputValue(), 'One mark');
     assert.equal(inputs.length, 0);
     async function submit(text) {
       await area.fill(text);
-      await page.getByLabel(/同意把這次/).check();
-      await click('送出 Plan · 0 張圖');
+      await click('送出 Plan');
     }
     await submit('stop');
     await click('停止處理');
     await page.locator('.chat-turn[data-status=cancelled]').waitFor();
     assert.equal(inputs[0].images.length, 0);
-    assert.equal(inputs[0].context.mark.comment, 'One mark');
+    assert.equal(inputs[0].context.marks[0].comment, 'One mark');
     assert.ok(!inputs[0].context.design);
     await submit('disconnect');
     await page.locator('.chat-turn[data-status=blocked]').waitFor();
@@ -82,8 +82,8 @@ await fixture(
     assert.equal(inputs.length, 2);
     await click('連接 Codex');
     await button('中斷連接').waitFor();
-    await page.getByLabel('附上設計摘要').check();
     await click('核對內容');
+    await page.getByLabel('附上設計摘要').check();
     await page
       .getByRole('dialog')
       .getByText(/Unique optional pitch/)
@@ -92,7 +92,7 @@ await fixture(
     await submit('discuss');
     await page.locator('.chat-turn[data-status=answered]').waitFor();
     assert.equal(inputs[2].context.design.pitch, 'Unique optional pitch');
-    assert.equal(inputs[2].context.design.sections.length, 0);
+    assert.equal(inputs[2].context.design.sections.length, 1);
     assert.deepEqual(inputs[2].history, []);
     await click('引用這次問答');
     await submit('again');

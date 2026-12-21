@@ -44,10 +44,12 @@ import type { AttachedMedia } from '../components/FloatingPromptBox';
 import type { StudioTab } from '../components/TopBar';
 import { InlineMediaPrompt } from '../components/InlineMediaPrompt';
 import { openMediaLightbox } from '../components/MediaLightbox';
-import { ResizeHandle } from '../components/ResizeHandle';
+import { ResizeHandle,usePanelWidth } from '../components/ResizeHandle';
 import { getOriginBadgeMeta, resolveTaskOrigin } from '../utils/originBadges';
 
 interface KanbanOfficeTabProps {
+  docked:boolean;
+  showTask:()=>void;
   dataset: NormalizedStudioDataset;
   activeGame: GameId;
   highlightTaskId?: string | null;
@@ -634,6 +636,7 @@ function synthesizeTrackFallback(
 }
 
 export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
+  docked,showTask,
   dataset,
   activeGame,
   highlightTaskId,
@@ -775,7 +778,18 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
   const [sessionRecapOpen, setSessionRecapOpen] = useState<boolean>(false);
 
   // Pixel Office interactive controls
-  const [officeExpanded, setOfficeExpanded] = useState<boolean>(false);
+  const [officeExpanded,setOfficeExpanded]=useState(false);
+  const [officeHidden,hideOffice]=useState(false);
+  const [panelRef,panelWidth]=usePanelWidth();
+  const inspector = !docked && !!selectedTaskId;
+  const drawerSize=Math.min(drawerWidth,Math.max(312,panelWidth*.36));
+  const boardWidth=panelWidth-(inspector?drawerSize+6:0);
+  const compact=boardWidth<795;
+  const floorVisible=!docked&&(officeExpanded||(!officeHidden&&!compact));
+  const fullOffice=officeExpanded&&!docked;
+  function inspectTask(id:string){
+    showTask();setSelectedTaskId(id);
+  }
   const [selectedWorkerId, setSelectedWorkerId] = useState<string>(
     dataset.officeWorkers[4]?.id ?? dataset.officeWorkers[0]?.id ?? ''
   );
@@ -1144,13 +1158,13 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
   );
 
   return (
-    <div className="flex-1 flex min-h-0 overflow-hidden">
+    <div ref={panelRef} className="flex-1 min-w-0 flex min-h-0 overflow-hidden">
       {/* LEFT / CENTER STACK: Resizable Top Kanban + Bottom Pixel Office */}
       <div ref={stackRef} className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
         {/* TOP: Clean 4-Column Kanban */}
-        {!officeExpanded && (
+        {!fullOffice && (
           <section
-            style={{ height: `${boardHeightPct}%` }}
+            style={{height:floorVisible?`${boardHeightPct}%`:'100%'}}
             className={`shrink-0 p-3 flex flex-col min-h-0 ${
               darkMode
                 ? 'bg-slate-950'
@@ -1166,11 +1180,13 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                 >
                   Studio task board
                 </h2>
-                <span className={`text-[11.5px] truncate ${mutedTextCls}`}>
-                  Click any card to see before &amp; after
-                </span>
+                {!compact&&!docked&&<span className={`text-[11.5px] truncate ${mutedTextCls}`}>Click a card for details</span>}
               </div>
 
+              {!docked&&<button type="button" className="studio-mini ml-auto" aria-label={floorVisible?'收起 Pixel Studio':'顯示 Pixel Studio'}
+                onClick={()=>{if(compact)setOfficeExpanded(true);else hideOffice(!officeHidden)}}>
+                {floorVisible?<ChevronDown className="w-3 h-3"/>:<ChevronUp className="w-3 h-3"/>} Pixel Studio
+              </button>}
               <button
                 type="button"
                 onClick={() => setSessionRecapOpen((v) => !v)}
@@ -1248,7 +1264,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
               </div>
             )}
 
-            <div className="flex-1 grid grid-cols-4 gap-2.5 min-h-0">
+            <div data-task-grid className={'flex-1 grid gap-2.5 min-h-0 '+(compact?'grid-cols-2 grid-rows-2':'grid-cols-4')}>
               {COLUMNS.map((col) => {
                 const colTasks = gameTasks.filter((t) => t.column === col.id);
                 return (
@@ -1276,7 +1292,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
 
                     <div className="flex-1 overflow-y-auto p-2 space-y-2">
                       {colTasks.map((task) => {
-                        const isSelected = task.id === selectedTaskId;
+                        const isSelected = !docked&&task.id === selectedTaskId;
                         const elapsedMin = getTaskElapsedMinutes(task);
                         const isFirstFrame = hasFirstFrameWip(task);
                         const cleanTitle = stripAudioJargon(task.title);
@@ -1284,7 +1300,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                           <button
                             key={task.id}
                             type="button"
-                            onClick={() => setSelectedTaskId(task.id)}
+                            onClick={() => inspectTask(task.id)}
                             onMouseEnter={() => setHoveredTaskId(task.id)}
                             onMouseLeave={() => setHoveredTaskId(null)}
                             className={`w-full text-left rounded-lg border p-2.5 transition-colors cursor-pointer space-y-2 ${
@@ -1391,7 +1407,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
           </section>
         )}
 
-        {!officeExpanded && (
+        {!fullOffice&&floorVisible && (
           <ResizeHandle
             orientation="vertical"
             edge="bottom"
@@ -1408,7 +1424,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
         )}
 
         {/* BOTTOM (or 100% expanded): Pixel Studio Floor Office */}
-        <section
+        {floorVisible&&<section data-pixel-office
           className={`flex-1 flex flex-col min-h-0 overflow-hidden ${
             darkMode ? 'bg-slate-900' : 'bg-white'
           }`}
@@ -1658,7 +1674,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       onClick={() => {
                         setSelectedWorkerId(w.id);
                         if (taskId && gameTasks.some((t) => t.id === taskId)) {
-                          setSelectedTaskId(taskId);
+                          inspectTask(taskId);
                         }
                       }}
                       role="button"
@@ -1728,15 +1744,15 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
               })()}
             </div>
           </div>
-        </section>
+        </section>}
       </div>
 
       {/* RESIZABLE RIGHT SLIDE-OVER DETAIL DRAWER */}
-      {selectedTask && (
+      {selectedTask && inspector && (
         <>
           <ResizeHandle
             side="left"
-            width={drawerWidth}
+            width={drawerSize}
             minWidth={340}
             maxWidth={600}
             onResize={setDrawerWidth}
@@ -1744,7 +1760,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
             ariaLabel="Resize task detail drawer"
           />
           <aside
-            style={{ width: drawerWidth }}
+            style={{width:drawerSize}}
             className={`shrink-0 h-full border-l flex flex-col min-h-0 z-20 ${
               darkMode
                 ? 'bg-slate-900 border-slate-800 text-slate-100'

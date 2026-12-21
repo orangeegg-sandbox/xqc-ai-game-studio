@@ -139,6 +139,7 @@ function promptFor({ prompt, history, mode, context, images }) {
       ? 'Only if the current user unambiguously asks to reposition that decorative crate, use decision=move with a numeric nextX in metres to clear the indicated lamp on the cargo strip. Do not move other objects. If the target or intent is ambiguous, respond clarify. Studio validates changes separately.'
       : 'No changes authorised. Use decision=answer or clarify.',
     'Mode: ' + mode + '. Plan must wait for approval. Auto may only run the permitted action in editScope.',
+    'For comparisons, left is frame A and right is frame B. Coordinates are relative to each image (top left is zero). Discuss unresolved annotations by number and side, keeping paired numbers together and respecting the user’s stated priorities. If the user just marks locations, identify differences there and suggest a test. A focus number identifies the starting point, not an instruction to ignore other marks.',
     'Selected reference data: ' + JSON.stringify(context),
     'Attached images in order: ' + JSON.stringify(images.map((i) => i.kind)),
     'Previous selected exchange: ' + JSON.stringify(history),

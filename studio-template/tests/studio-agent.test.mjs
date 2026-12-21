@@ -7,7 +7,7 @@ import { randomUUID as uid } from 'node:crypto';
 import { setImmediate } from 'node:timers/promises';
 import { digest, StudioError } from '../projects/files.mjs';
 import { createStore } from '../projects/store.mjs';
-import { createFerry } from '../projects/ferry-plugin.mjs';
+import { createGames } from '../projects/games.mjs';
 import { engineRevision, parseLevel, moved, original } from '../projects/ferry-render.mjs';
 import { createJobs } from '../projects/jobs.mjs';
 import { parseEvent } from '../projects/codex.mjs';
@@ -54,7 +54,7 @@ async function setup(t, overrides = {}) {
   const root = mkdtempSync(join(tmpdir(), 'studio-job-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const store = createStore(root);
-  const ferry = createFerry(store, { render: overrides.render || capture });
+  const ferry = createGames(store, { render: overrides.render || capture });
   const agent = {
     id: 'codex',
     available: () => true,
@@ -95,7 +95,9 @@ async function setup(t, overrides = {}) {
     edit: true,
     textOnly: true,
     consent: true,
-    reviewed: JSON.stringify(selectedText(item.plan, r, mark, false)),
+    reviewed: JSON.stringify(
+      selectedText(item.plan, r, { review: r.id, mark: mark.id, left: r.target, right: r.active }, false),
+    ),
     reference: { review: r.id, mark: mark.id, left: r.target, right: r.active },
     images: [],
   };
@@ -212,7 +214,7 @@ test('updated project, game bytes or mismatched mark invalidates approval', asyn
   c.item.plan.reviews[0].notes[0].x = 0.25;
   c.body.revision = c.store.save(c.item.id, c.item.revision, c.item.plan).revision;
   const review = c.item.plan.reviews[0];
-  c.body.reviewed = JSON.stringify(selectedText(c.item.plan, review, review.notes[0], false));
+  c.body.reviewed = JSON.stringify(selectedText(c.item.plan, review, c.body.reference, false));
   assert.throws(() => c.start(), /木箱/);
 });
 
@@ -228,7 +230,7 @@ test('unreviewed changes to a selected excerpt never reach the model', async (t)
   const review = plan.reviews[0];
   a.body.edit = false;
   a.body.design = true;
-  a.body.reviewed = JSON.stringify(selectedText(plan, review, review.notes[0], true));
+  a.body.reviewed = JSON.stringify(selectedText(plan, review, a.body.reference, true));
   plan.sections[0].text = 'A later private note';
   writeFileSync(join(a.store.folder(a.item.id), 'project.json'), JSON.stringify(a.item));
   assert.throws(() => a.start(), /未送出/);
@@ -306,7 +308,7 @@ test('candidate validation and late conflict both fail closed', async (t) => {
   }
 });
 
-test('only selected content is shared; a read-only chat cannot take action', async (t) => {
+test('the selected comparison shares every open number and a read-only chat cannot act', async (t) => {
   let received;
   const a = await setup(t, {
     run: async (input) => {
@@ -319,7 +321,10 @@ test('only selected content is shared; a read-only chat cannot take action', asy
   a.start();
   const job = await a.wait();
   assert.equal(job.status, 'blocked');
-  assert.doesNotMatch(JSON.stringify(received), /other issue|editScope/);
+  assert.equal(received.context.marks.length, 2);
+  assert.equal(received.context.focus, 1);
+  assert.equal(received.context.marks[1].comment, 'other issue');
+  assert.ok(!received.context.editScope);
   assert.equal(received.images.length, 0);
   assert.deepEqual(readFileSync(a.path), original);
   const b = await setup(t);
@@ -328,11 +333,13 @@ test('only selected content is shared; a read-only chat cannot take action', asy
   b.body.consent = true;
   b.body.images.push({
     version: b.body.reference.left,
-    kind: 'marked',
+    kind: 'left',
     data: 'data:image/png;base64,' + png.toString('base64'),
   });
   assert.throws(() => b.start(), /Text only/);
   b.body.textOnly = false;
+  assert.throws(() => b.start(), /尚未完整/);
+  b.body.images.push({ ...b.body.images[0], kind: 'right' });
   assert.throws(() => b.start(), /image changed/);
   assert.throws(() =>
     parseEvent(JSON.stringify({ type: 'item.started', item: { type: 'command_execution' } }), () => {}),

@@ -32,11 +32,11 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   assert.deepEqual(first.camera, second.camera);
   assert.deepEqual(first.paths, second.paths);
   assert.deepEqual(first.player, second.player);
+  const openGame = page.waitForEvent('popup');
   await click('試玩');
-  const href = await page.getByRole('link', { name: '在獨立分頁試玩' }).getAttribute('href');
-  assert.notEqual(new URL(href).origin, new URL(url).origin);
-  const gameplay = await context.newPage();
-  await gameplay.goto(href);
+  const gameplay = await openGame;
+  await gameplay.waitForURL((u) => u.hostname === '127.0.0.1' && u.origin !== new URL(url).origin);
+  assert.equal(await gameplay.evaluate(() => window.opener === null), true);
   await gameplay.waitForTimeout(480);
   await gameplay.keyboard.down('d');
   await gameplay.waitForTimeout(340);
@@ -44,7 +44,6 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   assert.equal(await gameplay.locator('canvas').count(), 1);
   assert.equal(await gameplay.evaluate(() => window.ferry === undefined), true);
   await gameplay.close();
-  await click('關閉');
   const scene = join(dir, 'game', 'dock.scene.json');
   const original = readFileSync(scene);
   writeFileSync(scene, moved(original, 6.37));

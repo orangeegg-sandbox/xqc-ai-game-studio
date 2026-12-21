@@ -1,3 +1,4 @@
+import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   Play,
@@ -860,6 +861,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
   // Reliable Spacebar quick-audition of the currently focused / selected sound card
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (workspaceCovered()) return;
       if (e.code !== 'Space' && e.key !== ' ') return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();

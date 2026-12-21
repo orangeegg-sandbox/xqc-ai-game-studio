@@ -64,10 +64,8 @@ await fixture(
     };
     async function attach() {
       await click('加入對話');
-      await page.locator('.rv-previews img').nth(1).waitFor();
-      const left = page.getByRole('checkbox', { name: '左圖原圖' });
-      await left.check();
-      await page.locator('.rv-previews img').nth(2).waitFor();
+      await page.locator('.compare-chip').waitFor();
+      assert.equal(await page.locator('.chat-compose input[type=checkbox]').count(), 0);
     }
     async function submit(mode) {
       await click(mode);
@@ -76,8 +74,10 @@ await fixture(
         .fill(
           '請將右側圈選的裝飾木箱向右移到 X=6.37 米，令整盞引路燈可見，保留角色起點、鏡頭和碰撞設定。回覆先簡短說明你從兩張圖看到的差異。',
         );
+      await click('核對內容');
+      await page.locator('.compare-previews img').nth(1).waitFor();
       await page.getByLabel(/此要求可改動/).check();
-      await page.getByLabel(/同意把這次/).check();
+      await click('完成');
       await page
         .getByRole('button', { name: new RegExp(mode === 'Plan' ? '送出 Plan' : '執行 Auto') })
         .click();
@@ -98,8 +98,8 @@ await fixture(
         await page.setViewportSize({ width, height });
         const frame = await page.locator('.side-B .sf-frame').boundingBox();
         const chat = await page.locator('.sf-chat').boundingBox();
-        const submit = await button('送出 Plan · 3 張圖').boundingBox();
-        const permission = await page.getByLabel(/此要求可改動/).boundingBox();
+        const submit = await button('送出 Plan').boundingBox();
+        const permission = await page.locator('.compare-chip').boundingBox();
         assert.ok(frame.x + frame.width <= chat.x, 'Chat must not obscure the reviewed image');
         assert.ok(submit.y + submit.height <= height && permission.y >= 0);
       }
@@ -115,9 +115,15 @@ await fixture(
     await shot(tag + '-plan');
     if (!live) {
       assert.equal(sent.length, 1);
-      assert.equal(sent[0].images.length, 3);
-      assert.doesNotMatch(JSON.stringify(sent[0].context), /色溫/);
+      assert.deepEqual(
+        sent[0].images.map((i) => i.kind),
+        ['left', 'right'],
+      );
+      assert.equal(sent[0].context.focus, 2);
+      assert.equal(sent[0].context.marks.length, 2);
+      assert.match(JSON.stringify(sent[0].context.marks), /色溫/);
     }
+    await click('另寫訊息');
     await click('Auto');
     assert.deepEqual(bytes(), original);
     await click('Game Bible');

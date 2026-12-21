@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { api, message, projectPath, type Project, type Recent } from './api';
 import { Dialog, Field } from './ui';
-import { capture, Evidence } from './Engine';
+import { capture, Evidence, openHotaru } from './Engine';
 import { ReviewPage } from './Review';
 import type { Workspace } from './workspace';
 
@@ -166,8 +166,26 @@ export function ProjectPicker({
               </button>
             ))}
             {!filtered.length && (
-              <p>{query ? '沒有相符的本機專案。' : '暫時未有本機專案。可建立空白企劃或使用下方渡輪範例。'}</p>
+              <p>{query ? '沒有相符的本機專案。' : '暫時未有本機專案，可先試玩下方範例。'}</p>
             )}
+            <button
+              className="sf-ferry-row"
+              disabled={busy}
+              aria-label="開啟螢火橋"
+              onClick={() =>
+                run(async () => {
+                  const p = await openHotaru();
+                  return projectUrl(p, 'reviews') + '&review=' + p.plan.reviews[0].id;
+                })
+              }
+            >
+              <Columns2 />
+              <span>
+                <strong>{busy ? '正在準備…' : '螢火橋 · HD-2D RPG'}</strong>
+                <small>外部遊戲　·　Play 及概念圖對照</small>
+              </span>
+              <ChevronRight className="push" />
+            </button>
             <button
               className="sf-ferry-row"
               disabled={busy}
@@ -397,6 +415,7 @@ export function LocalReview({
       </div>
       <ReviewPage
         {...w}
+        external={w.project.connection?.external}
         setReviewId={w.selectReview}
         create={w.createReview}
         captureControls={w.engine.controls}

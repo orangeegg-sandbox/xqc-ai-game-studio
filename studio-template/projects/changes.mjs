@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { digest, directory, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
 import { engineRevision, moved, parseLevel } from './ferry-render.mjs';
-import { sceneFile } from './ferry-plugin.mjs';
+import { sceneFile } from './games.mjs';
 
 function compare(expected, actual) {
   for (const key of [

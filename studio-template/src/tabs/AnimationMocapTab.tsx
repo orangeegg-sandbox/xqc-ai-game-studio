@@ -1,3 +1,4 @@
+import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
@@ -839,6 +840,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
       );
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (workspaceCovered()) return;
       if ((e.code === 'Space' || e.key === ' ') && !e.metaKey && !e.ctrlKey && !e.altKey) {
         if (isEditable(e.target)) return;
         e.preventDefault();

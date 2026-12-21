@@ -1,5 +1,4 @@
-import { createServer } from 'node:http';
-import { randomBytes } from 'node:crypto';
+import { serveBundle } from './preview-host.mjs';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -66,51 +65,9 @@ export function moved(bytes, x) {
   return result;
 }
 
-// This second loopback origin has no Studio session, API, proxy or file browser.
-// It serves one immutable scene and the reviewed renderer, never project scripts.
 export async function serveGame(bytes) {
   parseLevel(bytes);
-  const prefix = '/' + randomBytes(18).toString('hex') + '/';
-  const server = createServer((req, res) => {
-    const path = req.url.split('?')[0];
-    if (
-      req.method !== 'GET' ||
-      req.headers.host !== '127.0.0.1:' + req.socket.localPort ||
-      !path.startsWith(prefix)
-    ) {
-      res.writeHead(404);
-      return res.end();
-    }
-    const name = path.slice(prefix.length) || 'index.html';
-    const body = name === 'dock.scene.json' ? bytes : assets.get(name);
-    if (!body) {
-      res.writeHead(404);
-      return res.end();
-    }
-    const type =
-      name === 'index.html' ? 'text/html' : name.endsWith('.json') ? 'application/json' : 'text/javascript';
-    res.writeHead(200, {
-      'Content-Type': type + '; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Referrer-Policy': 'no-referrer',
-      'X-Content-Type-Options': 'nosniff',
-      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), clipboard-read=()',
-      'Content-Security-Policy':
-        "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
-    });
-    res.end(body);
-  });
-  await new Promise((ok, fail) => {
-    server.once('error', fail);
-    server.listen(0, '127.0.0.1', ok);
-  });
-  const url = 'http://127.0.0.1:' + server.address().port + prefix;
-  const close = () => {
-    server.close();
-    server.closeAllConnections();
-  };
-  return { url, close };
+  return serveBundle(new Map([...assets, ['dock.scene.json', bytes]]));
 }
 
 // Ports and inputs are fixed by this plugin. One second of movement is 60 simulated frames.

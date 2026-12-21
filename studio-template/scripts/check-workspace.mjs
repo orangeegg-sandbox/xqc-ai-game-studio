@@ -39,6 +39,13 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   await checkPreviews();
   await go('Assets');
   await page.getByText('Mech #21', { exact: true }).first().waitFor();
+  await page.setViewportSize({width:1217,height:880});
+  await go('Game Bible');
+  await button('返回目前工作區').waitFor();
+  assert.ok(await page.locator('main > [inert]').count());
+  await page.keyboard.press('Escape');
+  await button('返回目前工作區').waitFor({state:'hidden'});
+  await page.setViewportSize({width:1440,height:900});
   await go('Canvas');
   await click('我的專案');
   await click('新增專案');

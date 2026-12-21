@@ -1,3 +1,4 @@
+import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Plus,
@@ -64,6 +65,7 @@ export const FloatingPromptBox: React.FC<FloatingPromptBoxProps> = ({
   useEffect(() => {
     if (selectedLabels.length === 0) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (workspaceCovered()) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onClearSelection();

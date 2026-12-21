@@ -1,3 +1,4 @@
+import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Search,
@@ -452,6 +453,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (workspaceCovered()) return;
       if (e.key === 'Escape') {
         if (compareModalOpen) {
           e.preventDefault();

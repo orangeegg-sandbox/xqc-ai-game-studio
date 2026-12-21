@@ -17,7 +17,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { ReviewQueueDrawer, type DrawerQueueItem } from './components/ReviewQueueDrawer';
 import { HelpModal, AskCodexPopover } from './components/HelpAndAskModals';
 import { MediaLightbox } from './components/MediaLightbox';
-import { ResizeHandle } from './components/ResizeHandle';
+import { ResizeHandle, usePanelWidth } from './components/ResizeHandle';
 import { ModuleTour } from './components/ModuleTour';
 import { IdeasCanvasTab } from './tabs/IdeasCanvasTab';
 import { GameBibleTab } from './tabs/GameBibleTab';
@@ -159,7 +159,6 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     }
   });
   const [masterMuted, setMasterMuted] = useState<boolean>(false);
-  const [smoothPlay, setSmoothPlay] = useState<boolean>(false);
 
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [helpOpen, setHelpOpen] = useState<boolean>(initial.openGuide);
@@ -203,6 +202,13 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     : activeProject;
   const reviewing = local?.reviewOpen;
   const demoTab = !!local && !reviewing && !['bible', 'canvas', 'systems'].includes(activeTab);
+  const [mainRef, mainWidth] = usePanelWidth();
+  const docked = bibleDrawerOpen || queueDrawerOpen || !!local?.chat;
+  const dockSize = bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
+  // Inspectors in the remaining sample tabs own their internal layout. Keep
+  // them at their natural width behind the active drawer on smaller screens.
+  const focusDrawer = docked && !reviewing && mainWidth - dockSize < 1050 &&
+    ['gallery', '3d-inspect', 'anim-mocap', 'sounds', 'ui-hud'].includes(activeTab);
   const closeDocks = () => {
     setBibleDrawerOpen(false);
     setQueueDrawerOpen(false);
@@ -217,8 +223,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     local?.review(false);
     setBibleDrawerOpen(!bibleDrawerOpen);
   };
-  const openChat = () => {
+  const openChat = (withCurrent=false) => {
     closeDocks();
+    if(withCurrent&&local?.reviewOpen&&local.comparison.current)local.attach(local.comparison.current);
     local?.showChat(true);
   };
   const navigate = (tab: StudioTab, target?: string | null) => {
@@ -368,6 +375,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           handleRunUndo();
         }
       } else if (e.key === 'Escape') {
+        if(focusDrawer && !searchOpen && !helpOpen && !libraryOpen && !askCodexOpen) closeDocks();
         setSearchOpen(false);
         if (helpOpen) {
           setHelpOpen(false);
@@ -378,7 +386,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undoToast, handleRunUndo, helpOpen, local, demoTab, queueDrawerOpen, searchOpen]);
+  }, [undoToast, handleRunUndo, helpOpen, local, demoTab, queueDrawerOpen, searchOpen, focusDrawer, libraryOpen, askCodexOpen]);
 
   // Keep Three.js out of the planning workspace until a 3D demo is opened.
   const watchModels = !reviewing && ['gallery', '3d-inspect', 'anim-mocap'].includes(activeTab);
@@ -693,13 +701,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         onToggleDarkMode={() => setDarkMode((v) => !v)}
         masterMuted={masterMuted}
         onToggleMasterMute={() => setMasterMuted((v) => !v)}
-        smoothPlay={smoothPlay}
-        onToggleSmoothPlay={() => setSmoothPlay((v) => !v)}
         askCodexOpen={local ? local.chat : askCodexOpen}
         onToggleAskCodex={() => {
           if (local) {
             if (local.chat) local.showChat(false);
-            else openChat();
+            else openChat(true);
           } else setAskCodexOpen((v) => !v);
         }}
         reviewQueueCount={currentQueue.length}
@@ -733,7 +739,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           {demoTab && (
             <div className="studio-demo-notice">
               <b>Demo · {activeProject.name}</b>
-              <span>示範資料只供操作預覽，這裏的修改不會寫入「{local.plan.name}」。</span>
+              <span>示範操作不會儲存</span>
               <button type="button" onClick={() => navigate('canvas')}>
                 Back to Canvas
               </button>
@@ -742,7 +748,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         </>
       )}
       {/* Main Active Studio Workspace + Docked Push-Aside Review Queue */}
-      <main className="flex-1 flex min-h-0 overflow-hidden">
+      <main ref={mainRef} className="relative isolate flex-1 flex min-h-0 overflow-hidden">
         {local && reviewing ? (
           <LocalReview
             local={local}
@@ -751,7 +757,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             attach={openChat}
           />
         ) : (
-          <div className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
+          <div data-workspace-view inert={focusDrawer} className={`flex-1 flex min-w-0 min-h-0 overflow-hidden ${focusDrawer ? 'absolute inset-0 -z-10' : ''}`}>
             <Suspense
               fallback={
                 <div role="status" data-loading-workspace className="m-auto text-xs text-slate-500">
@@ -770,7 +776,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   reviewQueueCount={currentQueue.length}
                   onAddToReviewQueue={handleAddToReviewQueue}
                   onOpenReviewQueue={() => {
-                    setBibleDrawerOpen(false);
+                    closeDocks();
                     setQueueDrawerOpen(true);
                   }}
                   onOpenGameBible={toggleBible}
@@ -779,6 +785,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
 
               {activeTab === 'bible' && (
                 <GameBibleTab
+                  hideDirection={queueDrawerOpen}
                   local={local}
                   dataset={dataset}
                   activeGame={activeGame}
@@ -862,6 +869,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
 
               {activeTab === 'kanban' && (
                 <KanbanOfficeTab
+                  docked={docked}
+                  showTask={closeDocks}
                   dataset={dataset}
                   activeGame={activeGame}
                   highlightTaskId={highlightId}
@@ -892,6 +901,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           </div>
         )}
 
+        {focusDrawer && (
+          <button type="button" aria-label="返回目前工作區" title="Esc"
+            className="flex-1 cursor-pointer bg-slate-950/55" onClick={closeDocks} />
+        )}
         {local && (
           <>
             {local.chat && (

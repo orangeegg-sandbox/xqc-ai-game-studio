@@ -19,22 +19,34 @@ export function designExcerpt(plan, review) {
   };
 }
 
-export function selectedText(plan, review, mark, design, previous) {
+// Only open annotations attached to the displayed versions belong to this
+// comparison. A previous game capture can occupy the left side too.
+export function comparisonNotes(review, reference) {
+  if (!review || !reference) return [];
+  return review.notes
+    .filter((m) => m.status !== 'resolved' && (m.version === reference.left || m.version === reference.right))
+    .sort((a, b) => a.number - b.number);
+}
+
+export function selectedText(plan, review, reference, design, previous) {
   const context = {};
   if (design) context.design = designExcerpt(plan, review);
   if (review) {
+    const notes = comparisonNotes(review, reference);
     context.review = { title: review.name, route: review.route };
-    if (mark)
-      context.mark = {
-        number: mark.number,
-        side: review.versions.find((v) => v.id === mark.version)?.side,
-        shape: mark.shape,
-        x: mark.x,
-        y: mark.y,
-        rx: mark.rx,
-        ry: mark.ry,
-        comment: mark.comment,
-      };
+    context.marks = notes.map((m) => ({
+      number: m.number,
+      side: m.version === reference.left ? 'A' : 'B',
+      shape: m.shape,
+      x: m.x,
+      y: m.y,
+      rx: m.rx,
+      ry: m.ry,
+      comment: m.comment,
+      pair: m.pair ? notes.find((n) => n.id === m.pair)?.number : undefined,
+    }));
+    const focus = notes.find((n) => n.id === reference?.mark);
+    if (focus) context.focus = focus.number;
   }
   const history = previous ? [{ user: previous.prompt, reply: previous.reply }] : [];
   return { context, history };

@@ -6,7 +6,7 @@ import { selectedText } from './selection.mjs';
 
 const imageRequest = z.strictObject({
   version: id,
-  kind: z.enum(['left', 'right', 'marked', 'detail']),
+  kind: z.enum(['left', 'right']),
   data: z.string().max(11500000),
 });
 const requestSchema = z.strictObject({
@@ -23,7 +23,7 @@ const requestSchema = z.strictObject({
   reference: z
     .strictObject({ review: id, mark: id.optional(), left: id.optional(), right: id.optional() })
     .optional(),
-  images: z.array(imageRequest).max(4),
+  images: z.array(imageRequest).max(2),
   follow: id.optional(),
 });
 
@@ -48,20 +48,43 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
   requireThat(!req.textOnly || !req.images.length, 'Text only cannot carry images.');
   requireThat(req.textOnly || req.images.length > 0, 'Choose images or enable text only.');
   requireThat(new Set(req.images.map((i) => i.kind)).size === req.images.length, 'Duplicate attachment.');
+  if (link) {
+    requireThat(!link.right || version(link.right).side === 'B', 'Invalid right version.', 409);
+    requireThat(!link.left || link.left !== link.right, 'Select two different versions.', 409);
+    requireThat(
+      !mark || mark.version === link.left || mark.version === link.right,
+      '所選標記與畫面不符。請重新開啟對照。',
+      409,
+    );
+    if (!req.textOnly) {
+      const sides = ['left', 'right'].filter((k) => link[k]);
+      requireThat(
+        sides.length === req.images.length && sides.every((kind, i) => req.images[i].kind === kind),
+        '對照圖尚未完整載入，請重新開啟畫面。',
+        409,
+      );
+    }
+  }
   const images = req.images.map(({ version: key, kind, data }) => {
-    const expected = kind === 'left' ? link.left : kind === 'right' ? link.right : mark?.version;
+    const expected = link[kind];
     requireThat(
       expected === key && data.startsWith('data:image/png;base64,'),
       'The selected image changed.',
       409,
     );
+    store.image(project, version(key).blob);
     const bytes = Buffer.from(data.slice('data:image/png;base64,'.length), 'base64');
     const info = pngInfo(bytes);
     return { kind, bytes, version: key, blob: digest(bytes), ...info };
   });
   const previous = req.follow ? lastExchange(req.follow) : null;
   requireThat(!req.follow || previous?.reply, 'Previous exchange unavailable.', 409);
-  const selection = selectedText(item.plan, review, mark, req.design, previous);
+  const selection = selectedText(item.plan, review, link, req.design, previous);
+  requireThat(
+    Buffer.byteLength(JSON.stringify(selection)) <= 150000,
+    '批註文字太長。請縮短留言再送出。',
+    413,
+  );
   requireThat(
     JSON.stringify(selection) === req.reviewed,
     '留言、設計摘要或引用問答有變更，未送出。請重新核對。',

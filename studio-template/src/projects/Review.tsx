@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type ReactNode } from 'react';
+import { useState, useRef, useEffect, type ReactNode, type RefObject } from 'react';
 import {
   Columns2,
   Circle,
@@ -30,6 +30,9 @@ import './review.css';
 export type Origin = { section?: string; scene?: string };
 export type AttachmentSelection = { review: string; mark?: string; left?: string; right?: string };
 type Props = Editing & {
+  comparison: RefObject<AttachmentSelection | undefined>;
+  external?: boolean;
+  syncPair: (value: AttachmentSelection) => void;
   reviewId: string;
   setReviewId: (id: string) => void;
   origin?: Origin;
@@ -180,10 +183,13 @@ function ReviewDetail({
   create,
   setReviewId,
   attach: queue,
+  comparison,
+  external,
+  syncPair,
   captureControls,
   details,
 }: Props & { review: Review; update: (r: Review, key?: string) => void; setup: () => void }) {
-  const [tool, setTool] = useState<Tool>('circle'),
+  const [tool, setTool] = useState<Tool>(external ? 'pin' : 'circle'),
     [mode, setMode] = useState<Layout>('pair');
   const [zoom, scale] = useState(1),
     [pan, move] = useState(blankPan),
@@ -204,12 +210,28 @@ function ReviewDetail({
   }
   const scroll = useRef<HTMLDivElement>(null);
   function attach(pick: AttachmentSelection) {
+    const note = r.notes.find((m) => m.id === pick.mark);
+    if (note && note.version !== pick.left && note.version !== pick.right) {
+      if (ver(note.version).side === 'A') pick.left = note.version;
+      else pick.right = note.version;
+    }
     queue(pick);
     scroll.current?.scrollTo({ top: 0 });
   }
   const a = r.versions.find((v) => v.id === (prior || r.target));
   const b = r.versions.find((v) => v.id === r.active);
   const n = r.notes.find((v) => v.id === selected);
+  const count = r.notes.filter(
+    (m) => m.status !== 'resolved' && (m.version === a?.id || m.version === b?.id),
+  ).length;
+  useEffect(() => {
+    const current = { review: r.id, left: a?.id, right: b?.id };
+    comparison.current = current;
+    syncPair(current);
+    return () => {
+      comparison.current = undefined;
+    };
+  }, [r.id, a?.id, b?.id, comparison, syncPair]);
   const actuals = r.versions.filter((v) => v.side === 'B');
   const targets = r.versions.filter((v) => v.side === 'A');
   const aSize = a && dims[a.id],
@@ -267,7 +289,8 @@ function ReviewDetail({
       status: 'open',
     };
     update({ ...r, notes: [...r.notes, mark] });
-    focusNote(mark.id);
+    if (tool === 'pin') choose(mark.id);
+    else focusNote(mark.id);
     hide(false);
   }
   function pair(mark: Mark, key: string) {
@@ -365,7 +388,6 @@ function ReviewDetail({
       <div className="rv-page">
         <div className="sf-line spread rv-heading">
           <div>
-            <div className="kicker">Visual review　/　{r.route === 'arrival' ? 'Arrival' : 'Return'}</div>
             <select aria-label="選擇審閱" value={r.id} onChange={(e) => setReviewId(e.target.value)}>
               {p.reviews.map((q) => (
                 <option key={q.id} value={q.id}>
@@ -386,19 +408,22 @@ function ReviewDetail({
             {captureControls?.(r)}
           </div>
         </div>
-        <div className="sf-line rv-tags">
-          {r.sections.map((i) => (
-            <button key={i} onClick={() => jump('section', i)}>
-              § {p.sections.find((s) => s.id === i)?.title}
-            </button>
-          ))}
-          {r.scenes.map((i) => (
-            <button key={i} onClick={() => jump('scene', i)}>
-              ↳ {p.scenes.find((s) => s.id === i)?.title}
-            </button>
-          ))}
-          {cards.length > 0 && <button onClick={() => pickFrom('A')}>＋ 從白板選參考</button>}
-        </div>
+        <details className="rv-links">
+          <summary>關聯 · {r.sections.length + r.scenes.length}</summary>
+          <div className="sf-line rv-tags">
+            {r.sections.map((i) => (
+              <button key={i} onClick={() => jump('section', i)}>
+                § {p.sections.find((s) => s.id === i)?.title}
+              </button>
+            ))}
+            {r.scenes.map((i) => (
+              <button key={i} onClick={() => jump('scene', i)}>
+                ↳ {p.scenes.find((s) => s.id === i)?.title}
+              </button>
+            ))}
+            {cards.length > 0 && <button onClick={() => pickFrom('A')}>＋ 從白板選參考</button>}
+          </div>
+        </details>
         <div className="rv-panel rv-stage">
           <div className="sf-line spread rv-controls">
             <div className="sf-line rv-modes">
@@ -492,6 +517,22 @@ function ReviewDetail({
                 </button>
               ))}
             </div>
+            {(a || b) && (
+              <button
+                className="sf-btn rv-discuss"
+                onClick={() =>
+                  attach({
+                    review: r.id,
+                    left: a?.id,
+                    right: b?.id,
+                    mark: n && [a?.id, b?.id].includes(n.version) ? n.id : undefined,
+                  })
+                }
+              >
+                <MessageSquarePlus />
+                {count ? '討論 ' + count + ' 個標記' : '一起比較'}
+              </button>
+            )}
             <small>
               {tool === 'pan'
                 ? '放大後拖曳平移'

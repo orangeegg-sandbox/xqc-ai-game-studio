@@ -49,6 +49,7 @@ import { useImageUrls } from '../projects/ui';
 
 export interface GameBibleTabProps {
   local?: Workspace;
+  hideDirection?: boolean;
   dataset: StudioSimulationDataset;
   activeGame: GameId;
   currentTab?: StudioTab;
@@ -825,6 +826,7 @@ const EditableRichText: React.FC<EditableRichTextProps> = ({
 export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   dataset,
   local,
+  hideDirection,
   activeGame,
   currentTab,
   darkMode,
@@ -869,7 +871,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   // Collapsible AI Direction Chat (minimized by default in docked mode for max reading room!)
   const [dockedChatOpen, setDockedChatOpen] = useState<boolean>(false);
   const [directionOpen, setFullChatOpen] = useState<boolean>(true);
-  const fullChatOpen=directionOpen&&!local?.chat;
+  const fullChatOpen = directionOpen && !local?.chat && !hideDirection;
   const [viewMode, setViewMode] = useState<'doc' | 'map'>('doc');
   const [hoveredMapDocId, setHoveredMapDocId] = useState<string | null>(null);
 
@@ -2614,7 +2616,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           {!dockedMode && (
             <div className="flex items-center gap-2 shrink-0">
               {renderViewModeToggle()}
-              {!fullChatOpen && !local?.chat && (
+              {!fullChatOpen && !local?.chat && !hideDirection && (
                 <button
                   type="button"
                   onClick={() => setFullChatOpen(true)}
@@ -3537,18 +3539,14 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   // =========================================================================
   if (dockedMode) {
     return (
-      <div className={`relative flex flex-col h-full w-full min-w-0 overflow-hidden ${docBg}`}>
+      <div className={`bible-dock relative flex flex-col h-full w-full min-w-0 overflow-hidden ${docBg}`}>
         {/* Compact Docked Header */}
         <header
           className={`shrink-0 px-3.5 py-2.5 border-b flex items-center justify-between gap-2 ${sidebarBg}`}
         >
           <div className={`flex items-center gap-2 min-w-0 text-[13px] font-semibold ${inkPrimary}`}>
             <FileText className="w-4 h-4 shrink-0 text-indigo-400" />
-            <span className="truncate">
-              Game Bible ·{' '}
-              {activeProject?.name ||
-                (activeGame === 'last-lantern' ? 'The Last Lantern' : 'Space Hoops')}
-            </span>
+            <span className="whitespace-nowrap" title={activeProject?.name}>Game Bible</span>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -3556,7 +3554,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             <button
               type="button"
               onClick={() => setDockedIndexOpen((v) => !v)}
-              title="Browse vault docs and page sections"
+              title="Browse vault docs and page sections" aria-label="Index"
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11.5px] font-medium transition-colors cursor-pointer ${
                 dockedIndexOpen
                   ? darkMode
@@ -3595,14 +3593,14 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             {onExpandFullPage && (
               <button
                 type="button"
-                onClick={onExpandFullPage}
+                aria-label="Full Page ↗" title="Full Page" onClick={onExpandFullPage}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11.5px] font-medium transition-colors cursor-pointer ${
                   darkMode
                     ? 'bg-[#141926] border-[#253046] text-slate-200 hover:bg-[#1e293b] hover:text-white'
                     : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-950'
                 }`}
               >
-                <span>Full Page ↗</span>
+                <span>Full Page</span>
                 <Maximize2 className="w-3 h-3 opacity-75" />
               </button>
             )}

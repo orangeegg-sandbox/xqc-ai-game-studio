@@ -70,16 +70,17 @@ await fixture(async ({ page, click, button, save, shot }) => {
   await page.getByLabel('批註留言').fill('其他意見');
   await mark(2).click();
   await click('加入對話');
-  await page.locator('.rv-previews img').first().waitFor();
-  assert.equal(await page.locator('.rv-previews img').count(), 2);
+  await page.getByText('A + B 對照 · 3 個標記', { exact: true }).waitFor();
   await aligned();
-  assert.equal(
-    await page
-      .locator('.rv-attachments')
-      .getByText(/其他意見/)
-      .count(),
-    0,
-  );
+  await click('核對內容');
+  await page.locator('.compare-previews img').nth(1).waitFor();
+  assert.equal(await page.locator('.compare-previews img').count(), 2);
+  assert.equal(await page.locator('.compare-list p').count(), 3);
+  await page
+    .locator('.compare-list')
+    .getByText(/其他意見/)
+    .waitFor();
+  await click('完成');
   await page.getByTitle('放大', { exact: true }).click();
   await page.setViewportSize({ width: 1200, height: 780 });
   await aligned();

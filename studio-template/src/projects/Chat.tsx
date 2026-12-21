@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { designExcerpt, selectedText } from '../../projects/selection.mjs';
-import { ArrowRight, Bot, CircleStop, FileDiff, MessageSquarePlus, RotateCcw, Send, X } from 'lucide-react';
+import { comparisonNotes, designExcerpt, selectedText } from '../../projects/selection.mjs';
+import {
+  ArrowRight,
+  Bot,
+  CircleStop,
+  FileDiff,
+  MessageSquarePlus,
+  RotateCcw,
+  ArrowUp,
+  Ellipsis,
+  X,
+} from 'lucide-react';
 import type { AttachmentSelection } from './Review';
 import { Attachments, type Prepared } from './Attachments';
-import { api, projectPath, uid, message, request, type Project, type Proof } from './api';
+import { api, projectPath, uid, message, request, type Project, type Mark, type Proof } from './api';
 import { Dialog, Info, Picture } from './ui';
 import type { usePlan } from './usePlan';
 import './chat.css';
@@ -24,6 +34,7 @@ type Job = {
   context: {
     review?: { title: string };
     mark?: { number: number; comment: string };
+    marks?: { number: number; side: string; comment: string }[];
     editScope?: { file: string; property: string; currentX: number };
   };
   images: { kind: string }[];
@@ -91,6 +102,7 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
       </div>
       {version &&
         proof &&
+        !proof.mode &&
         !result &&
         job.status === 'waiting' &&
         (() => {
@@ -132,8 +144,8 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
             <Picture id={project.id} blob={result.blob} alt="最新實機" />
           </div>
           <figcaption>
-            原圖 / {job.restoredVersion ? '還原' : '套用'} · 引路燈 {job.proof?.light.visible}/15 ·
-            東西通道已驗證
+            原圖 / {job.restoredVersion ? '還原' : '套用'} · 引路燈{' '}
+            {job.proof && !job.proof.mode ? job.proof.light.visible : '–'}/15 · 東西通道已驗證
           </figcaption>
         </figure>
       )}
@@ -147,9 +159,7 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
   const [started, start] = useState(false);
   const [mode, chooseMode] = useState<Mode>('Plan');
   const [images, prepare] = useState<Prepared[] | null>(null);
-  const [consent, agree] = useState(false),
-    [edit, allow] = useState(false),
-    [onlyText, textOnly] = useState(false);
+  const [edit, allow] = useState(false);
   const [draft, compose] = useState('');
   const [jobs, replaceJobs] = useState<Job[]>([]);
   const [follow, link] = useState('');
@@ -175,23 +185,29 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
     tied.active === selection?.right &&
     mark?.version === tied.active &&
     mark.status !== 'resolved' &&
+    !project.connection?.external &&
     project.proofs?.[tied.active] &&
     project.connection?.connected &&
     !project.connection.error;
-  const textual = onlyText || !selection || capability?.images === false;
+  const marks: Mark[] = comparisonNotes(tied, selection);
+  const textual = (!selection?.left && !selection?.right) || capability?.images === false;
+  const suggested =
+    selection?.left || selection?.right
+      ? marks.length
+        ? '請按編號逐一比較畫面差異，提出具體修改建議。'
+        : '請比較這次的畫面，說明最值得改善的地方。'
+      : '';
+  const intent = draft.trim() || suggested;
   const current = useRef(editor);
   current.current = editor;
   const activeAttach = useRef(selection);
   const seen = useRef(new Set<string>());
-  useEffect(() => agree(false), [draft, follow, images, mode, onlyText, edit, project.plan]);
+  useEffect(() => allow(false), [selection, mode, project.plan]);
   useEffect(() => {
     if (open) start(true);
   }, [open]);
   useEffect(() => {
-    allow(false);
-    agree(false);
     setDesign(false);
-    textOnly(false);
     activeAttach.current = selection;
   }, [selection]);
   useEffect(() => {
@@ -268,7 +284,7 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
     void operate(async () => {
       const info = await api<Capability>(base + '/connect', { enabled: !capability });
       setCapability(capability ? null : info);
-      agree(false);
+      allow(false);
     });
   }
   function send() {
@@ -279,10 +295,11 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
         revision: saved.revision,
         agent: 'codex',
         mode,
-        prompt: draft,
-        consent,
+        prompt: intent,
+        // The explicit send control authorises this one reviewed snapshot.
+        consent: true,
         design: includeDesign,
-        reviewed: JSON.stringify(selectedText(project.plan, tied, mark, includeDesign, previous)),
+        reviewed: JSON.stringify(selectedText(project.plan, tied, selection, includeDesign, previous)),
         edit: !!canEdit && edit,
         textOnly: textual,
         reference: selection,
@@ -294,7 +311,6 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
       setDesign(false);
       setSelection();
       link('');
-      agree(false);
       allow(false);
       prepare(null);
       expand(false);
@@ -318,14 +334,16 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
     });
   }
 
-  const hasImages = !!images?.length && activeAttach.current === selection;
+  const hasImages =
+    !!images?.length &&
+    activeAttach.current === selection &&
+    images.every((i) => selection?.[i.kind] === i.version);
   const canSend =
     !!capability &&
     !posting &&
     !running &&
     !offline &&
-    consent &&
-    draft.trim() &&
+    !!intent &&
     (!selection || (!!tied && (!selection.mark || !!mark))) &&
     (textual || hasImages);
   const waiting = last?.status === 'waiting' && !selection && !draft && !follow;
@@ -333,42 +351,39 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
   return (
     <aside className="sf-chat" aria-label="Studio chat" hidden={!open}>
       <div className="chat-head">
-        <div className="sf-line spread">
-          <h2>Studio chat</h2>
-          <button className="ic" aria-label="收起對話" onClick={close}>
-            <X />
-          </button>
-        </div>
         <div className="sf-line">
+          <Bot />
           <select aria-label="Agent" value="codex" onChange={() => {}}>
             <option value="codex">Codex</option>
-            <option value="godot" disabled>
+            <option value="other" disabled>
               其他 Agent · 未接入
             </option>
           </select>
           <button
-            className="sf-btn"
+            className={'chat-connect push' + (capability ? ' connected' : '')}
+            aria-label={capability ? '中斷連接' : '連接 Codex'}
+            title={capability ? capability.version + ' · 按此中斷連接' : '使用本機 ChatGPT 登入'}
             disabled={!!running || posting || offline || installed === false}
             onClick={connect}
           >
-            {capability ? '中斷連接' : '連接 Codex'}
+            {capability ? '已連接' : installed === false ? '未安裝' : '連接 Codex'}
+          </button>
+          <button className="ic" aria-label="收起對話" onClick={close}>
+            <X />
           </button>
         </div>
-        <small>
-          {capability
-            ? capability.version + (capability.images ? ' · 圖文 · 唯讀模型' : ' · 純文字')
-            : installed === false
-              ? '本機找不到相容的 Codex'
-              : '以本機 ChatGPT 登入 · 請求會使用帳戶額度'}
-        </small>
+        {capability?.images === false && <small>此連接只支援文字，會附上編號和相對位置。</small>}
+        {!capability && installed !== false && <small>連接只檢查登入。送出時才使用雲端模型額度。</small>}
       </div>
       <div className="chat-log" ref={list} aria-live="polite">
-        {!jobs.length && !selection && (
-          <div className="chat-intro">
-            <Bot />
-            <h3>這一幕想改甚麼？</h3>
-            <p>在實機畫面圈選物件，按「加入對話」。可先用 Plan 檢視修改方案。沒有圖片也可以討論設計。</p>
-            <p>每次只傳送你選定的文字和圖片。對話保存在這個專案，模型不會直接讀取你的資料夾。</p>
+        {!jobs.length && (
+          <div className="chat-welcome">
+            <h3>{selection ? '這一幕想改甚麼？' : '想先討論哪一部分？'}</h3>
+            <p>
+              {selection
+                ? '可以只寫「#1 太暗，#2 向右移」。也可以直接送出，讓 Codex 按編號比較。'
+                : '直接寫下問題，或從 Compare 加入畫面。'}
+            </p>
           </div>
         )}
         {jobs.map((job) => (
@@ -376,7 +391,11 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
             <div className="chat-user">
               <small>
                 {job.mode} · {job.images.length} 張圖{' '}
-                {job.context.mark ? '· #' + job.context.mark.number : ''}
+                {job.context.marks?.length
+                  ? '· ' + job.context.marks.length + ' 個標記'
+                  : job.context.mark
+                    ? '· #' + job.context.mark.number
+                    : ''}
               </small>
               <p>{job.prompt}</p>
               <button className="chat-link" onClick={() => inspect(job)}>
@@ -469,27 +488,7 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
           {problem}
         </p>
       )}
-      <div className={'chat-compose' + (selection ? ' attached' : '')}>
-        {selection && (
-          <Attachments
-            key={[selection.review, selection.mark, selection.left, selection.right].join('-')}
-            project={project}
-            selection={selection}
-            clear={() => {
-              setSelection();
-              prepare(null);
-            }}
-            changed={prepare}
-          />
-        )}
-        {follow && (
-          <div className="sf-line spread">
-            <small>引用問答 · {previous?.prompt}</small>
-            <button className="ic" aria-label="移除問答引用" onClick={() => link('')}>
-              <X />
-            </button>
-          </div>
-        )}
+      <div className="chat-compose">
         {running ? (
           <button
             className="sf-btn danger"
@@ -499,135 +498,178 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
             <CircleStop />
             停止處理
           </button>
+        ) : !drafting ? (
+          <button className="sf-btn" onClick={() => expand(true)}>
+            另寫訊息
+          </button>
         ) : (
           <>
-            <div className="sf-line mode">
-              {(['Auto', 'Plan'] as const).map((m) => (
-                <button key={m} aria-pressed={mode === m} onClick={() => chooseMode(m)}>
-                  {m}
-                </button>
-              ))}
-              <small>{mode === 'Auto' ? '驗證通過即套用' : '先看方案，批准才執行'}</small>
-            </div>
-            {!drafting ? (
-              <button className="sf-btn" onClick={() => expand(true)}>
-                另寫訊息
-              </button>
-            ) : (
-              <>
-                {mark?.comment && !draft && (
-                  <button className="chat-link" onClick={() => compose(mark.comment.slice(0, 5000))}>
-                    用這則留言起草，送出前可修改
-                  </button>
-                )}
-                <textarea
-                  aria-label="對話訊息"
-                  rows={3}
-                  placeholder="說明設計問題或修改要求…"
-                  maxLength={5000}
-                  value={draft}
-                  onChange={(e) => compose(e.target.value)}
+            <div className="chat-input">
+              {selection && (
+                <Attachments
+                  key={[selection.review, selection.mark, selection.left, selection.right].join('-')}
+                  project={project}
+                  selection={selection}
+                  textual={textual}
+                  changed={prepare}
+                  inspect={() => previewContext(true)}
+                  clear={() => {
+                    setSelection();
+                    prepare(null);
+                  }}
                 />
-                {selection && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={textual}
-                      disabled={capability?.images === false}
-                      onChange={(e) => textOnly(e.target.checked)}
-                    />
-                    只傳文字及相對座標
-                  </label>
-                )}
-                <div className="sf-line spread">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={includeDesign}
-                      onChange={(e) => {
-                        setDesign(e.target.checked);
-                        agree(false);
-                      }}
-                    />
-                    附上設計摘要
-                  </label>
-                  <button type="button" className="chat-link" onClick={() => previewContext(true)}>
-                    核對內容
+              )}
+              {follow && (
+                <div className="sf-line sf-quoted">
+                  <span className="truncate">引用 · {previous?.prompt}</span>
+                  <button
+                    type="button"
+                    className="ic push"
+                    aria-label="移除問答引用"
+                    onClick={() => link('')}
+                  >
+                    <X />
                   </button>
                 </div>
-              </>
+              )}
+              {includeDesign && (
+                <button className="chat-link" onClick={() => setDesign(false)}>
+                  設計摘要 ×
+                </button>
+              )}
+              {canEdit && edit && (
+                <button type="button" className="chat-link" onClick={() => allow(false)}>
+                  允許調整木箱 ×
+                </button>
+              )}
+              <textarea
+                aria-label="對話訊息"
+                rows={3}
+                maxLength={5000}
+                placeholder={selection ? '補充想法，或直接按編號比較…' : '輸入訊息…'}
+                value={draft}
+                onChange={(e) => compose(e.target.value)}
+              />
+              <div className="sf-line chat-bottom">
+                <div className="mode sf-line">
+                  {(['Plan', 'Auto'] as const).map((m) => (
+                    <button
+                      type="button"
+                      key={m}
+                      aria-pressed={mode === m}
+                      title={m === 'Plan' ? '先看方案，批准後執行' : '獲授權的修改會在驗證後套用'}
+                      onClick={() => chooseMode(m)}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="ic"
+                  aria-label="核對內容"
+                  title="查看附圖、設計摘要及操作範圍"
+                  onClick={() => previewContext(true)}
+                >
+                  <Ellipsis />
+                </button>
+                <button
+                  type="button"
+                  className="sf-btn primary push"
+                  aria-label={mode === 'Plan' ? '送出 Plan' : '執行 Auto'}
+                  title={
+                    !capability
+                      ? '請先連接 Codex'
+                      : textual
+                        ? '送給 Codex'
+                        : hasImages
+                          ? '把這次對照和全部編號送給 Codex'
+                          : '正在準備圖片'
+                  }
+                  onClick={send}
+                  disabled={!canSend}
+                >
+                  {posting ? '處理中' : mode === 'Auto' && canEdit && edit ? '執行' : '送出'}
+                  <ArrowUp />
+                </button>
+              </div>
+            </div>
+            {capability && (
+              <small className="chat-disclosure">
+                送往 Codex 雲端
+                {canEdit && edit ? (mode === 'Plan' ? ' · 批准後才改動' : ' · 驗證後會套用') : ' · 只討論'}
+              </small>
             )}
           </>
         )}
       </div>
-      {drafting && (
-        <div className="chat-send">
-          {canEdit && (
-            <label>
-              <input type="checkbox" checked={edit} onChange={(e) => allow(e.target.checked)} />
-              此要求可改動渡輪範例的木箱 X 座標
-            </label>
-          )}
-          <small>
-            {edit && canEdit ? '將附上木箱範圍、燈位和不可變條件。' : '目前只能討論，不改遊戲。'}
-            {selection ? ' 包含視角及所選留言。' : ''}
-          </small>
-          <label>
-            <input type="checkbox" checked={consent} onChange={(e) => agree(e.target.checked)} />
-            同意把這次選定內容送往 Codex 模型
-          </label>
-          <button className="sf-btn primary" disabled={!canSend} onClick={send}>
-            <Send />
-            {mode === 'Plan' ? '送出 Plan' : '執行 Auto'} · {textual ? 0 : (images?.length ?? 0)} 張圖
-          </button>
-        </div>
-      )}
       {showContext && (
-        <Dialog title="將送給 Codex 的資料" close={() => previewContext(false)}>
+        <Dialog title="這次對話" close={() => previewContext(false)} wide>
           <div className="sf-stack">
-            <h3>
-              {mode} · {textual ? '純文字' : (images?.length ?? 0) + ' 張圖片'}
-            </h3>
-            <p>{draft || '尚未輸入要求'}</p>
-            {tied && (
-              <p>
-                {tied.name} · {tied.route}
-              </p>
-            )}
-            {mark && (
-              <p>
-                #{mark.number} · {mark.shape} · ({mark.x.toFixed(3)}, {mark.y.toFixed(3)}) · {mark.comment}
-              </p>
-            )}
+            {tied && <h3>{tied.name}</h3>}
             {!textual && (
-              <div className="rv-previews">
+              <div className="compare-previews">
                 {images?.map((i) => (
-                  <div key={i.kind}>
+                  <figure key={i.kind}>
                     <img src={i.data} alt={i.label} />
-                    <small>{i.label}</small>
-                  </div>
+                    <figcaption>{i.label}</figcaption>
+                  </figure>
+                ))}
+                {!hasImages && <small>正在準備圖片…</small>}
+              </div>
+            )}
+            {!!marks.length && (
+              <div className="compare-list">
+                {marks.map((m) => (
+                  <p key={m.id}>
+                    <b>
+                      {m.version === selection?.left ? 'A' : 'B'} · #{m.number}
+                    </b>
+                    　{m.comment || '位置標記'}
+                  </p>
                 ))}
               </div>
             )}
+            <p>{intent || '尚未輸入要求'}</p>
             {follow && (
               <p>
-                引用上次的文字問答 · {previous?.prompt}
+                {previous?.prompt}
                 <br />
                 {previous?.reply}
               </p>
             )}
-            {includeDesign && (
-              <>
-                <h3>設計摘要 · 最多三個相關段落和場景</h3>
-                <pre>{JSON.stringify(designExcerpt(project.plan, tied), null, 2)}</pre>
-              </>
+            {mark?.comment && !draft && (
+              <button
+                type="button"
+                className="sf-btn"
+                onClick={() => {
+                  compose(mark.comment.slice(0, 5000));
+                  previewContext(false);
+                }}
+              >
+                用這則留言起草，送出前可修改
+              </button>
+            )}
+            <label className="sf-line">
+              <input type="checkbox" checked={includeDesign} onChange={(e) => setDesign(e.target.checked)} />
+              附上設計摘要
+            </label>
+            {includeDesign && <pre>{JSON.stringify(designExcerpt(project.plan, tied), null, 2)}</pre>}
+            {canEdit && (
+              <label className="sf-line">
+                <input type="checkbox" checked={edit} onChange={(e) => allow(e.target.checked)} />
+                此要求可改動渡輪範例的木箱 X 座標
+              </label>
             )}
             <Info>
               {canEdit && edit
-                ? '允許向右移動裝飾木箱。會附上檔名、欄位、位置範圍、燈位、遮擋採樣和保留條件。'
-                : '只討論，不授權改動。'}{' '}
-              只傳送選定內容給本機 Codex 處理。Codex 使用雲端模型，請勿附上機密。
+                ? '只允許把選取的裝飾木箱往右移。會附上位置、燈位和保留條件。'
+                : '只討論，不改遊戲。'}
+              按「送出」才會把此內容送往 Codex 雲端，使用現有帳戶額度。
             </Info>
+            <button className="sf-btn primary" onClick={() => previewContext(false)}>
+              完成
+            </button>
           </div>
         </Dialog>
       )}

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { ZodError } from 'zod';
 import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
-import { createFerry } from './ferry-plugin.mjs';
+import { createGames } from './games.mjs';
 import { createJobs } from './jobs.mjs';
 import { imageLimit, requireThat, StudioError } from './files.mjs';
 
@@ -35,8 +35,8 @@ async function readBody(req, limit, raw = false) {
 
 export function studioHandler(storageRoot, options = {}) {
   const store = createStore(storageRoot);
-  const ferry = createFerry(store, options);
-  const jobs = createJobs(store, ferry, options);
+  const games = createGames(store, options);
+  const jobs = createJobs(store, games, options);
   const authorised = new Map();
   const sessions = new Map();
   async function handle(req, res, next) {
@@ -84,7 +84,20 @@ export function studioHandler(storageRoot, options = {}) {
       if (path === 'projects' && req.method === 'GET') return send(store.list());
       if (path === 'projects' && req.method === 'POST') {
         const data = await readBody(req, 4096);
-        return send(ferry.describe(data.example === true ? ferry.example() : store.create(data.name)), 201);
+        if (data.example === 'hotaru') {
+          const item = games.rpg(),
+            r = item.plan.reviews[0];
+          if (r && !r.active) {
+            const ctrl = new AbortController();
+            res.once('close', () => ctrl.abort());
+            return send(
+              await games.capture(item.id, { revision: item.revision, reviewId: r.id }, ctrl.signal),
+              201,
+            );
+          }
+          return send(games.describe(item));
+        }
+        return send(games.describe(data.example === true ? games.example() : store.create(data.name)), 201);
       }
       if (path === 'import' && req.method === 'POST')
         return send(store.copy(await readBody(req, archiveLimit)), 201);
@@ -92,8 +105,8 @@ export function studioHandler(storageRoot, options = {}) {
       if (project) {
         const [, id, action] = project;
         if (req.method === 'GET') {
-          if (!action) return send(ferry.describe(store.get(id)));
-          if (action === 'scene') return send(ferry.base(id).level);
+          if (!action) return send(games.describe(store.get(id)));
+          if (action === 'scene') return send(games.base(id).level);
           if (action === 'agent')
             return send({
               available: jobs.agent.available(),
@@ -129,14 +142,15 @@ export function studioHandler(storageRoot, options = {}) {
               'Project changed. Reopen before connecting.',
               409,
             );
-            return send(ferry.connect(id, enabled, scene));
+            return send(games.connect(id, enabled, scene));
           }
-          if (action === 'play') return send(await ferry.play(id, (await readBody(req, 2048)).route));
+          if (action === 'play') return send(await games.play(id, await readBody(req, 2048)));
+          if (action === 'play-frame') return send(games.collect(id, await readBody(req, 2048)));
           if (action === 'capture') {
             const data = await readBody(req, 2048);
             const controller = new AbortController();
             res.once('close', () => controller.abort());
-            return send(await ferry.capture(id, data, controller.signal));
+            return send(await games.capture(id, data, controller.signal));
           }
           if (action === 'images')
             return send(store.putImage(id, await readBody(req, imageLimit, true)), 201);
@@ -144,7 +158,7 @@ export function studioHandler(storageRoot, options = {}) {
           if (action === 'backup') return send(store.backup(id, (await readBody(req, 7 * 1024 * 1024)).plan));
           if (!action) {
             const { revision, plan } = await readBody(req, 7 * 1024 * 1024);
-            ferry.checkClaims(id, planSchema.parse(plan));
+            games.checkClaims(id, planSchema.parse(plan));
             const saved = store.save(id, revision, plan);
             return send({ revision: saved.revision, updated: saved.updated });
           }
@@ -169,7 +183,7 @@ export function studioHandler(storageRoot, options = {}) {
   }
   handle.dispose = () => {
     jobs.dispose();
-    ferry.dispose();
+    games.dispose();
   };
   return handle;
 }

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID as uid } from 'node:crypto';
+import { hotaruId, hotaruRoot, hotaruPlan, externalScene, captureHotaru, playHotaru } from './hotaru.mjs';
 import { emptyPlan, id } from './model.mjs';
 import { digest, directory, locked, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
 import { engineRevision, original, parseLevel, renderGame, serveGame } from './ferry-render.mjs';
@@ -111,18 +112,35 @@ function exampleData() {
   };
 }
 
-export function createFerry(store, { render = renderGame } = {}) {
+export function createGames(store, { render = renderGame, externalRoot = hotaruRoot } = {}) {
   const previews = new Map();
   const runs = new Set();
   const gameDir = (project) => directory(join(store.folder(project), 'game'));
   const evidenceDir = (project) => directory(join(store.folder(project), 'evidence'));
   const scenePath = (project) => join(gameDir(project), sceneFile);
   const setting = (project) => join(store.folder(project), 'connection.json');
-  function connected(project) {
-    return (
-      existsSync(setting(project)) &&
-      JSON.parse(readFile(setting(project), 1024).toString()).plugin === plugin.id
-    );
+  function binding(project) {
+    const file = setting(project);
+    return existsSync(file) ? JSON.parse(readFile(file, 1024).toString()) : {};
+  }
+  const connected = (project) => binding(project).plugin === plugin.id;
+  const hotaru = (project) => binding(project).plugin === hotaruId;
+  function rpg() {
+    const existing = store.list().find((entry) => {
+      try {
+        return !entry.issue && hotaru(entry.id);
+      } catch {
+        return false;
+      }
+    });
+    if (existing) {
+      externalScene(externalRoot);
+      return store.get(existing.id);
+    }
+    const { plan, images } = hotaruPlan(externalRoot);
+    const item = store.make(plan, images);
+    writeAtomic(setting(item.id), JSON.stringify({ plugin: hotaruId }));
+    return item;
   }
   function base(project) {
     requireThat(connected(project), 'Connect the Three.js fixture before running it.', 409);
@@ -131,6 +149,21 @@ export function createFerry(store, { render = renderGame } = {}) {
   }
   function status(project) {
     try {
+      const setting = binding(project);
+      if (setting.plugin === hotaruId) {
+        try {
+          const { build } = externalScene(externalRoot);
+          return {
+            plugin: { id: hotaruId, name: 'Three.js · 螢火橋' },
+            connected: true,
+            build,
+            external: true,
+          };
+        } catch (e) {
+          return { connected: true, external: true, error: e.message };
+        }
+      }
+      if (setting.disabled === hotaruId) return { connected: false, external: true };
       if (!connected(project)) return { connected: false };
       const { build, level } = base(project);
       return { connected: true, plugin, build, x: level.prop.crate_02.x };
@@ -152,6 +185,16 @@ export function createFerry(store, { render = renderGame } = {}) {
   function connect(project, enabled, imported) {
     requireThat(typeof enabled === 'boolean', 'Choose a connection status.');
     locked(store.folder(project), () => {
+      const config = binding(project);
+      if (config.plugin === hotaruId || config.disabled === hotaruId) {
+        requireThat(imported === undefined, '不能將渡輪設定寫入外部遊戲。', 409);
+        if (enabled) externalScene(externalRoot);
+        writeAtomic(
+          setting(project),
+          JSON.stringify(enabled ? { plugin: hotaruId } : { disabled: hotaruId }),
+        );
+        return;
+      }
       const path = scenePath(project);
       if (imported !== undefined) {
         requireThat(
@@ -179,21 +222,59 @@ export function createFerry(store, { render = renderGame } = {}) {
     connect(item.id, true);
     return item;
   }
-  async function play(project, route) {
-    const { bytes, build } = base(project);
+  async function play(project, { route, reviewId }) {
     requireThat(['arrival', 'return'].includes(route), 'Invalid camera.');
-    const game = await serveGame(bytes);
+    const external = hotaru(project);
+    const { plan } = store.get(project);
+    const review = reviewId
+      ? plan.reviews.find((r) => r.id === reviewId)
+      : plan.reviews.find((r) => r.route === route);
+    if (external) requireThat(review && review.route === route, '找不到對應的螢火橋審閱。', 409);
+    const snapshot = () => (external ? externalScene(externalRoot) : base(project));
+    const source = snapshot();
+    const game = external ? await playHotaru(source, route) : await serveGame(source.bytes);
     try {
-      requireThat(base(project).build === build, 'Scene changed before preview.', 409);
+      requireThat(
+        snapshot().build === source.build && (external ? hotaru(project) : connected(project)),
+        'Scene changed before preview.',
+        409,
+      );
       close(project);
       const timer = setTimeout(() => close(project), 30 * 60 * 1000);
       timer.unref();
-      previews.set(project, { game, timer });
-      return { url: game.url + '?view=' + route, build };
+      previews.set(project, { game, timer, reviewId: review?.id, build: source.build });
+      return {
+        url: game.url + (external ? '?studio=1&popup=1' : '?view=' + route),
+        build: source.build,
+        ticket: game.ticket,
+        reviewId: review?.id,
+      };
     } catch (e) {
       game.close();
       throw e;
     }
+  }
+
+  function collect(project, { ticket, revision }) {
+    const session = previews.get(project);
+    requireThat(
+      session?.game.ticket && ticket === session.game.ticket && hotaru(project),
+      '試玩連線已結束或已被取代。',
+      410,
+    );
+    const rendered = session.game.frame();
+    if (!rendered) return null;
+    const item = store.get(project);
+    requireThat(item.revision === revision, '企劃已更新，請重開核對。', 409);
+    requireThat(
+      externalScene(externalRoot).build === session.build,
+      '場景檔案已改動，請重新試玩。未取代原圖。',
+      409,
+    );
+    addCapture(item, session.reviewId, rendered);
+    const saved = store.save(project, revision, item.plan);
+    close(project);
+    return describe(saved);
   }
 
   function proof(project, version) {
@@ -234,7 +315,11 @@ export function createFerry(store, { render = renderGame } = {}) {
       source: 'capture',
       created,
       captureId: uid(),
-      label: '實機 ' + String(n).padStart(2, '0') + ' · ' + rendered.proof.build.slice(0, 7),
+      label:
+        (rendered.proof.mode === 'play' ? '試玩 ' : '實機 ') +
+        String(n).padStart(2, '0') +
+        ' · ' +
+        rendered.proof.build.slice(0, 7),
     };
     const details = { ...rendered.proof, blob, id: v.captureId, version: v.id, reviewId };
     writeAtomic(join(evidenceDir(item.id), v.captureId + '.json'), JSON.stringify(details));
@@ -253,11 +338,18 @@ export function createFerry(store, { render = renderGame } = {}) {
     requireThat(!runs.has(project) && runs.size < 2, 'A capture is in progress.', 409);
     runs.add(project);
     try {
-      const { bytes, build } = base(project);
-      const result = await render(bytes, review.route, { signal });
+      const external = hotaru(project);
+      const snapshot = () => (external ? externalScene(externalRoot) : base(project));
+      const source = snapshot();
+      const { build } = source;
+      const result = external
+        ? await captureHotaru(source, review.route, signal)
+        : await render(source.bytes, review.route, { signal });
       signal?.throwIfAborted();
       requireThat(
-        base(project).build === build && build === result.proof.build,
+        (external ? hotaru(project) : connected(project)) &&
+          snapshot().build === build &&
+          build === result.proof.build,
         'Scene changed while capturing. No new image was published.',
         409,
       );
@@ -287,6 +379,8 @@ export function createFerry(store, { render = renderGame } = {}) {
     base,
     status,
     example,
+    rpg,
+    collect,
     play,
     connect,
     proof,

@@ -1,3 +1,4 @@
+import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DemoReference } from '../components/DemoReference';
 import * as THREE from 'three';
@@ -1895,6 +1896,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
       return tag === 'input' || tag === 'textarea' || target.isContentEditable;
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (workspaceCovered()) return;
       if (e.key.toLowerCase() === 'b' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
         if (isEditable(e.target)) return;
         setHoldingOld(true);
@@ -3544,6 +3546,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
       return tag === 'input' || tag === 'textarea' || target.isContentEditable;
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (workspaceCovered()) return;
       if (
         (e.ctrlKey || e.metaKey) &&
         !e.shiftKey &&
