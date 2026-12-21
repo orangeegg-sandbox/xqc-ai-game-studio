@@ -2,7 +2,15 @@
 
 [產品方向與審閱示意](README.md) · [第一輪工作單](persistent.zh-Hant.md)
 
-**第一輪實作**　React 工作台由本機 Node 服務管理專案、權限和工作。內置[渡輪場景接駁](../../studio-template/projects/ferry-plugin.mjs)和[Codex 接駁](../../studio-template/projects/codex.mjs)已可使用。遊戲連接只接受指定格式的私人場景副本。下圖含後續構想。等 Godot 接入後，才把兩個引擎真正共用的操作固定成公開插件介面。[使用指南](guide.zh-Hant.md) · [驗收紀錄](progress.md)
+**第一輪實作**　React 工作台由本機 Node 服務管理專案、權限和工作。內置[遊戲連接管理](../../studio-template/projects/games.mjs)和[Codex 接駁](../../studio-template/projects/codex.mjs)已可使用。渡輪使用指定格式的私人副本，螢火橋使用已核對的外部遊戲目錄。下圖含後續構想。等 Godot 接入後，才把兩個引擎真正共用的操作固定成公開插件介面。[使用指南](guide.zh-Hant.md) · [驗收紀錄](progress.md)
+
+## 已實作的外部範例
+
+[螢火橋接駁](../../studio-template/projects/hotaru.mjs)只讀取 Studio 旁邊的 HotaruCrossing。主機按固定清單和內容雜湊核對遊戲程式，單獨驗證場景 JSON。網頁無法指定任意路徑或啟動指令。每次試玩都經[獨立本機來源](../../studio-template/projects/preview-host.mjs)提供相同版本的檔案。遊戲沒有 Studio 登入資料，不能讀取其他企劃。
+
+- **擷取實機** 以 Chrome 在固定時間重新渲染。**試玩截圖** 由玩家按 C，在遊戲來源暫存一張 PNG。原來的 Studio 分頁憑該次試玩的識別碼取回，核對場景及企劃版本後才加入 B 的歷史紀錄。兩種來源都有標示。遊戲不會收到 A 圖。
+- **對話** 以目前 A、B 版本和未解決批註為單位。前端在完整圖片上只繪出適用的編號及圓圈，後端從儲存版本重建留言和位置，核對送出當刻的文字。編號不代表操作授權。
+- **搬移** 專案備份只包含企劃及引用圖片，不包含外部可執行檔案。搬到另一台電腦時另行複製 HotaruCrossing。獨立啟動說明及圖像生成提示在遊戲資料夾內。
 
 ## 一個動作如何走完整個流程
 

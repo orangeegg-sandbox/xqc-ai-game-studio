@@ -27,12 +27,23 @@ npm run dev
 
 Open [Studio](http://127.0.0.1:5173/). Use the numeric loopback address. Both the development and built preview need the local Node service. Copying `dist/` alone cannot provide project storage, engine controls or chat.
 
-## Try a scene review
+## Play the external RPG
 
-1. Choose **Studio ▾ → 建立範例並擷取**. Each run creates a new example. Compare the target A with the actual entry camera B. Play with WASD or the arrow keys. C switches cameras and R restarts.
-2. Circle the crate in B, add a comment and choose **加入對話**. Select the annotated image, crop or original images. You can stop here and continue offline.
-3. To try a real turn, choose **連接 Codex**. Try “Move the marked decorative crate right to X = 6.37 m. Keep the spawn, camera and both routes.” Review the content, enable that specific edit and consent to sending the selected inputs. Sending uses the signed-in account's model allowance.
-4. **Plan** shows the proposed position and waits for **批准此計劃**. **Auto** tests and applies an authorised change directly. Studio checks the light, replays both keyboard routes and saves a new frame only after verification. Compare the two game frames and resolve the relevant comment or choose **還原此次改動**.
+Place the separately delivered `HotaruCrossing` folder beside `xqc-ai-game-studio`. On the sample Canvas, **Play · 螢火橋** launches the game in a new window and opens its comparison in Studio. **Studio ▾ → 螢火橋** opens the saved project directly. The game renders in Three.js. A is the generated visual target, B a real WebGL frame.
+
+- Walk with WASD or arrows. **E** guides you to the current objective, interacts or continues the dialogue. Take the fire from the keeper, cross the bridge, light the stone lantern, then make a wish. **R** restarts.
+- Press **C** in the game launched by Studio. One clean frame returns to Compare. Closing the game without taking a picture leaves B unchanged. To run independently use `node serve.mjs` from the game folder. The standalone version has no Studio link.
+- Add numbered pins on either picture and choose **Chat**. The compact A + B chip includes both images with the open annotations on each displayed version. Click it to inspect the pair, or remove it for a text conversation. Only an explicit send invokes the configured cloud model.
+- **Tasks** makes room for the Game Bible, Chat or Queue by folding away its task details and office. Select a card to return to the task. Compact boards use a two-by-two layout.
+
+[操作及測試方法](docs/studio-plan/guide.zh-Hant.md) · [RPG comparison](docs/studio-plan/evidence/hotaru-review.png) · [Focused Tasks](docs/studio-plan/evidence/tasks-focus.png)
+
+## Try an authorised scene edit
+
+1. Choose **Studio ▾ → 建立範例並擷取** for an independent ferry project. Its Play button opens that project directly. C in this older game switches the camera.
+2. Circle the crate in B and choose **加入對話**. All open marks in the pair travel together. The selected mark identifies the edit target.
+3. Choose **連接 Codex**. Try “Move the marked decorative crate right to X = 6.37 m. Keep the spawn, camera and both routes.” Under **…** allow that specific change. Sending uses the signed-in account's model allowance.
+4. **Plan** shows the proposed position and waits for **批准此計劃**. **Auto** tests and applies an authorised change directly. Verify the new frame or choose **還原此次改動**. Hotaru Crossing is read-only.
 
 Original Codex verification, captured before the workspace was integrated — [Plan preview](docs/studio-plan/evidence/real-plan.png) · [Before and after](docs/studio-plan/evidence/real-comparison.png) · [Actual change](docs/studio-plan/evidence/crate-change.diff)
 
