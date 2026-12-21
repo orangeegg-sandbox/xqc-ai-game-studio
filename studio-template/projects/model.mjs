@@ -61,6 +61,7 @@ const review = z.strictObject({
   scenes: z.array(id).max(500),
   versions: z.array(imageVersion).max(300),
   target: id.nullable(),
+  approved: id.nullable().default(null),
   active: id.nullable(),
   notes: z.array(note).max(1000),
 });
@@ -120,6 +121,7 @@ export const planSchema = z
       const versions = new Map(r.versions.map((v) => [v.id, v]));
       const notes = new Map(r.notes.map((n) => [n.id, n]));
       check(!r.target || versions.get(r.target)?.side === 'A', 'Missing reference');
+      check(!r.approved || versions.get(r.approved)?.side === 'A', 'Missing approved reference');
       check(!r.active || versions.get(r.active)?.side === 'B', 'Missing game view');
       check(new Set(r.notes.map((n) => n.number)).size === r.notes.length, 'Duplicate note number');
       for (const n of r.notes) {

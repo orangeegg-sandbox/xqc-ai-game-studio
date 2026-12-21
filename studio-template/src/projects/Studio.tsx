@@ -32,6 +32,8 @@ import { Brand, Dialog, Field, Info } from './ui';
 import { usePlan } from './usePlan';
 import { Graph } from './Graph';
 import { Bible } from './Bible';
+import { ReviewPage, type Origin, type AttachmentSelection } from './Review';
+import { Attachments } from './Attachments';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/noto-sans-tc';
 import './studio.css';
@@ -52,10 +54,11 @@ export type Editing = {
   id: string;
   compare: (origin: 'scene' | 'section', key: string, reviewId?: string) => void;
 };
-function setUrl(id?: string, view?: string) {
+function setUrl(id?: string, view?: string, review?: string) {
   const url = new URL(location.pathname, location.origin);
   if (id) url.searchParams.set('project', id);
   if (view) url.searchParams.set('view', view);
+  if (view === 'reviews' && review) url.searchParams.set('review', review);
   history.replaceState(null, '', url);
 }
 function Projects({ open, tools }: { open: (p: Project) => void; tools: React.ReactNode }) {
@@ -324,9 +327,13 @@ function Workspace({
   const [chapter, section] = useState('');
   const [board, boardId] = useState('');
   const [chat, toggleChat] = useState(false);
+  const [reviewId, setReviewId] = useState(() => new URLSearchParams(location.search).get('review') || '');
+  const [origin, createReview] = useState<Origin>();
+  const [attachment, setAttachment] = useState<AttachmentSelection>();
+  const [draft, setDraft] = useState('');
   useEffect(() => {
-    setUrl(id, view);
-  }, [view, id]);
+    setUrl(id, view, reviewId);
+  }, [view, id, reviewId]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input,select,textarea,[contenteditable],dialog')) return;
@@ -338,7 +345,22 @@ function Workspace({
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   });
-  const edit: Editing = { plan, id, change, compare: () => go('reviews') };
+  const edit: Editing = {
+    plan,
+    id,
+    change,
+    compare: (type, key, rid) => {
+      const matches = plan.reviews.filter((r) =>
+        type === 'scene' ? r.scenes.includes(key) : r.sections.includes(key),
+      );
+      const found = matches.find((r) => r.id === (rid || reviewId)) ?? matches[0];
+      if (found) {
+        setReviewId(found.id);
+        createReview(undefined);
+      } else createReview({ [type]: key });
+      go('reviews');
+    },
+  };
   return (
     <>
       <div className="sf-head">
@@ -432,11 +454,47 @@ function Workspace({
           {view === 'canvas' && <Graph {...edit} kind="canvas" selected={board} select={boardId} />}
           {view === 'story' && <Graph {...edit} kind="story" selected={selected} select={select} />}
           {view === 'bible' && <Bible {...edit} selected={chapter} select={section} />}
-          {view === 'reviews' && <Info>Visual Review</Info>}
+          {view === 'reviews' && (
+            <ReviewPage
+              {...edit}
+              reviewId={reviewId}
+              setReviewId={setReviewId}
+              origin={origin}
+              create={createReview}
+              jump={(type, key) => {
+                if (type === 'section') {
+                  section(key);
+                  go('bible');
+                } else {
+                  select(key);
+                  go('story');
+                }
+              }}
+              attach={(item) => {
+                setAttachment(item);
+                toggleChat(true);
+              }}
+            />
+          )}
         </div>
         {chat && (
-          <aside className="sf-rail">
-            <Info>Studio chat</Info>
+          <aside className="sf-rail sf-chat">
+            <div className="sf-line spread">
+              <h3>Studio chat</h3>
+              <button className="ic" aria-label="收起對話" onClick={() => toggleChat(false)}>
+                ×
+              </button>
+            </div>
+            {attachment && (
+              <Attachments
+                key={[attachment.review, attachment.mark, attachment.left, attachment.right].join('-')}
+                project={project}
+                selection={attachment}
+                clear={() => setAttachment(undefined)}
+              />
+            )}
+            <Field rows={4} label="本機草稿" value={draft} update={setDraft} />
+            <Info>送出前請檢查圖片和留言。草稿不會自動傳送。</Info>
           </aside>
         )}
       </main>
