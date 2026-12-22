@@ -29,6 +29,7 @@ import { SystemsStoryTab } from './tabs/SystemsStoryTab';
 
 import type { AttachedMedia } from './components/FloatingPromptBox';
 
+const Sounds = lazy(()=>import('./projects/Sounds'));
 const Animations = lazy(()=>import('./projects/Animations'));
 const Characters = lazy(() => import('./projects/Characters'));
 const GalleryTab = lazy(() =>
@@ -160,6 +161,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   );
   const [inspectStartInMarkup, setInspectStartInMarkup] = useState<boolean>(true);
   const [sampleGallery, setSampleGallery] = useState(false);
+  const [sampleSound,setSampleSound]=useState(false);
   const [sampleMotion,setSampleMotion]=useState(false);
   const [sampleUI, setSampleUI] = useState(false);
   const [openingUI,setOpeningUI]=useState(false);
@@ -224,13 +226,14 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const editableUI = !!(local?.project.connection?.hud || local?.plan.hud);
   const uiOpen = editableUI && activeTab === 'ui-hud' && !sampleUI;
   const motionOpen=!!local&&activeTab==='anim-mocap'&&!sampleMotion;
-  const demoTab = !!local && !reviewing && !spritesOpen && !uiOpen && !motionOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
+  const soundsOpen=!!local&&activeTab==='sounds'&&!sampleSound;
+  const demoTab = !soundsOpen && !!local && !reviewing && !spritesOpen && !uiOpen && !motionOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
   const [mainRef, mainWidth] = usePanelWidth();
   const docked = bibleDrawerOpen || queueDrawerOpen || !!local?.chat;
   const dockSize = bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
   // Inspectors in the remaining sample tabs own their internal layout. Keep
   // them at their natural width behind the active drawer on smaller screens.
-  const focusDrawer = docked && !reviewing && mainWidth - dockSize < (uiOpen || motionOpen ? 740 : 1050) &&
+  const focusDrawer = docked && !reviewing && mainWidth - dockSize < (uiOpen || motionOpen ||soundsOpen? 740 : 1050) &&
     ['gallery', '3d-inspect', 'anim-mocap', 'sounds', 'ui-hud'].includes(activeTab);
   const closeDocks = () => {
     setBibleDrawerOpen(false);
@@ -276,6 +279,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   };
   const navigate = (tab: StudioTab, target?: string | null) => {
     local?.attach(undefined);
+    if (tab === 'sounds') setSampleSound(false);
     if (tab === 'anim-mocap') setSampleMotion(false);
     if (tab === 'gallery') setSampleGallery(false);
     if (tab === 'ui-hud') {
@@ -821,6 +825,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   : <button type="button" disabled={openingUI || local.agentBusy} onClick={openHotaruUI}>
                       {openingUI ? ui('Opening…') : ui('Open Hotaru Crossing in Game UI')}
                     </button>
+              ) : activeTab==='sounds'?(
+                <button type="button" onClick={()=>setSampleSound(false)}>{ui('Sounds Lab')}</button>
               ) : activeTab==='anim-mocap'?(
                 <button type="button" onClick={()=>setSampleMotion(false)}>{ui('Sprite animation')}</button>
               ) : activeTab === 'gallery' ? (
@@ -1001,7 +1007,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {activeTab === 'sounds' && (
+              {soundsOpen && local&&<Sounds local={local} darkMode={darkMode} demo={()=>setSampleSound(true)}/>}
+              {activeTab === 'sounds' && !soundsOpen && (
                 <SoundsLabTab
                   dataset={dataset}
                   activeGame={activeGame}

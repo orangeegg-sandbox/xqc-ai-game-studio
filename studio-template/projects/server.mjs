@@ -2,6 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { ZodError } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
+import { starterMix } from './sounds.mjs';
+import { loadSample, saveSample, decodeSample, encodeMix, importMix, soundLimit } from './audio-files.mjs';
 import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
 import { createGames } from './games.mjs';
@@ -127,6 +130,8 @@ export function studioHandler(storageRoot, options = {}) {
             if (asset[2] === 'status') return send(characters.inspect(id, asset[1]));
             return download('character.' + asset[2], characters.download(id, asset[1], asset[2]));
           }
+          if (/^samples\/[a-f0-9]{64}$/.test(action))
+            return download('clip.wav', loadSample(store.folder(id), action.slice(8)));
           if (action === 'scene') return send(games.base(id).level);
           if (action === 'agent')
             return send({
@@ -141,6 +146,22 @@ export function studioHandler(storageRoot, options = {}) {
           if (/^images\/[a-f0-9]{64}$/.test(action)) return send(store.image(id, action.slice(7)), 200, true);
         }
         if (req.method === 'POST') {
+          if (action === 'sounds/clip') {
+            const data = z.strictObject({ wav: z.string() }).parse(await readBody(req, 1400000));
+            return send({ sample: saveSample(store.folder(id), decodeSample(data.wav)) }, 201);
+          }
+          if (action === 'sounds/import')
+            return send(importMix(await readBody(req, soundLimit), store.folder(id)));
+          if (action === 'sounds/apply') return send(games.applyMix(id, await readBody(req, 1024)));
+          if (action === 'sounds/export') {
+            const { revision } = await readBody(req, 1024);
+            const state = store.get(id);
+            requireThat(revision === state.revision, 'Project changed. Reopen before exporting.', 409);
+            return download(
+              'sounds.json',
+              encodeMix(state.plan.sounds?.draft ?? starterMix, (key) => loadSample(store.folder(id), key)),
+            );
+          }
           if (action === 'hud/open') {
             const preview = await readBody(req, 512);
             const info = await games.openHud(id, req.socket.localPort, preview);
@@ -222,6 +243,12 @@ export function studioHandler(storageRoot, options = {}) {
               isDeepStrictEqual(valid.hud?.applied, previous.hud?.applied) &&
                 isDeepStrictEqual(valid.hud?.previous, previous.hud?.previous),
               'Only a verified Game UI capture can change the live layout.',
+              409,
+            );
+            requireThat(
+              isDeepStrictEqual(valid.sounds?.applied, previous.sounds?.applied) &&
+                isDeepStrictEqual(valid.sounds?.previous, previous.sounds?.previous),
+              'Use Apply mix to change the game audio.',
               409,
             );
             requireThat(

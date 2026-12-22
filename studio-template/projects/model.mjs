@@ -1,3 +1,4 @@
+import { soundsSchema } from './sounds.mjs';
 import { z } from 'zod';
 import { hudScreen, hudWidth, hudWorkspace } from './hud.mjs';
 
@@ -176,6 +177,7 @@ export const planSchema = z
     rules: z.array(rule).max(500),
     reviews: z.array(review).max(500),
     sprites: sprites.optional(),
+    sounds: soundsSchema.optional(),
     timings: z
       .array(z.strictObject({ version: id, times: frameTimes }))
       .max(128)
@@ -200,6 +202,7 @@ export const planSchema = z
       for (const e of rows)
         check(e.from !== e.to && nodes.has(e.from) && nodes.has(e.to), 'Invalid connection');
     };
+    ids(p.sounds?.takes ?? []);
     const timed = new Set();
     for (const draft of p.timings ?? []) {
       const actor = p.sprites?.characters.find((c) => c.versions.some((v) => v.id === draft.version));

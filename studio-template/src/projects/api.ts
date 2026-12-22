@@ -11,11 +11,16 @@ export type Link = Plan['links'][number];
 export type Review = Plan['reviews'][number];
 export type Version = Review['versions'][number];
 export type Mark = Review['notes'][number];
+export type SoundWorkspace = NonNullable<Plan['sounds']>;
+export type Mix = SoundWorkspace['draft'];
+export type SoundEvent = keyof Mix['events'];
+export type Recipe = Mix['events'][SoundEvent];
 export type GameLayout = NonNullable<Plan['hud']>['draft'];
 export type HudScreen = NonNullable<Review['hudScreen']>;
 export type Connection = {
   hud?: GameLayout;
   hudIcons?: boolean;
+  sound?: boolean;
   actors?: Partial<Record<'traveler' | 'keeper', string>>;
   connected: boolean;
   external?: boolean;

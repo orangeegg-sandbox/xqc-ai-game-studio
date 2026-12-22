@@ -1,3 +1,4 @@
+import { starterMix, soundInfo } from './sounds.mjs';
 import { findVersion, tagNames } from './sprite-sheet.mjs';
 import { contentKeys, layerIds, layerName, screenInfo } from './hud-screens.mjs';
 
@@ -60,6 +61,22 @@ export function selectionContext(plan, target, connection) {
   if (kind === 'board') {
     const b = plan.boards.find((b) => b.id === id);
     if (b) return { kind, title: b.title, cards: b.cards.slice(0, 12).map((c) => c.title) };
+  }
+  if (kind === 'sound' && Object.hasOwn(soundInfo, id)) {
+    const mix = plan.sounds?.draft ?? starterMix;
+    const { instrument, pitch, gain, delay, tempo } = mix.events[id];
+    return {
+      kind,
+      title: soundInfo[id].title,
+      detail: soundInfo[id].location,
+      event: id,
+      instrument,
+      gain,
+      pitch,
+      delay,
+      tempo,
+      master: mix.master,
+    };
   }
   if (kind === 'animation') {
     const item = findVersion(plan, id);

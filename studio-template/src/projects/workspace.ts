@@ -1,5 +1,5 @@
 import { useCallback, useState, useRef } from 'react';
-import { type Plan, type Project, type HudScreen, type ChatTarget } from './api';
+import { type Plan, type Project, type HudScreen, type ChatTarget, type SoundEvent } from './api';
 import { usePlan } from './usePlan';
 import { useEngine } from './Engine';
 import { layerIds } from '../../projects/hud-screens.mjs';
@@ -23,6 +23,7 @@ export function useWorkspace(initial: Project) {
   const [notice, notify] = useState('');
   const [chat, showChat] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
+  const [sound, selectSound] = useState<SoundEvent>('talk');
   const [motion, setMotion] = useState({ clip: 0, from: 0, to: 0 });
   const [actorView, setActorView] = useState({ character: '', version: '' });
   const comparison = useRef<AttachmentSelection | undefined>(undefined);
@@ -99,6 +100,8 @@ export function useWorkspace(initial: Project) {
     agentBusy,
     setAgentBusy,
     actorView,
+    sound,
+    selectSound,
     motion,
     setMotion,
     setActorView,
@@ -150,6 +153,7 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
   if (tab === 'bible' && w.chapter) return { kind: 'section', id: w.chapter };
   if (tab === 'canvas') return { kind: 'board', id: w.board };
   if (tab === 'systems' && w.scene) return { kind: 'scene', id: w.scene };
+  if (tab === 'sounds') return { kind: 'sound', id: w.sound };
   if (tab === 'anim-mocap') {
     const { actor, version } = currentActor(w);
     if (actor && version)

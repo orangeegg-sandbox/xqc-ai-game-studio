@@ -1,3 +1,5 @@
+import { loadSample, verifyMix } from './audio-files.mjs';
+import { starterMix } from './sounds.mjs';
 import { z } from 'zod';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -161,7 +163,10 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       const v = asset.version;
       overrides[slot] = { png: store.image(project, v.atlas), meta: sheetMeta(slot, v.times, v.layers) };
     }
-    return externalScene(externalRoot, overrides, plan.hud?.applied);
+    return externalScene(externalRoot, overrides, plan.hud?.applied, {
+      mix: plan.sounds?.applied,
+      read: (key) => loadSample(store.folder(project), key),
+    });
   }
   function status(project, plan) {
     try {
@@ -175,6 +180,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
             build,
             hud: defaults,
             hudIcons,
+            sound: hudIcons,
             actors,
             external: true,
           };
@@ -416,7 +422,10 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
   }
   async function openHud(project, port, options = {}) {
     requireThat(hotaru(project), 'Connect Hotaru Crossing first.', 409);
-    const { version } = z.strictObject({ version: id.optional() }).parse(options);
+    const { version, audition } = z
+      .strictObject({ version: id.optional(), audition: id.optional() })
+      .parse(options);
+    requireThat(!version || !audition, 'Choose a single preview.', 422);
     const item = store.get(project);
     const current = external(project, item.plan);
     // Preview an immutable sprite version without changing the equipped slot.
@@ -426,6 +435,15 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       requireThat(current.hudIcons && actor, 'This game does not support the selected animation.', 409);
       item.plan.sprites.equipped[actor.slot] = version;
       source = external(project, item.plan);
+    }
+    if (audition) {
+      requireThat(
+        current.hudIcons && item.revision === audition,
+        'The game changed. Reopen the latest version.',
+        409,
+      );
+      const mix = item.plan.sounds?.draft ?? starterMix;
+      source = external(project, { ...item.plan, sounds: { applied: mix } });
     }
     requireThat(source.layout, 'Use the UI edition of Hotaru Crossing.', 409);
     requireThat(editors.size < 12, 'Close other Game UI editors first.', 409);
@@ -564,6 +582,24 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       runs.delete(project);
     }
   }
+  function applyMix(project, body) {
+    const { revision, build } = z
+      .strictObject({ revision: id, build: z.string().regex(/^[a-f0-9]{64}$/) })
+      .parse(body);
+    const item = store.get(project);
+    const p = item.plan,
+      current = status(project, p);
+    requireThat(
+      item.revision === revision && current.build === build && current.sound && p.sounds,
+      'The game or project changed. No mix was applied.',
+      409,
+    );
+    verifyMix(p.sounds.draft, (key) => loadSample(store.folder(project), key));
+    p.sounds.previous = p.sounds.applied ?? starterMix;
+    p.sounds.applied = p.sounds.draft;
+    requireThat(external(project, p).build !== build, 'The game already uses this mix.', 409);
+    return describe(store.save(project, revision, p));
+  }
   function checkClaims(project, plan) {
     for (const r of plan.reviews)
       for (const v of r.versions) {
@@ -597,6 +633,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     openHud,
     closeHud,
     renderHud,
+    applyMix,
     designArt,
     render,
     dispose: () => {

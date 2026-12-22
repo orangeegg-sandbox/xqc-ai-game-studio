@@ -8,6 +8,8 @@ const paths = [
   'ui.json',
   'scene.json',
   'main.mjs',
+  'hotaru-audio.mjs',
+  'sounds.json',
   'paint.mjs',
   'story.mjs',
   'actors.mjs',
@@ -42,7 +44,12 @@ const server = createServer((req, res) => {
   try {
     const file = new URL(path, import.meta.url);
     const stat = lstatSync(file);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 3000000) throw Error();
+    if (
+      !stat.isFile() ||
+      stat.isSymbolicLink() ||
+      stat.size > (path === 'sounds.json' ? 10 * 1024 * 1024 : 3000000)
+    )
+      throw Error();
     const content = readFileSync(file);
     res.writeHead(200, {
       'Content-Type': types[path.split('.').pop()] + '; charset=utf-8',

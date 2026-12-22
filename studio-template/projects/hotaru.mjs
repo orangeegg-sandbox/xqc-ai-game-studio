@@ -8,6 +8,8 @@ import { digest, imageLimit, pngInfo, readFile, requireThat, StudioError } from 
 import { emptyPlan } from './model.mjs';
 import { checkAtlas, checkMeta } from './sprite-files.mjs';
 import { serveBundle } from './preview-host.mjs';
+import { starterMix } from './sounds.mjs';
+import { encodeMix } from './audio-files.mjs';
 import { filled, hudDesign, hudScreen, hudWidths } from './hud.mjs';
 
 export const hotaruRoot = fileURLToPath(new URL('../../../HotaruCrossing/', import.meta.url));
@@ -27,7 +29,7 @@ const scripts = [
 const legacy = 'fcef7e5a37f3232092d58b773fc894af4d4f8bd39b9d6b786d9731167d3d3de6';
 const reviewed = 'fdaec40573814d491d36c630b26fdc36b9b9509bc5352ba773bd7185e3d408b7';
 const withHud = 'edc560f4f1446f39838dea00c046f549e5a524838c179c69a6c52c4a863048e5';
-const creative = '63f6f4d4ff8b77ffefe2afeac387121763370fa4c21ac2297c120f52aba28a73';
+const creative = '599e86bf856689117649db8493a4e25b84a837e0d3194dc6e39950a729e72082';
 const levelSchema = z.strictObject({
   title: z.literal('螢火橋'),
   scene: z.literal('hotaru-crossing'),
@@ -46,7 +48,7 @@ function folder(path) {
   const stat = lstatSync(path);
   requireThat(stat.isDirectory() && !stat.isSymbolicLink(), '請使用實際遊戲資料夾。');
 }
-export function externalScene(root = hotaruRoot, overrides = {}, applied) {
+export function externalScene(root = hotaruRoot, overrides = {}, applied, soundtrack) {
   try {
     folder(root);
     folder(join(root, 'vendor'));
@@ -60,12 +62,19 @@ export function externalScene(root = hotaruRoot, overrides = {}, applied) {
     }
     const core = hash.copy().digest('hex');
     if (core !== legacy && core !== reviewed) {
-      // The UI edition has one extra executable file. Both older games
-      // keep their original allowlist and exact build fingerprints.
+      // Every edition retains an exact allowlist and fingerprint. The creative
+      // edition also shares one fixed synthesis module with the Sounds tab.
       try {
         const hud = readFile(join(root, 'hud.mjs'), 128000).toString('utf8').replaceAll('\r\n', '\n');
         hash.update('hud.mjs\0' + hud + '\0');
         files.set('hud.mjs', Buffer.from(hud));
+        if (hash.copy().digest('hex') !== withHud) {
+          const audio = readFile(join(root, 'hotaru-audio.mjs'), 64000)
+            .toString('utf8')
+            .replaceAll('\r\n', '\n');
+          hash.update('hotaru-audio.mjs\0' + audio + '\0');
+          files.set('hotaru-audio.mjs', Buffer.from(audio));
+        }
       } catch {
         throw new StudioError(
           '螢火橋的程式版本與已核對的版本不符。保留原有圖片，請核對外部遊戲資料夾。',
@@ -120,6 +129,13 @@ export function externalScene(root = hotaruRoot, overrides = {}, applied) {
       files.set('ui.json', data);
       parts.push(Buffer.from(digest(data)));
     } else requireThat(!applied, 'This edition of Hotaru Crossing does not support UI layouts.', 409);
+    if (engineRevision === creative) {
+      // A Studio run uses its project's saved mix, independent of any
+      // standalone sounds.json a designer may have exported later.
+      const mix = encodeMix(soundtrack?.mix ?? starterMix, soundtrack?.read);
+      files.set('sounds.json', mix);
+      parts.push(Buffer.from(digest(mix)));
+    } else requireThat(!soundtrack?.mix, 'Use the audio edition of Hotaru Crossing.', 409);
     return {
       defaults,
       hudIcons,

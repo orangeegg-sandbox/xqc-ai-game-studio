@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { digest, pngInfo, requireThat } from './files.mjs';
 import { id } from './model.mjs';
 import { engineRevision } from './ferry-render.mjs';
+import { eventKey } from './sounds.mjs';
 import { hudScreen } from './hud.mjs';
 import { selectionContext, selectedText } from './selection.mjs';
 
@@ -11,6 +12,7 @@ const imageRequest = z.strictObject({
   data: z.string().max(11500000),
 });
 export const selectionSchema = z.union([
+  z.strictObject({ kind: z.literal('sound'), id: eventKey }),
   z.strictObject({
     kind: z.literal('hud'),
     screen: hudScreen,

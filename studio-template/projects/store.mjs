@@ -1,6 +1,9 @@
 import { existsSync, lstatSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { samplesOf } from './sounds.mjs';
+import { saveSample, loadSample, readClips } from './audio-files.mjs';
+import { checkWave } from './hotaru-audio.mjs';
 import { z } from 'zod';
 import {
   digest,
@@ -39,6 +42,7 @@ const archive = z.strictObject({
   plan: planSchema,
   images: z.record(hash, z.string()),
   sources: z.record(hash, z.string()).optional(),
+  samples: z.record(hash, z.string()).optional(),
 });
 function json(path) {
   return JSON.parse(readFile(path, planLimit).toString('utf8'));
@@ -90,7 +94,7 @@ export function createStore(storageRoot) {
     requireThat(digest(bytes) === key, 'Image is damaged.', 422);
     return bytes;
   }
-  function make(plan, images = new Map(), sources = new Map()) {
+  function make(plan, images = new Map(), sources = new Map(), clips = new Map()) {
     const newId = randomUUID();
     const item = {
       format,
@@ -102,6 +106,13 @@ export function createStore(storageRoot) {
     const data = encode(item);
     let size = verifyImages(item.plan, (k) => images.get(k));
     requireThat(images.size === imagesOf(item.plan).size, 'Unexpected set of images.');
+    const samples = samplesOf(item.plan.sounds);
+    requireThat(samples.size === clips.size, 'Unexpected set of audio clips.', 422);
+    for (const key of samples) {
+      const bytes = clips.get(key);
+      requireThat(checkWave(bytes) && digest(bytes) === key, 'Invalid audio clip.', 422);
+      size += bytes.length;
+    }
     const expected = sourcesOf(item.plan);
     requireThat(sources.size === expected.size, 'Unexpected character files.');
     for (const [key, slot] of expected) {
@@ -116,6 +127,7 @@ export function createStore(storageRoot) {
     const dir = join(base, newId);
     mkdirSync(dir, { mode: 0o700 });
     for (const bytes of images.values()) putImage(newId, bytes);
+    for (const bytes of clips.values()) saveSample(dir, bytes);
     for (const [key, slot] of expected) putSource(dir, slot, sources.get(key));
     writeAtomic(join(dir, 'project.json'), data);
     return item;
@@ -190,6 +202,7 @@ export function createStore(storageRoot) {
         );
         total += stat.size;
       }
+      for (const key of samplesOf(next.plan.sounds)) total += loadSample(dir, key).length;
       for (const [key] of sourcesOf(next.plan)) {
         const stat = lstatSync(nativeFile(dir, key));
         requireThat(
@@ -218,6 +231,12 @@ export function createStore(storageRoot) {
       images[key] = bytes.toString('base64');
       return bytes;
     });
+    const samples = {};
+    for (const key of samplesOf(valid.sounds)) {
+      const bytes = loadSample(folder(projectId), key);
+      samples[key] = bytes.toString('base64');
+      total += bytes.length;
+    }
     const sources = {};
     for (const [key, slot] of sourcesOf(valid)) {
       const bytes = nativeBytes(folder(projectId), slot, key);
@@ -230,10 +249,12 @@ export function createStore(storageRoot) {
       plan: valid,
       images,
       ...(Object.keys(sources).length ? { sources } : {}),
+      ...(Object.keys(samples).length ? { samples } : {}),
     };
   }
   function copy(input) {
-    const { plan, images, sources = {} } = archive.parse(input);
+    const { plan, images, sources = {}, samples = {} } = archive.parse(input);
+    const clips = readClips(plan.sounds, samples);
     const files = new Map();
     const expected = sourcesOf(plan);
     requireThat(Object.keys(sources).length === expected.size, 'Unexpected set of sprite sources.');
@@ -262,7 +283,7 @@ export function createStore(storageRoot) {
         }
         v.captureId = null;
       }
-    return make(plan, blobs, files);
+    return make(plan, blobs, files, clips);
   }
   function recover(projectId) {
     const { plan } = get(projectId, true);

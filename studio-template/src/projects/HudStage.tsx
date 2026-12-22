@@ -45,6 +45,7 @@ type Props = {
   selected: string;
   reference?: string;
   version?: string;
+  audition?: string;
   pose?: { slot: 'traveler' | 'keeper'; row: number; frame: number };
   width: number;
   guides: boolean;
@@ -81,6 +82,7 @@ export function HudStage({
   selected,
   reference,
   version,
+  audition,
   pose,
   width,
   guides,
@@ -132,7 +134,7 @@ export function HudStage({
     };
     window.addEventListener('pagehide', onHide);
     const open = async () => {
-      const response = await api<Instance>(root + 'open', { version });
+      const response = await api<Instance>(root + 'open', { version, audition });
       if (disposed) {
         release(response.ticket);
         return;
@@ -155,7 +157,7 @@ export function HudStage({
       window.clearTimeout(timer);
       if (session) release(session.ticket);
     };
-  }, [root, build, attempt, report, version]);
+  }, [root, build, attempt, report, version, audition]);
   useEffect(() => {
     if (bounds || error) return;
     const timer = window.setTimeout(() => fail(ui('This game preview could not start.')), 24000);

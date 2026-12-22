@@ -1,3 +1,4 @@
+import { startMix } from './hotaru-audio.mjs';
 import { buildWorld, ground } from './world.mjs';
 import { home, walk, interact, nearby, destination, routeToTarget, interactionPoint } from './story.mjs';
 import { styleHud, hudScreen, renderHud, measureHud } from './hud.mjs';
@@ -9,14 +10,18 @@ const editorPort = Number(params.get('editor'));
 const embedded =
   fixed && window.parent !== window && Number.isInteger(editorPort) && editorPort > 0 && editorPort <= 65535;
 const hudVisible = !fixed || params.has('screen');
-let scene, sceneData, design;
+let scene, sceneData, design, soundtrack;
 async function json(name) {
   const response = await fetch('./' + name, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
   if (!response.ok) throw Error('Missing ' + name);
   return response.json();
 }
 try {
-  [sceneData, design] = await Promise.all([json('scene.json'), json('ui.json')]);
+  [sceneData, design, soundtrack] = await Promise.all([
+    json('scene.json'),
+    json('ui.json'),
+    json('sounds.json'),
+  ]);
   styleHud(design);
   scene = await buildWorld($('world'), sceneData);
 } catch (error) {
@@ -35,6 +40,7 @@ let t = 1.25,
   toastTimer = null,
   action = '',
   audio = null,
+  mix = null,
   guide = [],
   lastTime = 0,
   capturing = false;
@@ -45,35 +51,32 @@ const hint = (message) => {
   toastTimer = setTimeout(() => ($('toast').hidden = true), 2600);
 };
 function chime(type) {
-  if (!audio || audio.state !== 'running') return;
-  const tones = {
-    light: [587.33, 739.99, 880, 1174.66],
-    wish: [440, 659.26, 880, 987.77, 1318.51],
-    talk: [523.25, 659.26],
-    close: [440],
-  }[type];
-  tones?.forEach((freq, i) => {
-    const s = audio.currentTime + i * 0.135;
-    const o = audio.createOscillator(),
-      g = audio.createGain();
-    o.type = 'sine';
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, s);
-    g.gain.exponentialRampToValueAtTime(0.08, s + 0.014);
-    g.gain.exponentialRampToValueAtTime(0.0001, s + 1.2);
-    o.connect(g).connect(audio.destination);
-    o.start(s);
-    o.stop(s + 1.25);
-  });
+  if (audio?.state === 'running') mix?.trigger(type);
 }
+function silence() {
+  mix?.stop();
+  mix = null;
+  if (audio) void audio.close().catch(() => {});
+  audio = null;
+  $('sound').setAttribute('aria-pressed', 'false');
+}
+window.addEventListener('pagehide', silence);
 async function sound() {
-  if (!audio) audio = new AudioContext();
-  if ($('sound').getAttribute('aria-pressed') === 'true') await audio.suspend();
-  else {
-    await audio.resume();
-    chime('talk');
+  if (audio) {
+    silence();
+    return;
   }
-  $('sound').setAttribute('aria-pressed', String(audio.state === 'running'));
+  try {
+    const ctx = (audio = new AudioContext());
+    await ctx.resume();
+    if (ctx !== audio) return;
+    mix = startMix(ctx, soundtrack);
+    $('sound').setAttribute('aria-pressed', 'true');
+    chime('talk');
+  } catch {
+    silence();
+    hint('無法播放音效，請檢查 sounds.json。');
+  }
 }
 function playInput() {
   return !fixed || rehearsing;
@@ -191,7 +194,9 @@ function advance(dt) {
       dx = dz = 0;
     }
   }
+  const before = Math.floor(p.distance / 1.22);
   walk(p, sceneData, dx, dz, dt);
+  if (Math.floor(p.distance / 1.22) !== before) chime('step');
   if (guide.length && (dx || dz) && !p.walking) guide = [];
 }
 function draw() {
@@ -330,6 +335,7 @@ function stage(screen) {
 function designFrame(screen, next, play = false) {
   const resetScene = screen !== hudScreen(p, intro, finished) || rehearsing || play;
   cancelAnimationFrame(raf);
+  if (rehearsing && !play) silence();
   rehearsing = play;
   $('game').toggleAttribute('data-frozen', !play);
   design = next;
