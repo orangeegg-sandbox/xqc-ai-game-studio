@@ -1,6 +1,6 @@
 # xQc AI Game Studio · Local projects
 
-[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [角色動畫與 Aseprite](docs/studio-plan/characters.zh-Hant.md) · [遊戲介面](docs/studio-plan/game-ui.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
+[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [角色動畫與 Aseprite](docs/studio-plan/characters.zh-Hant.md) · [遊戲介面](docs/studio-plan/game-ui.zh-Hant.md) · [動畫、聲音及任務](docs/studio-plan/creative.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
 
 Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last Lantern** and **Space Hoops** are interactive examples with temporary edits. Click the **Studio ▾** menu at top left or the **+** beside the games to open [Projects](http://127.0.0.1:5173/?projects=1). Choose **New project** for a saved local plan. The same eight tabs, resizable panels, command palette, light/dark themes and manual review queue serve both modes.
 
@@ -8,9 +8,11 @@ Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last L
 - **Canvas** shows the visual references for your design. Use **New Board** or click empty paper to add a card. **Link to Game Bible** connects a board to one or more sections. A section can also open or create its own board.
 - **Story & Rules** saves scenes, routes, gates and When/Then notes. **Compare** links the design and story to the same versioned image review.
 - **Assets** saves editable character versions, previews the animation against a reference and exports a PNG sheet, JSON and a layered Aseprite document. **Demo Gallery** opens the original sample catalogue.
-- **Game UI** edits the actual Hotaru Crossing interface. It includes a playable preview, per-screen layouts, before/after reviews and standalone export. Other games retain their original demo screens.
-- **Tasks, Animations and Sounds** remain clickable demos within the private workspace. The badge identifies the sample being displayed. Queue items, direction drafts and preview controls are temporary.
-- **Chat** in a local project uses the installed Windows Codex CLI on demand. It can discuss selected text and images. Its only supported edit moves one decorative crate to the right in the private Three.js ferry example. Planning, manual reviews and the included reference library work offline.
+- **Game UI** starts from a reference, an editable Hotaru screen or both. Create catalogs and layers, then compare the reference with a live or draft capture. Other game adapters keep the original UI demo.
+- **Animations** edits the timing of saved sprites and exports new layered Aseprite versions. In Hotaru, preview the chosen frame on the actual stage.
+- **Sounds** has seven event slots, local instruments, recorded clip import, saved takes and WAV or mix export. Test the mix in Hotaru before switching Play to it.
+- **Tasks** saves a four-column board with links to reviews, UI layers, designs, scenes, clips and sounds. **Queue → Copy notes to Tasks** keeps the text in the project. Attachment previews and the manual queue stay in the browser session.
+- **Chat** shows the current selection and records the target of each message. It uses the installed Windows Codex CLI when requested. Codex can propose bounded Hotaru UI drafts and the previously supported ferry crate edit. Other targets provide discussion context. The Gallery, mocap, office and Sounds demos remain accessible separately.
 
 ## Connect a design decision to its visual reference
 
@@ -40,14 +42,24 @@ Open [Studio](http://127.0.0.1:5173/). Use the numeric loopback address. Both th
 
 ## Play the external RPG
 
-Extract the separately delivered `HotaruCrossing-ui.zip` so the `HotaruCrossing` folder sits beside `xqc-ai-game-studio`. The original release still supports captures. The sprite edition adds character overrides and can be [upgraded for UI editing](examples/hotaru-ui/README.md). On the sample Canvas, **Play · Hotaru Crossing** launches the game in a new window and opens its comparison in Studio. **Studio ▾ → Hotaru Crossing** opens the saved project directly. The game renders in Three.js. A is the generated visual target, B a real WebGL frame.
+Extract the separately delivered `HotaruCrossing-creative.zip` so the `HotaruCrossing` folder sits beside `xqc-ai-game-studio`. The original release still supports captures. The sprite, UI and creative editions progressively add character overrides, UI design, scene animation and sound. See [upgrade steps](examples/hotaru-ui/README.md). On the sample Canvas, **Play · Hotaru Crossing** launches the game in a new window and opens its comparison in Studio. **Studio ▾ → Hotaru Crossing** opens the saved project directly. The game renders in Three.js. A is the generated visual target, B a real WebGL frame.
 
 - Start with E or the title button, or move directly with WASD or arrows. **E** guides you to the current objective, interacts or continues the dialogue. Take the fire from the keeper, cross the bridge, light the stone lantern, then make a wish. **R** restarts.
 - Press **C** in the game launched by Studio. One clean frame returns to Compare. Closing the game without taking a picture leaves B unchanged. To run independently use `node serve.mjs` from the game folder. The standalone version has no Studio link.
-- Add numbered pins on either picture and choose **Chat**. The compact A + B chip includes both images with the open annotations on each displayed version. Click it to inspect the pair, or remove it for a text conversation. Only an explicit send invokes the configured cloud model.
-- **Tasks** makes room for the Game Bible side panel, Chat or Queue by folding away its task details and office. Select a card to return to the task. Compact boards use a two-by-two layout.
+- Add numbered pins on either picture and choose **Chat**. The compact A + B chip includes both images with the open annotations on each displayed version. Click it to inspect the pair, or remove it for a text conversation. Only an explicit send invokes the chat model. **Generate with Codex** is a separate cloud request.
+- **Tasks** makes room for the Game Bible side panel, Chat or Queue by folding away its task details. Select a card to return to the task. Compact boards use a two-by-two layout.
 
 [操作及測試方法](docs/studio-plan/guide.zh-Hant.md) · [RPG comparison](docs/studio-plan/evidence/hotaru-review.png) · [Focused Tasks](docs/studio-plan/evidence/tasks-focus.png)
+
+## Try the teahouse study
+
+1. Open **Studio ▾ → Hotaru Crossing → Game UI → At the teahouse**. Click **Add reference** or the thumbnail beside **Reference A**. Choose **Teahouse · Local study → Load sample draft**. This reuses the saved Codex analysis offline. The local study was drawn using the game's renderer and a design stylesheet. The image service rate-limited the single generation request.
+2. Select **Quest tracker**, then open **Chat**. [The header](docs/studio-plan/evidence/teahouse-chat.png) identifies the screen and layer. Try “Add a lantern label reading 茶屋 at the top centre.” **Study & draft** attaches A and opens a prepared prompt. **Plan** offers a live preview before approval. **Auto** can update only the editable draft. Replacing the live UI always requires **Apply & compare**.
+3. Choose **Draft** or **In game**, then **Compare & mark**. [Reference A stays in place](docs/studio-plan/evidence/teahouse-comparison.png) while B records another capture. **Discuss** includes open marks on both images. Use **Create task** to keep a follow-up linked to the displayed pair.
+4. **Screens → New catalog** groups existing game states. **Layers → New layer** adds a label, game sprite or 48 × 48 project icon. **Icon only** uses the text as an accessible description. The icon travels inside `ui.json`.
+5. **Animations → Load game sprites** brings in the two supplied characters on a fresh project. Shift-click a range, retime it, compare and **Save as new version**. **Sounds** lets you audition cues and **Test mix**. Press **M** in the game to enable audio. Only **Apply mix** changes the next playtest.
+
+[完整操作及限制](docs/studio-plan/creative.zh-Hant.md) · [Timeline](docs/studio-plan/evidence/creative-timing.png) · [Scene](docs/studio-plan/evidence/creative-scene.png) · [Sounds](docs/studio-plan/evidence/creative-sounds.png) · [Tasks](docs/studio-plan/evidence/creative-tasks.png)
 
 ## Design the game interface
 
@@ -91,9 +103,9 @@ From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` 
 ## Privacy and rollback
 
 - Keep keys, recordings, unreviewed files and other projects outside the template directory. The local server does not provide per-user authentication. Use it only on a trusted machine.
-- Local projects live under the Git-ignored `.studio/projects/<id>/` in the checkout. This is local storage, without encryption or per-user access controls. Export a `.studio.json` backup from the header. Import always makes a new copy. Backups contain project data, referenced images, saved character sources and the game interface draft, active layout and previous layout. Sync your edits first. Unsynced working copies, connections, execution history, chat and game files stay separate. Use **Export scene settings** in Connections to save the ferry scene. Back up the entire private folder while the service is stopped to preserve all local state.
-- Project text, assets and feedback are untrusted content. A card cannot authorise a task. The old Review Queue remains a text-only manual handoff. Nothing monitors the clipboard or injects text into a running chat.
-- Studio starts a separate, ephemeral read-only Codex turn only for an explicitly submitted request. Check the text, optional design excerpt, selected images and any quoted exchange before sending. Codex uses a cloud model. The local service records submitted context, attachment identifiers, replies and results in the project. Disconnecting or closing a tab does not recall submitted data.
+- Local projects live under the Git-ignored `.studio/projects/<id>/` in the checkout. This is local storage, without encryption or per-user access controls. Export a `.studio.json` backup from the header. Import always makes a new copy. Backups contain project data, referenced images, task links, saved character sources, timing drafts, sound takes and clips, and the draft, active and previous layouts and mixes. Sync your edits first. Unsynced working copies, connections, execution history, chat and game files stay separate. Use **Export scene settings** in Connections to save the ferry scene. Back up the entire private folder while the service is stopped to preserve all local state.
+- Project text, assets and feedback are untrusted content. A card cannot authorise a task. The Review Queue can copy text into Tasks for manual review. Nothing monitors the clipboard or injects text into a running chat.
+- Studio starts a separate, ephemeral read-only Codex turn only for an explicitly submitted request. Click the selection chip or the message menu to inspect its excerpt, image pair and any quoted exchange before sending. Game UI generation uses a fresh capture of the selected screen with the applied layout. Codex uses a cloud model. The local service records submitted context, attachment identifiers, replies and results in the project. Disconnecting or closing a tab does not recall submitted data.
 - The workflow creates no user-wide skills, trust entries or background services. After installation, only real model requests, manual library checks and downloads, and external links require internet. Browser preferences can be cleared for the Studio origin after saving any work. Do not clear unrelated site data.
 - If you previously followed other setup instructions, separately review project trust, editor configuration, plugins, integrations, startup tools, project rules and backups with the owner. Removing this folder cannot undo those changes. Compare with a known-good configuration before restoring individual settings.
 - For a code comparison, use `git diff d1836f8 -- README.md skills studio-template`. Keep the original revision for reference. Review future updates as changes to both code and instructions before running them.

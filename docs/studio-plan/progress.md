@@ -4,6 +4,19 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 22 日 · 茶屋介面、動畫、聲音及任務
+
+[畫面對照](evidence/teahouse-comparison.png) · [選取圖層與對話](evidence/teahouse-chat.png) · [動畫](evidence/creative-scene.png) · [聲音](evidence/creative-sounds.png) · [任務](evidence/creative-tasks.png)
+
+- **模型測試**　一次圖像服務請求受限流，沒有取得 PNG，亦未重送。改用獨立樣式繪製[本機設計稿](../../examples/hotaru-ui/design/teahouse-study.md)。一次真實 Codex 設計分析在隔離的範例中，以 Plan 模式讀取這一張圖和茶屋介面欄位，傳回通過驗證的[建議](../../studio-template/projects/teahouse-study.mjs)。沒有附加其他企劃或舊對話。其餘控制項、Plan 審批、Auto、還原和防重送檢查用離線替身。
+- **編輯和驗收**　和紙版保留於遊戲，深綠版為草稿。兩個版本都在 1600 × 900 重新擷取，A 保留設計稿，B 可選草稿或現用畫面。調整聲音觸發後，草稿重拍得到相同 PNG，現用版重拍有 8 個像素的色值不同，最大色階差為 10。量度涵蓋 1,440,000 個像素。每次套用介面會另測九個畫面及四個尺寸。
+- **動畫**　實際選取旅人提燈朝南步行的第 3 至 5 格，改為每格 225 毫秒。重新用 Aseprite 讀取新版本，比對所有幀長、原來六層、PNG、ZIP 和 Play 的時間表。遊戲預覽另驗證指定姿勢。原稿及燈婆婆版本保持不變。
+- **聲音**　檢查七個事件的 PCM、音量界限、WAV、匯入、備份及重載。Chrome 實測靜音啟動、開聲只啟用配樂和流水、走路、對話、點燈、許願和關閉對話。驗證方法是觀察播放緩衝區和事件順序，尚未進行真人聆聽評審。
+- **任務**　驗證畫面版本、圖層、佇列文字和聲音連結，並測試工作狀態、拖曳、搜尋、復原、重開、對話中的驗收條件及側欄切換。
+- **獨立遊戲**　`HotaruCrossing-creative.zip` 有 35 個檔案、5,838,987 位元組，SHA-256 為 `91785119e1107f7e20f6d910e1144bde63cee6151c3866310e436b5ddb39aba6`。解壓後八項測試和由標題到結局的瀏覽器流程通過。以新接駁檔案升級精靈版副本得到相同的遊戲版本 `ddba73b3`。原版、精靈版和介面版封存均通過識別。
+- **最後一輪檢查**　`npm test` 的 60 項測試、TypeScript、Vite 建置和 15 組 Chrome 測試通過。包括 ui-design、animations、sounds、tasks、game-ui、hotaru、characters、bible、studio、workspace、review、ferry、session、agent 和 local。另以 1024 × 640 確認繁中深色模式下各工作區的按鈕文字。Vite 仍提示主程式及解碼器的檔案較大，並在建置時略過 Zod 兩個註解。
+- **限制**　遊戲畫面和事件仍按《螢火橋》的固定狀態運作。圖層目錄不會生成新關卡。匯出備份不會授權執行遊戲。攝影機動作捕捉、3D 角色重定向、辦公室及配音仍為示範。[使用指南](creative.zh-Hant.md)
+
 ## 2026 年 12 月 22 日 · Game UI
 
 [操作指南](game-ui.zh-Hant.md) · [編輯器](evidence/game-ui-editor.png) · [前後對照](evidence/game-ui-compare.png) · [標題畫面](evidence/game-ui-title.png) · [小視窗檢查](evidence/game-ui-small.png)

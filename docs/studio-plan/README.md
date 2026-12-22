@@ -2,6 +2,8 @@
 
 2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[開始使用](guide.zh-Hant.md) · [驗收紀錄及限制](progress.md) · [實機前後對照](evidence/real-comparison.png)
 
+**2026 年 12 月 22 日 · 茶屋介面、動畫、聲音和任務**　[介面參考圖](game-ui.zh-Hant.md)可交由 Codex 分析成可編輯草稿，亦可離線重用已保存的建議。角色時間軸、七個聲音事件和連結到畫面版本的任務已接入企劃。見[操作步驟](creative.zh-Hant.md)和[本機驗收紀錄](progress.md)。
+
 **2026 年 12 月 22 日 · Game UI**　《螢火橋》的[介面編輯器](evidence/game-ui-editor.png)可直接操作九個遊戲畫面。這次在 Studio 設計和紙版台詞、茶屋印章和操作提示，再把匯出的 [ui.json](../../examples/hotaru-ui/ui.json) 用於獨立版。見[工作流程](game-ui.zh-Hant.md)及[實機對照](evidence/game-ui-compare.png)。
 
 **2026 年 12 月 22 日 · Game Bible 和 Canvas**　[全頁編輯器](evidence/bible-editor.png)記錄設計決定和驗收要求，[白板與段落並排](evidence/canvas-section.png)展示選擇、參考圖及分支。兩邊共用連結，內容各自保留。右上角齒輪可切換英文及繁體中文。見[操作指南](guide.zh-Hant.md#將白板連到設計段落)。
@@ -20,7 +22,7 @@
 
 **這是第一輪的驗收故事。** 角色輪廓已可[直接比較](evidence/character-upgrade.png)。日後也可以比較敵人出招預警、燈光、場景構圖和 HUD 可讀性。
 
-**目前支援到哪裏？** 新專案可以儲存白板、文件、故事路線和共用審閱。已用真實 Codex 和 Three.js 驗證上面的例子，包含批准、套用、還原和自動執行。可改動的範圍限渡輪範例的木箱位置。以下示意圖和長期設計涵蓋後續構想。兩個示範專案繼續提供原有互動和手動佇列。[原型與原始碼位置](persistent.zh-Hant.md#先讀現況避免重做)
+**目前支援到哪裏？** 新專案可以儲存白板、文件、故事路線和共用審閱。已用真實 Codex 和 Three.js 驗證上面的例子，包含批准、套用、還原和自動執行。場景改動限渡輪範例的木箱位置。另可透過 Chat 更改《螢火橋》的 Game UI 草稿。以下示意圖和長期設計涵蓋後續構想。兩個示範專案繼續提供原有互動和手動佇列。[原型與原始碼位置](persistent.zh-Hant.md#先讀現況避免重做)
 
 ## 已經選定的方向
 
