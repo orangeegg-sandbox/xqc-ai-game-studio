@@ -4,6 +4,23 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 22 日 · Game Bible 和 Canvas 的共用設計
+
+[使用步驟](canvas.zh-Hant.md) · [競速遊戲白板](evidence/sprint-live-main.png) · [共用物件](evidence/sprint-live-bible.png) · [屬性與關聯](evidence/sprint-live-inspector.png) · [房間內的物件](evidence/cx-model-room.png) · [小視窗繁中版](evidence/sprint-live-small.png)
+
+主導覽現為七個工作區。舊 Story & Rules 入口收進 Canvas 下方的 Project tools。測試先開啟沒有故事、場景和結局的 **Harbour Sprint**，再用原有的《螢火橋》驗證兼容性。原始企劃、Temple study 和 Lantern paths 的儲存版本都沒有改動。舊網址仍可直接開啟[原分鏡](evidence/cx-flow-new.png)和[六個房間](evidence/cx-world-new.png)。
+
+| 測試 | 核對結果 |
+| --- | --- |
+| [npm run check:boards](../../studio-template/scripts/check-boards.mjs) | 以 Chrome 驗證同一記錄跨白板、Game Bible、素材版本及對話審批。核對單卡交接和整板交接的範圍、箭嘴分支、時間、欄位、轉換模板、升級草稿、刪除及一次復原、重新開啟和英文／繁中版面。 |
+| [npm run check:design-objects](../../studio-template/scripts/check-design-objects.mjs) | 在獨立企劃開啟原有三種網址，核對沒有寫入。自訂文件內建立物件，連到實際 Blender 模型、白板和房間。沿段落返回放置位置，確認共用屬性、來源與專案檢查設定。 |
+| [物件及相容性測試](../../studio-template/tests/objects.test.mjs) | 測試空白企劃、無終點遊戲、獨立空間檢查、備份、無效參考、名稱同步、保留獨立批註、重用房間物件、英中文指令、跨白板連線限制和時間軸。 |
+| 整合測試 | TypeScript、Vite 建置、94 項單元測試和 23 組瀏覽器測試通過。新功能使用本機規劃器或離線測試替身，沒有追加真實 Codex 或 Google 請求。建置保留原有的大型檔案與 Zod 註解提示。 |
+
+**範例檔案**　`HarbourSprint.zip` 有 8 個檔案、129,298 位元組，SHA-256 為 `83916f4341bdfe0bee9f300a10542dabdd9dd7ff37bc095e7e1a6473f26dcdb5`。核對匯出備份在另一個儲存目錄重開後，企劃資料相同。交接包另含三份 Markdown 工作稿、三張已選圖及使用說明。船身備選版本保留在備份內。[範例定義](../../studio-template/projects/harbour.mjs)及[四張原創圖示](../../studio-template/projects/harbour)可離線使用。
+
+**適用範圍**　這份計時賽範例用於測試設計和交接。時間軸按毫秒顯示提示卡。實際賽艇物理、聲音播放和引擎內的動作仍需在遊戲中驗證。下方舊版紀錄和截圖保留當時的導覽及測試數字。
+
 ## 2026 年 12 月 22 日 · 世界編輯器與企劃分析
 
 [繁中操作指南](world.zh-Hant.md) · [世界地圖](evidence/lantern-world.png) · [物件屬性](evidence/lantern-shrine.png) · [提案試走](evidence/world-preflight.png) · [依賴追蹤](evidence/lantern-impact.png) · [小視窗繁中檢查](evidence/paths-zh-checks.png)

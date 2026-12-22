@@ -4,7 +4,7 @@
 
 | 入口 | 用法 |
 | --- | --- |
-| Hotaru-Temple.studio.json | 在 Studio 由 My projects → Import backup 開啟，會建立一份新企劃。到 Story & Rules 查看路線，或按 Preview → Play story preview。 |
+| Hotaru-Temple.studio.json | 在 Studio 由 My projects → Import backup 開啟，會建立一份新企劃。到 Canvas → Flow 查看路線，或按 Preview → Play story preview。 |
 | Implementation.md | 選取神殿場景、設計節錄、分鏡和素材後整理的英文實作要求，可交給另一個代理。 |
 | three | Windows 可雙擊 Play.cmd，或用 Node.js 22.12 以上執行 `node serve.mjs` 並開啟顯示的本機網址。按 1 或按鈕前進，Backspace 返回，R 重開。 |
 | godot | 在 Godot 4.7 開啟 project.godot，按 F5。用 1、Backspace 和 R 試走。 |

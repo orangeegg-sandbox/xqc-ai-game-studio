@@ -4,17 +4,17 @@
 
 在 **Hotaru · Temple study**，從茶屋接火，經朱橋點燈，在鳥居許願，再走進神殿。先試走一次，看看故事是否連貫。再改一個決定，觀察它對分鏡、設計文件、素材和任務的影響。這個獨立企劃可離線使用。原版《螢火橋》的移動、對話、鏡頭和程式碼保持原樣。
 
-![從茶屋走到供桌的四幕。第二至第四幕顯示選定模型的本機縮圖。](evidence/temple-graph.png)
+![從茶屋走到供桌的四幕。第二至第四幕顯示選定模型的本機縮圖。](evidence/cx-flow-new.png)
 
 ## 先選一個起點
 
 - **已有神殿範例**　在專案選單打開 **Hotaru · Temple study**。也可以解壓 `HotaruTempleStudy.zip`，從 **Import backup** 選 `Hotaru-Temple.studio.json`，建立可修改的新副本。右上角 **Preview → Play story preview** 在獨立視窗試走。按 **1** 選第一個出口，**Backspace** 回退，**R** 重來。直接開啟 `three/Play.cmd` 也能獨立執行，需已安裝 Node.js。
 - **想由三幕開始**　在原版《螢火橋》的企劃先匯出備份，再匯入為新副本。這樣可以重做下方例子，原本的三幕和實機連接仍然保留在舊企劃。
-- **想用自己的遊戲**　選 **New project**，在 Game Bible 寫下玩家目標和一條可驗收的要求。到 Story & Rules 建立第一幕，設定起點。未選定引擎也可以繼續規劃。
+- **想用自己的遊戲**　選 **New project**，在 Game Bible 寫下玩家目標和一條可驗收的要求。到 Canvas → Project tools → Flow 建立第一幕，設定起點。未選定引擎也可以繼續規劃。
 
 ## 在 Chat 加一幕
 
-1. 在 Canvas 開啟要使用的白板，或在 Story & Rules 點選相鄰場景。開啟 **Chat**，先選 **Local planner → Plan**。本機規劃器用固定規則辨認常見指令，毋須登入或使用額度。
+1. 在 Canvas 開啟要使用的白板，或在 Canvas → Project tools → Flow 點選相鄰場景。開啟 **Chat**，先選 **Local planner → Plan**。本機規劃器用固定規則辨認常見指令，毋須登入或使用額度。
 2. 按現有企劃選一句。只有三幕時可輸入「在玩家走進神殿後加入一個新場景。」已有神殿時可輸入 `Add a scene “Temple garden” before “Inside the temple”.`，或 `在「Inside the temple」前新增「內庭」場景`。用引號分清新名稱和已有場景。
 3. 在 **Project changes** 展開各分頁。留意原本哪一幕是結局，路線需要甚麼道具。插在結局前會保留結局。接在結局後會把原結局改為故事節點，把新一幕設成結局。遇到多條出口，先選定分支或單一路線。
 4. 在可試走的計劃按 **Rehearse before approval**。開啟的是臨時故事預覽，關閉後仍可 **Revise plan** 或 **Cancel plan**。按 **Approve plan** 才一次過儲存。展開已完成的項目，按 **Open linked item** 跳到對應分頁。
@@ -24,13 +24,13 @@
 
 | 分頁 | 三幕範例加上神殿後的變化 |
 | --- | --- |
-| Story & Rules | 在「鳥居許願」後接上新節點，移動結局，保留早前的路線和條件。 |
+| Canvas · Flow | 在「鳥居許願」後接上新節點，移動結局，保留早前的路線和條件。 |
 | Game Bible | 新增記錄前後關係、玩家行動、感受和結果的段落。 |
 | Canvas | 補上需要的卡片和箭嘴，把白板連到新段落。[查看白板](evidence/temple-studio-canvas.png) |
 | Assets | 建立連到該幕和段落的環境圖需求。此時還沒有生成圖片或選定遊戲檔。 |
 | Tasks | 建立連回新一幕的試玩任務，寫明由起點到達該幕並檢查出口或結局。 |
 
-**Game Bible 保存決定，Canvas 展示關係。** 新增場景時，Studio 會把三者的識別碼連在一起。其後在白板寫的一句試想只會改動該卡片。要同時改動正式要求，請在指令列明需要更新的段落，並在計劃中核對。
+**Game Bible 保存決定，Canvas 展示關係。** [共用物件](canvas.zh-Hant.md)的名稱、屬性和素材由同一份設計段落提供。舊分鏡中已連結且相同的名稱或簡單行動會跟隨更新。各張白板的批註和原本獨立編寫的設計說明則各自保留。
 
 ### 如何讓 Agent 知道你指哪一處
 

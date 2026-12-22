@@ -1,6 +1,6 @@
 # Studio 使用指南
 
-[開啟本機 Studio](http://127.0.0.1:5173/) · [世界編輯器和企劃分析](world.zh-Hant.md) · [跨分頁企劃、素材及引擎](project-agent.zh-Hant.md) · [角色動畫與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [實測紀錄](progress.md) · [產品方向](README.md)
+[開啟本機 Studio](http://127.0.0.1:5173/) · [共用物件和七種白板](canvas.zh-Hant.md) · [世界編輯器和企劃分析](world.zh-Hant.md) · [跨分頁企劃、素材及引擎](project-agent.zh-Hant.md) · [角色動畫與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [實測紀錄](progress.md) · [產品方向](README.md)
 
 Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.png)，在 **Interface language** 選 **繁體中文**，即可切換介面。同一面板也可選淺色或深色。偏好保存在目前瀏覽器，企劃、遊戲內文字、歷史對話和 Windows 設定保持原樣。下文保留常用的英文按鈕名稱，方便對照。
 
@@ -9,9 +9,10 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 - 想開始自己的遊戲，在左上角按 **Studio ▾ → New project（新增專案）**，或從[專案選單](http://127.0.0.1:5173/?projects=1)開啟上次的工作。毋須先選引擎、登入或使用 AI。
 - 直接按頂欄 **Play · Hotaru Crossing（螢火橋）** 進入外部 RPG。要先看概念圖，按 **Studio ▾ → 螢火橋**。想試驗可復原的 AI 改動，則選 **建立範例並擷取** 建立渡輪副本。
 - 進入私人企劃後，頂欄顯示專案名稱和儲存狀態。點名稱編輯 **Project overview**。**Ctrl+K** 可搜尋自己專案的卡片、文件、場景和審閱。
-- 想先畫出整個世界，在 **Story & Rules → World Editor** 選 **Sketch routes**，或從專案選單建立 **Hotaru · Lantern paths**。用 **Play world** 走到兩個結局，再看 **Project Intelligence** 的機制、道具、路線及工時檢查。[完整操作和範例](world.zh-Hant.md)
+- 想由玩法開始，在專案選單選 **Harbour Sprint**，從船隻、操控和加速回饋設計一圈計時賽。見[共用物件及七種白板](canvas.zh-Hant.md)。
+- 想先畫出整個世界，在 **Canvas → Project tools → World Editor** 選 **Sketch routes**，或從專案選單建立 **Hotaru · Lantern paths**。用 **Play world** 走到兩個結局，再看 **Project Intelligence** 的機制、道具、路線及工時檢查。[完整操作和範例](world.zh-Hant.md)
 - 想先看一條完整流程，可匯入 **Hotaru · Temple study**，在 **Preview** 試走，再用 **Chat → Local planner → Plan** 加入場景。用 **Export brief** 選取一段設計，交給另一個 Agent。見[四幕範例與交接步驟](project-agent.zh-Hant.md)。
-- 原版八個分頁都可點擊。本機企劃的 **Assets** 可管理圖片、角色、GLB 和音訊，從 **Engine files** 匯出指定版本。新版《螢火橋》的 **Game UI** 可編輯實際遊戲介面。**Tasks**、**Animations** 和 **Sounds** 現在也會儲存企劃資料。見[製作及驗收工作流程](creative.zh-Hant.md)。其他遊戲的 Game UI、Demo Gallery、動作捕捉、像素辦公室、聲音示範及舊版 3D 檢視器仍使用示範內容，畫面上方有 **Demo** 標記。缺少原素材時會顯示 repo 內的示意縮圖。私人圖片和實機擷取不使用此替代來源。
+- 七個主要分頁以 Game Bible 和 Canvas 為首。脈搏圖示可打開全域的 **Project Intelligence**，旁邊的 **Inspector** 會跟隨選取位置。本機企劃的 **Assets** 可管理圖片、角色、GLB 和音訊，從 **Engine files** 匯出指定版本。新版《螢火橋》的 **Game UI** 可編輯實際遊戲介面。**Tasks**、**Animations** 和 **Sounds** 現在也會儲存企劃資料。見[製作及驗收工作流程](creative.zh-Hant.md)。其他遊戲的 Game UI、Demo Gallery、動作捕捉、像素辦公室、聲音示範及舊版 3D 檢視器仍使用示範內容，畫面上方有 **Demo** 標記。缺少原素材時會顯示 repo 內的示意縮圖。私人圖片和實機擷取不使用此替代來源。
 
 [Canvas](evidence/workbench-canvas.png) · [螢火橋對照](evidence/hotaru-review.png) · [專注工作版面](evidence/tasks-focus.png)
 
@@ -60,7 +61,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 | **Project overview** | 點頂欄的專案名稱，寫目標玩家、核心玩法、平台、預算、首個試玩問題和今次不做的內容。 | 首次遊玩的玩家能否在十秒內看出登船方向？先只做一個閘口和兩條路。 |
 | **Canvas** | 按 **New Board** 分開場景、美術和戰鬥構思。點空白處新增卡片，拖進圖片，用圓點連線。用粉紅便條、手繪、勾選和劃掉記錄取捨。 | 把同鏡頭的兩張構圖放在一起，列出要保留的前景框景、角色輪廓和暖色路標。 |
 | **Game Bible** | 按 **Game Bible** 進入全頁編輯器。用 **Add Section** 寫下決定、原因和驗收條件。按 **Link a board** 打開關聯選單。 | 保持攝影機和角色起點不變，讓入場的玩家看見整盞引路燈。 |
-| **Story & Rules** | 按 **Add** 建立場景，**Edit scene** 可設起點、玩家行動、結果和連線。用 **Play story** 試走，或選中節點按 **Play from here**。 | 西路能拿到船票，東路可直達閘口。測試玩家沒票時是否有回頭路。 |
+| **Canvas → Project tools → Flow** | 按 **Add** 建立場景，**Edit scene** 可設起點、玩家行動、結果和連線。用 **Play story** 試走，或選中節點按 **Play from here**。 | 西路能拿到船票，東路可直達閘口。測試玩家沒票時是否有回頭路。 |
 | **Tasks** | 由比較圖、圈選、聊天或佇列便條建立有驗收條件的任務。 | 任務完成時，還看得到最初標示的 A 和 B 嗎？ |
 | **Animations** | 選片段、調整每格時序，對照舊版並在場景中檢查。 | 提燈走過朱橋時，腳步會不會打滑？ |
 | **Sounds** | 匯入或合成遊戲音效，儲存多個版本及試玩新混音。 | 點燈聲在流水和配樂下仍聽得清楚嗎？ |
@@ -68,7 +69,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 | **Assets** | 以同一張原稿做一個新版本，逐格看動作，再放回實機檢查。 | 過橋時能否分辨紅圍巾和橋欄？轉身及提燈時雙腳有沒有離地？ |
 | **Visual Review** | 對同一幕保留參考圖、實機圖和每一版留言。 | 比較入口、提示和行走路線，決定保留哪個版本。 |
 
-試走時，「抵達時取得」和連線的「通過所需條件」使用同一個名稱，例如「船票」。按「上一步」會撤回剛才那一段取得的物件。切到 **Mechanics & Hit-Juice**，按 **Add** 可寫下 When 和 Then。先問這條規則會如何改變某一幕的選擇，例如敵人舉盾時，玩家是否有位置繞到側面。這裏保存規則筆記，尚未執行戰鬥模擬。
+試走時，「抵達時取得」和連線的「通過所需條件」使用同一個名稱，例如「船票」。按「上一步」會撤回剛才那一段取得的物件。切到 **Canvas → Project tools → Rules**，按 **Add** 可寫下 When 和 Then。先問這條規則會如何改變某一幕的選擇，例如敵人舉盾時，玩家是否有位置繞到側面。這裏保存規則筆記，尚未執行戰鬥模擬。
 
 ## 把設計和實機連在一起
 

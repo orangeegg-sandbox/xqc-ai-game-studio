@@ -2,15 +2,17 @@
 
 [開啟本機 Studio](http://127.0.0.1:5173/?projects=1) · [操作指南](guide.zh-Hant.md) · [跨分頁對話及引擎交接](project-agent.zh-Hant.md) · [實測紀錄](progress.md)
 
-在 **Story & Rules** 內，**Story & Events** 顯示故事次序，**World Editor** 顯示房間、障礙和玩家位置，兩邊共用場景、道具及出口。**Project Intelligence** 可以檢查這份設計能否走通，亦可在刪改一項機制之前，先追查哪些工作會受影響。按 **Ctrl+K** 也可直接搜尋這兩個工具、房間物件和設計決定。
+在 **Canvas → Project tools** 內，**Flow** 顯示故事次序，**World Editor** 顯示房間、障礙和玩家位置，兩邊共用場景、道具及出口。在頂欄按 **Project Intelligence** 可以檢查這份設計能否走通，亦可在刪改一項機制之前，先追查哪些工作會受影響。按 **Ctrl+K** 也可直接搜尋這兩個工具、房間物件和設計決定。
 
-![六個房間由左至右分成兩路，經過同一個鳥居，通往兩個不同結局。](evidence/lantern-world.png)
+![六個房間由左至右分成兩路，經過同一個鳥居，通往兩個不同結局。](evidence/cx-world-new.png)
+
+新導覽及沒有故事的企劃見[共用設計物件和七種白板](canvas.zh-Hant.md)。部分示範圖保留先前的導覽，原本的網址會自動開啟對應工具。
 
 ## 五分鐘試走兩個結局
 
 在專案選單開啟已儲存的 **Hotaru · Lantern paths**。也可以點選標示 **World Editor · Six rooms and two endings · New copy** 的範例，每次都建立一份只用圖示的獨立企劃。含概念圖和三個 Blender 模型的版本可從 `HotaruLanternPaths.zip` 解壓後，用 **Import backup** 匯入 `Hotaru-Lantern-Paths.studio.json`。
 
-1. 選 **Story & Rules → World Editor → Play world**。按格子移動，或用 WASD、方向鍵。點右側的角色、目標或出口可自動沿可行走的地面靠近。到達後按 **E** 或下方的互動按鈕。橙點代表必須完成的互動。
+1. 選 **Canvas → World Editor → Play world**。按格子移動，或用 WASD、方向鍵。點右側的角色、目標或出口可自動沿可行走的地面靠近。到達後按 **E** 或下方的互動按鈕。橙點代表必須完成的互動。
 2. 在 **Teahouse** 找 **Lantern keeper**。先嘗試直接離開，確認兩條路都需要與提燈人交談。再按 **Cross the bridge** 到朱橋。到達時取得 **Flame**，完成 **Light the lantern**，沿石階進入 **Shrine gate**。
 3. 讀取 **Read both inscriptions**。先試 **Ring the bell**，確認缺少鈴鐺時不能通過。改選 **Offer the flame**，在 **Sanctuary** 閱讀信件，抵達第一個結局。
 4. 按 **Backspace** 逐幕退回茶屋，背包會撤回朱橋取得的火焰。選 **Follow the bells**，在 **Bamboo path** 完成與守護者的遭遇。這次帶着 **Bell** 抵達鳥居，讀碑文、敲鈴，到 **Marsh lights** 呼喚螢火蟲。
@@ -64,7 +66,7 @@
 範例刻意留下 **The player listens for echoes** 這個尚未安排的機制。開啟 **Mechanic has no scene → Open linked item**，查看 **Impact**。
 
 1. **Depends on** 顯示這一項需要甚麼。**Affected items** 顯示修改它時應該檢查甚麼。勾選 **Include indirect links** 可追查中間經過的項目。
-2. 如果回聲是竹林才用到的線索，按 **Add dependency → Is used by**，選 **Story & Rules · Bamboo path**，填入原因，再按 **Save link**。檢查中的未使用建議會消失。這條連結表示設計上有用途，實際行為仍要在遊戲內測試。
+2. 如果回聲是竹林才用到的線索，按 **Add dependency → Is used by**，選 **Canvas · Flow · Bamboo path**，填入原因，再按 **Save link**。檢查中的未使用建議會消失。這條連結表示設計上有用途，實際行為仍要在遊戲內測試。
 3. 如果無法解釋它會如何改變玩家的選擇，先按 **Export impact** 檢查相關工作，再決定是否刪減。相鄰房間和同板卡片不會全部被視為依賴。
 
 ![從鳥居規則追溯到互動、正式決定、任務、場景及分鏡。](evidence/lantern-impact.png)
