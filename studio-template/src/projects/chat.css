@@ -440,3 +440,78 @@
   white-space: pre-wrap;
   line-height: 1.6;
 }
+
+.cp-scope {
+  gap: 5px;
+  padding: 0 3px 4px;
+}
+.cp-scope .chat-link {
+  font-size: 11px;
+  font-weight: 550;
+  align-self: center;
+}
+.chat-input .cp-scope select {
+  border: none;
+  padding: 3px 4px;
+  background: var(--wash);
+  margin-left: auto;
+  max-width: 48%;
+  width: auto;
+  font-size: 11px;
+  color: var(--sub);
+}
+.cp-diff {
+  padding: 10px 12px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 12px;
+}
+.cp-diff > .sf-line {
+  padding: 3px 0 9px;
+}
+.cp-diff > .sf-line svg {
+  color: var(--accent);
+}
+.cp-diff details {
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+.cp-diff summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-weight: 550;
+  list-style: none;
+  color: var(--ink);
+}
+.cp-diff details[open] summary > svg {
+  transform: rotate(90deg);
+}
+.cp-diff summary span {
+  font-size: 11px;
+  margin-left: auto;
+  color: var(--muted);
+}
+.cp-row {
+  margin: 9px 0 4px;
+  padding-left: 8px;
+  border-left: 2px solid var(--border-strong);
+}
+.cp-row small {
+  font-weight: 550;
+  color: var(--accent);
+  margin-right: 6px;
+}
+.cp-row .chat-link {
+  font-size: 11px;
+  margin-top: 5px;
+}
+.chat-turn .cp-row p {
+  font-size: 11px;
+  line-height: 1.5;
+}
+.cp-scope button:hover {
+  text-decoration: underline;
+}

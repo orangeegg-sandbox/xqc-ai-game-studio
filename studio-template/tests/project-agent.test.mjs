@@ -1,0 +1,231 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { randomUUID as uid } from 'node:crypto';
+import { setImmediate } from 'node:timers/promises';
+import { createStore } from '../projects/store.mjs';
+import { createJobs } from '../projects/jobs.mjs';
+import { emptyPlan, planSchema } from '../projects/model.mjs';
+import { projectContext } from '../projects/project-context.mjs';
+import { selectedText, selectionContext } from '../projects/selection.mjs';
+import { projectAnswer, proposeProject } from '../projects/project-tools.mjs';
+import { localPlan } from '../projects/local-planner.mjs';
+import { projectOutputSchema } from '../projects/codex.mjs';
+
+const prompt = 'I want to add a new scene after the player walks into the temple.';
+function scene(title, kind, x) {
+  return {
+    id: uid(),
+    title,
+    kind,
+    x,
+    y: 0,
+    action: 'Look around',
+    intent: '',
+    outcome: '',
+    grants: '',
+    image: null,
+  };
+}
+function seed() {
+  const plan = emptyPlan('Mountain road');
+  const start = scene('Bridge', 'explore', 0),
+    end = scene('鳥居許願', 'ending', 330);
+  start.grants = '火';
+  plan.start = start.id;
+  plan.scenes = [start, end];
+  plan.links = [
+    { id: uid(), from: start.id, to: end.id, label: 'Light the lantern', both: false, requires: '火' },
+  ];
+  plan.sections = [{ id: uid(), title: 'Combat', text: 'Only for later.' }];
+  return plan;
+}
+function setup(t, run) {
+  const root = mkdtempSync(join(tmpdir(), 'studio-planner-'));
+  const store = createStore(root);
+  const item = store.make(seed());
+  const plan = item.plan,
+    target = { kind: 'board', id: plan.boards[0].id };
+  const scope = selectionContext(plan, target);
+  const reviewed = JSON.stringify(
+    selectedText(plan, undefined, undefined, false, null, scope, { prompt, target }),
+  );
+  let count = 0;
+  const jobs = createJobs(
+    store,
+    { status: () => ({}) },
+    {
+      agent: {
+        id: 'codex',
+        run: async (input) => {
+          count++;
+          if (!run) throw Error('No model authorised');
+          return run(input);
+        },
+      },
+    },
+  );
+  t.after(() => {
+    jobs.dispose();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const body = {
+    id: uid(),
+    revision: item.revision,
+    agent: run ? 'codex' : 'local',
+    mode: 'Plan',
+    consent: true,
+    edit: false,
+    prompt,
+    images: [],
+    projectScope: true,
+    target,
+    textOnly: true,
+    reviewed,
+  };
+  async function latest() {
+    for (let i = 0; i < 100 && jobs.active.has(item.id); i++) await setImmediate();
+    assert.ok(!jobs.active.has(item.id));
+    return jobs.projectJobs(item.id).at(-1);
+  }
+  return {
+    jobs,
+    body,
+    item,
+    count: () => count,
+    store,
+    start: () => jobs.start(item.id, body),
+    latest,
+    get: () => store.get(item.id),
+    act: (action, fields = {}) =>
+      jobs.control(item.id, body.id, action, { revision: store.get(item.id).revision, ...fields }),
+  };
+}
+
+test('one natural language request from Canvas adds a playable ending, linked notes and dependencies in one revision', async (t) => {
+  const s = setup(t);
+  s.start();
+  const pending = await s.latest();
+  assert.equal(pending.status, 'waiting', pending.error);
+  assert.deepEqual(s.get(), s.item);
+  assert.equal(s.count(), 0);
+  assert.throws(() => s.act('approve', { planHash: 'other' }));
+  s.act('approve', { planHash: pending.planHash });
+  const result = await s.latest();
+  assert.equal(result.status, 'updated', result.error);
+  const { plan } = s.get();
+  assert.equal(plan.scenes.length, 3);
+  const [origin, shrine, room] = plan.scenes;
+  assert.equal(shrine.kind, 'story');
+  assert.equal(room.kind, 'ending');
+  assert.equal(plan.links.at(-1).from, shrine.id);
+  assert.equal(plan.links.at(-1).to, room.id);
+  assert.equal(plan.links[0].requires, origin.grants);
+  const board = plan.boards[0],
+    entry = plan.storyboard[0];
+  assert.equal(entry.scene, room.id);
+  assert.equal(entry.section, plan.sections[1].id);
+  assert.ok(board.sections.includes(entry.section));
+  assert.equal(board.edges[0].to, entry.card);
+  assert.equal(plan.assets[0].scenes[0], room.id);
+  assert.equal(plan.assets[0].selected, null);
+  assert.equal(plan.tasks[0].target.id, room.id);
+  assert.deepEqual(s.store.get(s.item.id, true), s.item);
+  assert.throws(() => s.act('approve', { planHash: pending.planHash }));
+  s.store.save(s.item.id, s.get().revision, { ...plan, pitch: 'New unrelated edits' });
+  s.act('restore', { applied: result.applied });
+  assert.equal((await s.latest()).status, 'restored');
+  assert.deepEqual(s.get().plan, { ...s.item.plan, pitch: 'New unrelated edits' });
+});
+test('Auto uses the same validated operation and protects later edits to the graph', async (t) => {
+  const s = setup(t, localPlan);
+  s.body.mode = 'Auto';
+  s.start();
+  const result = await s.latest();
+  assert.equal(result.status, 'updated', result.error);
+  assert.equal(s.count(), 1);
+  const current = s.get();
+  current.plan.scenes[0].title = 'Later work';
+  const changed = s.store.save(current.id, current.revision, current.plan);
+  s.act('restore', { applied: result.applied });
+  assert.equal((await s.latest()).status, 'updated');
+  assert.deepEqual(s.get(), changed);
+});
+test('proposals fail closed on stale context, approval, extra fields or invalid references', async (t) => {
+  const s = setup(t, localPlan);
+  const original = s.body.reviewed;
+  s.body.reviewed = '{}';
+  assert.throws(s.start);
+  assert.equal(s.count(), 0);
+  s.body.reviewed = original;
+  s.start();
+  const pending = await s.latest();
+  const newer = s.store.save(s.item.id, s.item.revision, { ...s.item.plan, scope: 'new choices' });
+  assert.throws(() => s.act('approve', { planHash: pending.planHash }));
+  assert.deepEqual(s.get(), newer);
+  const plan = seed(),
+    ctx = projectContext(plan, prompt);
+  assert.ok(!JSON.stringify(ctx).includes('Only for later.'));
+  const ops = localPlan({ prompt, context: { project: ctx } }).operations;
+  for (const bad of [
+    [{ ...ops[0], path: '/extra' }],
+    [{ ...ops[0], anchor: uid() }],
+    [{ tool: 'remove', subject: plan.start }],
+    [...ops, { tool: 'route', from: '@new', to: plan.start, label: 'bad', requires: '' }],
+    [...ops, { tool: 'edit', subject: plan.start, field: 'brief', append: false, value: 'wrong' }],
+  ]) {
+    const snap = structuredClone(plan);
+    assert.throws(() => proposeProject(plan, ctx, bad));
+    assert.deepEqual(plan, snap);
+  }
+  assert.throws(() =>
+    projectAnswer.parse({ decision: 'project', operations: ops, reply: 'Okay', checks: [], shell: 'exec' }),
+  );
+  assert.ok(!JSON.stringify(projectOutputSchema()).includes('"oneOf"'));
+});
+test('insert before an ending preserves gates and no choice is silently stolen', () => {
+  const p = seed();
+  const ctx = projectContext(p, prompt);
+  const [op] = localPlan({ prompt, context: { project: ctx } }).operations;
+  const before = proposeProject(p, ctx, [{ ...op, position: 'before' }]).plan;
+  assert.equal(before.links[0].requires, '火');
+  assert.equal(before.links[0].to, before.scenes[2].id);
+  assert.equal(before.links[1].to, p.scenes[1].id);
+  const more = scene('Other', 'ending', 446);
+  p.scenes.push(more);
+  p.links.push({ ...p.links[0], id: uid(), to: more.id });
+  assert.throws(() => proposeProject(p, ctx, [{ ...op, anchor: p.start }]), /junction/);
+  const branch = proposeProject(p, ctx, [{ ...op, anchor: p.start, position: 'branch' }]).plan;
+  assert.deepEqual(branch.links.slice(0, 2), p.links);
+  assert.equal(branch.links.length, 3);
+});
+test('structured tools update plain fields and drafts, leaving prior rich text and playing settings alone', () => {
+  const p = seed();
+  p.sections[0].rich = true;
+  p.sections[0].text = '<strong>Shield</strong>';
+  const context = projectContext(p, 'Battle');
+  const next = proposeProject(p, context, [
+    { tool: 'edit', subject: p.sections[0].id, field: 'text', append: true, value: '<custom>' },
+    { tool: 'rule', when: 'Shield raised', then: 'Step to the side.' },
+    { tool: 'asset', kind: 'model', title: 'Shield', brief: 'Low poly', scene: p.start },
+    { tool: 'sound', event: 'light', gain: 22, pitch: 5, delay: 40 },
+  ]).plan;
+  assert.equal(next.sections[0].text, '<strong>Shield</strong><br>&lt;custom&gt;');
+  assert.equal(next.sounds.draft.events.light.gain, 22);
+  assert.equal(next.sounds.applied, undefined);
+  assert.equal(next.assets[0].versions.length, 0);
+  assert.equal(next.rules[0].when, 'Shield raised');
+  assert.throws(() =>
+    planSchema.parse({ ...next, storyboard: [{ section: uid(), card: uid(), scene: uid() }] }),
+  );
+});
+test('offline input does not guess at ambiguously named temples and recognises the Traditional Chinese example', () => {
+  const p = seed();
+  const ask = (prompt) => localPlan({ prompt, context: { project: projectContext(p, prompt) } });
+  assert.equal(ask('在玩家走進神殿後加入一個新場景。').decision, 'project');
+  p.scenes.push(scene('Second temple', 'explore', 500));
+  assert.equal(ask(prompt).decision, 'clarify');
+  assert.equal(ask('List scripts').decision, 'clarify');
+});

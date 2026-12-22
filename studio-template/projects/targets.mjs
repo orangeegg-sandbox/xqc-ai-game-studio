@@ -18,7 +18,7 @@ const library = [
       to: z.int().min(0).max(7),
     })
     .refine((v) => v.from <= v.to),
-  z.strictObject({ kind: z.enum(['section', 'scene', 'board', 'character', 'rule']), id }),
+  z.strictObject({ kind: z.enum(['section', 'scene', 'board', 'character', 'rule', 'asset']), id }),
 ];
 export const selectionSchema = z.union([
   ...library,

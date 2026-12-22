@@ -8,6 +8,9 @@ import { hudAnswer, proposalFor } from './hud-proposal.mjs';
 import { parseRequest } from './requests.mjs';
 import { digest, directory, locked, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
 import { engineRevision } from './ferry-render.mjs';
+import { prepareProject, updateProject } from './project-change.mjs';
+import { projectAnswer } from './project-tools.mjs';
+import { localPlan } from './local-planner.mjs';
 import { executeChange } from './changes.mjs';
 
 const busy = (status) => ['thinking', 'checking', 'applying', 'restoring'].includes(status);
@@ -28,6 +31,7 @@ export const planDigest = (r) =>
       r.checks,
       r.images,
       ...(r.edits ? [r.target, r.edits] : []),
+      ...(r.proposal ? [r.target, r.proposal, r.agent, r.mode] : []),
     ]),
   );
 export function createJobs(store, ferry, { agent = codex } = {}) {
@@ -44,7 +48,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
   const read = (project, key) => {
     const r = JSON.parse(readFile(file(project, key), 384000));
     requireThat(
-      r?.id === key && r.project === project && r.agent === agent.id,
+      r?.id === key && r.project === project && (r.agent === agent.id || r.agent === 'local'),
       'Job belongs to a different workspace.',
       409,
     );
@@ -87,9 +91,11 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       } catch (e) {
         r.status =
           r.status === 'restoring' && r.applied
-            ? r.edits
-              ? 'drafted'
-              : 'applied'
+            ? r.proposal
+              ? 'updated'
+              : r.edits
+                ? 'drafted'
+                : 'applied'
             : signal.aborted
               ? 'cancelled'
               : 'blocked';
@@ -161,6 +167,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     control.emit(r.status, undo ? 'UI draft restored' : 'UI draft updated. Play is unchanged.');
   }
   async function execute(r, control, undo = false) {
+    if (r.proposal) return updateProject(store, ferry, r, control, undo);
     if (r.edits) return updateDraft(r, control, undo);
     r.status = undo ? 'restoring' : 'checking';
     control.emit('verify', undo ? '檢查復原基準及原畫面' : '驗證工作副本、鏡頭與兩條通道');
@@ -174,13 +181,28 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     const path = jobDir(project, r.id);
     requireThat(!existsSync(path), 'This request already exists. Check history before retrying.', 409);
     directory(path);
-    event(r, 'queued', '已收到選定內容，啟動唯讀會話');
+    event(r, 'queued', r.agent === 'local' ? 'Preparing a local proposal' : '已收到選定內容，啟動唯讀會話');
     dispatch(r, async (control) => {
       const proposing = r.target?.kind === 'hud' && r.target.view === 'draft';
-      const reply = (proposing ? hudAnswer : answerSchema).parse(await agent.run(input, control));
+      const response = r.agent === 'local' ? localPlan(input) : await agent.run(input, control);
+      const reply = (r.context.project ? projectAnswer : proposing ? hudAnswer : answerSchema).parse(
+        response,
+      );
       control.signal.throwIfAborted();
       r.reply = reply.reply;
       r.checks = reply.checks;
+      if (reply.decision === 'project') {
+        requireThat(r.context.project && reply.operations, 'Choose a project action first.', 409);
+        prepareProject(store, ferry, r, reply.operations);
+        const destructive = reply.operations.some((op) => op.tool === 'remove');
+        if (r.mode === 'Auto' && !destructive) return execute(r, control);
+        r.status = 'waiting';
+        r.planHash = planDigest(r);
+        return control.emit(
+          'waiting',
+          destructive ? 'Removal needs approval' : 'Review the linked project changes',
+        );
+      }
       if (reply.decision === 'draft') {
         requireThat(proposing && reply.edits, 'Choose a UI draft first.', 409);
         r.edits = reply.edits;
@@ -263,7 +285,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       const record = read(project, key);
       if (action === 'restore') {
         requireThat(
-          record.status === (record.edits ? 'drafted' : 'applied') &&
+          record.status === (record.proposal ? 'updated' : record.edits ? 'drafted' : 'applied') &&
             !!record.applied &&
             body.applied === record.applied,
           '只能還原已套用且版本一致的修改。',
@@ -274,7 +296,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
         record.status = 'restoring';
       } else {
         requireThat(
-          record.mode === 'Plan' &&
+          (record.mode === 'Plan' || record.proposal?.ops.some((op) => op.tool === 'remove')) &&
             record.status === 'waiting' &&
             body.planHash === record.planHash &&
             planDigest(record) === body.planHash,
@@ -291,9 +313,11 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
             record.revision === body.revision &&
             store.get(project).revision === record.revision &&
             digest(JSON.stringify(store.get(project).plan)) === record.planContent &&
-            (record.edits
-              ? ferry.status(project).build === record.target.build
-              : record.engine === engineRevision && ferry.base(project).build === record.base),
+            (record.proposal
+              ? true
+              : record.edits
+                ? ferry.status(project).build === record.target.build
+                : record.engine === engineRevision && ferry.base(project).build === record.base),
           '計劃對應的圖片、企劃或遊戲版本已變更。請重新制定計劃。',
           409,
         );

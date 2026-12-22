@@ -11,6 +11,8 @@ import {
 } from './utils/studioAdapters';
 import {chatTarget, type Workspace } from './projects/workspace';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
+import Brief from './projects/Brief';
+import {focusedIds} from '../projects/project-context.mjs';
 import { Chat } from './projects/Chat';
 import Tasks,{NewTask,queueTasks,taskLink} from './projects/Tasks';
 import {screens} from './projects/hud-layout';
@@ -292,9 +294,12 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       setSampleSound(false);
       const id=soundEvents.find(key=>key===target);if(id)local?.selectSound(id);
     }
+    if(local&&target&&tab==='gallery'&&local.plan.assets?.some(a=>a.id===target)){
+      local.showAssetLibrary(true);local.selectAsset(target);
+    }
     if(local&&target&&(tab==='gallery'||tab==='anim-mocap')){
       const actor=local.plan.sprites?.characters.find(c=>c.id===target);
-      if(actor){local.setActorView({character:actor.id,version:''});local.setMotion({clip:0,from:0,to:0});}
+      if(actor){local.showAssetLibrary(false);local.setActorView({character:actor.id,version:''});local.setMotion({clip:0,from:0,to:0});}
     }
     if (tab === 'anim-mocap') setSampleMotion(false);
     if (tab === 'gallery') setSampleGallery(false);
@@ -787,6 +792,13 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     >
       {/* Top Studio Header Bar */}
       <TopBar
+        onBrief={()=>{
+          if(!local)return;
+          const range=window.getSelection();
+          const passage=range?.rangeCount&&document.querySelector('main')?.contains(range.anchorNode)?range.toString().trim():'';
+          const review=local.reviewOpen?local.plan.reviews.find(r=>r.id===local.reviewId)??local.plan.reviews[0]:undefined;
+          local.openBrief({ids:focusedIds(chatTarget(local,activeTab),review),passage});
+        }}
         local={local}
         onProjects={() => setProjectsOpen(true)}
         projects={dataset.projects}
@@ -839,6 +851,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       {local && (
         <>
           <SaveIssue local={local} />
+          {local.brief&&<Brief plan={local.plan} hud={local.project.connection?.hud} initial={local.brief}
+            close={()=>local.openBrief(undefined)} stage={text=>{local.openBrief(undefined);local.attach(undefined);local.stageBrief(text);openChat()}}/>}
           {local.taskIntent&&<NewTask w={local} intent={local.taskIntent} show={id=>navigate('kanban',id)}/>}
           {local.overview && (
             <Overview
@@ -1082,12 +1096,23 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             )}
             <div className="workbench project-chat" hidden={!local.chat} style={{ width: chatWidth }}>
               <Chat
+                staged={local.staged}
+                stage={local.stageBrief}
+                brief={()=>local.openBrief({ids:focusedIds(chatTarget(local,activeTab),local.reviewOpen?local.plan.reviews.find(r=>r.id===local.reviewId):undefined)})}
                 editor={local.editor}
                 open={local.chat}
                 close={() => local.showChat(false)}
                 target={demoTab?undefined:chatTarget(local,activeTab)}
                 task={(intent,target)=>local.startTask({...intent,target:intent.target??taskLink(target)})}
                 selection={reviewing || (uiOpen && local.plan.reviews.some(r=>r.id===local.attachment?.review&&r.hudScreen===local.hudScreen))?local.attachment:undefined}
+                jump={change=>{
+                  closeDocks();
+                  if(change.kind==='animation'){
+                    const c=local.plan.sprites?.characters.find(c=>c.versions.some(v=>v.id===change.id));
+                    if(c){local.setActorView({character:c.id,version:change.id});}
+                  }
+                  navigate(change.tab,change.id);
+                }}
                 openScreen={(screen,layer)=>{navigate('ui-hud');local.setHudScreen(screen);local.setHudLayer(layer);local.showInGame(false);}}
                 setSelection={local.attach}
                 busy={local.setAgentBusy}

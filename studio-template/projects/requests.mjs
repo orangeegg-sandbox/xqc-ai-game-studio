@@ -13,7 +13,15 @@ const imageRequest = z.strictObject({
 const requestSchema = z.strictObject({
   id,
   revision: id,
-  agent: z.literal('codex'),
+  agent: z.enum(['codex', 'local']),
+  projectScope: z.boolean().default(false),
+  placement: z
+    .strictObject({
+      scene: id,
+      position: z.enum(['before', 'after', 'branch']),
+      title: z.string().trim().min(1).max(130),
+    })
+    .optional(),
   mode: z.enum(['Auto', 'Plan']),
   prompt: z.string().trim().min(1).max(5000),
   consent: z.literal(true),
@@ -31,6 +39,19 @@ const requestSchema = z.strictObject({
 
 export function parseRequest(store, ferry, project, input, lastExchange) {
   const req = requestSchema.parse(input);
+  requireThat(!req.projectScope || !req.edit, 'Choose either project planning or a game edit.');
+  requireThat(
+    req.agent !== 'local' || (req.projectScope && req.textOnly && !req.images.length && !req.edit),
+    'Local planning only accepts project text.',
+  );
+  requireThat(
+    !req.placement ||
+      (req.agent === 'local' &&
+        req.mode === 'Plan' &&
+        req.target?.kind === 'scene' &&
+        req.target.id === req.placement.scene),
+    'Choose a matching scene in local Plan mode.',
+  );
   const item = store.get(project);
   requireThat(item.revision === req.revision, '企劃已更新。請重新核對畫面和要求。', 409);
   const link = req.reference;
@@ -93,7 +114,15 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     'Choose the matching UI screen.',
     409,
   );
-  const selection = selectedText(item.plan, review, link, req.design, previous, selected);
+  const selection = selectedText(
+    item.plan,
+    review,
+    link,
+    req.design,
+    previous,
+    selected,
+    req.projectScope ? { prompt: req.prompt, target: req.target } : undefined,
+  );
   requireThat(
     Buffer.byteLength(JSON.stringify(selection)) <= 150000,
     '批註文字太長。請縮短留言再送出。',
@@ -175,6 +204,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
       prompt: req.prompt,
       mode: req.mode,
       context,
+      placement: req.placement,
       images,
       history,
     },

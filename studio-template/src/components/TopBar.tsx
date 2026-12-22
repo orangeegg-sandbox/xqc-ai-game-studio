@@ -26,7 +26,7 @@ import {
   Plus,
   Columns2,
   FolderOpen,
-  Download,
+  Download, FileOutput,
 } from 'lucide-react';
 import type { GameId, GameProjectMeta } from '../types/studio';
 
@@ -48,6 +48,7 @@ import { launchHotaru } from '../projects/Engine';
 
 interface TopBarProps {
   local?:Workspace;
+  onBrief?:()=>void;
   onProjects:()=>void;
   projects: GameProjectMeta[];
   activeGame: GameId;
@@ -93,7 +94,7 @@ const GAME_ACTIVITY_META: Record<
 export const TopBar: React.FC<TopBarProps> = ({
   projects,
   local,
-  onProjects,
+  onProjects,onBrief,
   activeGame,
   onSelectGame,
   activeTab,
@@ -251,6 +252,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </span>
                 </span>
               </button>
+              <button className="p-1 cursor-pointer" aria-label={ui('Export brief')} title={ui('Export brief')} onClick={onBrief} onMouseDown={e=>e.preventDefault()} type="button"><FileOutput className="h-3.5 w-3.5"/></button>
               <button
                 className="p-1 cursor-pointer"
                 type="button"

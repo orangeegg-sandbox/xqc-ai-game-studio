@@ -7,6 +7,7 @@
     "dev": "vite --port 5173",
     "build": "tsc -b && vite build",
     "preview": "vite preview --port 4173",
+    "check:project-agent": "node scripts/check-project-agent.mjs",
     "check:local": "node scripts/check-local.mjs",
     "check:workspace": "node scripts/check-workspace.mjs",
     "check:studio": "node scripts/check-studio.mjs",

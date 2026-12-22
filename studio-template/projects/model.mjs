@@ -1,3 +1,4 @@
+import { assetSchema, storyboardSchema, engineSchema, assetBlobs } from './design.mjs';
 import { taskSchema } from './targets.mjs';
 import { soundsSchema } from './sounds.mjs';
 import { z } from 'zod';
@@ -179,6 +180,9 @@ export const planSchema = z
     reviews: z.array(review).max(500),
     sprites: sprites.optional(),
     sounds: soundsSchema.optional(),
+    assets: z.array(assetSchema).max(300).optional(),
+    storyboard: z.array(storyboardSchema).max(500).optional(),
+    delivery: engineSchema.optional(),
     tasks: z.array(taskSchema).max(500).optional(),
     timings: z
       .array(z.strictObject({ version: id, times: frameTimes }))
@@ -247,6 +251,32 @@ export const planSchema = z
         'Invalid board references',
       );
     }
+    const allCards = new Set(p.boards.flatMap((b) => b.cards.map((c) => c.id)));
+    const mapped = new Set();
+    for (const row of p.storyboard ?? []) {
+      check(
+        scenes.has(row.scene) &&
+          sections.has(row.section) &&
+          allCards.has(row.card) &&
+          !mapped.has(row.scene) &&
+          !mapped.has(row.card),
+        'Invalid storyboard link',
+      );
+      mapped.add(row.scene);
+      mapped.add(row.card);
+    }
+    ids(p.assets ?? []);
+    for (const a of p.assets ?? []) {
+      ids(a.versions);
+      for (const [keys, available] of [
+        [a.scenes, scenes],
+        [a.sections, sections],
+      ])
+        check(
+          new Set(keys).size === keys.length && keys.every((k) => available.has(k)),
+          'Invalid asset reference',
+        );
+    }
     connections(p.links, scenes);
     ids(p.rules);
     check(!p.start || scenes.has(p.start), 'Missing start');
@@ -289,6 +319,8 @@ export function imagesOf(plan) {
     [
       ...(plan.sprites?.characters.flatMap((c) => c.versions.flatMap((v) => [v.art, v.atlas, v.reference])) ??
         []),
+      ...assetBlobs(plan, 'png'),
+      ...(plan.assets ?? []).flatMap((a) => [a.reference, ...a.versions.map((v) => v.reference)]),
       ...plan.boards.flatMap((b) => b.cards.map((c) => c.image)),
       ...plan.sections.flatMap((s) => s.media?.map((m) => m.blob) ?? []),
       ...plan.scenes.map((s) => s.image),

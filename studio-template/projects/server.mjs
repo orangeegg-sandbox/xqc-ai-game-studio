@@ -211,8 +211,13 @@ export function studioHandler(storageRoot, options = {}) {
             return send(info);
           }
           if (action === 'agent/tasks') {
-            requireThat(authorised.get(token)?.project === id, '請先在這個專案連接本機 Codex。', 403);
-            return send(jobs.start(id, await readBody(req, 36 * 1024 * 1024)), 202);
+            const data = await readBody(req, 36 * 1024 * 1024);
+            requireThat(
+              data?.agent === 'local' || authorised.get(token)?.project === id,
+              '請先在這個專案連接本機 Codex。',
+              403,
+            );
+            return send(jobs.start(id, data), 202);
           }
           const job = /^agent\/([a-f0-9-]{36})\/(approve|cancel|decline|restore)$/.exec(action ?? '');
           if (job) return send(jobs.control(id, job[1], job[2], await readBody(req, 2048)));

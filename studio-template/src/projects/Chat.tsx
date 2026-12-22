@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { defaultProjectScope, projectContext } from '../../projects/project-context.mjs';
+import { ProjectPreview, type Proposal, type ProjectChange } from './ProjectPreview';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { DraftPreview, ScopeName, type Scope, type ScreenLink } from './ChatScope';
 import type { ChatTarget, TaskIntent } from './api';
 import { comparisonNotes, designExcerpt, selectedText, selectionContext } from '../../projects/selection.mjs';
@@ -19,7 +21,7 @@ import { api, projectPath, uid, message, request, type Project, type Mark, type 
 import { useLanguage, useText } from '../language';
 import { serviceText } from './serviceText';
 import { HelpChoice } from './HelpChoice';
-import { Dialog, Info, Picture } from './ui';
+import { Dialog, Field, Info, Picture } from './ui';
 import type { usePlan } from './usePlan';
 import './chat.css';
 
@@ -30,6 +32,7 @@ type Job = {
   agent: string;
   mode: Mode;
   target?: ChatTarget;
+  proposal?: Proposal;
   edits?: NonNullable<
     import('zod').z.infer<typeof import('../../projects/hud-proposal.mjs').hudAnswer>['edits']
   >;
@@ -41,6 +44,7 @@ type Job = {
   follow?: string;
   reference?: AttachmentSelection;
   context: {
+    project?: object;
     selection?: Scope;
     review?: { title: string };
     mark?: { number: number; comment: string };
@@ -63,12 +67,16 @@ type Job = {
 };
 type Capability = { version: string; name: string; images: boolean; transport: string };
 type Props = {
+  staged?: string;
+  stage: (text?: string) => void;
+  brief: () => void;
   editor: ReturnType<typeof usePlan>;
   open: boolean;
   close: () => void;
   selection?: AttachmentSelection;
   target?: ChatTarget;
   openScreen: ScreenLink;
+  jump: (change: ProjectChange) => void;
   task: (intent: TaskIntent, target?: ChatTarget) => void;
   setSelection: (a?: AttachmentSelection) => void;
   go: (review: string) => void;
@@ -89,6 +97,7 @@ const states: Record<string, import('../language').Label> = {
   declined: 'Plan canceled',
   answered: 'Answered',
   drafted: 'Draft updated',
+  updated: 'Project updated',
 };
 
 function DesignSummary({
@@ -212,20 +221,29 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
 }
 
 export function Chat({
+  staged,
+  stage,
+  brief,
   editor,
   open,
   close,
-  selection,
+  selection: incoming,
   setSelection,
   go,
   busy,
   target: activeTarget,
   openScreen,
+  jump,
   task,
 }: Props) {
   const { ui, language } = useLanguage();
   const { project, flush } = editor;
   const base = projectPath(project.id) + '/agent';
+  const [provider, setProvider] = useState<'codex' | 'local'>('codex');
+  const [scopeMode, setScopeMode] = useState<'smart' | 'project' | 'selection'>('smart');
+  const isolated = staged !== undefined;
+  const selection = isolated ? undefined : incoming;
+  const local = !isolated && provider === 'local';
   const [started, start] = useState(false);
   const [mode, chooseMode] = useState<Mode>('Plan');
   const [images, prepare] = useState<Prepared[] | null>(null);
@@ -240,13 +258,14 @@ export function Chat({
           ? [activeTarget.id, ...activeTarget.cards].join('/')
           : activeTarget?.id || '';
   const candidate = selectionContext(project.plan, activeTarget, project.connection) as Scope | undefined;
-  const target = candidate && detached !== targetKey ? activeTarget : undefined;
+  const target = !isolated && candidate && detached !== targetKey ? activeTarget : undefined;
   const scope = target ? candidate : undefined;
   const draftingUI = target?.kind === 'hud' && target.view === 'draft';
   const [messages, updateDrafts] = useState<Record<string, string>>({});
   const draftKey = targetKey || selection?.review || 'general';
-  const draft = messages[draftKey] ?? '';
-  const compose = (value: string) => updateDrafts((old) => ({ ...old, [draftKey]: value }));
+  const draft = staged ?? messages[draftKey] ?? '';
+  const compose = (value: string) =>
+    isolated ? stage(value) : updateDrafts((old) => ({ ...old, [draftKey]: value }));
   const [jobs, replaceJobs] = useState<Job[]>([]);
   const [follow, link] = useState('');
   const [capability, setCapability] = useState<Capability | null>(null);
@@ -257,15 +276,21 @@ export function Chat({
   const [posting, post] = useState(false);
   const [showRequest, inspect] = useState<Job>();
   const [expanded, expand] = useState(false);
-  const [includeDesign, setDesign] = useState(false);
+  const [designEnabled, setDesign] = useState(false);
+  const includeDesign = !isolated && designEnabled;
   const [showContext, previewContext] = useState(false);
+  const [placing, place] = useState<{
+    scene: string;
+    position: 'after' | 'before' | 'branch';
+    title: string;
+  }>();
   const [restoring, confirmRestore] = useState<Job>();
   const list = useRef<HTMLDivElement>(null);
   const last = jobs.at(-1);
   const running = jobs.find(ongoing);
   const tied = project.plan.reviews.find((r) => r.id === selection?.review);
   const mark = tied?.notes.find((m) => m.id === selection?.mark);
-  const previous = jobs.find((j) => j.id === follow);
+  const previous = isolated ? undefined : jobs.find((j) => j.id === follow);
   const canEdit =
     tied?.active &&
     tied.active === selection?.right &&
@@ -276,7 +301,7 @@ export function Chat({
     project.connection?.connected &&
     !project.connection.error;
   const marks: Mark[] = comparisonNotes(tied, selection);
-  const textual = (!selection?.left && !selection?.right) || capability?.images === false;
+  const textual = local || (!selection?.left && !selection?.right) || capability?.images === false;
   const study = !!(draftingUI && selection?.left && !selection?.right && !textual);
   const suggested = study
     ? ui(
@@ -287,7 +312,29 @@ export function Chat({
         ? ui('Compare the numbered differences one by one and suggest specific changes.')
         : ui('Compare these frames and explain which differences matter most.')
       : '';
-  const intent = draft.trim() || suggested;
+  const intent = draft.trim() || (local ? '' : suggested);
+  const projectScope =
+    !isolated &&
+    (local ||
+      (!edit &&
+        (scopeMode === 'project' ||
+          (scopeMode === 'smart' &&
+            (!candidate || !!scope) &&
+            defaultProjectScope(target, selection, intent)))));
+  const index = useMemo(
+    () => (projectScope && open ? projectContext(project.plan, intent, target, tied) : undefined),
+    [open, projectScope, project.plan, intent, targetKey, detached, tied],
+  );
+  useEffect(() => {
+    if (isolated) {
+      setDesign(false);
+      link('');
+      allow(false);
+      setProvider('codex');
+      expand(true);
+    }
+  }, [isolated]);
+  const agentName = local ? ui('Local planner') : 'Codex';
   const current = useRef(editor);
   current.current = editor;
   const activeAttach = useRef(selection);
@@ -383,28 +430,69 @@ export function Chat({
       allow(false);
     });
   }
+  function resolveScene() {
+    if (!placing) return;
+    const scene = project.plan.scenes.find((s) => s.id === placing.scene);
+    if (!scene) return;
+    void operate(async () => {
+      const saved = await flush();
+      const prompt =
+        'Add a new scene “' + placing.title.trim() + '” ' + placing.position + ' ' + scene.title + '.';
+      const target = { kind: 'scene' as const, id: scene.id };
+      const selection = selectionContext(project.plan, target, project.connection);
+      const reviewed = selectedText(project.plan, null, null, false, null, selection, { prompt, target });
+      await api(base + '/tasks', {
+        id: uid(),
+        revision: saved.revision,
+        agent: 'local',
+        mode: 'Plan',
+        consent: true,
+        edit: false,
+        projectScope: true,
+        placement: placing,
+        textOnly: true,
+        prompt,
+        target,
+        reviewed: JSON.stringify(reviewed),
+        images: [],
+      });
+      place(undefined);
+    });
+  }
   function send() {
     void operate(async () => {
       const saved = await flush();
       const payload = {
         id: uid(),
         revision: saved.revision,
-        agent: 'codex',
+        agent: isolated ? 'codex' : provider,
+        projectScope,
         mode,
         prompt: intent,
         // The explicit send control authorises this one reviewed snapshot.
         consent: true,
         design: includeDesign,
         target,
-        reviewed: JSON.stringify(selectedText(project.plan, tied, selection, includeDesign, previous, scope)),
-        edit: !!canEdit && edit,
+        reviewed: JSON.stringify(
+          selectedText(
+            project.plan,
+            tied,
+            selection,
+            includeDesign,
+            previous,
+            scope,
+            projectScope ? { prompt: intent, target } : undefined,
+          ),
+        ),
+        edit: !local && !!canEdit && edit,
         textOnly: textual,
         reference: selection,
-        follow: follow || undefined,
+        follow: isolated ? undefined : follow || undefined,
         images: textual ? [] : images?.map(({ kind, version, data }) => ({ kind, version, data })),
       };
       await api<Job>(base + '/tasks', payload);
-      compose('');
+      if (isolated) stage(undefined);
+      else compose('');
       setDesign(false);
       setSelection();
       link('');
@@ -436,7 +524,7 @@ export function Chat({
     activeAttach.current === selection &&
     images.every((i) => selection?.[i.kind] === i.version);
   const canSend =
-    !!capability &&
+    (local || !!capability) &&
     !posting &&
     !running &&
     !offline &&
@@ -455,25 +543,37 @@ export function Chat({
       <div className="chat-head">
         <div className="sf-line">
           <Bot />
-          <select aria-label={ui('Agent')} value="codex" onChange={() => {}}>
-            <option value="codex">Codex</option>
-            <option value="other" disabled>
-              {ui('Other agents · Unavailable')}
-            </option>
-          </select>
-          <button
-            className={'chat-connect push' + (capability ? ' connected' : '')}
-            aria-label={capability ? ui('Disconnect') : ui('Connect Codex')}
-            title={
-              capability
-                ? capability.version + ui(' · Click to disconnect')
-                : ui('Use the local ChatGPT sign-in')
-            }
-            disabled={!!running || posting || offline || installed === false}
-            onClick={connect}
+          <select
+            aria-label={ui('Agent')}
+            value={isolated ? 'codex' : provider}
+            disabled={isolated || !!running || posting}
+            onChange={(e) => {
+              setProvider(e.target.value as 'codex' | 'local');
+              allow(false);
+              link('');
+              fail('');
+            }}
           >
-            {capability ? ui('Connected') : installed === false ? ui('Not installed') : ui('Connect Codex')}
-          </button>
+            <option value="codex">Codex</option>
+            <option value="local">{ui('Local planner')}</option>
+          </select>
+          {local ? (
+            <small className="push">{ui('Offline')}</small>
+          ) : (
+            <button
+              className={'chat-connect push' + (capability ? ' connected' : '')}
+              aria-label={capability ? ui('Disconnect') : ui('Connect Codex')}
+              title={
+                capability
+                  ? capability.version + ui(' · Click to disconnect')
+                  : ui('Use the local ChatGPT sign-in')
+              }
+              disabled={!!running || posting || offline || installed === false}
+              onClick={connect}
+            >
+              {capability ? ui('Connected') : installed === false ? ui('Not installed') : ui('Connect Codex')}
+            </button>
+          )}
           <button className="ic" aria-label={ui('Close chat')} onClick={close}>
             <X />
           </button>
@@ -506,12 +606,12 @@ export function Chat({
             </span>
           </button>
         )}
-        {candidate && !scope && (
+        {!isolated && candidate && !scope && (
           <button className="chat-link" onClick={() => detach('')}>
             {ui('Use current selection')}
           </button>
         )}
-        {capability?.images === false && (
+        {!local && capability?.images === false && (
           <small>{ui('This text-only connection receives mark numbers and relative positions.')}</small>
         )}
       </div>
@@ -519,21 +619,34 @@ export function Chat({
         {!jobs.length && (
           <div className="chat-welcome">
             <h3>
-              {draftingUI
-                ? ui('What should change on this screen?')
-                : selection
-                  ? ui('What would you change in this scene?')
-                  : ui('What would you like to discuss?')}
+              {local
+                ? ui('What should change in the project?')
+                : draftingUI
+                  ? ui('What should change on this screen?')
+                  : selection
+                    ? ui('What would you change in this scene?')
+                    : ui('What would you like to discuss?')}
             </h3>
             <p>
-              {draftingUI && !selection
-                ? ui(
-                    'Describe a change to the selected layer, or add a new label. Plan shows a preview first.',
-                  )
-                : selection
-                  ? ui('Try “#1 too dark, #2 move right” or send just the numbered frames for comparison.')
-                  : ui('Ask a question or add frames from Compare.')}
+              {local
+                ? ui('Add a scene, a named asset, a task or a design section. This planner runs locally.')
+                : draftingUI && !selection
+                  ? ui(
+                      'Describe a change to the selected layer, or add a new label. Plan shows a preview first.',
+                    )
+                  : selection
+                    ? ui('Try “#1 too dark, #2 move right” or send just the numbered frames for comparison.')
+                    : ui('Ask a question or add frames from Compare.')}
             </p>
+            {local && (
+              <button
+                type="button"
+                className="chat-link"
+                onClick={() => compose(ui('Add a new scene after the player walks into the temple.'))}
+              >
+                {ui('Try the temple example')}
+              </button>
+            )}
           </div>
         )}
         {jobs.map((job) => (
@@ -563,10 +676,27 @@ export function Chat({
             </div>
             <div className="sf-line">
               <Bot />
-              <b>Codex</b>
+              <b>{job.agent === 'local' ? ui('Local planner') : 'Codex'}</b>
               <small>{states[job.status] ? ui(states[job.status]) : job.status}</small>
             </div>
             {job.reply && <p>{job.reply}</p>}
+            {job.status === 'answered' &&
+              job.context.project &&
+              project.plan.scenes.length > 0 &&
+              /temple|scene|branch|神殿|場景|分支/i.test(job.prompt) && (
+                <button
+                  className="chat-link"
+                  onClick={() =>
+                    place({
+                      scene: job.target?.kind === 'scene' ? job.target.id : project.plan.scenes.at(-1)!.id,
+                      position: 'after',
+                      title: '',
+                    })
+                  }
+                >
+                  {ui('Choose scene connection')}
+                </button>
+              )}
             {job.error && <p className="problem">{serviceText(job.error, language)}</p>}
             {job.checks?.length ? (
               <details>
@@ -578,6 +708,9 @@ export function Chat({
                 ))}
               </details>
             ) : null}
+            {job.proposal && (
+              <ProjectPreview proposal={job.proposal} updated={job.status === 'updated'} jump={jump} />
+            )}
             <PlanPreview project={project} job={job} />
             {job.edits && <DraftPreview project={project} job={job} openScreen={openScreen} />}
             <details className="chat-events" open={ongoing(job)}>
@@ -597,7 +730,7 @@ export function Chat({
                     posting ||
                     !!running ||
                     offline ||
-                    (!!job.edits && (editor.dirty || job.revision !== project.revision))
+                    ((!!job.edits || !!job.proposal) && (editor.dirty || job.revision !== project.revision))
                   }
                   onClick={() => command(job, 'approve')}
                 >
@@ -619,7 +752,7 @@ export function Chat({
                 </button>
               </div>
             )}
-            {(job.status === 'applied' || job.status === 'drafted') && (
+            {(job.status === 'applied' || job.status === 'drafted' || job.status === 'updated') && (
               <button
                 className="sf-btn"
                 disabled={posting || !!running || offline}
@@ -661,7 +794,7 @@ export function Chat({
                 {ui('Create task')}
               </button>
             )}
-            {job.reply && !ongoing(job) && (
+            {!isolated && job.reply && !ongoing(job) && (
               <button className="chat-link" onClick={() => link(follow === job.id ? '' : job.id)}>
                 <MessageSquarePlus />
                 {follow === job.id ? ui('Remove quote') : ui('Quote this exchange')}
@@ -739,18 +872,48 @@ export function Chat({
                   {ui('Allow crate edit ×')}
                 </button>
               )}
+              <div className="cp-scope sf-line">
+                {isolated ? (
+                  <button type="button" className="chat-link" onClick={() => stage(undefined)}>
+                    {ui('Brief only ×')}
+                  </button>
+                ) : (
+                  <button type="button" className="chat-link" onClick={() => previewContext(true)}>
+                    {projectScope ? ui('Project context') : ui('Selection only')}
+                    {index ? ' · ' + index.rows.length : ''}
+                  </button>
+                )}
+                {!isolated && (
+                  <button type="button" className="chat-link" onClick={brief}>
+                    {ui('Export brief')}
+                  </button>
+                )}
+                {!isolated && !local && !edit && (
+                  <select
+                    aria-label={ui('Context scope')}
+                    value={scopeMode}
+                    onChange={(e) => setScopeMode(e.target.value as typeof scopeMode)}
+                  >
+                    <option value="smart">{ui('Smart')}</option>
+                    <option value="project">{ui('Project')}</option>
+                    <option value="selection">{ui('Selection only')}</option>
+                  </select>
+                )}
+              </div>
               <textarea
                 aria-label={ui('Chat message')}
                 rows={3}
                 maxLength={5000}
                 placeholder={
-                  study
-                    ? suggested
-                    : draftingUI && !selection
-                      ? ui('Describe your UI change…')
-                      : selection
-                        ? ui('Add a note or compare the numbered marks…')
-                        : ui('Type a message…')
+                  local
+                    ? ui('Describe a project change…')
+                    : study
+                      ? suggested
+                      : draftingUI && !selection
+                        ? ui('Describe your UI change…')
+                        : selection
+                          ? ui('Add a note or compare the numbered marks…')
+                          : ui('Type a message…')
                 }
                 value={draft}
                 onChange={(e) => compose(e.target.value)}
@@ -787,13 +950,15 @@ export function Chat({
                   className="sf-btn primary push"
                   aria-label={mode === 'Plan' ? ui('Send plan') : ui('Run Auto')}
                   title={
-                    !capability
-                      ? ui('Connect Codex first')
-                      : textual
-                        ? ui('Send to Codex')
-                        : hasImages
-                          ? ui('Send the comparison and all open marks to Codex')
-                          : ui('Preparing images')
+                    local
+                      ? ui('Local planner')
+                      : !capability
+                        ? ui('Connect Codex first')
+                        : textual
+                          ? ui('Send to Codex')
+                          : hasImages
+                            ? ui('Send the comparison and all open marks to Codex')
+                            : ui('Preparing images')
                   }
                   onClick={send}
                   disabled={!canSend}
@@ -803,18 +968,22 @@ export function Chat({
                 </button>
               </div>
             </div>
-            {capability && (
+            {(local || capability) && (
               <small className="chat-disclosure">
-                Codex ·{' '}
-                {draftingUI
+                {agentName} ·{' '}
+                {projectScope
                   ? mode === 'Plan'
-                    ? ui('Preview before editing the draft')
-                    : ui('Update draft only')
-                  : canEdit && edit
+                    ? ui('Approval required')
+                    : ui('Update project drafts')
+                  : draftingUI
                     ? mode === 'Plan'
-                      ? ui('Approval required')
-                      : ui('Apply after checks')
-                    : ui('Discussion only')}
+                      ? ui('Preview before editing the draft')
+                      : ui('Update draft only')
+                    : canEdit && edit
+                      ? mode === 'Plan'
+                        ? ui('Approval required')
+                        : ui('Apply after checks')
+                      : ui('Discussion only')}
               </small>
             )}
           </>
@@ -829,6 +998,14 @@ export function Chat({
                   <ScopeName scope={scope} />
                 </summary>
                 <pre>{JSON.stringify(scope, null, 2)}</pre>
+              </details>
+            )}
+            {index && (
+              <details className="chat-context">
+                <summary>
+                  {ui('Project context')} · {index.rows.length}
+                </summary>
+                <pre>{JSON.stringify(index, null, 2)}</pre>
               </details>
             )}
             {tied && <h3>{tied.name}</h3>}
@@ -875,22 +1052,24 @@ export function Chat({
                 {ui('Use this comment as the draft')}
               </button>
             )}
-            <HelpChoice
-              checked={includeDesign}
-              change={setDesign}
-              label={ui('Include design summary')}
-              hint={
-                tied
-                  ? ui(
-                      'Send the pitch, audience and playtest question with up to three linked sections and three scenes. This grants no editing permission.',
-                    )
-                  : ui(
-                      'Include the pitch, audience and playtest question. This grants no editing permission.',
-                    )
-              }
-            />
+            {!isolated && (
+              <HelpChoice
+                checked={includeDesign}
+                change={setDesign}
+                label={ui('Include design summary')}
+                hint={
+                  tied
+                    ? ui(
+                        'Send the pitch, audience and playtest question with up to three linked sections and three scenes. This grants no editing permission.',
+                      )
+                    : ui(
+                        'Include the pitch, audience and playtest question. This grants no editing permission.',
+                      )
+                }
+              />
+            )}
             {includeDesign && <DesignSummary project={project} review={tied} />}
-            {canEdit && (
+            {!local && canEdit && (
               <HelpChoice
                 checked={edit}
                 change={allow}
@@ -926,18 +1105,82 @@ export function Chat({
           </div>
         </Dialog>
       )}
+      {placing && (
+        <Dialog title={ui('Choose scene connection')} close={() => place(undefined)}>
+          <form
+            className="sf-stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              resolveScene();
+            }}
+          >
+            <Field
+              label={ui('New scene name')}
+              value={placing.title}
+              update={(title) => place({ ...placing, title })}
+              focus
+              max={130}
+            />
+            <label className="sf-field">
+              {ui('Connect to')}
+              <select
+                aria-label={ui('Connect to')}
+                value={placing.scene}
+                onChange={(e) => place({ ...placing, scene: e.target.value })}
+              >
+                {project.plan.scenes.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title} · {s.kind}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="sf-field">
+              {ui('Connection type')}
+              <select
+                aria-label={ui('Connection type')}
+                value={placing.position}
+                onChange={(e) => place({ ...placing, position: e.target.value as typeof placing.position })}
+              >
+                <option value="after">{ui('Continue after this scene')}</option>
+                <option value="before">{ui('Insert before this scene')}</option>
+                <option
+                  value="branch"
+                  disabled={project.plan.scenes.find((s) => s.id === placing.scene)?.kind === 'ending'}
+                >
+                  {ui('Add another branch')}
+                </option>
+              </select>
+            </label>
+            {problem && <p role="alert">{problem}</p>}
+            <button className="sf-btn primary" disabled={!placing.title.trim() || posting || !!running}>
+              {ui('Preview locally')}
+            </button>
+          </form>
+        </Dialog>
+      )}
       {restoring && (
         <Dialog
-          title={restoring.edits ? ui('Restore the previous UI draft?') : ui('Restore the crate position?')}
+          title={
+            restoring.proposal
+              ? ui('Undo the linked project changes?')
+              : restoring.edits
+                ? ui('Restore the previous UI draft?')
+                : ui('Restore the crate position?')
+          }
           close={() => confirmRestore(undefined)}
         >
           <div className="sf-stack">
             <p>
-              {restoring.edits
-                ? ui('Only this draft will be restored. Later manual changes are protected.')
-                : ui(
-                    'Studio will check the current version and recapture the original view before restoring dock.scene.json. Later manual edits are protected.',
-                  )}
+              {restoring.proposal
+                ? ui(
+                    'Studio will restore the affected tabs together. Later changes to those tabs are protected.',
+                  )
+                : restoring.edits
+                  ? ui('Only this draft will be restored. Later manual changes are protected.')
+                  : ui(
+                      'Studio will check the current version and recapture the original view before restoring dock.scene.json. Later manual edits are protected.',
+                    )}
             </p>
             <button
               className="sf-btn primary"

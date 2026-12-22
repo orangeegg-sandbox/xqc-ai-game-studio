@@ -30,6 +30,7 @@ const names = {
   animation: 'Animations',
   sound: 'Sounds',
   task: 'Tasks',
+  asset: 'Assets',
   cards: 'Canvas',
   rule: 'Story & Rules',
 } as const;

@@ -1,0 +1,247 @@
+import { tagNames } from './sprite-sheet.mjs';
+import { events } from './hotaru-audio.mjs';
+import { starterMix, soundInfo } from './sounds.mjs';
+import { screenInfo, screens, contentKeys } from './hud-screens.mjs';
+
+const clean = (value) => String(value ?? '').trim();
+const shorten = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+function richText(s) {
+  return s
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(
+      /&(amp|gt|lt|quot|#39|nbsp);/g,
+      (_, k) => ({ amp: '&', gt: '>', lt: '<', quot: '"', '#39': "'", nbsp: ' ' })[k],
+    );
+}
+const block = (...rows) => rows.filter(Boolean).join('\n');
+export function sectionText(s) {
+  return block(
+    s.rich ? richText(s.text) : s.text,
+    ...(s.bullets?.map((b) => '- ' + [b.lead, b.text].filter(Boolean).join(' ')) ?? []),
+    ...(s.table ? [s.table.headers.join(' | '), ...s.table.rows.map((r) => r.cells.join(' | '))] : []),
+  );
+}
+export const areas = /** @type {const} */ ({
+  overview: 'Overview',
+  section: 'Game Bible',
+  scene: 'Story & Rules',
+  rule: 'Rules',
+  board: 'Canvas',
+  card: 'Cards',
+  asset: 'Assets',
+  character: 'Character sprites',
+  hud: 'Game UI',
+  animation: 'Animations',
+  sound: 'Sounds',
+  task: 'Tasks',
+  review: 'Compare',
+});
+// Text only. Each source has its own selection. Related sources are links,
+// not an instruction to silently include their contents.
+export function sources(plan, hud) {
+  const rows = [];
+  const add = (kind, id, title, body, related = [], extra = {}) =>
+    rows.push({
+      kind,
+      id,
+      title: clean(title),
+      body: clean(body),
+      related: related.filter(Boolean),
+      ...extra,
+    });
+  add(
+    'overview',
+    'overview',
+    plan.name,
+    block(
+      ...['pitch', 'audience', 'platform', 'core', 'scope', 'budget', 'question'].map(
+        (k) => plan[k] && k + ' — ' + plan[k],
+      ),
+    ),
+  );
+  for (const s of plan.sections) add('section', s.id, s.title, sectionText(s));
+  for (const s of plan.scenes) {
+    const out = plan.links.filter((l) => l.from === s.id || (l.both && l.to === s.id));
+    add(
+      'scene',
+      s.id,
+      s.title,
+      block(s.chapter, s.kind, s.action, s.intent, s.outcome, s.grants && 'Grants — ' + s.grants),
+      out.map((l) => (s.id === l.from ? l.to : l.from)),
+      { state: s.kind },
+    );
+  }
+  for (const r of plan.rules) add('rule', r.id, r.when, block(r.chapter, 'When ' + r.when, 'Then ' + r.then));
+  for (const b of plan.boards) {
+    add('board', b.id, b.title, '', [...(b.sections ?? []), ...b.cards.map((c) => c.id)]);
+    for (const c of b.cards)
+      add(
+        'card',
+        c.id,
+        c.title || shorten(c.text, 75),
+        c.text,
+        [b.id, ...b.edges.filter((e) => e.from === c.id).map((e) => e.to)],
+        { board: b.id },
+      );
+  }
+  for (const a of plan.assets ?? [])
+    add('asset', a.id, a.name, block(a.kind, a.brief), [...a.scenes, ...a.sections], { type: a.kind });
+  for (const a of plan.sprites?.characters ?? []) {
+    add('character', a.id, a.name, a.slot + ' · ' + a.versions.length + ' versions');
+    for (const [index, v] of a.versions.entries()) {
+      const times = plan.timings?.find((t) => t.version === v.id)?.times ?? v.times;
+      add(
+        'animation',
+        v.id,
+        a.name + ' · v' + (index + 1),
+        block(
+          ...tagNames(a.slot).map((tag, i) => tag + ' — ' + times.slice(i * 8, i * 8 + 8).join(', ') + ' ms'),
+        ),
+        [a.id],
+      );
+    }
+  }
+  const layout = plan.hud?.draft ?? hud;
+  if (layout)
+    for (const screen of screens) {
+      const info = screenInfo[screen];
+      const keys = [...new Set(info.layers.flatMap((id) => contentKeys(screen, id)))];
+      add(
+        'hud',
+        screen,
+        info.name,
+        block(
+          layout.theme + ' / ' + layout.accent,
+          ...keys.map((key) => key + ' — ' + layout.copy[key]),
+          ...layout.labels.filter((l) => l.screen === screen).map((l) => l.text),
+        ),
+      );
+    }
+  for (const key of events) {
+    const r = (plan.sounds?.draft ?? starterMix).events[key];
+    add(
+      'sound',
+      key,
+      soundInfo[key].title,
+      block(
+        key + ' · ' + r.instrument,
+        'Volume ' + r.gain + '%, pitch ' + r.pitch + ', tempo ' + r.tempo + '%, delay ' + r.delay + ' ms',
+      ),
+    );
+  }
+  for (const t of plan.tasks ?? [])
+    add('task', t.id, t.title, block(t.status, t.note, t.criteria), [t.target?.id ?? t.target?.screen], {
+      status: t.status,
+    });
+  for (const r of plan.reviews)
+    add(
+      'review',
+      r.id,
+      r.name,
+      block(
+        ...r.notes
+          .filter((n) => n.status !== 'resolved' && [r.active, r.target].includes(n.version))
+          .map((n) => '#' + n.number + ' ' + n.comment),
+      ),
+      [...r.scenes, ...r.sections, r.hudScreen],
+    );
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const link of plan.storyboard ?? []) {
+    const group = [link.scene, link.section, link.card];
+    for (const k of group) byId.get(k)?.related.push(...group.filter((v) => v !== k));
+  }
+  for (const row of rows)
+    for (const k of row.related) {
+      const other = byId.get(k);
+      if (other && !other.related.includes(row.id)) other.related.push(row.id);
+    }
+  return rows;
+}
+export function focusedIds(target, review) {
+  if (review) return [review.id];
+  if (!target) return [];
+  return target.kind === 'cards' ? target.cards : target.kind === 'hud' ? [target.screen] : [target.id];
+}
+
+const words = (s) => s.toLowerCase().match(/[a-z0-9]{3,}|[\p{Script=Han}]{2,}/gu) ?? [];
+const aliases = [
+  ['temple', 'shrine', 'torii', '寺', '神社', '鳥居', '神殿', '廟'],
+  ['tea', 'keeper', '茶屋', '燈婆婆'],
+  ['bridge', '橋'],
+  ['fight', 'battle', 'combat', '戰鬥', '战斗'],
+];
+// Prioritise the focus, named subjects and immediate neighbours. Long projects
+// remain bounded. The exact data is shared by the preview and server check.
+export function projectContext(plan, prompt, target, review) {
+  const all = sources(plan);
+  const focus = focusedIds(target, review);
+  const q = prompt.toLowerCase();
+  const hints = [
+    ...new Set([
+      ...words(prompt),
+      ...aliases.flatMap((group) => (group.some((k) => q.includes(k)) ? group : [])),
+    ]),
+  ];
+  const near = new Set(all.filter((r) => focus.includes(r.id)).flatMap((r) => r.related));
+  const score = (row) => {
+    const title = row.title.toLowerCase(),
+      text = row.body.slice(0, 1500).toLowerCase();
+    return (
+      (focus.includes(row.id) ? 500 : 0) +
+      (title && q.includes(title) ? 140 : 0) +
+      (near.has(row.id) ? 30 : 0) +
+      hints.reduce((n, h) => n + (title.includes(h) ? 10 : text.includes(h) ? 3 : 0), 0) +
+      ({ scene: 16, board: 13, section: 9, rule: 5, asset: 4, card: 2, task: 1 }[row.kind] ?? 0)
+    );
+  };
+  const ranked = all
+    .filter((r) => r.kind !== 'overview' && r.kind !== 'review')
+    .map((r) => ({ r, score: score(r) }))
+    .sort((a, b) => b.score - a.score);
+  const rows = [],
+    included = new Set();
+  let budget = 18500;
+  const counts = {};
+  for (const { r, score } of ranked) {
+    if (rows.length >= 48 || budget < 400) break;
+    if (
+      score < 30 &&
+      (counts[r.kind] ?? 0) >=
+        ({ scene: 16, board: 6, card: 8, section: 8, asset: 6, rule: 6, task: 6, animation: 2 }[r.kind] ?? 1)
+    )
+      continue;
+    const { id, kind, title, body, state, status, type, board } = r;
+    const summary = score >= 30 || kind === 'scene' ? shorten(body, score >= 30 ? 680 : 240) : '';
+    rows.push({ id, kind, title: shorten(title, 160), summary, state, status, type, board });
+    counts[kind] = (counts[kind] ?? 0) + 1;
+    included.add(id);
+    budget -= title.length + summary.length + 80;
+  }
+  const links = plan.links
+    .filter((l) => included.has(l.from) && included.has(l.to))
+    .slice(0, 48)
+    .map(({ from, to, label, both, requires }) => ({ from, to, label, both, requires }));
+  const board = target?.kind === 'board' || target?.kind === 'cards' ? target.id : undefined;
+  return {
+    title: plan.name,
+    platform: shorten(plan.platform, 160),
+    engine: plan.delivery?.kind,
+    start: included.has(plan.start) ? plan.start : null,
+    selected: focus.filter((id) => included.has(id)),
+    board,
+    rows,
+    links,
+    truncated: ranked.length > rows.length,
+  };
+}
+export function defaultProjectScope(target, reference, prompt) {
+  if (reference) return false;
+  if (!target || !['hud', 'sound', 'animation', 'character'].includes(target.kind))
+    return /\b(add|insert|edit|create|change|remove|delete|draft|design|connect|update|extend|plan|scene|branch|story|route|bible|canvas|storyboard|asset|project|task|battle|implement)\b|新增|加一|建立|設計|更改|修改|連結|場景|更新|刪除|任務|企劃|白板/i.test(
+      prompt,
+    );
+  return /\b(scene|branch|story|route|bible|canvas|storyboard|asset brief|task)\b|場景|场景|劇情|剧情|分支|任務|白板|企劃/i.test(
+    prompt,
+  );
+}

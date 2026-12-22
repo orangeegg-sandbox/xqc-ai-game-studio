@@ -39,6 +39,7 @@ const sourceNames = {
   rule: 'Story & Rules',
   section: 'Game Bible',
   character: 'Assets',
+  asset: 'Assets',
   sound: 'Sounds',
   animation: 'Animations',
   hud: 'Game UI',
@@ -93,6 +94,8 @@ function taskName(link: TaskTarget, w: Workspace, ui: ReturnType<typeof useText>
       return plan.sections.find((s) => s.id === link.id)?.title;
     case 'review':
       return plan.reviews.find((r) => r.id === link.id)?.name;
+    case 'asset':
+      return plan.assets?.find((a) => a.id === link.id)?.name;
     case 'character':
       return plan.sprites?.characters.find((c) => c.id === link.id)?.name;
     case 'animation': {
@@ -125,6 +128,7 @@ function LinkField({
   if (w.plan.hud || w.project.connection?.hud)
     for (const screen of screens) targets.push({ kind: 'hud', screen, layer: screenInfo[screen].layers[0] });
   for (const c of w.plan.sprites?.characters ?? []) targets.push({ kind: 'character', id: c.id });
+  for (const asset of w.plan.assets ?? []) targets.push({ kind: 'asset', id: asset.id });
   for (const id of events) targets.push({ kind: 'sound', id });
   return (
     <label className="sf-field">
@@ -224,7 +228,10 @@ function Linked({ link, w, go }: { link: TaskTarget; w: Workspace; go: Nav }) {
         w.setHudLayer(link.layer);
         w.showInGame(false);
         return go('ui-hud');
+      case 'asset':
+        return go('gallery', link.id);
       case 'character':
+        w.showAssetLibrary(false);
         w.setActorView({ character: link.id, version: '' });
         return go('gallery');
       case 'animation': {

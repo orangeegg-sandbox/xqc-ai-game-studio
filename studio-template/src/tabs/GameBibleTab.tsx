@@ -3373,6 +3373,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             <Quote className="w-3.5 h-3.5 text-indigo-400" />
             <span>{ui('Cite')}</span>
           </button>
+          {local&&<button type="button" className="ml-1 inline-flex items-center rounded-full bg-indigo-600 text-white text-xs px-3 py-1.5" onMouseDown={e=>e.preventDefault()} onClick={()=>{local.openBrief({ids:[],passage:citeOverlay.quote});setCiteOverlay(null)}}>{ui('Export brief')}</button>}
         </div>
       );
     }

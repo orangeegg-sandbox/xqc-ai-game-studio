@@ -30,6 +30,12 @@ export function useWorkspace(initial: Project) {
   const [notice, notify] = useState('');
   const [chat, showChat] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
+  const [asset, selectAsset] = useState(() => new URLSearchParams(location.search).get('asset') ?? '');
+  const [brief, openBrief] = useState<import('./Brief').BriefStart>();
+  const [staged, stageBrief] = useState<string>();
+  const [assetLibrary, showAssetLibrary] = useState(
+    () => !!new URLSearchParams(location.search).get('asset'),
+  );
   const [task, selectTask] = useState(() => new URLSearchParams(location.search).get('task') ?? '');
   const [taskIntent, startTask] = useState<TaskIntent>();
   const [sound, selectSound] = useState<SoundEvent>('talk');
@@ -121,6 +127,14 @@ export function useWorkspace(initial: Project) {
     agentBusy,
     setAgentBusy,
     actorView,
+    asset,
+    selectAsset,
+    brief,
+    openBrief,
+    staged,
+    stageBrief,
+    assetLibrary,
+    showAssetLibrary,
     task,
     selectTask,
     taskIntent,
@@ -205,6 +219,10 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
         ...w.motion,
         clip: actor.slot === 'keeper' ? 0 : w.motion.clip,
       };
+  }
+  if (tab === 'gallery' && w.assetLibrary) {
+    const id = w.plan.assets?.find((a) => a.id === w.asset)?.id ?? w.plan.assets?.[0]?.id;
+    return id ? { kind: 'asset', id } : undefined;
   }
   if (tab === 'gallery') {
     const id = w.actorView.character || w.plan.sprites?.characters[0]?.id;

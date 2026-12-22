@@ -1,4 +1,5 @@
 import { starterMix, soundInfo } from './sounds.mjs';
+import { projectContext } from './project-context.mjs';
 import { findVersion, tagNames } from './sprite-sheet.mjs';
 import { contentKeys, layerIds, layerName, screenInfo } from './hud-screens.mjs';
 
@@ -50,6 +51,10 @@ export function selectionContext(plan, target, connection) {
     };
   }
   const { kind, id } = target;
+  if (kind === 'asset') {
+    const asset = plan.assets?.find((a) => a.id === id);
+    if (asset) return { kind, title: asset.name, detail: asset.kind, brief: asset.brief.slice(0, 2000) };
+  }
   if (kind === 'task') {
     const t = plan.tasks?.find((t) => t.id === id);
     if (t)
@@ -165,9 +170,10 @@ export function comparisonNotes(review, reference) {
     .sort((a, b) => a.number - b.number);
 }
 
-export function selectedText(plan, review, reference, design, previous, selection) {
+export function selectedText(plan, review, reference, design, previous, selection, project) {
   const context = {};
   if (selection) context.selection = selection;
+  if (project) context.project = projectContext(plan, project.prompt, project.target, review);
   if (design) context.design = designExcerpt(plan, review);
   if (review) {
     const notes = comparisonNotes(review, reference);

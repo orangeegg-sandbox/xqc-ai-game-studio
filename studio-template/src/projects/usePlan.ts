@@ -1,3 +1,4 @@
+import { retainLinks } from '../../projects/design.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, backup, message, projectPath, type Plan, type Project, type Change } from './api';
 
@@ -34,7 +35,7 @@ export function usePlan(initial: Project) {
     }
     group.current = { key, time: Date.now() };
     future.current = [];
-    show({ ...current, plan });
+    show({ ...current, plan: retainLinks(plan) });
   }, []);
   function step(back: boolean) {
     const from = back ? past : future,
