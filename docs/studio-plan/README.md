@@ -2,6 +2,8 @@
 
 2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[開始使用](guide.zh-Hant.md) · [驗收紀錄及限制](progress.md) · [實機前後對照](evidence/real-comparison.png)
 
+**2026 年 12 月 22 日 · Game UI**　《螢火橋》的[介面編輯器](evidence/game-ui-editor.png)可直接操作九個遊戲畫面。這次在 Studio 設計和紙版台詞、茶屋印章和操作提示，再把匯出的 [ui.json](../../examples/hotaru-ui/ui.json) 用於獨立版。見[工作流程](game-ui.zh-Hant.md)及[實機對照](evidence/game-ui-compare.png)。
+
 **2026 年 12 月 22 日 · Game Bible 和 Canvas**　[全頁編輯器](evidence/bible-editor.png)記錄設計決定和驗收要求，[白板與段落並排](evidence/canvas-section.png)展示選擇、參考圖及分支。兩邊共用連結，內容各自保留。右上角齒輪可切換英文及繁體中文。見[操作指南](guide.zh-Hant.md#將白板連到設計段落)。
 
 **2026 年 12 月 22 日 · 角色素材**　私人企劃的 [Assets](evidence/character-library.png) 已支援本機取樣、四向動畫、Aseprite 工作副本、匯出及版本保留。《螢火橋》新版可先試穿，再套用和重拍。見[操作指南](characters.zh-Hant.md)及[概念與實機](evidence/character-match.png)。Studio 內的 Codex 生成原稿仍在實驗階段。

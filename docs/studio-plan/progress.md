@@ -4,6 +4,16 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 22 日 · Game UI
+
+[操作指南](game-ui.zh-Hant.md) · [編輯器](evidence/game-ui-editor.png) · [前後對照](evidence/game-ui-compare.png) · [標題畫面](evidence/game-ui-title.png) · [小視窗檢查](evidence/game-ui-small.png)
+
+1. 在原版工作台的 Game UI 選取《螢火橋》實機的元件，試過 Indigo、Cedar 和 Rice paper。選用和紙、琥珀色和 105% 字體。在燈婆婆對話加入「山驛茶屋」印章、設定該畫面的對話框大小為 110%，並在兩句之間換行。透過編輯器匯出的 [ui.json](../../examples/hotaru-ui/ui.json) 已放進獨立遊戲。Studio 的舊企劃仍保有原來的場景審閱，另存介面審閱及歷史版本。
+2. 測試刻意將左上任務移到右上控制區，再切到另一個畫面要求套用。系統找出未顯示的重疊，保留現用版。復原後重新擷取，最後一次 1280 × 720 前後圖的像素差為零。早期檢查曾觀察到瀏覽器合成邊緣有少量像素差異，驗收同時比對精確版面、遊戲版本和實際畫面。
+3. 切換預覽解像度曾令 WebGL 背景被清空。現時渲染緩衝區調整後再繪製遊戲。回歸測試會讀取畫面中央的像素分佈，避免只檢查介面元件。自動步行和編輯器亦共用對話位置，旅人停在婆婆旁邊。
+4. 實測遊戲的標題、移動、操作說明、交談、過橋、點燈、許願、結局、繼續探索及重開。解壓 29 個檔案的 `HotaruCrossing-ui.zip` 與在精靈版副本安裝[接駁檔案](../../examples/hotaru-ui/README.md)所得的遊戲版本一致。舊版及精靈版仍可辨識。測試用本機 Chrome、WebGL 2、現有 Aseprite 和離線的模型替身，沒有額外模型請求。
+5. 同輪測試發現 Game Bible 新增段落後，延遲的自動聚焦會把快速輸入的內文寫到標題。改為在新標題掛載時同步聚焦，重測標題、內文、切換全頁和重新開啟。
+
 ## 2026 年 12 月 22 日 · Game Bible、畫布連結和語言
 
 [全頁編輯器](evidence/bible-editor.png) · [並排工作](evidence/canvas-section.png) · [管理連結](evidence/board-links.png) · [對話提示](evidence/chat-help.png) · [設定面板](evidence/settings.png)
@@ -103,16 +113,17 @@
 
 | 指令 | 本輪結果 |
 | --- | --- |
-| `npm test` | 44 項通過。白板段落連結、備份及識別碼驗證通過。[角色測試](../../studio-template/tests/characters.test.mjs)覆蓋來源檔、重放防護、跨企劃隔離及同步衝突。包括新舊企劃、文件內圖片、原始資料庫、備份及衝突、拒絕舊計劃、取消、復原、唯讀範圍、損壞的圖檔、未經核對的設計文字。 |
+| `npm test` | 48 項通過。新增[介面結構及儲存權限測試](../../studio-template/tests/game-ui.test.mjs)。白板段落連結、備份及識別碼驗證通過。[角色測試](../../studio-template/tests/characters.test.mjs)覆蓋來源檔、重放防護、跨企劃隔離及同步衝突。包括新舊企劃、文件內圖片、原始資料庫、備份及衝突、拒絕舊計劃、取消、復原、唯讀範圍、損壞的圖檔、未經核對的設計文字。 |
 | `npm run build` | TypeScript 與 Vite 通過。重型示範分頁按需載入。主程式和 Three.js 相關檔案仍有 Vite 的 500 kB 提醒。 |
 | `npm run check:local` | 開發和預覽服務的原九頁、資料庫、教學、手動佇列、純文字貼上及來源限制通過。 |
 | `npm run check:workspace` | 兩個示範專案、八個主分頁、文件抽屜、Doc / Map、深色主題、專案搜尋、窄視窗故事圖及示範頁不改私人企劃通過。 |
 | `npm run check:bible` | 雙向連結、多文件編輯、來源名稱、直接開啟指定段落、刪除和復原、語言及對話問號通過。 |
 | `npm run check:studio` | 同名企劃、白板與圖片、段落、分支條件、試走、備份、重啟和分頁衝突通過。 |
 | `npm run check:review` | 兩個入口、版本、兩種比例、座標和縮放、配對及 A、B 全部未解決記號通過。 |
+| `npm run check:game-ui` | 需要相鄰的介面版 HotaruCrossing。驗證九個畫面、四種尺寸、按鍵和拖曳、個別畫面位置、匯入與匯出、草稿比較、阻擋錯誤版面、真正試玩及復原。 |
 | `npm run check:hotaru` | 需要相鄰的 HotaruCrossing。真實遊戲操作、截圖回傳、測試替身收到兩圖及正確編號、專注工作版面通過。 |
 | `npm run check:characters` | 需要本機 Aseprite 和新版 HotaruCrossing。真實轉換、腳本編輯、重複同步、試穿、套用、還原、概念取樣、模擬雲端交回及分層備份通過。GUI 啟動以批次編輯代替。 |
-| `node --test test.mjs` | 在 HotaruCrossing 執行，檢查碰撞、兩組角色圖集、完整任務和偏離路線後的導引。 |
+| `node --test test.mjs` | 在介面版 HotaruCrossing 執行。七項通過，包括碰撞、兩組角色圖集、完整任務、對話位置、台詞資料和偏離路線後的導引。 |
 | `npm run check:ferry` | 同鏡頭重拍、兩條鍵盤路線、回望、啟動獨立遊戲、擷取失敗保留舊版、斷開及場景匯出再連接通過。 |
 | `npm run check:session` | 以測試替身驗證未登入、純文字、停止、斷線、引用一組問答、核對摘要、專案隔離和不重送。 |
 | `npm run check:agent` | 以測試替身配合真正的 Three.js 和 Chrome，驗證 Plan、Auto、重拍、還原、個別驗收及 1024 × 640、1366 × 768、1440 × 900 對話佈局。 |

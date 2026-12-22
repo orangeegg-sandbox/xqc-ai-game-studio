@@ -66,7 +66,7 @@ $env:STUDIO_ASEPRITE = 'C:\Program Files\Aseprite\Aseprite.exe'
 
 - **匯出 → 下載完整角色包** 包含所選版本的 `design/poses.png`、`design/<角色>.aseprite`、`sprites/<角色>.png` 和 `sprites/<角色>.json`。亦可逐個下載分層原稿、PNG 或 JSON。
 - **匯出備份** 包含企劃、已儲存的角色版本、分層原稿、使用中的圖集和引用圖片。先同步手繪修改。備份不包含工作副本、Aseprite 程式、外部遊戲或連接權限。匯入會建立獨立企劃。
-- **獨立遊戲** 使用 `HotaruCrossing-sprites.zip`。將解壓後的 `HotaruCrossing` 放在 Studio 旁邊，避免重複套一層同名目錄。要在獨立版試用其他版本，先另存遊戲副本，在副本中一起更換同名 PNG 和 JSON，再載入遊戲。保留舊檔可隨時還原。
+- **獨立遊戲** 使用 `HotaruCrossing-ui.zip`，亦可用原有的 `HotaruCrossing-sprites.zip`。新版另有[Game UI 編輯器](game-ui.zh-Hant.md)。將解壓後的 `HotaruCrossing` 放在 Studio 旁邊，避免重複套一層同名目錄。要在獨立版試用其他版本，先另存遊戲副本，在副本中一起更換同名 PNG 和 JSON，再載入遊戲。保留舊檔可隨時還原。
 
 | 檔名 | 每格 | PNG | 標籤 |
 | --- | --- | --- | --- |

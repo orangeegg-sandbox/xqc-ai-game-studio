@@ -1,6 +1,6 @@
 # xQc AI Game Studio · Local projects
 
-[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [角色動畫與 Aseprite](docs/studio-plan/characters.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
+[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [角色動畫與 Aseprite](docs/studio-plan/characters.zh-Hant.md) · [遊戲介面](docs/studio-plan/game-ui.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
 
 Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last Lantern** and **Space Hoops** are interactive examples with temporary edits. Click the **Studio ▾** menu at top left or the **+** beside the games to open [Projects](http://127.0.0.1:5173/?projects=1). Choose **New project** for a saved local plan. The same eight tabs, resizable panels, command palette, light/dark themes and manual review queue serve both modes.
 
@@ -8,7 +8,8 @@ Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last L
 - **Canvas** shows the visual references for your design. Use **New Board** or click empty paper to add a card. **Link to Game Bible** connects a board to one or more sections. A section can also open or create its own board.
 - **Story & Rules** saves scenes, routes, gates and When/Then notes. **Compare** links the design and story to the same versioned image review.
 - **Assets** saves editable character versions, previews the animation against a reference and exports a PNG sheet, JSON and a layered Aseprite document. **Demo Gallery** opens the original sample catalogue.
-- **Tasks, Game UI, Animations and Sounds** remain clickable demos within the private workspace. The badge identifies the sample being displayed. Queue items, direction drafts and preview controls are temporary.
+- **Game UI** edits the actual Hotaru Crossing interface. It includes a playable preview, per-screen layouts, before/after reviews and standalone export. Other games retain their original demo screens.
+- **Tasks, Animations and Sounds** remain clickable demos within the private workspace. The badge identifies the sample being displayed. Queue items, direction drafts and preview controls are temporary.
 - **Chat** in a local project uses the installed Windows Codex CLI on demand. It can discuss selected text and images. Its only supported edit moves one decorative crate to the right in the private Three.js ferry example. Planning, manual reviews and the included reference library work offline.
 
 ## Connect a design decision to its visual reference
@@ -39,14 +40,25 @@ Open [Studio](http://127.0.0.1:5173/). Use the numeric loopback address. Both th
 
 ## Play the external RPG
 
-Extract the separately delivered `HotaruCrossing-sprites.zip` so the `HotaruCrossing` folder sits beside `xqc-ai-game-studio`. The earlier game still opens without character overrides. On the sample Canvas, **Play · Hotaru Crossing** launches the game in a new window and opens its comparison in Studio. **Studio ▾ → Hotaru Crossing** opens the saved project directly. The game renders in Three.js. A is the generated visual target, B a real WebGL frame.
+Extract the separately delivered `HotaruCrossing-ui.zip` so the `HotaruCrossing` folder sits beside `xqc-ai-game-studio`. The original release still supports captures. The sprite edition adds character overrides and can be [upgraded for UI editing](examples/hotaru-ui/README.md). On the sample Canvas, **Play · Hotaru Crossing** launches the game in a new window and opens its comparison in Studio. **Studio ▾ → Hotaru Crossing** opens the saved project directly. The game renders in Three.js. A is the generated visual target, B a real WebGL frame.
 
-- Walk with WASD or arrows. **E** guides you to the current objective, interacts or continues the dialogue. Take the fire from the keeper, cross the bridge, light the stone lantern, then make a wish. **R** restarts.
+- Start with E or the title button, or move directly with WASD or arrows. **E** guides you to the current objective, interacts or continues the dialogue. Take the fire from the keeper, cross the bridge, light the stone lantern, then make a wish. **R** restarts.
 - Press **C** in the game launched by Studio. One clean frame returns to Compare. Closing the game without taking a picture leaves B unchanged. To run independently use `node serve.mjs` from the game folder. The standalone version has no Studio link.
 - Add numbered pins on either picture and choose **Chat**. The compact A + B chip includes both images with the open annotations on each displayed version. Click it to inspect the pair, or remove it for a text conversation. Only an explicit send invokes the configured cloud model.
 - **Tasks** makes room for the Game Bible side panel, Chat or Queue by folding away its task details and office. Select a card to return to the task. Compact boards use a two-by-two layout.
 
 [操作及測試方法](docs/studio-plan/guide.zh-Hant.md) · [RPG comparison](docs/studio-plan/evidence/hotaru-review.png) · [Focused Tasks](docs/studio-plan/evidence/tasks-focus.png)
+
+## Design the game interface
+
+Open **Studio ▾ → Hotaru Crossing → Game UI**. The [editor](docs/studio-plan/evidence/game-ui-editor.png) uses the game's own scene and controls. The two example projects also offer a shortcut to Hotaru from the Game UI tab.
+
+1. Choose **Keeper dialogue**. Click the dialogue box in the game or select it from **Layers**. Drag it or move it with the arrow keys. Tick **This screen only** for a separate position and size.
+2. Edit the text, choose Indigo, Cedar or Rice paper, and use **Add text** for a screen-specific caption. **Pick** hides or shows the editing outlines. **Test here** runs the game from the selected state. **Stop test** returns to the draft.
+3. Use **Compare draft** for an [annotatable pair](docs/studio-plan/evidence/game-ui-compare.png) without changing Play. **Apply & compare** checks all nine screens at four sizes before switching the project to the new layout. **… → Load previous as draft** brings the preceding version back for review.
+4. Export a screen PNG or **Download ui.json** from **…**. The separate game folder stays unchanged by normal editing. To use an export independently, place the file in a copy of the game. The [shipped layout](examples/hotaru-ui/ui.json) was authored and exported from Studio.
+
+In-game **C** still sends a clean scene to the art review. Game UI comparisons include the interface and have their own history for each screen. All editing and validation run locally. See the [Traditional Chinese walkthrough](docs/studio-plan/game-ui.zh-Hant.md).
 
 ## Make and try a character
 
@@ -79,7 +91,7 @@ From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` 
 ## Privacy and rollback
 
 - Keep keys, recordings, unreviewed files and other projects outside the template directory. The local server does not provide per-user authentication. Use it only on a trusted machine.
-- Local projects live under the Git-ignored `.studio/projects/<id>/` in the checkout. This is local storage, without encryption or per-user access controls. Export a `.studio.json` backup from the header. Import always makes a new copy. Backups contain project data, referenced images and saved character sources. Sync your edits first. Unsynced working copies, connections, execution history, chat and game files stay separate. Use **Export scene settings** in Connections to save the ferry scene. Back up the entire private folder while the service is stopped to preserve all local state.
+- Local projects live under the Git-ignored `.studio/projects/<id>/` in the checkout. This is local storage, without encryption or per-user access controls. Export a `.studio.json` backup from the header. Import always makes a new copy. Backups contain project data, referenced images, saved character sources and the game interface draft, active layout and previous layout. Sync your edits first. Unsynced working copies, connections, execution history, chat and game files stay separate. Use **Export scene settings** in Connections to save the ferry scene. Back up the entire private folder while the service is stopped to preserve all local state.
 - Project text, assets and feedback are untrusted content. A card cannot authorise a task. The old Review Queue remains a text-only manual handoff. Nothing monitors the clipboard or injects text into a running chat.
 - Studio starts a separate, ephemeral read-only Codex turn only for an explicitly submitted request. Check the text, optional design excerpt, selected images and any quoted exchange before sending. Codex uses a cloud model. The local service records submitted context, attachment identifiers, replies and results in the project. Disconnecting or closing a tab does not recall submitted data.
 - The workflow creates no user-wide skills, trust entries or background services. After installation, only real model requests, manual library checks and downloads, and external links require internet. Browser preferences can be cleared for the Studio origin after saving any work. Do not clear unrelated site data.

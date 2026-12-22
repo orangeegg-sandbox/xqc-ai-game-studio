@@ -177,6 +177,13 @@ Opening a preview does not require a model request.
 
 ### Game UI and HUD
 
+In the Hotaru Crossing UI edition, choose a state in **Game UI**. Edit a
+layer and try it with **Test here**. Use **Compare draft** to annotate two
+real frames. **Apply & compare** affects subsequent playtests in the current
+project. The normal game capture key still records clean art. The [UI
+walkthrough](../../../docs/studio-plan/game-ui.zh-Hant.md) describes export
+and rollback. Other game adapters may still use sample screens.
+
 Compare the title screen, in-game HUD, inventory, dialogue, shop, pause and
 end states against the backgrounds where players actually encounter them.
 Check a bright scene, a dark scene, low health and a crowded fight. Repeat
