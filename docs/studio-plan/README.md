@@ -2,7 +2,9 @@
 
 2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[開始使用](guide.zh-Hant.md) · [驗收紀錄及限制](progress.md) · [實機前後對照](evidence/real-comparison.png)
 
-**最新操作**　從 **Play · 螢火橋** 進入[外部遊戲](evidence/hotaru-play.png)，按 C 將遊戲畫面帶回[概念對照](evidence/hotaru-review.png)。Chat 會附上兩圖及所有未解決編號。Tasks 會收起與當前工作無關的面板。[試玩指南](guide.zh-Hant.md)
+**2026 年 12 月 22 日 · 角色素材**　私人企劃的 [Assets](evidence/character-library.png) 已支援本機取樣、四向動畫、Aseprite 工作副本、匯出及版本保留。《螢火橋》新版可先試穿，再套用和重拍。見[操作指南](characters.zh-Hant.md)及[概念與實機](evidence/character-match.png)。Studio 內的 Codex 生成原稿仍在實驗階段。
+
+**外部試玩**　從 **Play · 螢火橋** 進入[外部遊戲](evidence/hotaru-play.png)，按 C 將遊戲畫面帶回[概念對照](evidence/hotaru-review.png)。Chat 會附上兩圖及所有未解決編號。Tasks 會收起與當前工作無關的面板。[試玩指南](guide.zh-Hant.md)
 
 **介面更新**　已按創作者要求把本機專案接回原版工作台。[Canvas](evidence/workbench-canvas.png) 和[畫面審閱](evidence/workbench-review.png)共用原版頂欄。未接入的工具保留示範互動。
 
@@ -12,7 +14,7 @@
 
 你在 Game Bible 寫下「玩家進場就要看見渡輪入口的燈」。你從 Story & Rules 選中「渡輪閘口」，重播 Three.js 場景，發現燈被木箱擋住。你圈起木箱，寫下「把它移到右邊，保留鏡頭、碰撞和角色位置」。Studio 原地顯示 Codex 的處理進度、程式差異和重拍結果。你可以沿另一條路走進來，再決定是否接受。
 
-**這是第一輪的驗收故事。** 同一套做法日後可以用來比較角色輪廓、敵人出招預警、燈光、場景構圖和 HUD 可讀性。
+**這是第一輪的驗收故事。** 角色輪廓已可[直接比較](evidence/character-upgrade.png)。日後也可以比較敵人出招預警、燈光、場景構圖和 HUD 可讀性。
 
 **目前支援到哪裏？** 新專案可以儲存白板、文件、故事路線和共用審閱。已用真實 Codex 和 Three.js 驗證上面的例子，包含批准、套用、還原和自動執行。可改動的範圍限渡輪範例的木箱位置。以下示意圖和長期設計涵蓋後續構想。兩個示範專案繼續提供原有互動和手動佇列。[原型與原始碼位置](persistent.zh-Hant.md#先讀現況避免重做)
 

@@ -13,7 +13,7 @@ crate. It uses a cloud model and needs the owner's explicit consent. This
 manual review does not require a connection. The offline library and manual
 updates remain separate.
 
-The same tab bar opens the real Canvas, Game Bible and Story & Rules editors in a private project. Demo views still show simulated activity and temporary edits.
+The same tab bar opens the Canvas, Game Bible, Assets and Story & Rules editors in a private project. Demo views still show simulated activity and temporary edits.
 Their previews and badges cannot establish that a file changed, a test passed
 or someone received a request. The rest of this guide covers design targets
 and manual checks. Use a sketch or a project note for unimplemented features.
@@ -148,6 +148,13 @@ options with their tradeoffs. Record the designer's choice by hand. Ask a
 fresh reader to explain the game from the overview alone.
 
 ### Assets and 3D inspection
+
+For a local character, compare the silhouette, palette and foot placement with
+the approved image. Preview a walk, turn and prop change in the Assets tab.
+Work on the Studio copy in Aseprite and sync it as a new candidate. The sprite
+edition of Hotaru Crossing supports a trial render before a project-local
+selection. See the [character workflow](../../../docs/studio-plan/characters.zh-Hant.md).
+Opening a preview does not require a model request.
 
 - A gallery card should show the asset's purpose, version, evidence type
   and where it appears. Compare two to four variants at a shared scale.

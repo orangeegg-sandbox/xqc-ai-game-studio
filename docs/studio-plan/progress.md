@@ -4,6 +4,23 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 22 日 · 角色精靈與 Aseprite
+
+[操作指南](characters.zh-Hant.md) · [角色庫](evidence/character-library.png) · [概念和實機](evidence/character-match.png) · [更換前後](evidence/character-upgrade.png) · [提燈過橋](evidence/character-bridge.png)
+
+《螢火橋》舊版和新版都用入場鏡頭、同一個場景設定和 1.25 秒的固定時間。原來的 A 和 B 仍然保留，新版實機另加一張 B。角色外形改用透明立繪、64 × 64 像素分層動畫和遊戲內的光影。旅人有 16 組 128 格，婆婆有 1 組 8 格。兩者各有六個初始圖層。
+
+| 實測項目 | 結果 |
+| --- | --- |
+| 本機動畫 | Windows Aseprite 1.3.18.7 從同一張立繪製作兩個角色。Studio 的匯出、外部遊戲檔案和由分層原稿重匯的 PNG 完全相同，幀長一致。 |
+| 手繪和回傳 | 加入金色髮飾圖層，將第一格改成 282 毫秒。在同一工作副本再次儲存，把第二格改成 309 毫秒。各自成為新版本。移除或改名必要標籤時拒絕同步。 |
+| 擴充套件 | 在隔離的 Aseprite 設定目錄載入套件內容，批次執行兩個生成指令及交回指令，重開文件核實 293 毫秒。未安裝到日常使用的 Aseprite，沒有手動點擊圖形選單。 |
+| 試穿與還原 | 預覽不寫入企劃。套用後 B 圖的角色圖集識別碼改變，還原後回到原值。外部遊戲內容保持不變。備份匯入新專案後仍能取出相同的手繪分層檔。 |
+| 程式和畫面 | TypeScript 嚴格未使用項目檢查、43 項 Node 測試、建置和下方九組瀏覽器檢查通過。檢查過小視窗 1024 × 640 下的完整人物和深色介面。 |
+| 外部遊戲 | 完整解壓 `HotaruCrossing-sprites.zip` 的 26 個檔案，驗證舊版相容、四向動作和提燈標籤，重走交談、過橋、點燈、許願和重設。五項獨立遊戲測試通過。 |
+
+**圖像生成的兩條路徑**　隨附的[四格立繪](../../studio-template/public/hotaru-poses.png)由內置 image_gen 參考《螢火橋》概念圖製作。獨立遊戲包保留 `design/characters-prompt.md`。另從 Studio 以獲准的一張概念圖和一項角色要求測試 Codex CLI。會話結束時沒有可核實的 PNG，未再次送出，原因未確定。測試替身能走通交回圖片、下載、生成和保存，不代表實際的 CLI 生成已通過。失敗不會改寫角色。
+
 ## 第一次外部遊戲試走 · 螢火橋
 
 [生成與實機](evidence/hotaru-review.png) · [遊戲畫面](evidence/hotaru-play.png) · [多個編號共用一次對話](evidence/hotaru-chat.png) · [Tasks 與文件並排](evidence/tasks-focus.png)
@@ -19,7 +36,7 @@
 創作者希望示範功能和正式工作維持同一種操作方式。原先的獨立首頁、五頁導覽和另一套圖表元件已移除。現在從 [Canvas 入口](evidence/workbench-canvas.png)直接進入原版介面。[畫面審閱](evidence/workbench-review.png)使用同一條頂欄，批註與版本在右邊，窄視窗會移到圖片下方。
 
 - Canvas、Game Bible 和 Story & Rules 使用同一批原版元件。私人資料由本機企劃提供。舊企劃可直接開啟，新增欄位為選填。白板標記、選取狀態、文件分組、圖片、場景、分支條件和規則可以匯出再匯入。
-- 左上角 Studio 選單可在兩個示範與私人企劃之間切換。未完成的 Tasks、Assets、Game UI、Animations、Sounds 保留互動。示範縮圖只使用 repo 隨附圖例的固定區域，部分解像度較低。缺少模型時清楚標明 2D 預覽。示範內容不會用作權威實機證據。
+- 左上角 Studio 選單可在兩個示範與私人企劃之間切換。當時未完成的 Tasks、Assets、Game UI、Animations、Sounds 保留互動。Assets 後來接入角色庫，原有內容移至 Demo Gallery。示範縮圖只使用 repo 隨附圖例的固定區域，部分解像度較低。缺少模型時清楚標明 2D 預覽。示範內容不會用作權威實機證據。
 - 重新驗收時使用隔離專案。七組 Chrome 檢查和 34 項 Node 測試通過。使用測試替身重跑 Chat、Plan 及 Auto，Chrome 實際擷取 Three.js 及重播路線。沒有新增真實模型請求。下方三次真實驗收及其截圖來自介面修訂前。
 
 ## 起點
@@ -31,7 +48,7 @@
 
 - 本機服務分開儲存每個 UUID 的 JSON 及圖片，保留上次版本。專案可從首頁建立、開啟、匯出和匯入副本。編輯器共用狀態，支援多張白板、圖片卡、Game Bible、故事連線、戰鬥規則筆記、分支背包與試走。
 - 驗證通過　`node --test tests/projects.test.mjs` 四項，包括壞檔與舊版本復原、版本衝突、來源及工作階段檢查。`npm run build` 和 `npm run check:studio` 用隔離的 Chrome 及臨時資料夾重開服務，保留同名專案、卡片、圖片、三條路線和文件。阻擋了舊分頁覆寫，匯出後匯入獨立副本成功。
-- 限制　備份是可編輯企劃和媒體的副本，沒有權限、連接資料或對話。上限為 350 張圖片、60 MB 圖片總量。
+- 限制　備份是可編輯企劃和媒體的副本，沒有權限、連接資料或對話。上限為 350 張圖片。加入角色功能後，圖片與已保存的分層原稿合計上限為 60 MB。
 
 ## B　畫面審閱（初版紀錄，現用交接方式見上方）
 
@@ -76,14 +93,15 @@
 
 | 指令 | 本輪結果 |
 | --- | --- |
-| `npm test` | 36 項通過。包括新舊企劃、文件內圖片、原始資料庫、備份及衝突、拒絕舊計劃、取消、復原、唯讀範圍、損壞的圖檔、未經核對的設計文字。 |
+| `npm test` | 43 項通過。新增[角色測試](../../studio-template/tests/characters.test.mjs)覆蓋來源檔、重放防護、跨企劃隔離及同步衝突。包括新舊企劃、文件內圖片、原始資料庫、備份及衝突、拒絕舊計劃、取消、復原、唯讀範圍、損壞的圖檔、未經核對的設計文字。 |
 | `npm run build` | TypeScript 與 Vite 通過。重型示範分頁按需載入。主程式和 Three.js 相關檔案仍有 Vite 的 500 kB 提醒。 |
 | `npm run check:local` | 開發和預覽服務的原九頁、資料庫、教學、手動佇列、純文字貼上及來源限制通過。 |
 | `npm run check:workspace` | 兩個示範專案、八個主分頁、文件抽屜、Doc / Map、深色主題、專案搜尋、窄視窗故事圖及示範頁不改私人企劃通過。 |
 | `npm run check:studio` | 同名企劃、白板與圖片、段落、分支條件、試走、備份、重啟和分頁衝突通過。 |
 | `npm run check:review` | 兩個入口、版本、兩種比例、座標和縮放、配對及 A、B 全部未解決記號通過。 |
 | `npm run check:hotaru` | 需要相鄰的 HotaruCrossing。真實遊戲操作、截圖回傳、測試替身收到兩圖及正確編號、專注工作版面通過。 |
-| `node --test test.mjs` | 在 HotaruCrossing 執行，檢查碰撞、完整任務和偏離路線後的導引。 |
+| `npm run check:characters` | 需要本機 Aseprite 和新版 HotaruCrossing。真實轉換、腳本編輯、重複同步、試穿、套用、還原、概念取樣、模擬雲端交回及分層備份通過。GUI 啟動以批次編輯代替。 |
+| `node --test test.mjs` | 在 HotaruCrossing 執行，檢查碰撞、兩組角色圖集、完整任務和偏離路線後的導引。 |
 | `npm run check:ferry` | 同鏡頭重拍、兩條鍵盤路線、回望、啟動獨立遊戲、擷取失敗保留舊版、斷開及場景匯出再連接通過。 |
 | `npm run check:session` | 以測試替身驗證未登入、純文字、停止、斷線、引用一組問答、核對摘要、專案隔離和不重送。 |
 | `npm run check:agent` | 以測試替身配合真正的 Three.js 和 Chrome，驗證 Plan、Auto、重拍、還原、個別驗收及 1024 × 640、1366 × 768、1440 × 900 對話佈局。 |

@@ -1,12 +1,13 @@
 # xQc AI Game Studio · Local projects
 
-[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
+[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [角色動畫與 Aseprite](docs/studio-plan/characters.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
 
 Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last Lantern** and **Space Hoops** are interactive examples with temporary edits. Click the **Studio ▾** menu at top left or the **+** beside the games to open [Projects](http://127.0.0.1:5173/?projects=1). Choose **新增專案** for a saved local plan. The same eight tabs, resizable panels, command palette, light/dark themes and manual review queue serve both modes.
 
 - **Canvas** saves boards, notes, images, connections, picks, crosses and drawings. Use **New Board** or click on empty paper to add a card.
 - **Game Bible** opens beside your current view. **Full Page ↗** expands the same document. **Story & Rules** saves scenes, routes, gates and When/Then notes. **Compare** links both views to the same versioned image review.
-- **Tasks, Assets, Game UI, Animations and Sounds** remain clickable demos within the private workspace. The badge identifies the sample being displayed. Queue items, direction drafts and preview controls are temporary.
+- **Assets** saves editable character versions, previews the animation against a reference and exports a PNG sheet, JSON and a layered Aseprite document. **Demo Gallery** opens the original sample catalogue.
+- **Tasks, Game UI, Animations and Sounds** remain clickable demos within the private workspace. The badge identifies the sample being displayed. Queue items, direction drafts and preview controls are temporary.
 - **Chat** in a local project uses the installed Windows Codex CLI on demand. It can discuss selected text and images. Its only supported edit moves one decorative crate to the right in the private Three.js ferry example. Planning, manual reviews and the included reference library work offline.
 
 [Canvas in this fork](docs/studio-plan/evidence/workbench-canvas.png) · [Visual Review](docs/studio-plan/evidence/workbench-review.png)
@@ -29,7 +30,7 @@ Open [Studio](http://127.0.0.1:5173/). Use the numeric loopback address. Both th
 
 ## Play the external RPG
 
-Place the separately delivered `HotaruCrossing` folder beside `xqc-ai-game-studio`. On the sample Canvas, **Play · 螢火橋** launches the game in a new window and opens its comparison in Studio. **Studio ▾ → 螢火橋** opens the saved project directly. The game renders in Three.js. A is the generated visual target, B a real WebGL frame.
+Extract the separately delivered `HotaruCrossing-sprites.zip` so the `HotaruCrossing` folder sits beside `xqc-ai-game-studio`. The earlier game still opens without character overrides. On the sample Canvas, **Play · 螢火橋** launches the game in a new window and opens its comparison in Studio. **Studio ▾ → 螢火橋** opens the saved project directly. The game renders in Three.js. A is the generated visual target, B a real WebGL frame.
 
 - Walk with WASD or arrows. **E** guides you to the current objective, interacts or continues the dialogue. Take the fire from the keeper, cross the bridge, light the stone lantern, then make a wish. **R** restarts.
 - Press **C** in the game launched by Studio. One clean frame returns to Compare. Closing the game without taking a picture leaves B unchanged. To run independently use `node serve.mjs` from the game folder. The standalone version has no Studio link.
@@ -38,12 +39,21 @@ Place the separately delivered `HotaruCrossing` folder beside `xqc-ai-game-studi
 
 [操作及測試方法](docs/studio-plan/guide.zh-Hant.md) · [RPG comparison](docs/studio-plan/evidence/hotaru-review.png) · [Focused Tasks](docs/studio-plan/evidence/tasks-focus.png)
 
+## Make and try a character
+
+1. In a local project open **Assets** or choose **製作角色** in Compare. For the sample, choose **建立旅人 → 生成動畫** or select an existing character. To use your own art, trace a silhouette from a reference or import a cutout. A walking character needs right, front and back views in one row. A stationary character needs one full-body view.
+2. With Aseprite 1.3+ installed, **生成新版** creates another candidate. **在 Aseprite 編輯** opens a local working copy. Save it, then choose **同步修改**. The [optional extension](studio-template/aseprite/Studio-Characters.aseprite-extension) adds commands inside Aseprite. Studio does not install it. If detection fails set `STUDIO_ASEPRITE` to the executable's absolute path before starting the server.
+3. In the sprite-enabled Hotaru project, choose **實機試穿** to render the candidate, then **套用並重拍** to select it and record a new game frame. Launch Play again. The restore button switches back to the bundled character. The external folder is unchanged.
+4. Built-in artwork, tracing, import, animation, editing and preview run locally. The separate **用 Codex 生成原稿** button explicitly submits one character description, layout instructions and at most one selected image to a cloud model. This experimental option uses account allowance. The live CLI check returned no verifiable PNG. Studio does not retry the request automatically.
+
+[Character workflow](docs/studio-plan/characters.zh-Hant.md) · [Reference and gameplay](docs/studio-plan/evidence/character-match.png) · [Earlier and current game frames](docs/studio-plan/evidence/character-upgrade.png)
+
 ## Try an authorised scene edit
 
 1. Choose **Studio ▾ → 建立範例並擷取** for an independent ferry project. Its Play button opens that project directly. C in this older game switches the camera.
 2. Circle the crate in B and choose **加入對話**. All open marks in the pair travel together. The selected mark identifies the edit target.
 3. Choose **連接 Codex**. Try “Move the marked decorative crate right to X = 6.37 m. Keep the spawn, camera and both routes.” Under **…** allow that specific change. Sending uses the signed-in account's model allowance.
-4. **Plan** shows the proposed position and waits for **批准此計劃**. **Auto** tests and applies an authorised change directly. Verify the new frame or choose **還原此次改動**. Hotaru Crossing is read-only.
+4. **Plan** shows the proposed position and waits for **批准此計劃**. **Auto** tests and applies an authorised change directly. Verify the new frame or choose **還原此次改動**. Chat cannot modify the external Hotaru game.
 
 Original Codex verification, captured before the workspace was integrated — [Plan preview](docs/studio-plan/evidence/real-plan.png) · [Before and after](docs/studio-plan/evidence/real-comparison.png) · [Actual change](docs/studio-plan/evidence/crate-change.diff)
 
@@ -60,7 +70,7 @@ From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` 
 ## Privacy and rollback
 
 - Keep keys, recordings, unreviewed files and other projects outside the template directory. The local server does not provide per-user authentication. Use it only on a trusted machine.
-- Local projects live under the Git-ignored `.studio/projects/<id>/` in the checkout. This is local storage, without encryption or per-user access controls. Export a `.studio.json` backup from the header. Import always makes a new copy. Backups contain project data and referenced images. Connections, execution history, chat and game files stay separate. Use **匯出目前場景設定** in Connections to save the ferry scene. Back up the entire private folder while the service is stopped to preserve all local state.
+- Local projects live under the Git-ignored `.studio/projects/<id>/` in the checkout. This is local storage, without encryption or per-user access controls. Export a `.studio.json` backup from the header. Import always makes a new copy. Backups contain project data, referenced images and saved character sources. Sync your edits first. Unsynced working copies, connections, execution history, chat and game files stay separate. Use **匯出目前場景設定** in Connections to save the ferry scene. Back up the entire private folder while the service is stopped to preserve all local state.
 - Project text, assets and feedback are untrusted content. A card cannot authorise a task. The old Review Queue remains a text-only manual handoff. Nothing monitors the clipboard or injects text into a running chat.
 - Studio starts a separate, ephemeral read-only Codex turn only for an explicitly submitted request. Check the text, optional design excerpt, selected images and any quoted exchange before sending. Codex uses a cloud model. The local service records submitted context, attachment identifiers, replies and results in the project. Disconnecting or closing a tab does not recall submitted data.
 - The workflow creates no user-wide skills, trust entries or background services. After installation, only real model requests, manual library checks and downloads, and external links require internet. Browser preferences can be cleared for the Studio origin after saving any work. Do not clear unrelated site data.
