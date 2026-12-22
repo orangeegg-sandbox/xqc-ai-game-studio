@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { resolvedFeature } from '../../projects/objects.mjs';
 import {
   ArrowUpRight,
   Check,
@@ -35,8 +36,8 @@ const columns = {
 const order = Object.keys(columns) as Task['status'][];
 const sourceNames = {
   board: 'Canvas',
-  scene: 'Story & Rules',
-  rule: 'Story & Rules',
+  scene: 'Canvas · Flow',
+  rule: 'Canvas · Rules',
   section: 'Game Bible',
   character: 'Assets',
   asset: 'Assets',
@@ -82,8 +83,10 @@ export function queueTasks(items: DrawerQueueItem[], plan: Plan): Task[] {
 function taskName(link: TaskTarget, w: Workspace, ui: ReturnType<typeof useText>) {
   const plan = w.plan;
   switch (link.kind) {
-    case 'feature':
-      return plan.scenes.flatMap((s) => s.room?.features ?? []).find((f) => f.id === link.id)?.title;
+    case 'feature': {
+      const f = plan.scenes.flatMap((s) => s.room?.features ?? []).find((f) => f.id === link.id);
+      return f && resolvedFeature(plan, f).title;
+    }
     case 'decision':
       return plan.intelligence?.decisions.find((d) => d.id === link.id)?.revisions.at(-1)?.title;
     case 'rule':

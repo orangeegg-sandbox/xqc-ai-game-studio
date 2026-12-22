@@ -76,17 +76,22 @@ export function prepareProject(store, games, r, ops) {
   r.proposal.playable = !!result.plan.start && !!r.proposal.world;
   const before = checkDesign(item.plan),
     after = checkDesign(result.plan);
+  const modified = new Set(result.changes.filter((c) => c.action === 'edit').map((c) => c.id));
+  const affected = new Set();
+  for (const board of result.plan.boards)
+    if (board.cards.some((c) => modified.has(c.reference))) affected.add(board.title);
+  for (const scene of result.plan.scenes)
+    if (scene.room?.features.some((f) => modified.has(f.object))) affected.add(scene.title);
+  if (affected.size) r.proposal.shared = [...affected].slice(0, 18);
   const key = (i) => JSON.stringify([i.code, i.subject, i.other, i.detail]);
   const previous = new Set(before.issues.map(key));
   const added = after.issues.filter((i) => !previous.has(key(i)) && i.level !== 'note');
   if (added.length) {
-    r.proposal.alerts = added
-      .slice(0, 8)
-      .map((i) => ({
-        code: i.code,
-        level: i.level,
-        title: after.index.byId.get(i.subject)?.title.slice(0, 160) || '',
-      }));
+    r.proposal.alerts = added.slice(0, 8).map((i) => ({
+      code: i.code,
+      level: i.level,
+      title: after.index.byId.get(i.subject)?.title.slice(0, 160) || '',
+    }));
     r.proposal.alertCount = added.length;
   }
   requireThat(Buffer.byteLength(JSON.stringify(r)) < 350000, 'Shorten the proposal and try again.', 413);

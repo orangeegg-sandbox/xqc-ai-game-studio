@@ -663,7 +663,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
   const [sidebarChoice, setSidebarOpen] = useState<boolean>();
   const compact = width < 1180;
   useEffect(() => setSidebarOpen(undefined), [compact]);
-  const sidebarOpen = sidebarChoice ?? !compact;
+  const sidebarOpen = sidebarChoice ?? (!local && !compact);
   const [sidebarWidth, setSidebarWidth] = useState<number>(228);
   const [rightPanelWidth, setRightPanelWidth] = useState<number>(360);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -1522,7 +1522,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   darkMode ? 'text-slate-200' : 'text-[#111827]'
                 }`}
               >
-                {ui('Story & Rules')}
+                {ui(local?'Canvas':'Flow and rules demo')}
               </span>
               <button
                 type="button"
@@ -1715,7 +1715,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
               <span>{ui('Filters')}</span>
             </button>
           )}
-          <div className={`flex items-center p-0.5 rounded-lg border ${wellCls}`}>
+          {local?<strong className="text-xs">{ui(activeView==='story'?'Flow':'Rules')}</strong>:<div className={`flex items-center p-0.5 rounded-lg border ${wellCls}`}>
             <button
               type="button"
               onClick={() => {
@@ -1748,16 +1748,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
             >
               {ui('Mechanics & Hit-Juice')}
             </button>
-            {local && (['world', 'intelligence'] as const).map((mode) => (
-              <button
-                key={mode}
-                className={'px-3 py-1 text-[12px] cursor-pointer hover:underline ' + mutedCls}
-                onClick={() => local.setStoryMode(mode)}
-              >
-                {ui(mode === 'world' ? 'World Editor' : 'Project Intelligence')}
-              </button>
-            ))}
-          </div>
+          </div>}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

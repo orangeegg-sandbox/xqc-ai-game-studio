@@ -1,3 +1,4 @@
+import { objectSchema, checksSchema, boardKind, timing } from './objects.mjs';
 import { roomSchema } from './world.mjs';
 import { intelligenceSchema, assetSchema, storyboardSchema, engineSchema, assetBlobs } from './design.mjs';
 import { taskSchema } from './targets.mjs';
@@ -16,6 +17,8 @@ const card = z.strictObject({
   text,
   ...position,
   image: hash.nullable(),
+  reference: id.optional(),
+  timing: timing.optional(),
   color: z.enum(['ink', 'lilac', 'mint', 'apricot', 'rose']),
   kind: z.enum(['idea_card', 'sticky_note', 'image_ref']).optional(),
   picked: z.boolean().optional(),
@@ -33,6 +36,8 @@ const stroke = z.strictObject({
 });
 const board = z.strictObject({
   id,
+  kind: boardKind.optional(),
+  lanes: z.array(z.string().max(60)).max(16).optional(),
   title,
   sections: z.array(id).max(200).optional(),
   cards: z.array(card).max(500),
@@ -50,6 +55,7 @@ const board = z.strictObject({
 });
 const section = z.strictObject({
   id,
+  object: objectSchema.optional(),
   title,
   text: z.string().max(65536),
   document: id.optional(),
@@ -192,6 +198,7 @@ export const planSchema = z
     storyboard: z.array(storyboardSchema).max(500).optional(),
     delivery: engineSchema.optional(),
     intelligence: intelligenceSchema.optional(),
+    checks: checksSchema.optional(),
     tasks: z.array(taskSchema).max(500).optional(),
     timings: z
       .array(z.strictObject({ version: id, times: frameTimes }))
@@ -280,13 +287,24 @@ export const planSchema = z
     const assets = ids(p.assets ?? []);
     ids(p.intelligence?.decisions ?? []);
     const ruleIds = new Set(p.rules.map((r) => r.id));
+    const objects = new Set(p.sections.filter((s) => s.object).map((s) => s.id));
+    const available = new Set([...scenes, ...sections, ...ruleIds, ...assets]);
+    for (const s of p.sections)
+      check(!s.object?.asset || assets.has(s.object.asset), 'Missing object artwork');
+    for (const b of p.boards)
+      for (const c of b.cards) {
+        check(!c.reference || available.has(c.reference), 'Missing design reference');
+        if (c.reference) check(!mapped.has(c.id), 'A storyboard card cannot have a second source');
+      }
     const routes = new Set(p.links.flatMap((l) => (l.both ? [l.from + l.id, l.to + l.id] : [l.from + l.id])));
     for (const s of p.scenes)
       if (s.room) {
         ids(s.room.features);
         for (const f of s.room.features)
           check(
-            (!f.asset || assets.has(f.asset)) && (!f.rule || ruleIds.has(f.rule)),
+            (!f.asset || assets.has(f.asset)) &&
+              (!f.rule || ruleIds.has(f.rule)) &&
+              (!f.object || objects.has(f.object)),
             'Missing room asset or rule',
           );
         for (const d of s.room.doors) check(routes.has(s.id + d.link), 'Missing room exit');

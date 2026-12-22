@@ -143,7 +143,7 @@ await fixture(
     await button('設定').waitFor();
     await button('畫布').waitFor();
     await button('素材').waitFor();
-    await button('故事與規則').waitFor();
+    await button('企劃分析',page.locator('header.studio-top')).waitFor();
     assert.equal(await page.locator('html').evaluate((el) => el.classList.contains('studio-dark')), true);
     assert.equal(await page.locator('html').getAttribute('lang'), 'zh-Hant');
     await click('設定');

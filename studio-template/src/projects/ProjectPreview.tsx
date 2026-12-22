@@ -13,6 +13,7 @@ export type ProjectChange = {
 };
 export type Proposal = {
   changes: ProjectChange[];
+  shared?: string[];
   playable?: boolean;
   world?: string;
   alertCount?: number;
@@ -28,7 +29,8 @@ export function ProjectPreview({
   jump: (change: ProjectChange) => void;
 }) {
   const ui = useText();
-  const groups = Array.from(new Set(proposal.changes.map((c) => c.tab)));
+  const group = (c: ProjectChange) => (c.tab === 'systems' ? 'canvas' : c.tab);
+  const groups = Array.from(new Set(proposal.changes.map(group)));
   const actions = {
     edit: 'Edit',
     add: 'Add',
@@ -37,7 +39,7 @@ export function ProjectPreview({
     reroute: 'Reroute',
   } as const;
   const labels = {
-    systems: 'Story & Rules',
+    systems: 'Canvas',
     bible: 'Game Bible',
     canvas: 'Canvas',
     gallery: 'Assets',
@@ -54,6 +56,14 @@ export function ProjectPreview({
         <b>{ui('Project changes')}</b>
         <small className="push">{proposal.changes.length}</small>
       </div>
+      {proposal.shared?.length ? (
+        <details open>
+          <summary>
+            {ui('Shared with')} · {proposal.shared.length}
+          </summary>
+          <p className="cp-row">{proposal.shared.join(' · ')}</p>
+        </details>
+      ) : null}
       {proposal.alerts?.length ? (
         <details open>
           <summary>
@@ -70,10 +80,10 @@ export function ProjectPreview({
         </details>
       ) : null}
       {groups.map((tab) => {
-        const changes = proposal.changes.filter((c) => c.tab === tab);
+        const changes = proposal.changes.filter((c) => group(c) === tab);
         const first = changes.filter((c) => c.action === 'add').at(-1) ?? changes[0];
         return (
-          <details key={tab} open={tab === 'systems'}>
+          <details key={tab} open={tab === 'canvas' || groups.length === 1}>
             <summary>
               <ChevronRight />
               {ui(labels[tab])}

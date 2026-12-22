@@ -24,7 +24,7 @@ export type ScreenLink = (screen: HudScreen, layer: string) => void;
 const names = {
   hud: 'Game UI',
   board: 'Canvas',
-  scene: 'Story & Rules',
+  scene: 'Canvas · Flow',
   section: 'Game Bible',
   character: 'Assets',
   animation: 'Animations',
@@ -34,7 +34,7 @@ const names = {
   feature: 'World Editor',
   decision: 'Design decisions',
   cards: 'Canvas',
-  rule: 'Story & Rules',
+  rule: 'Canvas · Rules',
 } as const;
 export function ScopeName({ scope }: { scope: Scope }) {
   const ui = useText();

@@ -1,3 +1,4 @@
+import { resolvedFeature } from './objects.mjs';
 import { layoutOf } from './world.mjs';
 import { zipSync } from 'fflate';
 import { z } from 'zod';
@@ -132,7 +133,9 @@ export async function packageProject(store, project, body, signal, preview = fal
           ? [
               ...new Set([
                 ...asset.scenes,
-                ...plan.scenes.filter((s) => s.room?.features.some((f) => f.asset === key)).map((s) => s.id),
+                ...plan.scenes
+                  .filter((s) => s.room?.features.some((f) => resolvedFeature(plan, f).asset === key))
+                  .map((s) => s.id),
               ]),
             ]
           : asset.scenes,

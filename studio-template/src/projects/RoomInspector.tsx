@@ -112,7 +112,16 @@ export default function RoomInspector({
         onClick={() =>
           w.openBrief({
             ids: [
-              ...new Set(f ? [f.id, ...(f.asset ? [f.asset] : []), ...(f.rule ? [f.rule] : [])] : roomRefs()),
+              ...new Set(
+                f
+                  ? [
+                      f.id,
+                      ...(f.object ? [f.object] : []),
+                      ...(f.asset ? [f.asset] : []),
+                      ...(f.rule ? [f.rule] : []),
+                    ]
+                  : roomRefs(),
+              ),
             ],
           })
         }
@@ -155,7 +164,32 @@ export default function RoomInspector({
               </div>
             )}
           </div>
-          {f && (
+          {f && !area(f.kind) && (
+            <label className="sf-field">
+              {ui('Design object')}
+              <select
+                aria-label={ui('Design object')}
+                value={f.object ?? ''}
+                onChange={(e) => feature({ object: e.target.value || undefined })}
+              >
+                <option value="">{ui('Independent placement')}</option>
+                {w.plan.sections
+                  .filter((s) => s.object)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          {f?.object && (
+            <button className="pl-link" onClick={() => navigate('bible', f.object)}>
+              {f.title}
+              <ArrowUpRight />
+            </button>
+          )}
+          {f && !f.object && (
             <Field
               label={ui('Object name')}
               value={f.title}
@@ -274,6 +308,7 @@ export default function RoomInspector({
               <label className="sf-field">
                 {ui('Linked asset')}
                 <select
+                  disabled={!!f.object}
                   aria-label={ui('Linked asset')}
                   value={f.asset ?? ''}
                   onChange={(e) => feature({ asset: e.target.value || null })}

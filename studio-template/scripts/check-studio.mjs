@@ -63,7 +63,9 @@ await fixture(async ({ page, context, button, click, save, start, shot }) => {
   await page.getByLabel('Insert image file').setInputFiles('public/assets/studio-office.jpg');
   await page.locator('article img[src^="blob:"]').waitFor();
   await save();
-  await click('Story & Rules');
+  await click('Canvas');
+  await click('Project tools');
+  await click('Flow');
   const addNode = async (name) => {
     await page.getByLabel('Scene name').fill(name);
     await page.getByLabel('Scene name').press('Enter');
@@ -99,7 +101,7 @@ await fixture(async ({ page, context, button, click, save, start, shot }) => {
   await click('Close walkthrough', d);
   await save();
   await shot('story');
-  await click('Mechanics & Hit-Juice');
+  await click('Rules');
   await click('Add rule');
   await page.getByLabel('When · Trigger').fill('舉盾');
   await page.getByLabel('Then · Response').fill('引導玩家繞到側面');
@@ -140,7 +142,7 @@ await fixture(async ({ page, context, button, click, save, start, shot }) => {
   await page.getByLabel('Vault documents').getByText('美術規格', { exact: true }).click();
   await page.locator('article img[src^="blob:"]').waitFor();
   await click('Canvas');
-  await page.getByLabel('Canvas boards and folders').getByText('入口構圖', { exact: true }).click();
+  await page.getByLabel('Canvas navigation').getByText('入口構圖', { exact: true }).click();
   await image.waitFor();
   assert.equal(await page.getByLabel('Card name').inputValue(), '入口');
   await button('Unpick option').waitFor();

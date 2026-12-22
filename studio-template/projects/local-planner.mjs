@@ -48,6 +48,110 @@ export function localPlan({ prompt, context, placement }) {
       '沒有提出改動。請指定操作，或選用 Codex 討論。',
     );
 
+  if (!placement) {
+    const answer = (op, label) => ({ decision: 'project', reply: label, checks: [], operations: [op] });
+    const selected = project.rows.filter((r) => project.selected.includes(r.id));
+    const one = selected.length === 1 ? selected[0] : null;
+    const cue = prompt.match(
+      /^(?:schedule (?:this|this card) at |設定時間為)(\d{1,7})\s*(?:ms|毫秒)(?: for |，持續)(\d{1,7})\s*(?:ms|毫秒)(?: on lane |，軌道)(\d{1,2})[.。]?$/iu,
+    );
+    if (cue && one?.kind === 'card') {
+      return answer(
+        { tool: 'cue', card: one.id, timing: { start: +cue[1], duration: +cue[2], lane: +cue[3] } },
+        one.title + ' · ' + cue[1] + ' ms',
+      );
+    }
+    const arrow = prompt.match(
+      /^(?:connect |連接)[“"「『]([^”"」』\n]{1,140})[”"」』](?: to |到)[“"「『]([^”"」』\n]{1,140})[”"」』](?:(?: with label |，標示為)[“"「『]([^”"」』\n]{1,140})[”"」』])?[.!。]?$/iu,
+    );
+    if (arrow && project.board) {
+      const find = (title) =>
+        project.rows.filter(
+          (r) =>
+            r.kind === 'card' && r.board === project.board && r.title.toLowerCase() === title.toLowerCase(),
+        );
+      const a = find(arrow[1]),
+        b = find(arrow[2]);
+      if (a.length !== 1 || b.length !== 1 || a[0].id === b[0].id)
+        return ask('Choose two unique card names on this board.', '請選擇此白板上兩個唯一的卡片名稱。');
+      return answer(
+        { tool: 'wire', from: a[0].id, to: b[0].id, label: arrow[3] ?? '' },
+        arrow[1] + ' → ' + arrow[2],
+      );
+    }
+    const match = prompt.match(
+      /^(?:(?:create|add|new)(?: a| an)?\s+|新增|建立)(freeform|moodboard|flowchart|spatial|system|timeline|custom|自由|情緒|流程|空間|系統|時間軸|自訂)\s*(?:board|白板|看板)\s*[“"「『]([^”"」』\n]{1,140})[”"」』][.!。]?$/iu,
+    );
+    if (match) {
+      const k = match[1].toLowerCase();
+      const kind =
+        {
+          自由: 'freeform',
+          情緒: 'moodboard',
+          流程: 'flowchart',
+          空間: 'spatial',
+          系統: 'system',
+          時間軸: 'timeline',
+          自訂: 'custom',
+        }[k] ?? k;
+      return answer({ tool: 'board', kind, title: match[2] }, match[2]);
+    }
+    const typeMap = {
+      敵人: 'enemy',
+      角色: 'character',
+      道具: 'item',
+      地點: 'location',
+      機制: 'mechanic',
+      技能: 'ability',
+      車輛: 'vehicle',
+      介面: 'interface',
+      自訂: 'custom',
+    };
+    const kindOf = (s) => typeMap[s] ?? s.toLowerCase();
+    const object = prompt.match(
+      /^(?:(?:create|add|new)(?: a| an)?\s+|新增|建立)(character|enemy|item|location|mechanic|ability|vehicle|interface|custom|敵人|角色|道具|地點|機制|技能|車輛|介面|自訂)\s*(?:object|物件)\s*[“"「『]([^”"」』\n]{1,140})[”"」』][.!。]?$/iu,
+    );
+    if (object)
+      return answer(
+        {
+          tool: 'object',
+          kind: kindOf(object[1]),
+          title: object[2],
+          text: '',
+          asset: null,
+          board: project.board ?? null,
+        },
+        object[2],
+      );
+    const promote = prompt.match(
+      /^(?:promote (?:this|the selected) card (?:to|as) (?:an? )?|將此卡片轉為)(character|enemy|item|location|mechanic|ability|vehicle|interface|custom|敵人|角色|道具|地點|機制|技能|車輛|介面|自訂)(?: object|物件)?[.!。]?$/iu,
+    );
+    if (promote && one?.kind === 'card' && !one.reference)
+      return answer({ tool: 'promote', card: one.id, kind: kindOf(promote[1]) }, one.title);
+    const field = prompt.match(/^(?:set |設定)(.{1,64}?)(?: to | = |為)([^\n]{1,500})$/iu);
+    const owner =
+      one?.kind === 'section'
+        ? one
+        : project.rows.find((r) => one?.reference === r.id && r.kind === 'section');
+    if (field && owner?.type && owner.kind === 'section')
+      return answer(
+        { tool: 'property', object: owner.id, name: field[1].trim(), value: field[2].trim() },
+        owner.title + ' · ' + field[1] + ' → ' + field[2],
+      );
+    const pin = prompt.match(
+      /^(?:pin |放置)[“"「『]([^”"」』\n]{1,140})[”"」』](?: (?:on|to) this board|到這張白板)?[.!。]?$/iu,
+    );
+    if (pin && project.board) {
+      const choices = project.rows.filter(
+        (r) =>
+          ['section', 'rule', 'asset', 'scene'].includes(r.kind) &&
+          r.title.toLowerCase() === pin[1].toLowerCase(),
+      );
+      if (choices.length === 1)
+        return answer({ tool: 'pin', source: choices[0].id, board: project.board }, choices[0].title);
+      return ask('Choose a unique source to pin.', '請指定唯一的設計來源。');
+    }
+  }
   if (!placement && /[→>＞]/u.test(prompt) && !project.rows.some((r) => r.kind === 'scene')) {
     const lines = prompt.split(/\r?\n/);
     const routeLines = lines.filter((t) => /[>→＞]/.test(t));

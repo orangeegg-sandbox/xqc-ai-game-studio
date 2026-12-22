@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Activity,
+  ArrowLeft,
   CircleAlert,
   TriangleAlert,
   Info,
@@ -14,6 +15,7 @@ import {
   ListFilter,
   Link2,
 } from 'lucide-react';
+import { checksFor } from '../../projects/objects.mjs';
 import { checkDesign } from '../../projects/intelligence.mjs';
 
 import type { DesignProps } from './Planning';
@@ -27,6 +29,7 @@ import './intelligence.css';
 const names = { checks: 'Checks', impact: 'Impact', decisions: 'Design decisions', scope: 'Scope' } as const;
 const levels = { error: 'Blockers', warning: 'Review', note: 'Suggestions' } as const;
 function Checks(props: IntelligenceProps) {
+  const profile = checksFor(props.w.plan);
   const { w, report, chat } = props;
   const { routes, issues, index } = report,
     ui = useText();
@@ -201,51 +204,77 @@ function Checks(props: IntelligenceProps) {
         )}
       </section>
       <aside className="pi-route pl-stack sf-scroll">
-        <h3 className="sf-line">
-          <Activity />
-          {ui('Route analysis')}
-        </h3>
-        <div className="pi-big">
-          {routes.reached.size}{' '}
-          <small>
-            / {w.plan.scenes.length} {ui('rooms reached')}
-          </small>
-        </div>
-        <progress
-          max={Math.max(1, w.plan.scenes.length)}
-          value={routes.reached.size}
-          aria-label={ui('Rooms reached')}
-        />
-        {routes.solvable ? (
+        {profile.progression === 'none' ? (
           <>
-            <b className="good">{ui('Shortest route to an ending')}</b>
-            <div className="pi-path">
-              {routes.finish.map((key, n) => {
-                const scene = w.plan.scenes.find((s) => s.id === key)!;
-                return (
-                  <button key={n} className="pl-item" onClick={() => openWorld(w, key)}>
-                    <i>{n + 1}</i>
-                    <span>
-                      <b>{scene.title || ui('Untitled')}</b>
-                      {scene.grants && <small>+ {scene.grants}</small>}
-                    </span>
-                    <ArrowRight className="push" />
-                  </button>
-                );
-              })}
+            <h3>{ui('Design overview')}</h3>
+            <div className="pi-big">
+              {w.plan.boards.length} <small>{ui('Boards')}</small>
             </div>
+            <p>
+              {w.plan.sections.filter((s) => s.object).length} · {ui('Design objects')}
+            </p>
+            <button className="sf-btn" onClick={() => props.navigate('canvas')}>
+              {ui('Canvas')}
+            </button>
+            <button className="pl-link" onClick={() => w.showOverview(true)}>
+              {ui('Configure checks')}
+            </button>
           </>
         ) : (
-          <p>{ui(routes.partial ? 'Route check stopped early' : 'No playable route to an ending')}</p>
+          <>
+            <h3 className="sf-line">
+              <Activity />
+              {ui('Route analysis')}
+            </h3>
+            <div className="pi-big">
+              {routes.reached.size}{' '}
+              <small>
+                / {w.plan.scenes.length} {ui('rooms reached')}
+              </small>
+            </div>
+            <progress
+              max={Math.max(1, w.plan.scenes.length)}
+              value={routes.reached.size}
+              aria-label={ui('Rooms reached')}
+            />
+            {profile.progression === 'open' ? (
+              <small>{ui('Open-ended routes')}</small>
+            ) : routes.solvable ? (
+              <>
+                <b className="good">{ui('Shortest route to an ending')}</b>
+                <div className="pi-path">
+                  {routes.finish.map((key, n) => {
+                    const scene = w.plan.scenes.find((s) => s.id === key)!;
+                    return (
+                      <button key={n} className="pl-item" onClick={() => openWorld(w, key)}>
+                        <i>{n + 1}</i>
+                        <span>
+                          <b>{scene.title || ui('Untitled')}</b>
+                          {scene.grants && <small>+ {scene.grants}</small>}
+                        </span>
+                        <ArrowRight className="push" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <p>{ui(routes.partial ? 'Route check stopped early' : 'No playable route to an ending')}</p>
+            )}
+            <button className="sf-btn" onClick={() => w.setStoryMode('world')}>
+              <Map />
+              {ui('World Editor')}
+            </button>
+            <small>
+              {routes.states} {ui('states checked')} ·{' '}
+              {ui(
+                profile.rooms
+                  ? 'Checks items, exits, walls and required interactions.'
+                  : 'Only items and routes are checked.',
+              )}
+            </small>
+          </>
         )}
-        <button className="sf-btn" onClick={() => w.setStoryMode('world')}>
-          <Map />
-          {ui('World Editor')}
-        </button>
-        <small>
-          {routes.states} {ui('states checked')} ·{' '}
-          {ui('Checks items, exits, walls and required interactions.')}
-        </small>
         <div className="pl-rule pl-stack">
           <h3>{ui('Scope')}</h3>
           <button className="pl-link" onClick={() => openInsights(w, 'scope')}>
@@ -262,7 +291,7 @@ function Checks(props: IntelligenceProps) {
     </div>
   );
 }
-export default function IntelligenceView(props: DesignProps) {
+export default function IntelligenceView(props: DesignProps & { back: () => void }) {
   const { w } = props,
     ui = useText();
   const hud = w.project.connection?.hud;
@@ -272,6 +301,10 @@ export default function IntelligenceView(props: DesignProps) {
   return (
     <div className="workbench pl-root pi-root">
       <PlanningHeader w={w}>
+        <button type="button" className="sf-btn" onClick={props.back}>
+          <ArrowLeft />
+          {ui('Back to workspace')}
+        </button>
         {selected !== 'decisions' && (
           <button className="sf-btn" onClick={() => w.decide({})}>
             <Plus />

@@ -1,3 +1,4 @@
+import { objectInfo, sectionText, resolvedFeature } from '../../projects/objects.mjs';
 import {screens,screenInfo} from '../../projects/hud-screens.mjs';
 import {events} from '../../projects/hotaru-audio.mjs';
 import {soundInfo} from '../../projects/sounds.mjs';
@@ -86,13 +87,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const items = useMemo<PaletteItem[]>(() => {
     const out: PaletteItem[] = [
-      // Go to (all 8 Studio tabs, matching TopBar left-to-right order)
+      // Go to (Studio workspaces and Canvas tools)
       { id: 'tab-kanban', label: ui('Tasks (Kanban & Studio Floor)'), sublabel: local?ui('Tasks, linked reviews and acceptance criteria'):ui('Live AI team floor, tasks & before/after review'), keywords: 'tasks kanban office bots review', group: 'Go to', tab: 'kanban' },
       { id: 'tab-canvas', label: ui('Canvas (Ideas & Boards)'), sublabel: ui('Multi-board whiteboard · Sketch ideas, pick & iterate with AI'), keywords: 'canvas whiteboard sketch sticky thariq boards', group: 'Go to', tab: 'canvas' },
       { id: 'tab-bible', label: 'Game Bible', sublabel: ui('Linked multi-doc vault · [[WikiLinks]], WYSIWYG & highlight-to-cite'), keywords: 'bible doc plan cite markdown obsidian vault wikilinks', group: 'Go to', tab: 'bible' },
       { id: 'tab-gallery', label: ui('Assets & Character Dossier'), sublabel: ui('Browse 3D models, 2D art, Adjust Look & Compare'), keywords: 'assets gallery models characters 3d dossier', group: 'Go to', tab: 'gallery' },
       { id: 'tab-ui-hud', label: ui('Game UI & HUD'), sublabel: ui('Drag HUD widgets, swipe themes, draw markup'), keywords: 'game ui hud menu preview', group: 'Go to', tab: 'ui-hud' },
-      { id: 'tab-systems', label: ui('Story & Rules'), sublabel: ui('Story flow graph, mechanics rules & hit feel'), keywords: 'story rules systems mechanics nodes', group: 'Go to', tab: 'systems' },
+      { id: 'tab-systems', label: ui('Flow'), sublabel: ui('Canvas'),keywords:'story flow nodes',group:'Go to',tab:'systems',targetId:'story' },
       { id: 'tab-mocap', label: ui('Animations & Mocap'), sublabel: local?ui('Sprite clips, timing and game preview'):ui('4-view mocap, multi-range timeline & character moves'), keywords: 'animations mocap timeline sprites moves', group: 'Go to', tab: 'anim-mocap' },
       { id: 'tab-sounds', label: ui('Sounds Lab'), sublabel: local?ui('Mix, audition and export game sounds'):ui('Music, SFX, Play over music & Voice Cast'), keywords: 'sounds audio music sfx voice', group: 'Go to', tab: 'sounds' },
       // Actions
@@ -115,7 +116,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'act-welcome',
         label: ui('Open Welcome & Shortcuts'),
-        sublabel: ui('Overview of all 8 workspaces & keyboard shortcuts'),
+        sublabel: ui('Workspace overview and keyboard shortcuts'),
         keywords: 'welcome help shortcuts start here',
         group: 'Actions',
         action: () => onOpenWelcome?.(),
@@ -123,6 +124,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     ];
 
     if (local) {
+      out.push({
+        id: 'rules',
+        label: ui('Rules'),
+        sublabel: ui('Canvas'),
+        keywords: 'mechanics when then',
+        group: 'Go to',
+        tab: 'systems',
+        targetId: 'mechanics',
+      });
       out.push(
         {
           id: 'local-overview',
@@ -142,7 +152,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       out.push({
         id: 'world',
         label: ui('World Editor'),
-        sublabel: ui('Story & Rules'),
+        sublabel: ui('Canvas'),
         keywords: 'map room layout run spawn object',
         group: 'Go to',
         action: () => onNavigate({ tab: 'systems', selectId: 'world' }),
@@ -150,7 +160,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       out.push({
         id: 'intelligence',
         label: ui('Project Intelligence'),
-        sublabel: ui('Story & Rules'),
+        sublabel: ui('Canvas'),
         keywords: 'checks conflicts scope budget impact decisions dependencies',
         group: 'Go to',
         action: () => onNavigate({ tab: 'systems', selectId: 'intelligence' }),
@@ -159,7 +169,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         for (const f of s.room?.features ?? [])
           out.push({
             id: f.id,
-            label: f.title || f.kind,
+            label: resolvedFeature(local.plan, f).title || f.kind,
             sublabel: ui('World Editor') + ' · ' + s.title,
             keywords: f.note,
             group: 'Go to',
@@ -194,7 +204,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         for (const c of b.cards)
           out.push({
             id: c.id,
-            label: c.title || c.text.slice(0, 80) || 'Card',
+            label:
+              (c.reference && objectInfo(local.plan, c.reference)?.title) ||
+              c.title ||
+              c.text.slice(0, 80) ||
+              'Card',
             sublabel: b.title,
             keywords: c.text,
             group: 'Canvas Zones',
@@ -206,8 +220,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         out.push({
           id: s.id,
           label: s.title,
-          sublabel: ['Game Bible',...local.plan.boards.filter(b=>b.sections?.includes(s.id)).map(b=>b.title)].join(' · '),
-          keywords: s.text,
+          sublabel: [
+            'Game Bible',
+            ...local.plan.boards.filter((b) => b.sections?.includes(s.id)).map((b) => b.title),
+          ].join(' · '),
+          keywords: sectionText(s),
           group: 'Game Bible',
           tab: 'bible',
           targetId: s.id,
@@ -216,13 +233,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         out.push({
           id: s.id,
           label: s.title,
-          sublabel: ui('Story & Rules'),
+          sublabel: ui('Canvas'),
           keywords: s.action,
           group: 'Go to',
           tab: 'systems',
           targetId: s.id,
         });
-      for(const rule of local.plan.rules)out.push({id:rule.id,label:rule.when||ui('Custom Rule'),sublabel:ui('Story & Rules'),keywords:rule.then,group:'Go to',tab:'systems',targetId:rule.id});
+      for (const rule of local.plan.rules)
+        out.push({
+          id: rule.id,
+          label: rule.when || ui('Custom Rule'),
+          sublabel: ui('Canvas · Rules'),
+          keywords: rule.then,
+          group: 'Go to',
+          tab: 'systems',
+          targetId: rule.id,
+        });
       for(const task of local.plan.tasks??[])out.push({id:task.id,label:task.title||ui('Untitled task'),sublabel:ui('Tasks'),keywords:task.note+' '+task.criteria,group:'Kanban Tasks',tab:'kanban',targetId:task.id});
       if(local.project.connection?.hud||local.plan.hud)for(const key of screens){
         const catalog=local.plan.hud?.catalogs?.find(c=>c.screens.includes(key));

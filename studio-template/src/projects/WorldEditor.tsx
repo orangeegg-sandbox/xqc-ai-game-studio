@@ -225,7 +225,7 @@ export default function WorldEditor(props: DesignProps) {
   const { w, chat } = props,
     p = w.plan,
     ui = useText();
-  const stages = useMemo(() => layoutOf(p) as Stage[], [p.scenes, p.links]);
+  const stages = useMemo(() => layoutOf(p) as Stage[], [p.scenes, p.links, p.sections]);
   const stage =
     stages.find((r) => r.scene.id === w.scene) ?? stages.find((r) => r.scene.id === p.start) ?? stages[0];
   const [query, search] = useState('');
@@ -370,7 +370,7 @@ export default function WorldEditor(props: DesignProps) {
   const list = stages.filter(({ scene: s }) =>
     (s.title + ' ' + (s.chapter ?? '') + ' ' + s.action).toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const expanded = aside ?? !editing;
+  const expanded = aside ?? false;
   return (
     <div className="workbench pl-root wm-root">
       <PlanningHeader w={w}>

@@ -113,7 +113,7 @@ const MODULE_TOURS: Partial<Record<StudioTab, { moduleTitle: string; steps: Tour
     ],
   },
   systems: {
-    moduleTitle: 'Story & Rules Flow',
+    moduleTitle: 'Canvas · Flow and rules',
     steps: [
       {
         title: 'Drag, connect, and walk through your story',

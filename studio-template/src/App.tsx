@@ -12,6 +12,13 @@ import {
 import {chatTarget, type Workspace } from './projects/workspace';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
 import Brief from './projects/Brief';
+import { CanvasNav,BoardDialog,BoardActions } from './projects/CanvasHub';
+import { ObjectDialog } from './projects/Objects';
+import { Inspector } from './projects/Inspector';
+import { checkDesign } from '../projects/intelligence.mjs';
+import type { Report } from './projects/intelligence';
+import './projects/planning.css';
+import './projects/canvas-hub.css';
 import { RecordDecision } from './projects/Decisions';
 import EngineDelivery from './projects/EngineDelivery';
 import {focusedIds} from '../projects/project-context.mjs';
@@ -77,9 +84,9 @@ function parseUrlParams(): {
   const params = new URLSearchParams(window.location.search);
   const rawGame = params.get('game');
   const view = params.get('view');
-  const rawTab =
-    params.get('tab') ??
-    (view && ['story', 'mechanics', 'world', 'intelligence'].includes(view) ? 'systems' : view);
+    const hint=params.get('tab');
+  // The old systems deep links and the new Canvas views address the same editors.
+  const rawTab = view && ['story','mechanics','world','intelligence'].includes(view)&&(!hint||hint==='canvas'||hint==='systems') ? 'systems':hint??view;
   const rawAsset = params.get('asset');
   const rawGuide = params.get('guide');
 
@@ -243,8 +250,29 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const tasksOpen=!!local&&activeTab==='kanban'&&!sampleTasks;
   const demoTab = !tasksOpen&&!soundsOpen && !!local && !reviewing && !spritesOpen && !uiOpen && !motionOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
   const [mainRef, mainWidth] = usePanelWidth();
-  const docked = bibleDrawerOpen || queueDrawerOpen || !!local?.chat;
-  const dockSize = bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
+  const [inspecting, showInspector] = useState(false);
+  const [assessment, assess] = useState<Report>();
+  const fullReport = !!local && activeTab === 'systems' && local.storyMode === 'intelligence' && !reviewing;
+  const returnView = useRef<{tab: StudioTab; mode?: string; review?: string}>({tab: 'canvas'});
+  useEffect(() => {
+    if (local && !fullReport) {
+      returnView.current = {
+        tab: activeTab,
+        mode: activeTab === 'systems' ? local.storyMode : undefined,
+        review: reviewing ? local.reviewId : undefined,
+      };
+    }
+  }, [activeTab, fullReport, local?.storyMode, reviewing, local?.reviewId]);
+  useEffect(() => {
+    if (!local) return;
+    // Avoid running the full route analysis on every pointer move during a drag.
+    const tick = window.setTimeout(() => {
+      assess(checkDesign(local.plan, local.project.connection?.hud) as Report);
+    }, 220);
+    return () => window.clearTimeout(tick);
+  }, [local?.plan, local?.project.connection?.hud]);
+  const docked = bibleDrawerOpen || queueDrawerOpen || !!local?.chat || inspecting;
+  const dockSize = inspecting ? 314 : bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
   // Inspectors in the remaining sample tabs own their internal layout. Keep
   // them at their natural width behind the active drawer on smaller screens.
   const planning =
@@ -253,8 +281,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     docked &&
     !reviewing &&
     mainWidth - dockSize < (uiOpen || motionOpen || soundsOpen || planning ? 740 : 1050) &&
-    (planning || ['gallery', '3d-inspect', 'anim-mocap', 'sounds', 'ui-hud'].includes(activeTab));
+    (inspecting&&mainWidth<910||planning || ['gallery', '3d-inspect', 'anim-mocap', 'sounds', 'ui-hud'].includes(activeTab));
   const closeDocks = () => {
+    showInspector(false);
     setBibleDrawerOpen(false);
     setQueueDrawerOpen(false);
     local?.showChat(false);
@@ -348,7 +377,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       }
     }
     if (local && tab === 'canvas' && target) {
-      const owner = local.plan.boards.find((b) => b.cards.some((c) => c.id === target));
+      const owner = local.editor.latest.current.plan.boards.find((b) => b.cards.some((c) => c.id === target));
       if (owner) {
         local.selectBoard(owner.id);
         local.setSelectedCards([target]);
@@ -357,6 +386,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     if (local && tab === 'canvas' && target && local.editor.latest.current.plan.boards.some((b) => b.id === target)) {
       setBibleDrawerOpen(false);
       local.selectBoard(target);
+      local.setSelectedCards([]);
       target = null;
     }
     setActiveTab(tab);
@@ -364,10 +394,22 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   };
   useEffect(() => {
     if (reviewing) {
+      showInspector(false);
       setBibleDrawerOpen(false);
       setQueueDrawerOpen(false);
     }
   }, [reviewing]);
+  const analyze=(key?:string)=>{
+    if(!local)return;
+    closeDocks();
+    if(fullReport&&!key){
+      const last=returnView.current;
+      navigate(last.tab,last.mode);if(last.review)local.openReview(last.review);
+    }else{
+      local.inspect(key?'impact':'checks');
+      local.selectSubject(key??'');navigate('systems','intelligence');
+    }
+  };
   const inspected3DAsset = useMemo<GalleryAssetItem>(() => {
     const exact = dataset.galleryAssets.find((a) => a.id === inspected3DAssetId);
     if (exact) {
@@ -472,7 +514,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     if (helpOpen && url.searchParams.get('tab') === 'welcome') {
       // Preserve ?tab=welcome while the Welcome Guide is open
     } else {
-      url.searchParams.set('tab', activeTab);
+      url.searchParams.set('tab', local&&activeTab==='systems'?'canvas':activeTab);
     }
     if (!helpOpen) {
       url.searchParams.delete('guide');
@@ -841,6 +883,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     >
       {/* Top Studio Header Bar */}
       <TopBar
+        inspecting={inspecting}
+        issues={assessment?.issues.filter(i=>i.level!=='note').length}
+        onInspect={()=>{closeDocks();showInspector(!inspecting)}}
+        onAnalyze={()=>analyze()}
         onBrief={()=>{
           if(!local)return;
           const range=window.getSelection();
@@ -900,6 +946,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       {local && (
         <>
           <SaveIssue local={local} />
+          {local.newBoard&&<BoardDialog w={local} navigate={navigate}/>}
+          {local.author&&<ObjectDialog w={local} navigate={navigate}/>}
+
           <EngineDelivery w={local}/>
           {local.deciding && (
             <RecordDecision
@@ -992,8 +1041,20 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 </div>
               }
             >
-              {activeTab === 'canvas' && (
+              {local && (activeTab === 'canvas' || (activeTab === 'systems' && !fullReport)) && (
+                <CanvasNav
+                  w={local}
+                  cards={activeTab === 'canvas'}
+                  navigate={navigate}
+                  dark={darkMode}
+                  width={mainWidth - (docked && !focusDrawer ? dockSize : 0)}
+                />
+              )}
+              {activeTab === 'canvas' && <div className="cx-surface">
+                {local&&<BoardActions w={local} navigate={navigate} inspect={()=>{closeDocks();showInspector(true)}}/>}
                 <IdeasCanvasTab
+                  onDemoFlow={()=>navigate('systems')}
+                  onOpenSource={(kind,id)=>navigate(kind==='section'?'bible':kind==='asset'?'gallery':'systems',id)}
                   local={local}
                   dataset={dataset}
                   activeProject={projectMeta}
@@ -1008,7 +1069,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   }}
                   onOpenGameBible={openBibleBeside}
                 />
-              )}
+              </div>}
 
               {activeTab === 'bible' && (
                 <GameBibleTab
@@ -1019,6 +1080,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   currentTab={activeTab}
                   darkMode={darkMode}
                   masterMuted={masterMuted}
+                  onPlacement={key=>{closeDocks();navigate('systems',key)}}
                   onJumpToCanvasNode={(nodeId) => {
                     navigate('canvas', nodeId);
                   }}
@@ -1089,7 +1151,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
               {local && planning && (
                 local.storyMode === 'world'
                   ? <WorldEditor w={local} navigate={navigate} chat={() => openChat()} />
-                  : <IntelligenceView w={local} navigate={navigate} chat={() => openChat()} />
+                  : <IntelligenceView back={()=>analyze()} w={local} navigate={navigate} chat={() => openChat()} />
               )}
               {activeTab === 'systems' && !planning && (
                 <SystemsStoryTab
@@ -1152,6 +1214,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         )}
         {local && (
           <>
+            {inspecting && (
+              <Inspector w={local} tab={activeTab} report={assessment} navigate={navigate}
+                close={() => showInspector(false)} analyze={analyze} chat={() => openChat(true)} />
+            )}
             {local.chat && (
               <ResizeHandle
                 side="left"
@@ -1222,7 +1288,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   setBibleDrawerOpen(false);
                   navigate('bible');
                 }}
-                onJumpToCanvasNode={(nodeId) => {
+                onPlacement={key=>{closeDocks();navigate('systems',key)}}
+                  onJumpToCanvasNode={(nodeId) => {
                   navigate('canvas', nodeId);
                 }}
                 onAddToReviewQueue={handleAddToReviewQueue}

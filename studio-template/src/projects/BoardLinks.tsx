@@ -34,7 +34,15 @@ export function BoardLinks({ local, from, id, open }: Props) {
   const linked = isBoard
     ? (board?.sections ?? [])
     : boards.filter((b) => b.sections?.includes(id)).map((b) => b.id);
-  const first = targets.find((item) => item.id === linked[0]);
+  const automatic = isBoard
+    ? sections.filter((s) => board?.cards.some((c) => c.reference === s.id)).map((s) => s.id)
+    : boards.filter((b) => b.cards.some((c) => c.reference === id)).map((b) => b.id);
+  const combined = [...new Set([...linked, ...automatic])];
+  const first = targets.find((item) => item.id === combined[0]);
+  function show(key: string, writing = false) {
+    const card = !isBoard && boards.find((b) => b.id === key)?.cards.find((c) => c.reference === id);
+    open(card ? card.id : key, writing);
+  }
   const name = first?.title || (isBoard ? ui('Untitled section') : ui('Untitled board'));
   const scope = isBoard ? 'Game Bible' : ui('Canvas');
   const manage = isBoard ? ui('Manage section links') : ui('Manage board links');
@@ -45,7 +53,7 @@ export function BoardLinks({ local, from, id, open }: Props) {
         <button
           className="reference-tag"
           type="button"
-          onClick={() => open(first.id)}
+          onClick={() => show(first.id)}
           title={scope + ' · ' + name}
           aria-label={scope + ' · ' + name}
         >
@@ -66,7 +74,7 @@ export function BoardLinks({ local, from, id, open }: Props) {
         title={first ? manage : add}
         aria-label={first ? manage : add}
       >
-        {linked.length > 1 && <span>+{linked.length - 1}</span>}
+        {combined.length > 1 && <span>+{combined.length - 1}</span>}
         <Link2 />
         {!first && add}
       </button>
@@ -75,8 +83,9 @@ export function BoardLinks({ local, from, id, open }: Props) {
           local={local}
           from={from}
           id={id}
-          open={open}
+          open={show}
           linked={linked}
+          automatic={automatic}
           title={board?.title ?? section?.title ?? ''}
           close={() => edit(false)}
         />
@@ -91,9 +100,10 @@ function LinkPicker({
   id,
   open,
   linked,
+  automatic,
   title,
   close,
-}: Props & { linked: string[]; title: string; close: () => void }) {
+}: Props & { linked: string[]; automatic: string[]; title: string; close: () => void }) {
   const ui = useText();
   const [picked, pick] = useState(linked);
   const [query, search] = useState('');
@@ -193,13 +203,18 @@ function LinkPicker({
                 <label>
                   <input
                     type="checkbox"
-                    checked={picked.includes(s.id)}
+                    checked={automatic.includes(s.id) || picked.includes(s.id)}
+                    disabled={automatic.includes(s.id)}
                     onChange={(e) =>
                       pick(e.target.checked ? [...picked, s.id] : picked.filter((v) => v !== s.id))
                     }
                   />
                   <span>
-                    {s.detail && <small>{s.detail}</small>}
+                    {automatic.includes(s.id) ? (
+                      <small>{ui('Linked by a card')}</small>
+                    ) : (
+                      s.detail && <small>{s.detail}</small>
+                    )}
                     {s.title}
                   </span>
                 </label>

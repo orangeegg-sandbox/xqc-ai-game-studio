@@ -5,6 +5,7 @@ import {
   Check,
   ChevronRight,
   Columns2,
+  Flag,
   Map,
   FileUp,
   Folder,
@@ -247,6 +248,21 @@ export function ProjectPicker({
               </span>
               <ChevronRight className="push" />
             </button>
+            <button
+              className="sf-ferry-row"
+              disabled={busy}
+              aria-label={ui('Create racing example')}
+              onClick={() =>
+                run(async () => projectUrl(await api<Project>('projects', { example: 'sprint' })))
+              }
+            >
+              <Flag />
+              <span>
+                <strong>Harbour Sprint</strong>
+                <small>{ui('Time trial · Shared objects and seven boards · New copy')}</small>
+              </span>
+              <ChevronRight className="push" />
+            </button>
             <h3>{ui('Demo projects · temporary')}</h3>
             <div className="sf-line">
               <button
@@ -346,6 +362,49 @@ export function Overview({
         <button className="sf-btn" onClick={() => openPlanning('intelligence')}>
           {ui('Project Intelligence')}
         </button>
+      </div>
+      <div className="sf-fields">
+        <label className="sf-field">
+          {ui('Progression checks')}
+          <select
+            aria-label={ui('Progression checks')}
+            value={p.checks?.progression ?? 'auto'}
+            onChange={(e) =>
+              w.edit((t) => ({
+                ...t,
+                checks: {
+                  rooms: t.checks?.rooms ?? 'auto',
+                  progression: e.target.value as NonNullable<typeof p.checks>['progression'],
+                },
+              }))
+            }
+          >
+            <option value="auto">{ui('Detect from project')}</option>
+            <option value="story">{ui('Goal and ending')}</option>
+            <option value="open">{ui('Open-ended routes')}</option>
+            <option value="none">{ui('No progression checks')}</option>
+          </select>
+        </label>
+        <label className="sf-field">
+          {ui('Room checks')}
+          <select
+            aria-label={ui('Room checks')}
+            value={p.checks?.rooms ?? 'auto'}
+            onChange={(e) =>
+              w.edit((t) => ({
+                ...t,
+                checks: {
+                  progression: t.checks?.progression ?? 'auto',
+                  rooms: e.target.value as NonNullable<typeof p.checks>['rooms'],
+                },
+              }))
+            }
+          >
+            <option value="auto">{ui('Detect from project')}</option>
+            <option value="on">{ui('On')}</option>
+            <option value="off">{ui('Off')}</option>
+          </select>
+        </label>
       </div>
       <div className="sf-fields">
         {rows.map(([k, label, n]) => (

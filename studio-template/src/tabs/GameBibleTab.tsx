@@ -46,6 +46,8 @@ import { pastePlainText } from '../utils/pastePlainText';
 import type { Workspace } from '../projects/workspace';
 import { uid, message, upload, type Plan } from '../projects/api';
 import { Eye as PreviewIcon, Trash2 as DeleteSectionIcon } from 'lucide-react';
+import { useSceneArt } from '../projects/useSceneArt';
+import { ObjectBadge, usesOf } from '../projects/Objects';
 import { BoardLinks } from '../projects/BoardLinks';
 import { useText } from '../language';
 import { useImageUrls } from '../projects/ui';
@@ -59,6 +61,7 @@ export interface GameBibleTabProps {
   darkMode: boolean;
   masterMuted: boolean;
   onJumpToCanvasNode: (nodeId: string) => void;
+  onPlacement?: (id: string) => void;
   onAddToReviewQueue: (item: {
     targetId: string;
     targetName: string;
@@ -835,7 +838,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   currentTab,
   darkMode,
   masterMuted,
-  onJumpToCanvasNode,
+  onJumpToCanvasNode,onPlacement,
   onAddToReviewQueue,
   dockedMode = false,
   onExpandFullPage,
@@ -854,6 +857,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     local?.id,
     local?.plan.sections.flatMap((s) => s.media?.map((m) => m.blob) ?? []) ?? []
   );
+  const objectMedia = useSceneArt(local?.id, local?.plan, undefined, 'objects');
   const vaultByGame = useMemo(
     () => (local ? { ...demoVault, [activeGame]: openVault(local.plan, urls) } : demoVault),
     [activeGame, local?.plan.sections, local?.plan.documents, urls, demoVault]
@@ -1194,7 +1198,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     const timerId = scheduleTrackedTimeout(() => {
       programmaticScrollUntilRef.current = Date.now() + 650;
       const el = document.getElementById(targetId);
-      if (el) {
+      if (local && owningDoc.sections[0]?.id === targetId && scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      } else if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }, 80);
@@ -2254,6 +2260,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             <Plus className="w-3.5 h-3.5" />
             <span>{ui('Add Section')}</span>
           </button>
+          {local&&!dockedMode&&<button type="button" className={btnCls} onClick={()=>local.editObject({mode:'new',document:activeDoc.id==='overview'?undefined:activeDoc.id})}><Plus className="w-3.5 h-3.5"/>{ui('New object')}</button>}
 
           <div className="relative">
             <button
@@ -2808,6 +2815,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                           {r.name}
                         </button>
                       ))}
+                    {!local.plan.sections.find(s=>s.id===section.id)?.object&&<button className="studio-text-link" onClick={()=>local.editObject({mode:'edit',id:section.id})}>{ui('Make object')}</button>}
                     <button className="studio-mini" onClick={() => local.decide({section:section.id})}>
                       {ui('Record decision')}
                     </button>
@@ -2817,9 +2825,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                     {isEditing && (
                       <button
                         className="studio-text-link text-red-500"
-                        title={local.plan.reviews.some(r=>r.sections.includes(section.id)) ? ui('Unlink the review before deleting this section') : ui('Delete section')}
+                        title={usesOf(local.plan,section.id).length?ui('Unlink the object before deleting it.'):local.plan.reviews.some(r=>r.sections.includes(section.id)) ? ui('Unlink the review before deleting this section') : ui('Delete section')}
                         aria-label={ui('Delete section')}
-                        disabled={local.plan.reviews.some((r) => r.sections.includes(section.id))}
+                        disabled={local.plan.reviews.some((r) => r.sections.includes(section.id))||usesOf(local.plan,section.id).length>0}
                         onClick={() => {
                           const hasBoards=local.plan.boards.some(b=>b.sections?.includes(section.id));
                           if (confirm(hasBoards ? ui('Unlink this section from its boards and delete it?') : ui('Delete this section?')))
@@ -2843,6 +2851,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
               {local && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
 
+              {local&&local.plan.sections.find(s=>s.id===section.id)?.object&&<ObjectBadge w={local} preview={objectMedia[section.id]} section={local.plan.sections.find(s=>s.id===section.id)!} open={onJumpToCanvasNode} onPlacement={onPlacement}/>}
               {/* Section summary paragraph */}
               <EditableRichText
                 as="p"

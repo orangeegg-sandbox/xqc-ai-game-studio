@@ -7,7 +7,6 @@ import {
   BookOpen,
   Box,
   LayoutGrid,
-  GitBranch,
   Film,
   Kanban,
   Music,
@@ -62,12 +61,6 @@ const STUDIO_TAB_GUIDE: {
     label: 'Game UI',
     phrase: 'Drag menus and HUD live in-frame & swipe themes',
     icon: <LayoutGrid className="w-3.5 h-3.5" />,
-  },
-  {
-    id: 'systems',
-    label: 'Story & Rules',
-    phrase: 'Map story beats and test combat hit feel',
-    icon: <GitBranch className="w-3.5 h-3.5" />,
   },
   {
     id: 'anim-mocap',
@@ -169,14 +162,14 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           <section className="space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="text-[12.5px] font-semibold tracking-[-0.01em]">
-                {ui('Studio Overview · 8 Visual Workspaces')}
+                {ui('Studio overview · 7 workspaces')}
               </h3>
               <span className={`text-[11px] ${darkMode ? 'text-slate-400' : 'text-[#6b7280]'}`}>
                 {ui('Click any workspace to jump straight in')}
               </span>
             </div>
 
-            {/* Clean 2-Row 8-Tab Clickable Map */}
+            {/* Workspace Map */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {STUDIO_TAB_GUIDE.map((tab) => (
                 <button

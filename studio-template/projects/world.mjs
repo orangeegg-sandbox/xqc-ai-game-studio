@@ -1,3 +1,4 @@
+import { resolvedFeature } from './objects.mjs';
 import { z } from 'zod';
 
 // Coordinates are integer floor tiles. The map and the story graph deliberately
@@ -22,6 +23,7 @@ export const feature = tile.extend({
   h: z.int().min(1).max(48),
   required: z.boolean(),
   asset: z.uuid().nullable(),
+  object: z.uuid().optional(),
   rule: z.uuid().nullable(),
 });
 const location = z.int().min(-10000).max(10000);
@@ -103,7 +105,10 @@ export function exitsFor(plan, key, room) {
 
 export function layoutOf(plan) {
   return plan.scenes.map((scene, i) => {
-    const room = scene.room ?? defaultRoom(i);
+    const stored = scene.room ?? defaultRoom(i);
+    const room = stored.features.some((f) => f.object)
+      ? { ...stored, features: stored.features.map((f) => resolvedFeature(plan, f)) }
+      : stored;
     return { scene, room, exits: exitsFor(plan, scene.id, room) };
   });
 }

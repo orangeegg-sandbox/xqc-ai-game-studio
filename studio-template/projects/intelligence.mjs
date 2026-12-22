@@ -1,3 +1,4 @@
+import { checksFor } from './objects.mjs';
 import { layoutOf, floorOf } from './world.mjs';
 import { sources, sectionText } from './project-context.mjs';
 
@@ -244,36 +245,41 @@ function decisionConflicts(plan, index, report) {
 
 export function checkDesign(plan, hud) {
   const index = designIndex(plan, hud);
-  const stages = layoutOf(plan),
-    routes = inspectRoutes(plan, stages);
+  const profile = checksFor(plan);
+  const flow = profile.progression !== 'none',
+    linear = profile.progression === 'story';
+  // Disabling spatial validation must also take walls out of the route solver.
+  const topology = profile.rooms ? plan : { ...plan, scenes: plan.scenes.map(({ room, ...s }) => s) };
+  const stages = layoutOf(topology),
+    routes = inspectRoutes(flow ? topology : { ...topology, start: null }, stages);
   const issues = [];
   const report = (code, level, subject, other = null, detail = null) =>
     issues.push({ code, level, subject, other, detail });
-  if (!plan.start) report('start', 'error', 'overview');
+  if (flow && !plan.start) report('start', 'error', 'overview');
   const hasEnding = plan.scenes.some((s) => s.kind === 'ending');
-  if (!hasEnding) report('ending', 'warning', 'overview');
+  if (linear && !hasEnding) report('ending', 'warning', 'overview');
   if (routes.partial) report('partial', 'warning', 'overview');
-  else if (plan.start && hasEnding && !routes.solvable) report('noRoute', 'error', plan.start);
+  else if (linear && plan.start && hasEnding && !routes.solvable) report('noRoute', 'error', plan.start);
   const earned = new Set(plan.scenes.map((s) => s.grants.trim()).filter(Boolean));
   const seenTitles = new Map();
   const used = new Set();
   for (const [key, stage] of routes.rooms) {
     const { scene: s, room, exits, closed, stranded, spawn } = stage;
     const title = s.title.trim().toLowerCase();
-    if (!title || !s.action.trim()) report('action', 'note', key);
+    if (flow && (!title || !s.action.trim())) report('action', 'note', key);
     if (title && seenTitles.has(title)) report('duplicate', 'warning', key, seenTitles.get(title));
     seenTitles.set(title, key);
     if (!spawn) report('spawn', 'error', key);
     for (const f of stranded) report('stranded', f.required ? 'error' : 'warning', f.id, key);
     for (const d of closed) if (s.kind !== 'ending') report('blocked', 'error', key, d.edge.to, d.edge.id);
-    if (s.kind === 'ending' && exits.length) report('terminalExit', 'warning', key);
-    if (s.kind !== 'ending' && !exits.length) report('deadEnd', 'warning', key);
-    if (plan.start && !routes.partial && spawn) {
+    if (flow && s.kind === 'ending' && exits.length) report('terminalExit', 'warning', key);
+    if (linear && s.kind !== 'ending' && !exits.length) report('deadEnd', 'warning', key);
+    if (flow && plan.start && !routes.partial && spawn) {
       if (!routes.reached.has(key)) report('unreachable', 'error', key);
-      else if (routes.solvable && routes.traps.has(key)) report('trapped', 'warning', key);
+      else if (linear && routes.solvable && routes.traps.has(key)) report('trapped', 'warning', key);
     }
-    for (const f of room.features) if (f.rule) used.add(f.rule);
-    if (s.kind === 'combat' && !room.features.some((f) => f.kind === 'encounter'))
+    for (const f of plan.scenes.find((s) => s.id === key)?.room?.features ?? []) if (f.rule) used.add(f.rule);
+    if (profile.rooms && s.kind === 'combat' && !room.features.some((f) => f.kind === 'encounter'))
       report('encounter', 'note', key);
     if (!s.room) continue;
     for (const prev of stages) {
@@ -291,25 +297,29 @@ export function checkDesign(plan, hud) {
       }
     }
   }
-  for (const l of plan.links) {
-    const need = l.requires.trim();
-    if (!need) continue;
-    if (!earned.has(need)) report('missingKey', 'error', l.from, l.to, l.id);
-    else if (
-      !routes.partial &&
-      !routes.taken.has(l.id) &&
-      (routes.reached.has(l.from) || (l.both && routes.reached.has(l.to)))
-    )
-      report('locked', 'warning', l.from, l.to, l.id);
-  }
+  if (flow)
+    for (const l of plan.links) {
+      const need = l.requires.trim();
+      if (!need) continue;
+      if (!earned.has(need)) report('missingKey', 'error', l.from, l.to, l.id);
+      else if (
+        !routes.partial &&
+        !routes.taken.has(l.id) &&
+        (routes.reached.has(l.from) || (l.both && routes.reached.has(l.to)))
+      )
+        report('locked', 'warning', l.from, l.to, l.id);
+    }
   const settings = plan.intelligence;
   for (const [i, e] of (settings?.dependencies ?? []).entries()) {
     const subject = index.byId.get(e.subject),
       ref = index.byId.get(e.depends);
     if (!subject || !ref) report('missingLink', 'warning', subject?.id ?? ref?.id ?? 'overview', null, i);
-    if (subject && ['scene', 'feature'].includes(subject.kind)) used.add(e.depends);
+    if (subject && ['scene', 'feature', 'section', 'card', 'board'].includes(subject.kind))
+      used.add(e.depends);
   }
-  for (const r of plan.rules) if (!used.has(r.id)) report('unused', 'note', r.id);
+  for (const board of plan.boards)
+    for (const card of board.cards) if (card.reference) used.add(card.reference);
+  for (const r of plan.rules) if (!used.has(r.id)) report(flow ? 'unused' : 'unlinkedRule', 'note', r.id);
   for (const a of plan.assets ?? [])
     if (!a.selected && (a.scenes.length || a.sections.length || index.users.get(a.id)?.length))
       report('asset', 'note', a.id);
@@ -329,5 +339,5 @@ export function checkDesign(plan, hud) {
   decisionConflicts(plan, index, report);
   const priority = { error: 0, warning: 1, note: 2 };
   issues.sort((a, b) => priority[a.level] - priority[b.level]);
-  return { index, routes, issues, total, costs, budget };
+  return { index, routes, issues, total, costs, budget, profile };
 }

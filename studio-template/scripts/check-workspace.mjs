@@ -10,7 +10,7 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   await page.getByLabel('Ideas canvas').waitFor();
   assert.deepEqual(
     await rail.evaluateAll((nodes) => nodes.map((b) => b.innerText.replace(/[0-9]/g, '').trim())),
-    ['Game Bible', 'Canvas', 'Tasks', 'Assets', 'Game UI', 'Story & Rules', 'Animations', 'Sounds'],
+    ['Game Bible', 'Canvas', 'Assets', 'Game UI', 'Animations', 'Sounds', 'Tasks'],
   );
   const checkNav = async () => {
     for (const width of [1920, 1550, 1511, 1440, 1421, 1366, 1301, 1280, 1024]) {
@@ -97,7 +97,8 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   await click('My projects');
   await click('Create example and capture');
   await page.locator('.rv-proof summary').waitFor({ timeout: 45000 });
-  await go('Story & Rules');
+  await go('Canvas');
+  await click('Flow');
   for (const width of [1024, 1366, 1440]) {
     await page.setViewportSize({ width, height: width === 1024 ? 640 : 850 });
     await page.waitForFunction(() => {
@@ -130,6 +131,6 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   await page.locator('.rv-proof summary').waitFor();
   await shot('native-dark-review');
   console.log(
-    'Original workbench passed: both samples, eight visible tabs, project search, dock, map, dark theme, fully visible story routes and read-only demo navigation.',
+    'Original workbench passed: both samples, seven primary views, project search, dock, map, dark theme, fully visible story routes and read-only demo navigation.',
   );
 });

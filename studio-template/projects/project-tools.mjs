@@ -1,3 +1,13 @@
+import {
+  syncStoryboard,
+  objectInfo,
+  boardKind,
+  objectKind,
+  timing,
+  placeReference,
+  createObject,
+  promoteCard,
+} from './objects.mjs';
 import { z } from 'zod';
 import { newRoom, defaultRoom, propKinds, makeFeature, inside, floorOf, interactable } from './world.mjs';
 import { parseOutline } from './outline.mjs';
@@ -14,6 +24,26 @@ const text = z.string().trim().max(2200);
 const ref = z.string().max(40);
 const sceneKind = z.enum(['story', 'explore', 'choice', 'rest', 'combat', 'ending']);
 const operation = z.union([
+  z.strictObject({ tool: z.literal('wire'), from: ref, to: ref, label: z.string().max(150) }),
+  z.strictObject({ tool: z.literal('cue'), card: ref, timing }),
+  z.strictObject({ tool: z.literal('board'), kind: boardKind, title: name }),
+  z.strictObject({
+    tool: z.literal('object'),
+    kind: objectKind,
+    title: name,
+    text,
+    board: ref.nullable(),
+    asset: ref.nullable(),
+  }),
+  z.strictObject({ tool: z.literal('pin'), source: ref, board: ref }),
+  z.strictObject({ tool: z.literal('promote'), card: ref, kind: objectKind }),
+  z.strictObject({
+    tool: z.literal('property'),
+    object: ref,
+    name: z.string().trim().min(1).max(64),
+    value: z.string().trim().min(1).max(500),
+  }),
+  z.strictObject({ tool: z.literal('instance'), feature: ref, object: ref }),
   z.strictObject({
     tool: z.literal('outline'),
     routes: z.string().trim().min(1).max(4200),
@@ -144,6 +174,8 @@ export const projectPrompt = [
   'When project.assessment is provided, the user requested a read-only analysis. Explain the findings and propose next steps without changing anything. Use decision=answer and operations=null.',
   'Use decision=project and the smallest appropriate operations for a clear change request. For a question use answer with operations=null. When an anchor is ambiguous, use clarify with operations=null. Never claim actions have already run. Use only exact ids in project.rows. The special reference @new means the last scene created earlier in this response. Never invent an id.',
   'The scene tool updates Story & Rules, adds a Game Bible section, draws a connected visual on the Canvas and links them as one change. Do not duplicate those steps. Use the selected board when appropriate, otherwise null. Use first only for the first scene. After splices an unambiguous route, transferring an ending to the new scene. Before preserves the old ending. Branch adds an alternative. If the user explicitly wants a scene after a terminal scene, mention the change of ending. Preserve language, gates and other branches.',
+  'Game Bible and Canvas share design records. An object is a section with a type, properties and optional asset. Each reference card points to the source ID, with its own text as a local annotation. Use board to create a typed Canvas board, object to add a Bible record optionally shown on a board, pin to reuse an existing section, rule, scene or asset, promote to turn a plain card into a shared object. Use property for a named attribute and instance to link a room placement to an object. @board and @object mean the most recently created board and object in this response. Never clone an existing object to show it twice. Check project.checks before suggesting gameplay. Many projects have no story, ending or rooms.',
+  'Board arrows are visual connections. Use wire for two reviewed cards on the same board. Use depend only to record an explicit design dependency. Use cue on a timeline card with start and duration in ms and a 1-based lane. @card identifies the most recent card added by pin, object or card in this proposal.',
   'For a new project with no scenes you can draft an outline using a pitch and one route per line: Start | player action > Explore | player action > End | player action. Begin every line with the same room. A repeated name joins routes. Never replace existing scenes with an outline.',
   'Use place to create a world feature in a room, move to relocate it. Tile coordinates start at 0,0 top left. New rooms are 20 by 12 with spawn 2,6. A camera covers 6 by 4 and a wall 3 by 1. Only characters, objectives and encounters can be required. A decision records an explicit design policy using a linked rule or comma-separated terms. Use note to record a rationale. A depend operation states that subject needs depends. Prefer a clarification over inventing a reference.',
   'For new gameplay, add a useful asset brief or implementation task linked to @new when appropriate. These do not generate, publish or edit game files. A standalone section, rule, card, route or task can be created without changing the story. Card.from refers to a card on the same board. Task.subject may be null. For edits, prefer appending to a section. Never delete or replace content unless expressly asked to do so.',
@@ -228,9 +260,18 @@ export function proposeProject(
   const ops = operations.parse(requested);
   const allowed = new Map(scope.rows.map((row) => [row.id, row.kind]));
   const changes = [];
-  let latest;
+  let latest, latestBoard, latestObject, latestCard;
   function resolve(key, kind) {
-    const id = key === '@new' ? latest : key;
+    const id =
+      key === '@new'
+        ? latest
+        : key === '@board'
+          ? latestBoard
+          : key === '@object'
+            ? latestObject
+            : key === '@card'
+              ? latestCard
+              : key;
     const type = allowed.get(id);
     requireEdit(type && (!kind || type === kind), 'The requested item was not in the reviewed context.');
     const row = collection(plan, type).find((v) => v.id === id);
@@ -267,6 +308,8 @@ export function proposeProject(
       width: 288,
     };
     board.cards.push(card);
+    latestCard = card.id;
+    allowed.set(card.id, 'card');
     change('card', card.id, title, board.title + ' · ' + body);
     return card;
   }
@@ -276,7 +319,14 @@ export function proposeProject(
       'Choose two different cards on the same board.',
     );
     board.edges.push({ id: makeId(), from: a.id, to: b.id, tone: 'ai', label, ...(route ? { route } : {}) });
-    change('board', board.id, board.title, a.title + ' → ' + b.title, 'connect');
+    const title = (c) => (c.reference ? objectInfo(plan, c.reference)?.title : c.title);
+    change(
+      'board',
+      board.id,
+      board.title,
+      title(a) + ' → ' + title(b) + (label ? ' · ' + label : ''),
+      'connect',
+    );
   }
   function connect(a, b, label, requires = '') {
     requireEdit(
@@ -442,6 +492,10 @@ export function proposeProject(
     const kind = allowed.get(row.id);
     const id = row.id;
     const protectedItem =
+      plan.boards.some((b) => b.cards.some((c) => c.reference === id)) ||
+      plan.sections.some((s) => s.object?.asset === id) ||
+      plan.scenes.some((s) => s.room?.features.some((f) => f.object === id)) ||
+      row.object ||
       ['decision', 'feature'].includes(kind) ||
       row.room ||
       plan.intelligence?.dependencies.some((e) => e.subject === id || e.depends === id) ||
@@ -536,13 +590,118 @@ export function proposeProject(
     change(
       'feature',
       f.id,
-      f.title,
+      (f.object && objectInfo(plan, f.object)?.title) || f.title,
       scene.title + ' · ' + f.kind + ' · ' + f.x + ', ' + f.y + (f.note ? ' · ' + f.note : ''),
       move ? 'edit' : 'add',
     );
   }
+  function pin(board, key) {
+    const src = objectInfo(plan, key);
+    requireEdit(src, 'Choose an available design source.');
+    requireEdit(!board.cards.some((c) => c.reference === key), 'This source is already on that board.');
+    const card = placeReference(plan, board, key, makeId());
+    latestCard = card.id;
+    allowed.set(card.id, 'card');
+    change('card', card.id, src.title, board.title + ' · ' + src.kind, 'connect');
+  }
   for (const op of ops) {
     switch (op.tool) {
+      case 'wire': {
+        const a = resolve(op.from, 'card'),
+          b = resolve(op.to, 'card');
+        const board = plan.boards.find((board) => board.cards.includes(a));
+        requireEdit(
+          !board.edges.some((e) => e.from === a.id && e.to === b.id),
+          'These cards are already connected.',
+        );
+        join(board, a, b, op.label);
+        break;
+      }
+      case 'cue': {
+        const c = resolve(op.card, 'card');
+        const board = plan.boards.find((b) => b.cards.includes(c));
+        requireEdit(
+          board.kind === 'timeline' && op.timing.lane <= (board.lanes?.length || 3),
+          'Choose a timeline card and an existing lane.',
+        );
+        c.timing = op.timing;
+        const label = c.reference ? objectInfo(plan, c.reference).title : c.title;
+        change(
+          'card',
+          c.id,
+          label,
+          'Lane ' +
+            c.timing.lane +
+            ' · ' +
+            c.timing.start +
+            '–' +
+            (c.timing.start + c.timing.duration) +
+            ' ms',
+          'edit',
+        );
+        break;
+      }
+      case 'board': {
+        const b = { id: makeId(), title: op.title, kind: op.kind, cards: [], edges: [] };
+        plan.boards.push(b);
+        allowed.set(b.id, 'board');
+        latestBoard = b.id;
+        change('board', b.id, b.title, b.kind);
+        break;
+      }
+      case 'object': {
+        const asset = op.asset ? resolve(op.asset, 'asset').id : null;
+        const item = createObject(plan, { title: op.title, body: op.text, kind: op.kind, asset }, makeId());
+        allowed.set(item.id, 'section');
+        latestObject = item.id;
+        change('section', item.id, item.title, [op.kind, op.text].join(' · '));
+        if (op.board) pin(resolve(op.board, 'board'), item.id);
+        break;
+      }
+      case 'pin': {
+        pin(resolve(op.board, 'board'), resolve(op.source).id);
+        break;
+      }
+      case 'promote': {
+        const c = resolve(op.card, 'card'),
+          b = plan.boards.find((b) => b.cards.includes(c));
+        const item = promoteCard(plan, b, c, op.kind, makeId(), makeId);
+        allowed.set(item.id, 'section');
+        latestObject = item.id;
+        change('section', item.id, item.title, item.text);
+        change('card', c.id, item.title, b.title + ' · ' + op.kind, 'connect');
+        break;
+      }
+      case 'property': {
+        const item = resolve(op.object, 'section');
+        requireEdit(item.object, 'Choose a shared design object.');
+        const prior = item.object.properties.find((f) => f.name.toLowerCase() === op.name.toLowerCase());
+        const old = prior?.value;
+        if (prior) {
+          const shown = scope.rows.find((r) => r.id === item.id);
+          requireEdit(
+            item.id === latestObject || shown?.summary.includes(prior.name + ' — ' + old),
+            'Review the property before replacing it.',
+          );
+          prior.value = op.value;
+        } else item.object.properties.push({ name: op.name, value: op.value });
+        change('section', item.id, item.title, op.name + ' · ' + (old ? old + ' → ' : '') + op.value, 'edit');
+        break;
+      }
+      case 'instance': {
+        const f = resolve(op.feature, 'feature'),
+          s = resolve(op.object, 'section');
+        requireEdit(
+          s.object && f.kind !== 'wall' && f.kind !== 'camera',
+          'Choose an object and a compatible placement.',
+        );
+        const prior = f.title;
+        f.object = s.id;
+        f.title = '';
+        f.asset = null;
+        change('feature', f.id, s.title, prior + ' → ' + s.title, 'connect');
+        break;
+      }
       case 'outline':
         outline(op);
         break;
@@ -682,6 +841,13 @@ export function proposeProject(
         const item = resolve(op.subject);
         const type = allowed.get(item.id);
         requireEdit(textFields[type]?.includes(op.field), 'This field is not editable for that item.');
+        requireEdit(
+          !(
+            op.field === 'title' &&
+            ((type === 'feature' && item.object) || (type === 'card' && item.reference))
+          ),
+          'Rename the shared source instead.',
+        );
         const field = type === 'asset' && op.field === 'title' ? 'name' : op.field;
         requireEdit(op.value, 'A text edit cannot be empty.');
         const rich = type === 'section' && field === 'text' && item.rich;
@@ -759,7 +925,22 @@ export function proposeProject(
       }
     }
   }
-  const next = planSchema.parse(retainLinks(plan));
+  const aligned = syncStoryboard(plan, original);
+  if (aligned !== plan) {
+    for (const kind of ['scene', 'section', 'card']) {
+      const before = collection(plan, kind);
+      collection(aligned, kind).forEach((row, index) => {
+        const prior = before[index];
+        if (row === prior) return;
+        const field = kind === 'scene' ? 'action' : 'text';
+        const delta = ['title', field]
+          .filter((k) => row[k] !== prior[k])
+          .map((k) => k + ' · ' + prior[k].slice(0, 110) + ' → ' + row[k].slice(0, 110));
+        if (delta.length) change(kind, row.id, row.title, delta.join('\n'), 'edit');
+      });
+    }
+  }
+  const next = planSchema.parse(retainLinks(aligned));
   requireEdit(
     JSON.stringify(next) !== JSON.stringify(original),
     'The proposed design already matches this project.',

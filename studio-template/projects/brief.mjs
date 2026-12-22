@@ -1,3 +1,4 @@
+import { resolvedFeature } from './objects.mjs';
 import { layoutOf } from './world.mjs';
 import { engineNames, gameAssetPath } from './design.mjs';
 import { areas } from './project-context.mjs';
@@ -39,7 +40,9 @@ export function worldBriefIds(plan, only) {
     if (only && scene.id !== only) continue;
     roomIds.add(scene.id);
     ids.add(scene.id);
-    for (const f of scene.room?.features ?? []) {
+    for (const raw of scene.room?.features ?? []) {
+      const f = resolvedFeature(plan, raw);
+      if (f.object) ids.add(f.object);
       ids.add(f.id);
       if (f.rule) ids.add(f.rule);
       if (f.asset) ids.add(f.asset);
@@ -58,6 +61,28 @@ export function worldBriefIds(plan, only) {
   const allowed = new Set([...plan.rules, ...(plan.assets ?? [])].map((row) => row.id));
   for (const e of plan.intelligence?.dependencies ?? [])
     if (ids.has(e.subject) && allowed.has(e.depends)) ids.add(e.depends);
+  return [...ids];
+}
+
+// Explicit board handoff. References follow the selected cards, not
+// neighbouring boards, linked chats or previous asset candidates.
+export function boardBriefIds(plan, board, selection = []) {
+  const ids = new Set([board.id]);
+  const picked = new Set(selection);
+  for (const card of board.cards) {
+    if (picked.size && !picked.has(card.id)) continue;
+    ids.add(card.id);
+    if (card.reference) {
+      ids.add(card.reference);
+      const asset = plan.sections.find((s) => s.id === card.reference)?.object?.asset;
+      if (asset) ids.add(asset);
+    }
+    const link = plan.storyboard?.find((l) => l.card === card.id);
+    if (link) {
+      ids.add(link.section);
+      ids.add(link.scene);
+    }
+  }
   return [...ids];
 }
 
@@ -84,6 +109,19 @@ export function implementationRows(plan, selected, engine, language = 'en') {
       if (refs.length)
         row.body += '\n' + (language === 'zh-Hant' ? '關聯' : 'Links') + ' — ' + refs.join(' · ');
     }
+  }
+  for (const b of plan.boards) {
+    for (const link of b.edges) {
+      const from = byId.get(link.from),
+        to = byId.get(link.to);
+      if (from && to && (!link.route || !byId.has(plan.links.find((e) => e.id === link.route)?.from)))
+        from.body += '\n→ ' + to.title + (link.label ? ' · ' + link.label : '');
+    }
+  }
+  for (const edge of plan.intelligence?.dependencies ?? []) {
+    const from = byId.get(edge.subject),
+      to = byId.get(edge.depends);
+    if (from && to) from.body += '\n' + (language === 'zh-Hant' ? '依賴' : 'Depends on') + ' — ' + to.title;
   }
   const exits = new Map();
   if (rows.some((r) => r.kind === 'scene')) {

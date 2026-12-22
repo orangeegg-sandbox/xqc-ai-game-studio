@@ -42,22 +42,12 @@ export function openInsights(w: Workspace, tab: Workspace['insight'], subject = 
 }
 export function PlanningHeader({ w, children }: { w: Workspace; children?: ReactNode }) {
   const ui = useText();
-  const modes = {
-    story: 'Story & Events',
-    mechanics: 'Mechanics & Hit-Juice',
-    world: 'World Editor',
-    intelligence: 'Project Intelligence',
-  } as const;
   return (
     <div className="pl-head">
-      <div className="pl-segment">
-        {(Object.keys(modes) as (keyof typeof modes)[]).map((k) => (
-          <button key={k} aria-pressed={w.storyMode === k} onClick={() => w.setStoryMode(k)}>
-            {k === 'world' ? <Map /> : k === 'intelligence' ? <Activity /> : null}
-            {ui(modes[k])}
-          </button>
-        ))}
-      </div>
+      <h3 className="sf-line">
+        {w.storyMode === 'world' ? <Map /> : <Activity />}
+        {ui(w.storyMode === 'world' ? 'World Editor' : 'Project Intelligence')}
+      </h3>
       <div className="sf-line push">
         <button
           className="ic"

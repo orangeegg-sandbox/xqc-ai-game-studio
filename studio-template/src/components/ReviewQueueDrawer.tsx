@@ -45,7 +45,7 @@ const TAB_DISPLAY_LABELS: Record<StudioTab, string> = {
   gallery: 'Assets',
   '3d-inspect': 'Assets',
   'ui-hud': 'Game UI',
-  systems: 'Story & Rules',
+  systems: 'Canvas',
   'anim-mocap': 'Animations',
   sounds: 'Sounds',
 };

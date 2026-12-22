@@ -639,7 +639,7 @@ function AssetEditor({
           </summary>
           {(['scenes', 'sections'] as const).map((k) => (
             <div key={k}>
-              <h4>{k === 'scenes' ? ui('Story & Rules') : ui('Game Bible')}</h4>
+              <h4>{k === 'scenes' ? ui('Canvas · Flow') : ui('Game Bible')}</h4>
               {w.plan[k].map((row) => (
                 <label className="sf-line" key={row.id}>
                   <input
@@ -704,6 +704,17 @@ function AssetEditor({
             )}
           </>
         )}
+        <button className="chat-link" onClick={() => w.editObject({ mode: 'pin', source: a.id })}>
+          {ui('Add to Canvas')}
+        </button>
+        {w.plan.sections
+          .filter((s) => s.object?.asset === a.id)
+          .map((s) => (
+            <button className="chat-link" key={s.id} onClick={() => w.editObject({ mode: 'edit', id: s.id })}>
+              <Box />
+              {s.title}
+            </button>
+          ))}
         <button
           className="chat-link"
           onClick={() => w.startTask({ title: a.name, note: a.brief, target: { kind: 'asset', id: a.id } })}
@@ -725,6 +736,15 @@ function AssetEditor({
               {a.name} · {a.versions.length} {ui('versions')}
             </p>
             <p>{ui('Exported game files will remain in place.')}</p>
+            {w.plan.sections.some((s) => s.object?.asset === a.id) && (
+              <p>
+                {ui('These objects will lose their asset link')} ·{' '}
+                {w.plan.sections
+                  .filter((s) => s.object?.asset === a.id)
+                  .map((s) => s.title)
+                  .join(', ')}
+              </p>
+            )}
             <button
               className="sf-btn danger"
               onClick={() => w.edit((p) => ({ ...p, assets: p.assets?.filter((row) => row.id !== a.id) }))}

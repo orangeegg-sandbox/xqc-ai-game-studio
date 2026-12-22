@@ -1,3 +1,5 @@
+import { sectionText, objectInfo, resolvedFeature, checksFor } from './objects.mjs';
+export { sectionText } from './objects.mjs';
 import { tagNames } from './sprite-sheet.mjs';
 import { events } from './hotaru-audio.mjs';
 import { starterMix, soundInfo } from './sounds.mjs';
@@ -5,29 +7,13 @@ import { screenInfo, screens, contentKeys } from './hud-screens.mjs';
 
 const clean = (value) => String(value ?? '').trim();
 const shorten = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-function richText(s) {
-  return s
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(
-      /&(amp|gt|lt|quot|#39|nbsp);/g,
-      (_, k) => ({ amp: '&', gt: '>', lt: '<', quot: '"', '#39': "'", nbsp: ' ' })[k],
-    );
-}
 const block = (...rows) => rows.filter(Boolean).join('\n');
-export function sectionText(s) {
-  return block(
-    s.rich ? richText(s.text) : s.text,
-    ...(s.bullets?.map((b) => '- ' + [b.lead, b.text].filter(Boolean).join(' ')) ?? []),
-    ...(s.table ? [s.table.headers.join(' | '), ...s.table.rows.map((r) => r.cells.join(' | '))] : []),
-  );
-}
 export const areas = /** @type {const} */ ({
   overview: 'Overview',
   feature: 'World Editor',
   decision: 'Design decisions',
   section: 'Game Bible',
-  scene: 'Story & Rules',
+  scene: 'Canvas · Flow',
   rule: 'Rules',
   board: 'Canvas',
   card: 'Cards',
@@ -66,7 +52,8 @@ export function sources(plan, hud) {
       ),
     ),
   );
-  for (const s of plan.sections) add('section', s.id, s.title, sectionText(s));
+  for (const s of plan.sections)
+    add('section', s.id, s.title, sectionText(s), [s.object?.asset], { type: s.object?.kind });
   for (const s of plan.scenes) {
     const out = plan.links.filter((l) => l.from === s.id || (l.both && l.to === s.id));
     add(
@@ -101,7 +88,8 @@ export function sources(plan, hud) {
     );
   }
   for (const s of plan.scenes)
-    for (const f of s.room?.features ?? []) {
+    for (const raw of s.room?.features ?? []) {
+      const f = resolvedFeature(plan, raw);
       add(
         'feature',
         f.id,
@@ -110,8 +98,8 @@ export function sources(plan, hud) {
           f.kind + ' · ' + f.x + ', ' + f.y + ' · ' + f.w + ' × ' + f.h + (f.required ? ' · required' : ''),
           f.note,
         ),
-        [s.id, f.asset, f.rule],
-        { scene: s.id, type: f.kind },
+        [s.id, f.object, f.asset, f.rule],
+        { scene: s.id, type: f.kind, reference: f.object },
       );
     }
   for (const d of plan.intelligence?.decisions ?? []) {
@@ -127,16 +115,35 @@ export function sources(plan, hud) {
   }
   for (const r of plan.rules) add('rule', r.id, r.when, block(r.chapter, 'When ' + r.when, 'Then ' + r.then));
   for (const b of plan.boards) {
-    add('board', b.id, b.title, '', [...(b.sections ?? []), ...b.cards.map((c) => c.id)]);
-    for (const c of b.cards)
+    add(
+      'board',
+      b.id,
+      b.title,
+      b.lanes?.join(' · ') ?? '',
+      [...(b.sections ?? []), ...b.cards.map((c) => c.id)],
+      { type: b.kind ?? 'freeform' },
+    );
+    for (const c of b.cards) {
+      const src = c.reference && objectInfo(plan, c.reference);
+      const time = c.timing;
       add(
         'card',
         c.id,
-        c.title || shorten(c.text, 75),
-        c.text,
-        [b.id, ...b.edges.filter((e) => e.from === c.id).map((e) => e.to)],
-        { board: b.id },
+        src?.title || c.title || shorten(c.text, 75),
+        block(
+          c.text,
+          time &&
+            (b.lanes?.[time.lane - 1] || 'Lane ' + time.lane) +
+              ' · ' +
+              time.start +
+              '–' +
+              (time.start + time.duration) +
+              ' ms',
+        ),
+        [b.id, c.reference, ...b.edges.filter((e) => e.from === c.id).map((e) => e.to)],
+        { board: b.id, reference: c.reference, type: src?.object?.kind ?? src?.kind },
       );
+    }
   }
   for (const a of plan.assets ?? [])
     add('asset', a.id, a.name, block(a.kind, a.brief), [...a.scenes, ...a.sections], { type: a.kind });
@@ -218,8 +225,8 @@ export function sources(plan, hud) {
   const own = {
     scene: ['section'],
     board: ['section', 'card'],
-    card: ['section', 'scene'],
-    feature: ['rule', 'asset'],
+    card: ['section', 'scene', 'rule', 'asset'],
+    feature: ['rule', 'asset', 'section'],
     asset: ['section'],
     decision: ['section', 'rule'],
   };
@@ -336,14 +343,23 @@ export function projectContext(plan, prompt, target, review) {
     const src = all.find((s) => s.id === r.id);
     r.depends = src.depends.filter((key) => included.has(key)).slice(0, 8);
     if (!included.has(r.scene)) delete r.scene;
+    if (included.has(src.reference)) r.reference = src.reference;
   }
   const links = plan.links
     .filter((l) => included.has(l.from) && included.has(l.to))
     .slice(0, 48)
     .map(({ from, to, label, both, requires }) => ({ from, to, label, both, requires }));
+  const arrows = [];
+  for (const b of plan.boards)
+    for (const edge of b.edges) {
+      if (arrows.length >= 48) break;
+      if (included.has(edge.from) && included.has(edge.to))
+        arrows.push({ from: edge.from, to: edge.to, label: edge.label ?? '' });
+    }
   const board = target?.kind === 'board' || target?.kind === 'cards' ? target.id : undefined;
   return {
     title: plan.name,
+    checks: checksFor(plan),
     platform: shorten(plan.platform, 160),
     engine: plan.delivery?.kind,
     start: included.has(plan.start) ? plan.start : null,
@@ -351,6 +367,7 @@ export function projectContext(plan, prompt, target, review) {
     board,
     rows,
     links,
+    arrows,
     truncated: ranked.length > rows.length,
   };
 }
@@ -374,7 +391,7 @@ export function defaultProjectScope(target, reference, prompt) {
   )
     return true;
   if (!target || !['hud', 'sound', 'animation', 'character'].includes(target.kind))
-    return /\b(add|insert|edit|create|change|remove|delete|draft|design|connect|update|extend|plan|scene|branch|story|route|bible|canvas|storyboard|asset|project|task|battle|implement|room|place|move|world|decision|impact|dependencies|conflict)\b|新增|加一|建立|設計|更改|修改|連結|場景|更新|刪除|任務|企劃|白板|房間|放置|世界|決定|依賴|衝突/i.test(
+    return /\b(promote|schedule|object|property|stat|board|pin|link|add|insert|edit|create|change|remove|delete|draft|design|connect|update|extend|plan|scene|branch|story|route|bible|canvas|storyboard|asset|project|task|battle|implement|room|place|move|world|decision|impact|dependencies|conflict)\b|新增|加一|建立|設計|更改|修改|連結|場景|更新|刪除|任務|企劃|白板|房間|放置|世界|決定|依賴|衝突|物件|屬性|升級/i.test(
       prompt,
     );
   return /\b(scene|branch|story|route|bible|canvas|storyboard|asset brief|task)\b|場景|场景|劇情|剧情|分支|任務|白板|企劃/i.test(

@@ -14,7 +14,7 @@ await fixture(
     page.setDefaultTimeout(8500);
     const label = (name, node = page) => node.getByLabel(name, { exact: true });
     const dialog = page.getByRole('dialog');
-    const here = page.locator('.pl-root');
+    const here = page.locator('header.studio-top');
     const choose = async (tab) => page.locator('.pi-tab').filter({ hasText: tab }).click();
     const nav = (tab) => click(tab, page.locator('header.studio-top nav'));
     const typed = async (name, value, node = page) => {
@@ -72,7 +72,7 @@ await fixture(
     await typed('Find an item', 'Bamboo path', dialog);
     await dialog
       .locator('.pl-item')
-      .filter({ hasText: 'Story & Rules' })
+      .filter({ hasText: 'Canvas · Flow' })
       .filter({ hasText: 'Bamboo path' })
       .first()
       .click();
@@ -140,7 +140,7 @@ await fixture(
     const text = page.getByLabel('Design requirements and acceptance criteria', { exact: true }).last();
     await text.fill('An updated rule for shrine offerings.');
     await save();
-    await nav('Story & Rules');
+    await click('Project Intelligence', here);
     await choose('Checks');
     await page.locator('[data-check="changed"]').first().waitFor();
     await page.locator('[data-check="forbidden"]').getByRole('button', { name: 'Open linked item' }).click();
@@ -154,7 +154,7 @@ await fixture(
     await click('深色');
     await click('完成');
     await shot('paths-zh-room');
-    await click('企劃分析');
+    await click('企劃分析', here);
     await shot('paths-zh-checks');
     assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true);
     console.log(

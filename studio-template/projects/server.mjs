@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { ZodError } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { harbourSprint } from './harbour.mjs';
 import { lanternPaths } from './lantern-paths.mjs';
 import { serveBundle } from './preview-host.mjs';
 import { packageProject } from './delivery.mjs';
@@ -119,6 +120,10 @@ export function studioHandler(storageRoot, options = {}) {
       if (path === 'projects' && req.method === 'GET') return send(store.list());
       if (path === 'projects' && req.method === 'POST') {
         const data = await readBody(req, 4096);
+        if (data.example === 'sprint') {
+          const { plan, images } = harbourSprint();
+          return send(games.describe(store.make(plan, images)), 201);
+        }
         if (data.example === 'world') return send(games.describe(store.make(lanternPaths())), 201);
         if (data.example === 'hotaru') {
           const item = games.rpg(),

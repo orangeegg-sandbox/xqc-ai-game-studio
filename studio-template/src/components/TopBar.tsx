@@ -17,7 +17,8 @@ import {
   Music,
   Compass,
   LayoutGrid,
-  GitBranch,
+  Activity,
+  PanelRight,
   Film,
   ChevronDown,
   Play,
@@ -26,7 +27,8 @@ import {
   Plus,
   Columns2,
   FolderOpen,
-  Download, FileOutput,
+  Download,
+  FileOutput,
 } from 'lucide-react';
 import type { GameId, GameProjectMeta } from '../types/studio';
 
@@ -47,9 +49,13 @@ import { useText } from '../language';
 import { launchHotaru } from '../projects/Engine';
 
 interface TopBarProps {
-  local?:Workspace;
-  onBrief?:()=>void;
-  onProjects:()=>void;
+  local?: Workspace;
+  onBrief?: () => void;
+  onInspect?: () => void;
+  onAnalyze?: () => void;
+  inspecting?: boolean;
+  issues?: number;
+  onProjects: () => void;
   projects: GameProjectMeta[];
   activeGame: GameId;
   onSelectGame: (game: GameId) => void;
@@ -94,7 +100,7 @@ const GAME_ACTIVITY_META: Record<
 export const TopBar: React.FC<TopBarProps> = ({
   projects,
   local,
-  onProjects,onBrief,
+  onProjects,onBrief,onInspect,onAnalyze,inspecting,issues,
   activeGame,
   onSelectGame,
   activeTab,
@@ -139,13 +145,6 @@ export const TopBar: React.FC<TopBarProps> = ({
       tooltip: ui('Ideas Canvas · Brainstorm boards & iterate with AI'),
     },
     {
-      id: 'kanban',
-      label: ui('Tasks'),
-      icon: <Kanban className="w-3 h-3" />,
-      badge: kanbanReviewCount > 0 ? kanbanReviewCount : undefined,
-      tooltip: ui('Tasks & Pixel Studio Floor'),
-    },
-    {
       id: 'gallery',
       label: ui('Assets'),
       icon: <Box className="w-3 h-3" />,
@@ -159,12 +158,6 @@ export const TopBar: React.FC<TopBarProps> = ({
       tooltip: ui('Game UI & HUD Previewer'),
     },
     {
-      id: 'systems',
-      label: ui('Story & Rules'),
-      icon: <GitBranch className="w-3 h-3" />,
-      tooltip: ui('Story Flow & Combat/Hit-Juice Rules'),
-    },
-    {
       id: 'anim-mocap',
       label: ui('Animations'),
       icon: <Film className="w-3 h-3" />,
@@ -175,6 +168,13 @@ export const TopBar: React.FC<TopBarProps> = ({
       label: ui('Sounds'),
       icon: <Music className="w-3 h-3" />,
       tooltip: ui('Sounds, Music & Voice Lab'),
+    },
+    {
+      id: 'kanban',
+      label: ui('Tasks'),
+      icon: <Kanban className="w-3 h-3" />,
+      badge: kanbanReviewCount || undefined,
+      tooltip: ui('Tasks, linked reviews and acceptance criteria'),
     },
   ];
 
@@ -274,6 +274,12 @@ export const TopBar: React.FC<TopBarProps> = ({
               <Columns2 className="w-3.5 h-3.5" />
               <span className="hidden min-[1320px]:inline">{ui('Compare')}</span>
             </button>
+            <button type="button" aria-pressed={activeTab==='systems'&&local.storyMode==='intelligence'} aria-label={ui('Project Intelligence')}
+              onClick={onAnalyze} title={ui('Project Intelligence')} className="cx-top-tool">
+              <Activity/>{!!issues&&<span>{issues}</span>}
+            </button>
+            <button type="button" aria-label={ui('Inspector')} aria-pressed={!!inspecting}
+              onClick={onInspect} title={ui('Inspector')} className="cx-top-tool"><PanelRight/></button>
           </>
         ) : (
           <>
@@ -352,7 +358,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
       </div>
 
-      {/* Center: 8 Crisp Scannable Primary Tabs */}
+      {/* Game Bible and Canvas are the two design workspaces. */}
       <nav
         className={`flex items-center gap-0.5 p-0.5 rounded-lg border min-w-0 overflow-x-auto ${railBg}`}
         aria-label={ui('Primary workspace views')}
@@ -375,7 +381,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         {tabs.map((tab) => {
           const isActive =
             !local?.reviewOpen &&
-            (activeTab === tab.id || (tab.id === 'gallery' && activeTab === '3d-inspect'));
+            (activeTab === tab.id ||
+              (tab.id === 'canvas' && activeTab === 'systems' && local?.storyMode !== 'intelligence') ||
+              (tab.id === 'gallery' && activeTab === '3d-inspect'));
           return (
             <button
               key={tab.id}

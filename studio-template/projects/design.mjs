@@ -1,3 +1,4 @@
+import { objectInfo, syncStoryboard } from './objects.mjs';
 import { z } from 'zod';
 
 const id = z.uuid(),
@@ -169,6 +170,45 @@ export function mappedArrow(plan, edge) {
   return { board, from: start, to: end };
 }
 export function retainLinks(plan, previous) {
+  plan = syncStoryboard(plan, previous);
+  // If an item was explicitly removed elsewhere, its instances become
+  // editable notes. A project import with missing IDs is rejected instead.
+  if (previous) {
+    const assetIds = new Set(plan.assets?.map((a) => a.id));
+    if (plan.sections.some((s) => s.object?.asset && !assetIds.has(s.object.asset))) {
+      plan = {
+        ...plan,
+        sections: plan.sections.map((s) =>
+          s.object?.asset && !assetIds.has(s.object.asset)
+            ? { ...s, object: { ...s.object, asset: null } }
+            : s,
+        ),
+      };
+    }
+    const keys = new Set([...plan.sections, ...plan.scenes, ...plan.rules].map((s) => s.id));
+    const lost = (c) => c.reference && !keys.has(c.reference) && !assetIds.has(c.reference);
+    if (plan.boards.some((b) => b.cards.some(lost)))
+      plan = {
+        ...plan,
+        boards: plan.boards.map((b) =>
+          !b.cards.some(lost)
+            ? b
+            : {
+                ...b,
+                cards: b.cards.map((c) => {
+                  if (!lost(c)) return c;
+                  const old = objectInfo(previous, c.reference);
+                  const { reference, ...card } = c;
+                  return {
+                    ...card,
+                    title: (old?.title || c.title).slice(0, 160),
+                    text: [c.text, old?.body].filter(Boolean).join('\n').slice(0, 8192),
+                  };
+                }),
+              },
+        ),
+      };
+  }
   if (plan.boards.some((b) => b.edges.some((e) => e.route))) {
     const routes = new Map(plan.links.map((l) => [l.id, l]));
     const boards = plan.boards.map((b) => {
@@ -219,6 +259,14 @@ export function retainLinks(plan, previous) {
       if (!s.room) return s;
       const doors = s.room.doors.filter((d) => routes.has(s.id + d.link));
       const features = s.room.features.map((f) => {
+        if (f.object) {
+          const target = plan.sections.find((a) => a.id === f.object);
+          if (!target?.object) {
+            const { object, ...detached } = f;
+            const original = previous && objectInfo(previous, object);
+            f = { ...detached, title: original?.title ?? f.title, asset: original?.asset ?? f.asset };
+          } else if (f.title || f.asset) f = { ...f, title: '', asset: null };
+        }
         if ((!f.asset || assets.has(f.asset)) && (!f.rule || rules.has(f.rule))) return f;
         return { ...f, asset: assets.has(f.asset) ? f.asset : null, rule: rules.has(f.rule) ? f.rule : null };
       });

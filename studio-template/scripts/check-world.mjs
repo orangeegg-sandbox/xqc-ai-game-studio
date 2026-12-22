@@ -27,7 +27,8 @@ await fixture(
     await button('Overview').waitFor();
     const id = new URL(page.url()).searchParams.get('project');
     const read = () => JSON.parse(readFileSync(join(root, 'projects', id, 'project.json'), 'utf8'));
-    await nav('Story & Rules');
+    await nav('Canvas');
+    await click('Project tools');
     await click('World Editor');
     await click('Sketch routes');
     await label('Game concept').fill('Carry the lantern to a quiet temple.');

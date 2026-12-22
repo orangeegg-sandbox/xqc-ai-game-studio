@@ -1,5 +1,6 @@
 // The same findings are used for the inspector, exported review and local chat.
 export const findings = /** @type {const} */ ({
+  unlinkedRule:['Rule has no design link','Add the rule to a board or link it to a design object.'],
   changed: [
     'Linked Bible text changed',
     'Review this decision against the current wording and save a revision.',
@@ -60,6 +61,7 @@ export const findings = /** @type {const} */ ({
 });
 
 export const traditionalFindings = /** @type {const} */ ({
+  'Rule has no design link':'規則未有設計連結',
   'Choose a starting room': '選定起始房間',
   'No ending defined': '尚未指定結局',
   'No playable route to an ending': '無法走到任何結局',

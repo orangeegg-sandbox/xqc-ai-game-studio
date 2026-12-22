@@ -56,7 +56,7 @@ await fixture(
     assert.equal(p.assets.length, 1);
     assert.equal(p.tasks.length, 1);
     await click('Close chat');
-    await nav('Story & Rules');
+    await click('Flow');
     await page.getByText('Inside the temple', { exact: true }).first().waitFor();
     await shot('project-story');
     await nav('Canvas');

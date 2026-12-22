@@ -1,4 +1,5 @@
 import { starterMix, soundInfo } from './sounds.mjs';
+import { objectInfo, resolvedFeature, sectionText, checksFor } from './objects.mjs';
 import { checkDesign } from './intelligence.mjs';
 import { findings, traditionalFindings } from './findings.mjs';
 import { projectContext } from './project-context.mjs';
@@ -55,11 +56,13 @@ export function selectionContext(plan, target, connection) {
   const { kind, id } = target;
   if (kind === 'feature') {
     const s = plan.scenes.find((s) => s.room?.features.some((f) => f.id === id));
-    const f = s?.room.features.find((f) => f.id === id);
+    const raw = s?.room.features.find((f) => f.id === id);
+    const f = raw && resolvedFeature(plan, raw);
     if (f)
       return {
         kind,
         title: f.title || f.kind,
+        ...(f.object ? { object: f.object } : {}),
         detail: s.title,
         scene: s.id,
         type: f.kind,
@@ -106,12 +109,21 @@ export function selectionContext(plan, target, connection) {
     const board = plan.boards.find((b) => b.id === id);
     const cards = board?.cards.filter((c) => target.cards.includes(c.id));
     if (!cards?.length || cards.length !== target.cards.length) return;
-    const first = cards[0].title || cards[0].text.slice(0, 80);
+    const chosen = cards.map((c) => {
+      const src = c.reference && objectInfo(plan, c.reference);
+      return {
+        title: src?.title || c.title,
+        text: c.text.slice(0, 800),
+        ...(src ? { reference: src.id, kind: src.kind, summary: src.body.slice(0, 800) } : {}),
+        ...(c.timing ? { timing: c.timing } : {}),
+      };
+    });
+    const first = chosen[0].title || chosen[0].text.slice(0, 80);
     return {
       kind,
       title: board.title,
       detail: first + (cards.length > 1 ? ' +' + (cards.length - 1) : ''),
-      cards: cards.map((c) => ({ title: c.title, text: c.text.slice(0, 800) })),
+      cards: chosen,
     };
   }
   if (kind === 'scene') {
@@ -137,11 +149,25 @@ export function selectionContext(plan, target, connection) {
   }
   if (kind === 'section') {
     const s = plan.sections.find((s) => s.id === id);
-    if (s) return { kind, title: s.title, text: s.text.slice(0, 1800) };
+    if (s)
+      return {
+        kind,
+        title: s.title,
+        text: (s.object ? sectionText(s) : s.text).slice(0, 1800),
+        ...(s.object ? { detail: s.object.kind } : {}),
+      };
   }
   if (kind === 'board') {
     const b = plan.boards.find((b) => b.id === id);
-    if (b) return { kind, title: b.title, cards: b.cards.slice(0, 12).map((c) => c.title) };
+    if (b)
+      return {
+        kind,
+        title: b.title,
+        cards: b.cards
+          .slice(0, 12)
+          .map((c) => (c.reference && objectInfo(plan, c.reference)?.title) || c.title),
+        detail: b.kind,
+      };
   }
   if (kind === 'sound' && Object.hasOwn(soundInfo, id)) {
     const mix = plan.sounds?.draft ?? starterMix;
@@ -241,7 +267,9 @@ export function messageContext(plan, prompt, target, review) {
       );
     });
     const summary = [
-      routes.reached.size + '/' + plan.scenes.length + say(' rooms reached', ' 間房可到達'),
+      checksFor(plan).progression === 'none'
+        ? plan.boards.length + say(' boards', ' 張白板')
+        : routes.reached.size + '/' + plan.scenes.length + say(' rooms reached', ' 間房可到達'),
       say('Findings', '檢查結果') + ' ' + issues.length,
       say('Estimated', '估計工時') +
         ' ' +

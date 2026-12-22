@@ -30,6 +30,10 @@ export function useWorkspace(initial: Project) {
   const [notice, notify] = useState('');
   const [chat, showChat] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
+  const [boardFrame, frameBoard] = useState(0);
+  const [imageRequest, requestImage] = useState(0);
+  const [author, editObject] = useState<import('./Objects').ObjectAction>();
+  const [newBoard, boardDialog] = useState(false);
   const [deliveryOpen, deliveryPanel] = useState(false);
   const [asset, selectAsset] = useState(() => new URLSearchParams(location.search).get('asset') ?? '');
   const [brief, openBrief] = useState<import('./Brief').BriefStart>();
@@ -142,6 +146,14 @@ export function useWorkspace(initial: Project) {
     agentBusy,
     setAgentBusy,
     actorView,
+    author,
+    editObject,
+    newBoard,
+    boardDialog,
+    boardFrame,
+    frameBoard,
+    imageRequest,
+    requestImage,
     deliveryOpen,
     deliveryPanel,
     asset,

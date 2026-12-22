@@ -105,7 +105,7 @@ function ReviewSetup({
         </p>
         {(['sections', 'scenes'] as const).map((k) => (
           <div key={k} className="sf-link-list">
-            <h3>{k === 'sections' ? 'Game Bible' : ui('Story & Rules')}</h3>
+            <h3>{k === 'sections' ? 'Game Bible' : ui('Canvas · Flow')}</h3>
             {!plan[k].length && <small>{ui('No entries yet')}</small>}
             {plan[k].map((i) => (
               <label key={i.id}>

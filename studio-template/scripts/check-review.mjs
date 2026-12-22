@@ -50,7 +50,7 @@ await fixture(async ({ page, click, button, save, shot }) => {
   await click('Add section');
   await page.getByLabel('Section title').fill('地標');
   await click('Close Game Bible drawer');
-  await click('Story & Rules');
+  await click('Canvas',page.locator('header.studio-top nav'));if(!await page.locator('.cx-rail').getByRole('button',{name:'Flow',exact:true}).count())await click('Project tools');await click('Flow');
   await click('Add scene');
   await page.getByLabel('Scene name').fill('碼頭');
   await click('Compare');
@@ -140,7 +140,7 @@ await fixture(async ({ page, click, button, save, shot }) => {
   await page.getByLabel('B image version').selectOption({ label: 'arrival.png' });
   await mark(2).waitFor();
   await aligned();
-  await click('Story & Rules');
+  await click('Canvas',page.locator('header.studio-top nav'));if(!await page.locator('.cx-rail').getByRole('button',{name:'Flow',exact:true}).count())await click('Project tools');await click('Flow');
   await page.locator('[data-story-node]').click();
   await click('Compare');
   await mark(2).waitFor();

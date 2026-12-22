@@ -50,6 +50,8 @@ import type { NormalizedStudioDataset } from '../utils/studioAdapters';
 import { FloatingPromptBox, type AttachedMedia } from '../components/FloatingPromptBox';
 import { openMediaLightbox } from '../components/MediaLightbox';
 import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import {objectInfo} from '../../projects/objects.mjs';
+import {ObjectCard} from '../projects/ObjectCard';
 import { message, uid, upload, type Board } from '../projects/api';
 import { useImageUrls } from '../projects/ui';
 import {useSceneArt}from '../projects/useSceneArt';
@@ -75,6 +77,9 @@ interface AnimatedSpriteConfig {
 }
 
 interface BoardNode extends CanvasNodeData {
+  referenceName?:string; referenceHeight?:number;
+  reference?:string;
+  timing?:Board['cards'][number]['timing'];
   blob?: string;
   color?: Board['cards'][number]['color'];
   customKind?: 'idea_card' | 'sticky_note' | 'image_ref';
@@ -109,6 +114,7 @@ interface BoardCamera {
 
 interface CanvasBoard {
   id: string;
+  template?:Board['kind'];lanes?:string[];
   sections?: string[];
   name: string;
   nodes: BoardNode[];
@@ -122,7 +128,7 @@ interface CanvasBoard {
 function openBoard(board: Board, urls: Record<string, string>): CanvasBoard {
   return {
     id: board.id,
-    name: board.title,
+    name: board.title,template:board.kind,lanes:board.lanes,
     sections: board.sections,
     camera: board.camera,
     strokes: board.strokes ?? [],
@@ -132,7 +138,7 @@ function openBoard(board: Board, urls: Record<string, string>): CanvasBoard {
         ? 'image_ref'
         : (c.kind ?? (c.color === 'rose' ? 'sticky_note' : 'idea_card'));
       return {
-        id: c.id,
+        id: c.id,reference:c.reference,timing:c.timing,
         x: c.x,
         y: c.y,
         w: c.width ?? 288,
@@ -157,11 +163,11 @@ function saveBoard(b: CanvasBoard): Board {
   const keys = new Set(b.nodes.map((n) => n.id));
   return {
     id: b.id,
-    title: b.name,
+    title: b.name,kind:b.template,lanes:b.lanes,
     sections: b.sections,
     camera: b.camera,
     cards: b.nodes.map((n) => ({
-      id: n.id,
+      id: n.id,reference:n.reference,timing:n.timing,
       x: n.x,
       y: n.y,
       width: n.w,
@@ -181,6 +187,8 @@ function saveBoard(b: CanvasBoard): Board {
 }
 
 interface IdeasCanvasTabProps {
+  onDemoFlow?:()=>void;
+  onOpenSource?:(kind:string,id:string)=>void;
   local?: Workspace;
   dataset: NormalizedStudioDataset;
   activeProject: GameProjectMeta;
@@ -719,6 +727,7 @@ function buildInitialBoards(): Record<GameId, CanvasBoard[]> {
 }
 
 function estimateNodeHeight(node: BoardNode): number {
+  if(node.reference)return node.referenceHeight??230;
   if (node.customKind === 'sticky_note') return 148;
   if (node.customKind === 'idea_card') return 154;
   if (node.customKind === 'image_ref') return Math.round(node.w * 0.625) + (node.blob ? 76 : 34);
@@ -746,6 +755,7 @@ function estimateNodeHeight(node: BoardNode): number {
 }
 
 function getNodeDisplayName(node: BoardNode): string {
+  if(node.referenceName)return node.referenceName;
   if (node.customKind === 'sticky_note' || node.kind === 'human_prompt') {
     const snippet = (node.body || '').trim().slice(0, 36);
     return snippet ? `Note "${snippet}"` : 'Pink Note';
@@ -878,7 +888,7 @@ const AnimatedSpriteStage: React.FC<{
 
 export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   activeProject,
-  local,
+  local,onDemoFlow,onOpenSource,
   highlightNodeId,
   darkMode,
   onAddToReviewQueue,
@@ -895,12 +905,20 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     'last-lantern': 'll-world',
     'space-hoops': 'sh-court',
   });
-  const previews=useSceneArt(local?.id,local?.plan);
+  const previews=useSceneArt(local?.id,local?.plan,undefined,'cards');
   const localBoards = local?.plan.boards;
   const urls = useImageUrls(local?.id, localBoards?.flatMap((b) => b.cards.map((c) => c.image)) ?? []);
   const gameBoards = useMemo(
-    () => localBoards?.map((b) => openBoard(b, urls)) ?? demoBoards![gameId],
-    [localBoards, urls, demoBoards, gameId]
+    () => localBoards?.map(b=>{
+      const board=openBoard(b,urls);
+      if(local)for(const node of board.nodes)if(node.reference){
+        const source=objectInfo(local.plan,node.reference);
+        node.referenceName=source?.title;
+        node.referenceHeight=146+(source?.asset||node.blob?113:0)+(source?.object?.properties.length?40:0);
+      }
+      return board;
+    }) ?? demoBoards![gameId],
+    [localBoards,local?.plan.sections,local?.plan.assets,local?.plan.scenes,local?.plan.rules, urls, demoBoards, gameId]
   );
   const edit = local?.edit;
   const selectBoard = local?.selectBoard;
@@ -1104,6 +1122,12 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       maxX = Math.max(maxX, n.x + n.w);
       maxY = Math.max(maxY, n.y + estimateNodeHeight(n));
     }
+    if(currentBoard.template==='custom'&&currentBoard.lanes?.length){
+      const dx=Math.max(364,...list.map(n=>n.w+44));
+      minY=Math.min(minY,0)-72;
+      minX=Math.min(minX,-14);maxX=Math.max(maxX,dx*currentBoard.lanes.length);
+      maxY=Math.max(maxY,460);
+    }
     const padMinX = minX - 28;
     const padMinY = minY - 24;
     const padMaxX = maxX + 36;
@@ -1116,7 +1140,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       w: Math.max(640, padMaxX - padMinX),
       h: Math.max(460, padMaxY - padMinY),
     };
-  }, []);
+  }, [currentBoard.template,currentBoard.lanes]);
 
   const worldBounds = useMemo(() => computeBounds(nodes), [nodes, computeBounds]);
 
@@ -1157,6 +1181,19 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   const fitAll = useCallback(() => {
     fitBounds(worldBoundsRef.current);
   }, [fitBounds]);
+
+  const lastFrame=useRef(local?.boardFrame);
+  const lastImage=useRef(local?.imageRequest);
+  useEffect(()=>{
+    if(lastFrame.current!==local?.boardFrame){
+      lastFrame.current=local?.boardFrame;fitAll();
+    }
+  },[local?.boardFrame,fitAll]);
+  useEffect(()=>{
+    if(lastImage.current!==local?.imageRequest){
+     lastImage.current=local?.imageRequest;fileInputRef.current?.click();
+    }
+  },[local?.imageRequest]);
 
   // Keep the minimap aligned when a docked panel changes the usable size.
   useEffect(() => {
@@ -1265,6 +1302,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       const vw = vp?.clientWidth || 1200;
       const vh = vp?.clientHeight || 820;
       setViewportSize({ w: vw, h: vh });
+      if(edit)openPrompt=false;
       const targetScale = 0.94;
       const cx = node.x + node.w / 2;
       const cy = node.y + estimateNodeHeight(node) / 2;
@@ -1275,6 +1313,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       });
       setSelectedNodeIds([node.id]);
       setShowPromptBox(openPrompt);
+      if(edit)return;
       setInlineSegments(buildCanvasSegments(node));
       setNoteText(
         node.redCircle?.label
@@ -1287,7 +1326,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           : []
       );
     },
-    [buildCanvasSegments]
+    [buildCanvasSegments,edit]
   );
 
   // Save current board camera and switch cleanly to another board
@@ -1855,10 +1894,13 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     );
   };
 
+  const deleteCards=useCallback((ids:Set<string>)=>{
+    updateCurrentBoard(b=>({...b,nodes:b.nodes.filter(n=>!ids.has(n.id)),edges:b.edges.filter(e=>!ids.has(e.from)&&!ids.has(e.to))}));
+  },[updateCurrentBoard]);
+
   const handleDeleteNode = useCallback(
     (nodeId: string) => {
-      setNodes((prev) => prev.filter((n) => n.id !== nodeId));
-      setEdges((prev) => prev.filter((e) => e.from !== nodeId && e.to !== nodeId));
+      deleteCards(new Set([nodeId]));
       setSelectedNodeIds((prev) => prev.filter((id) => id !== nodeId));
       if (connectingFromId === nodeId) {
         setConnectingFromId(null);
@@ -1867,7 +1909,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         setEditingNoteId(null);
       }
     },
-    [connectingFromId, editingNoteId, setNodes, setEdges]
+    [connectingFromId, editingNoteId,deleteCards]
   );
 
   const handleUpdateNodeField = (nodeId: string, patch: Partial<BoardNode>) => {
@@ -1904,6 +1946,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   // Global keyboard shortcuts: Space+Drag pan, Ctrl+Z undo strokes, Esc cancel/deselect, Delete user cards
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if(document.querySelector('dialog[open]')||e.defaultPrevented)return;
       const editing = isEditableTarget(e.target);
 
       if (e.code === 'Space' && !editing) {
@@ -1974,8 +2017,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         if (deletable.length > 0) {
           e.preventDefault();
           const delSet = new Set(deletable.map((d) => d.id));
-          setNodes((prev) => prev.filter((n) => !delSet.has(n.id)));
-          setEdges((prev) => prev.filter((ed) => !delSet.has(ed.from) && !delSet.has(ed.to)));
+          deleteCards(delSet);
           setSelectedNodeIds((prev) => prev.filter((id) => !delSet.has(id)));
           setShowPromptBox(false);
         }
@@ -2003,7 +2045,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     editingNoteId,
     nodes,
     quickAddMenu,
-    selectedNodeIds,
+    selectedNodeIds, deleteCards,
     setEdges,
     setNodes,
     setStrokes,
@@ -2072,6 +2114,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
     setEditingNoteId(null);
     setShowPromptBox(!node.userCreated);
+    if(local)return;
     setInlineSegments(buildCanvasSegments(node));
     setNoteText(
       node.kind === 'sketch_to_world'
@@ -2715,7 +2758,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       />
 
       {/* COLLAPSIBLE & RESIZABLE LEFT SIDEBAR: BOARDS / FOLDERS */}
-      {sidebarOpen && (
+      {!local && sidebarOpen && (
         <>
         <aside
           aria-label={ui('Canvas boards and folders')}
@@ -2889,6 +2932,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               </div>
             )}
 
+            {!local&&<button className="studio-mini w-full justify-center" onClick={onDemoFlow}>{ui('Flow and rules demo')}</button>}
             {/* + New Board Inline Creator */}
             <div className="pt-1.5">
               {creatingBoard ? (
@@ -3045,7 +3089,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           onMouseDown={(e) => e.stopPropagation()}
         >
           <div className="pointer-events-auto flex flex-wrap min-w-0 max-w-full items-center gap-1.5">
-            {!sidebarOpen && (
+            {!local && !sidebarOpen && (
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
@@ -3227,6 +3271,12 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`,
           }}
         >
+          {local&&currentBoard.template==='custom'&&currentBoard.lanes?.map((label,i)=>{
+            const dx=Math.max(364,...nodes.map(n=>n.w+44));
+            const y=Math.min(0,...nodes.map(n=>n.y))-66;
+            return <div className="cx-lane" key={i} style={{left:dx*i-14,top:y,width:dx-16,height:Math.max(560,...nodes.map(n=>n.y+estimateNodeHeight(n)+65))-y}}>
+              <b>{label}</b> <span>{nodes.filter(n=>Math.round(n.x/dx)===i).length}</span></div>
+          })}
           {/* INFINITE 4-QUADRANT ULTRA-CLEAN THIN SOLID INDIGO BRANCHING ARROWS */}
           <svg
             width={50000}
@@ -3279,6 +3329,18 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             const isSelected = selectedNodeIds.includes(node.id);
             const isConnectingSource = connectingFromId === node.id;
 
+            if(local&&node.reference){
+              return <div key={node.id} data-source={node.reference} data-instance={node.id}
+                style={{left:node.x,top:node.y,width:node.w}} className={'cx-reference workbench group absolute '+(isSelected||isConnectingSource?'picked':'')}
+                onMouseDown={e=>handleNodeMouseDown(e,node)} onClick={e=>handleNodeClick(e,node)}>
+                {renderConnectionPorts(node)}
+                <ObjectCard w={local} preview={previews[node.id]} source={node.reference} note={node.body??''} timing={node.timing} image={node.blob}
+                  update={body=>handleUpdateNodeField(node.id,{body})}
+                  select={()=>setSelectedNodeIds([node.id])}
+                  remove={()=>handleDeleteNode(node.id)}
+                  open={(kind,id)=>onOpenSource?.(kind,id)}/>
+              </div>
+            }
             // 1. THARIQ PINK HANDWRITTEN PROMPT NOTE (clean — inline ✦ Queue note right inside the pink block!)
             if (node.kind === 'human_prompt' || node.customKind === 'sticky_note') {
               const isEditing = editingNoteId === node.id;
@@ -3328,7 +3390,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     <textarea
                       autoFocus
                       onFocus={() => {
-                        if (autoFocusNodeId === node.id) setAutoFocusNodeId(null);
+                        if(local&&!selectedNodeIds.includes(node.id))setSelectedNodeIds([node.id]);
+                      if (autoFocusNodeId === node.id) setAutoFocusNodeId(null);
                       }}
                       onBlur={() => setEditingNoteId(null)}
                       onMouseDown={(e) => e.stopPropagation()}
@@ -3447,6 +3510,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     type="text"
                     autoFocus={autoFocusNodeId === node.id}
                     onFocus={() => {
+                      if(local&&!selectedNodeIds.includes(node.id))setSelectedNodeIds([node.id]);
                       if (autoFocusNodeId === node.id) setAutoFocusNodeId(null);
                     }}
                     onMouseDown={(e) => e.stopPropagation()}
@@ -4039,7 +4103,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       type="text"
                       autoFocus={autoFocusNodeId === node.id}
                       onFocus={() => {
-                        if (autoFocusNodeId === node.id) setAutoFocusNodeId(null);
+                        if(local&&!selectedNodeIds.includes(node.id))setSelectedNodeIds([node.id]);
+                      if (autoFocusNodeId === node.id) setAutoFocusNodeId(null);
                       }}
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => e.stopPropagation()}
@@ -4702,7 +4767,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         </div>
 
         {/* Universal Floating Prompt Box (top-right, never overlaps bottom-right Minimap/Zoom) */}
-        {showPromptBox && selectedLabels.length > 0 && (
+        {!local&&showPromptBox && selectedLabels.length > 0 && (
           <div onMouseDown={(e) => e.stopPropagation()}>
             <FloatingPromptBox
               selectedLabels={selectedLabels}
