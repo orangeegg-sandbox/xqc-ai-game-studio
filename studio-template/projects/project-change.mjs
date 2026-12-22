@@ -1,3 +1,4 @@
+import { selectedImages } from './board-data.mjs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { digest, readFile, writeAtomic, requireThat, StudioError } from './files.mjs';
@@ -28,6 +29,17 @@ function baseline(store, games, r) {
     409,
   );
   for (const image of r.images) {
+    if (image.kind === 'canvas' || image.kind === 'sketch') {
+      const [found] = selectedImages(item.plan, r.target, [
+        { card: image.card, media: image.version, blob: image.blob },
+      ]);
+      requireThat(
+        found && digest(store.image(r.project, found.blob)) === image.blob,
+        'The selected Canvas image changed.',
+        409,
+      );
+      continue;
+    }
     const frame = item.plan.reviews
       .find((row) => row.id === r.reference?.review)
       ?.versions.find((v) => v.id === image.version);
@@ -56,6 +68,7 @@ export function prepareProject(store, games, r, ops) {
       },
       hud,
       r.created,
+      r.agent,
     );
   } catch (e) {
     delete r.proposal;
@@ -106,6 +119,7 @@ export function replayProposal(store, games, r) {
     () => r.proposal.ids[i++],
     hud,
     r.created,
+    r.agent,
   ).plan;
   requireThat(
     i === r.proposal.ids.length && fingerprint(plan) === r.proposal.next,

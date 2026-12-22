@@ -1,5 +1,6 @@
 // An explicitly selected, deterministic offline planner. It never calls a model.
 // Unrecognised requests are clarification prompts, not guesses at a target.
+import { progressNames } from './board-data.mjs';
 import { parseOutline } from './outline.mjs';
 const isZh = (s) => /[\p{Script=Han}]/u.test(s);
 function anchorFor(project, prompt) {
@@ -37,6 +38,140 @@ export function localPlan({ prompt, context, placement }) {
   if (!placement && project?.assessment)
     return { decision: 'answer', reply: project.assessment, checks: [], operations: null };
   if (!project) return ask('Choose Project to plan across tabs.', '選擇「企劃」即可跨分頁規劃。');
+  if (!placement) {
+    const targets = project.rows.filter((r) => project.selected.includes(r.id));
+    const focus = targets.length === 1 ? targets[0] : null;
+    const child = prompt.match(
+      /^(?:(?:add|create)(?: a)? (?:child board|sub-board)|新增子白板|建立子白板)\s*[“"「『]([^”"」』\n]{1,140})[”"」』][.。]?$/iu,
+    );
+    if (child && project.board) {
+      return {
+        decision: 'project',
+        reply: (project.boardPath || 'Canvas') + ' / ' + child[1],
+        checks: [],
+        operations: [
+          { tool: 'board', kind: 'freeform', title: child[1] },
+          { tool: 'nest', board: '@board', parent: project.board },
+        ],
+      };
+    }
+    const state = prompt.match(
+      /^(?:(?:set (?:the )?status to |mark (?:this|it|this card|this board) (?:as )?)|(?:狀態設為|標記為))(not started|needs discussion|in progress|partly implemented|implemented|未開始|待討論|進行中|部分完成|已實作|已完成)[.。]?$/iu,
+    );
+    const comment = prompt.match(/^(?:comment|leave a comment|留言|批註)\s*[:：]\s*([\s\S]{1,2000})$/iu);
+    const expand =
+      /^(?:develop this idea|expand this idea|elaborate on this idea|展開這個構思|延伸這個構思)[.。]?$/iu.test(
+        prompt,
+      );
+    if (state || comment || expand) {
+      const picked =
+        state && /^mark this board /iu.test(prompt)
+          ? project.rows.find((r) => r.id === project.board && r.kind === 'board')
+          : focus;
+      if (state && /^mark this card /iu.test(prompt) && picked?.kind !== 'card')
+        return ask('Select the idea card first.', '請先選取構思卡片。');
+      if (!picked || !['board', 'card'].includes(picked.kind))
+        return ask('Select a single board or card.', '請選取一張白板或卡片。');
+      if (expand) {
+        if (picked.kind !== 'card') return ask('Select the idea card first.', '請先選取構思卡片。');
+        const village = /village|hamlet|村莊|村落|漁村|柳岸村/i.test(picked.title + ' ' + picked.summary);
+        const ideas = village
+          ? [
+              [
+                say('Arrival & landmark', '入口與地標'),
+                say(
+                  'Frame the first view from the bridge. Keep the village landmark visible before the first turn.',
+                  '從橋上構圖，讓玩家在第一次轉彎前看見村莊地標。',
+                ),
+              ],
+              [
+                say('Homes & gathering place', '民居和聚腳點'),
+                say(
+                  'Cluster homes around a small square. Place the first conversation on the way to the landmark.',
+                  '民居圍着小廣場，首次對話安排在前往地標的路上。',
+                ),
+              ],
+              [
+                say('Return path', '回程小徑'),
+                say(
+                  'Test a short path back to the entrance and a slower scenic route. What does each reveal?',
+                  '試走一條折返入口的捷徑和一條觀景小路，沿途分別會發現甚麼？',
+                ),
+              ],
+            ]
+          : [
+              [
+                say('First impression', '第一印象'),
+                say(
+                  'Which visual cue tells the player what to do first?',
+                  '哪一個視覺提示能讓玩家知道第一步要做甚麼？',
+                ),
+              ],
+              [
+                say('Player choice', '玩家選擇'),
+                say(
+                  'Compare two ways to interact and record the consequence of each.',
+                  '比較兩種互動方式，分別記下後果。',
+                ),
+              ],
+              [
+                say('First playtest', '首次試玩'),
+                say(
+                  'Try the smallest playable version. Record where a new player hesitates.',
+                  '試做最小可玩版本，記錄新玩家在哪裏停下來。',
+                ),
+              ],
+            ];
+        return {
+          decision: 'project',
+          reply: say('Text-only starting points for ', '根據文字提供構思方向：') + picked.title,
+          checks: [],
+          operations: [
+            ...ideas.map(([title, text]) => ({
+              tool: 'card',
+              title,
+              text,
+              from: picked.id,
+              board: picked.board,
+            })),
+            {
+              tool: 'feedback',
+              subject: picked.id,
+              status: null,
+              comment: village
+                ? say(
+                    'What should the player see first when entering the village?',
+                    '玩家進村時第一眼應該看見甚麼？',
+                  )
+                : say(
+                    'What is the one thing the first playtest should confirm?',
+                    '第一次試玩最想確認哪一件事？',
+                  ),
+            },
+          ],
+        };
+      }
+      const status = state
+        ? (Object.keys(progressNames).find(
+            (k) => progressNames[k].toLowerCase() === state[1].toLowerCase(),
+          ) ??
+          {
+            未開始: 'todo',
+            待討論: 'discuss',
+            進行中: 'doing',
+            部分完成: 'partial',
+            已實作: 'done',
+            已完成: 'done',
+          }[state[1]])
+        : null;
+      return {
+        decision: 'project',
+        reply: picked.title + ' · ' + (state ? state[1] : say('Comment', '留言')),
+        checks: [],
+        operations: [{ tool: 'feedback', subject: picked.id, status, comment: comment?.[1] ?? '' }],
+      };
+    }
+  }
   if (
     !placement &&
     /\b(?:do not|don't|never|without|cannot|avoid|should i|can i|could i|what if|how (?:do|can|would))\b|不要|先不|別加|不准|如何|怎樣|可以嗎|[?？]\s*$/iu.test(

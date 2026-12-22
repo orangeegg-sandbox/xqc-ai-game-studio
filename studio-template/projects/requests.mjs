@@ -1,3 +1,4 @@
+import { imagePicks, selectedImages } from './board-data.mjs';
 import { z } from 'zod';
 import { digest, pngInfo, requireThat } from './files.mjs';
 import { id } from './model.mjs';
@@ -34,6 +35,7 @@ const requestSchema = z.strictObject({
     .strictObject({ review: id, mark: id.optional(), left: id.optional(), right: id.optional() })
     .optional(),
   images: z.array(imageRequest).max(2),
+  canvasImages: imagePicks.default([]),
   follow: id.optional(),
 });
 
@@ -68,8 +70,14 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     409,
   );
   requireThat(req.reference || req.images.length === 0, 'Select a review first.');
-  requireThat(!req.textOnly || !req.images.length, 'Text only cannot carry images.');
-  requireThat(req.textOnly || req.images.length > 0, 'Choose images or enable text only.');
+  const refs = req.canvasImages;
+  requireThat(
+    !refs.length ||
+      (!link && !req.edit && req.agent === 'codex' && !req.images.length && req.target?.kind === 'cards'),
+    'Select only the intended Canvas cards.',
+  );
+  requireThat(!req.textOnly || (!req.images.length && !refs.length), 'Text only cannot carry images.');
+  requireThat(req.textOnly || req.images.length > 0 || refs.length > 0, 'Choose images or enable text only.');
   requireThat(new Set(req.images.map((i) => i.kind)).size === req.images.length, 'Duplicate attachment.');
   if (link) {
     requireThat(!link.right || version(link.right).side === 'B', 'Invalid right version.', 409);
@@ -100,6 +108,27 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     const info = pngInfo(bytes);
     return { kind, bytes, version: key, blob: digest(bytes), ...info };
   });
+  const visuals = selectedImages(item.plan, req.target, refs);
+  requireThat(
+    new Set(refs.map((i) => i.blob)).size === refs.length && visuals.every(Boolean),
+    'The selected Canvas reference changed. Reopen the card.',
+    409,
+  );
+  let total = 0;
+  for (const pic of visuals) {
+    const bytes = store.image(project, pic.blob);
+    total += bytes.length;
+    requireThat(total <= 24 * 1024 * 1024, 'Choose fewer or smaller reference images.', 413);
+    requireThat(digest(bytes) === pic.blob, 'The selected Canvas image changed.', 409);
+    images.push({
+      kind: pic.sketch ? 'sketch' : 'canvas',
+      version: pic.media,
+      card: pic.card,
+      blob: pic.blob,
+      bytes,
+      ...pngInfo(bytes),
+    });
+  }
   const previous = req.follow ? lastExchange(req.follow) : null;
   requireThat(!req.follow || previous?.reply, 'Previous exchange unavailable.', 409);
   const hud = req.target?.kind === 'hud';
@@ -122,6 +151,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     previous,
     selected,
     req.projectScope ? { prompt: req.prompt, target: req.target } : undefined,
+    visuals,
   );
   requireThat(
     Buffer.byteLength(JSON.stringify(selection)) <= 150000,

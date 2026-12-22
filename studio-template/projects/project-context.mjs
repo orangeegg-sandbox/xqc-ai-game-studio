@@ -1,3 +1,4 @@
+import { boardChain, openComments } from './board-data.mjs';
 import { sectionText, objectInfo, resolvedFeature, checksFor } from './objects.mjs';
 export { sectionText } from './objects.mjs';
 import { tagNames } from './sprite-sheet.mjs';
@@ -121,7 +122,12 @@ export function sources(plan, hud) {
       b.title,
       b.lanes?.join(' · ') ?? '',
       [...(b.sections ?? []), ...b.cards.map((c) => c.id)],
-      { type: b.kind ?? 'freeform' },
+      {
+        type: b.kind ?? 'freeform',
+        parent: b.parent,
+        status: b.status ?? 'todo',
+        unresolved: openComments(b).length,
+      },
     );
     for (const c of b.cards) {
       const src = c.reference && objectInfo(plan, c.reference);
@@ -141,7 +147,14 @@ export function sources(plan, hud) {
               ' ms',
         ),
         [b.id, c.reference, ...b.edges.filter((e) => e.from === c.id).map((e) => e.to)],
-        { board: b.id, reference: c.reference, type: src?.object?.kind ?? src?.kind },
+        {
+          board: b.id,
+          reference: c.reference,
+          type: src?.object?.kind ?? src?.kind,
+          status: c.status ?? 'todo',
+          unresolved: openComments(c).length,
+          media: (c.attachments?.length ?? 0) + (c.image ? 1 : 0),
+        },
       );
     }
   }
@@ -213,6 +226,7 @@ export function sources(plan, hud) {
     const group = [link.scene, link.section, link.card];
     for (const k of group) byId.get(k)?.related.push(...group.filter((v) => v !== k));
   }
+  for (const b of plan.boards) if (b.parent) byId.get(b.id)?.related.push(b.parent);
   // A route, board membership or nearby wall is useful context, but does
   // not mean every other object changes when one mechanic is edited.
   // Propagate impact along actual uses. Keep neighbourhood links separate.
@@ -279,6 +293,10 @@ export function projectContext(plan, prompt, target, review) {
     ]),
   ];
   const near = new Set(all.filter((r) => focus.includes(r.id)).flatMap((r) => r.related));
+  const board = target?.kind === 'board' || target?.kind === 'cards' ? target.id : undefined;
+  const path = board && plan.boards.some((b) => b.id === board) ? boardChain(plan.boards, board) : [];
+  for (const b of path) near.add(b.id);
+  if (board) for (const b of plan.boards) if (b.parent === board) near.add(b.id);
   const score = (row) => {
     const title = row.title.toLowerCase(),
       text = row.body.slice(0, 1500).toLowerCase();
@@ -326,6 +344,8 @@ export function projectContext(plan, prompt, target, review) {
       title: shorten(title, 160),
       summary,
       screen: r.screen,
+      unresolved: r.unresolved,
+      media: r.media,
       scene: r.scene,
 
       state,
@@ -343,6 +363,7 @@ export function projectContext(plan, prompt, target, review) {
     const src = all.find((s) => s.id === r.id);
     r.depends = src.depends.filter((key) => included.has(key)).slice(0, 8);
     if (!included.has(r.scene)) delete r.scene;
+    if (included.has(src.parent)) r.parent = src.parent;
     if (included.has(src.reference)) r.reference = src.reference;
   }
   const links = plan.links
@@ -356,7 +377,6 @@ export function projectContext(plan, prompt, target, review) {
       if (included.has(edge.from) && included.has(edge.to))
         arrows.push({ from: edge.from, to: edge.to, label: edge.label ?? '' });
     }
-  const board = target?.kind === 'board' || target?.kind === 'cards' ? target.id : undefined;
   return {
     title: plan.name,
     checks: checksFor(plan),
@@ -364,6 +384,12 @@ export function projectContext(plan, prompt, target, review) {
     engine: plan.delivery?.kind,
     start: included.has(plan.start) ? plan.start : null,
     selected: focus.filter((id) => included.has(id)),
+    boardPath: path.length
+      ? path
+          .map((b) => b.title)
+          .join(' / ')
+          .slice(-1600)
+      : undefined,
     board,
     rows,
     links,
@@ -383,6 +409,13 @@ export function defaultProjectScope(target, reference, prompt) {
   )
     return true;
   if (reference) return false;
+  if (
+    ['board', 'cards'].includes(target?.kind) &&
+    /\b(feedback|comment|discuss|develop|expand|elaborate|status|implemented|brainstorm|mark this|mark it)\b|狀態|討論|批註|留言|構思|展開|標記為/i.test(
+      prompt,
+    )
+  )
+    return true;
   if (
     ['animation', 'sound', 'character'].includes(target?.kind) &&
     /\b(change|adjust|set|retime|slow|speed|louder|quieter|volume|pitch|delay|frames?|clip)\b|修改|音量|聲音|動畫|毫秒|調整|放慢/i.test(

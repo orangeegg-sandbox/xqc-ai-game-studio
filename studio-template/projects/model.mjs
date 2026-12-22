@@ -1,3 +1,4 @@
+import { boardChain, feedback, attachment, attachmentLimit } from './board-data.mjs';
 import { objectSchema, checksSchema, boardKind, timing } from './objects.mjs';
 import { roomSchema } from './world.mjs';
 import { intelligenceSchema, assetSchema, storyboardSchema, engineSchema, assetBlobs } from './design.mjs';
@@ -13,6 +14,8 @@ const text = z.string().max(8192);
 const position = { x: z.number().min(-100000).max(100000), y: z.number().min(-100000).max(100000) };
 const card = z.strictObject({
   id,
+  ...feedback,
+  attachments: z.array(attachment).max(attachmentLimit).optional(),
   title,
   text,
   ...position,
@@ -36,6 +39,8 @@ const stroke = z.strictObject({
 });
 const board = z.strictObject({
   id,
+  parent: id.optional(),
+  ...feedback,
   kind: boardKind.optional(),
   lanes: z.array(z.string().max(60)).max(16).optional(),
   title,
@@ -251,7 +256,17 @@ export const planSchema = z
     ids(p.boards);
     const depicted = new Set(p.links.map((l) => l.id));
     for (const b of p.boards) {
+      try {
+        boardChain(p.boards, b.id);
+      } catch {
+        check(false, 'Boards require a valid, non-circular parent.');
+      }
+      ids(b.comments ?? []);
       connections(b.edges, ids(b.cards));
+      for (const c of b.cards) {
+        ids(c.comments ?? []);
+        ids(c.attachments ?? []);
+      }
       for (const e of b.edges)
         check(!e.route || (e.tone === 'ai' && depicted.has(e.route)), 'Missing managed story route');
       ids(b.strokes ?? []);
@@ -364,7 +379,9 @@ export function imagesOf(plan) {
         []),
       ...assetBlobs(plan, 'png'),
       ...(plan.assets ?? []).flatMap((a) => [a.reference, ...a.versions.map((v) => v.reference)]),
-      ...plan.boards.flatMap((b) => b.cards.map((c) => c.image)),
+      ...plan.boards.flatMap((b) =>
+        b.cards.flatMap((c) => [c.image, ...(c.attachments ?? []).flatMap((a) => [a.blob, a.base])]),
+      ),
       ...plan.sections.flatMap((s) => s.media?.map((m) => m.blob) ?? []),
       ...plan.scenes.map((s) => s.image),
       ...plan.reviews.flatMap((r) => r.versions.map((v) => v.blob)),

@@ -1,3 +1,4 @@
+import { boardPath, canvasSummary } from './board-data.mjs';
 import { starterMix, soundInfo } from './sounds.mjs';
 import { objectInfo, resolvedFeature, sectionText, checksFor } from './objects.mjs';
 import { checkDesign } from './intelligence.mjs';
@@ -113,6 +114,8 @@ export function selectionContext(plan, target, connection) {
       const src = c.reference && objectInfo(plan, c.reference);
       return {
         title: src?.title || c.title,
+        id: c.id,
+        ...canvasSummary(c),
         text: c.text.slice(0, 800),
         ...(src ? { reference: src.id, kind: src.kind, summary: src.body.slice(0, 800) } : {}),
         ...(c.timing ? { timing: c.timing } : {}),
@@ -121,7 +124,7 @@ export function selectionContext(plan, target, connection) {
     const first = chosen[0].title || chosen[0].text.slice(0, 80);
     return {
       kind,
-      title: board.title,
+      title: boardPath(plan.boards, board.id),
       detail: first + (cards.length > 1 ? ' +' + (cards.length - 1) : ''),
       cards: chosen,
     };
@@ -162,7 +165,8 @@ export function selectionContext(plan, target, connection) {
     if (b)
       return {
         kind,
-        title: b.title,
+        title: boardPath(plan.boards, b.id),
+        ...canvasSummary(b),
         cards: b.cards
           .slice(0, 12)
           .map((c) => (c.reference && objectInfo(plan, c.reference)?.title) || c.title),
@@ -319,9 +323,11 @@ export function messageContext(plan, prompt, target, review) {
   };
 }
 
-export function selectedText(plan, review, reference, design, previous, selection, project) {
+export function selectedText(plan, review, reference, design, previous, selection, project, visuals = []) {
   const context = {};
   if (selection) context.selection = selection;
+  if (visuals.length)
+    context.visuals = visuals.map(({ card, media, title, sketch }) => ({ card, media, title, sketch }));
   if (project) context.project = messageContext(plan, project.prompt, project.target, review);
   if (design) context.design = designExcerpt(plan, review);
   if (review) {

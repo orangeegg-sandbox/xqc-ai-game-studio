@@ -303,6 +303,13 @@ export function studioHandler(storageRoot, options = {}) {
               '請先在這個專案連接本機 Codex。',
               403,
             );
+            if (authorised.get(token)?.info.images === false) {
+              requireThat(
+                !data?.canvasImages?.length && !data?.images?.length,
+                'This connection accepts text only.',
+                400,
+              );
+            }
             return send(jobs.start(id, data), 202);
           }
           const job = /^agent\/([a-f0-9-]{36})\/(approve|cancel|decline|restore)$/.exec(action ?? '');
