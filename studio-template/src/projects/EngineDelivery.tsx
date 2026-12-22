@@ -36,6 +36,7 @@ function Delivery({ w, last, remember }: Props & { last?: Run; remember: (r?: Ru
   const ui = useText();
   const [config, configure] = useState<EngineProfile>(w.plan.delivery ?? defaultEngine('three'));
   const [story, includeStory] = useState(!!w.plan.scenes.length),
+    [rooms, includeRooms] = useState(false),
     [mix, includeMix] = useState(false),
     [hud, includeHud] = useState(false);
   const [picks, include] = useState(new Set(w.plan.assets?.filter((a) => a.selected).map((a) => a.id)));
@@ -109,6 +110,7 @@ function Delivery({ w, last, remember }: Props & { last?: Run; remember: (r?: Ru
             revision: saved.revision,
             target: play ? 'three' : starter ? profile : 'files',
             story,
+            rooms: story && rooms,
             mix,
             hud,
             assets: [...picks],
@@ -261,6 +263,12 @@ function Delivery({ w, last, remember }: Props & { last?: Run; remember: (r?: Ru
                 />
                 {ui('Story and routes')} · {w.plan.scenes.length}
               </label>
+              {story && w.plan.scenes.some((s) => s.room) && (
+                <label className="sf-line">
+                  <input type="checkbox" checked={rooms} onChange={(e) => includeRooms(e.target.checked)} />
+                  {ui('Room layouts and placements')}
+                </label>
+              )}
               {w.plan.hud && (
                 <label className="sf-line">
                   <input type="checkbox" checked={hud} onChange={(e) => includeHud(e.target.checked)} />

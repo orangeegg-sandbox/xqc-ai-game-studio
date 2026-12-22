@@ -40,6 +40,8 @@ const sourceNames = {
   section: 'Game Bible',
   character: 'Assets',
   asset: 'Assets',
+  feature: 'World Editor',
+  decision: 'Design decisions',
   sound: 'Sounds',
   animation: 'Animations',
   hud: 'Game UI',
@@ -80,6 +82,10 @@ export function queueTasks(items: DrawerQueueItem[], plan: Plan): Task[] {
 function taskName(link: TaskTarget, w: Workspace, ui: ReturnType<typeof useText>) {
   const plan = w.plan;
   switch (link.kind) {
+    case 'feature':
+      return plan.scenes.flatMap((s) => s.room?.features ?? []).find((f) => f.id === link.id)?.title;
+    case 'decision':
+      return plan.intelligence?.decisions.find((d) => d.id === link.id)?.revisions.at(-1)?.title;
     case 'rule':
       return plan.rules.find((r) => r.id === link.id)?.when.slice(0, 80);
     case 'hud':
@@ -123,6 +129,9 @@ function LinkField({
     targets.push({ kind: 'review', id: r.id, left: r.target ?? undefined, right: r.active ?? undefined });
   for (const s of w.plan.sections) targets.push({ kind: 'section', id: s.id });
   for (const b of w.plan.boards) targets.push({ kind: 'board', id: b.id });
+  for (const s of w.plan.scenes)
+    for (const f of s.room?.features ?? []) targets.push({ kind: 'feature', id: f.id });
+  for (const d of w.plan.intelligence?.decisions ?? []) targets.push({ kind: 'decision', id: d.id });
   for (const r of w.plan.rules) targets.push({ kind: 'rule', id: r.id });
   for (const s of w.plan.scenes) targets.push({ kind: 'scene', id: s.id });
   if (w.plan.hud || w.project.connection?.hud)
@@ -215,6 +224,8 @@ function Linked({ link, w, go }: { link: TaskTarget; w: Workspace; go: Nav }) {
         return go('bible', link.id);
       case 'board':
         return go('canvas', link.id);
+      case 'feature':
+      case 'decision':
       case 'rule':
       case 'scene':
         return go('systems', link.id);

@@ -2808,6 +2808,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                           {r.name}
                         </button>
                       ))}
+                    <button className="studio-mini" onClick={() => local.decide({section:section.id})}>
+                      {ui('Record decision')}
+                    </button>
                     <button className="studio-mini" onClick={() => local.compare('section', section.id)}>
                       {ui('Compare')}
                     </button>

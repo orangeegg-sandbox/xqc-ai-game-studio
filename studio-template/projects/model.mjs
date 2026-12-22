@@ -1,4 +1,5 @@
-import { assetSchema, storyboardSchema, engineSchema, assetBlobs } from './design.mjs';
+import { roomSchema } from './world.mjs';
+import { intelligenceSchema, assetSchema, storyboardSchema, engineSchema, assetBlobs } from './design.mjs';
 import { taskSchema } from './targets.mjs';
 import { soundsSchema } from './sounds.mjs';
 import { z } from 'zod';
@@ -36,7 +37,13 @@ const board = z.strictObject({
   sections: z.array(id).max(200).optional(),
   cards: z.array(card).max(500),
   edges: z
-    .array(edge.extend({ label: title.optional(), tone: z.enum(['human', 'ai', 'sync']).optional() }))
+    .array(
+      edge.extend({
+        route: id.optional(),
+        label: title.optional(),
+        tone: z.enum(['human', 'ai', 'sync']).optional(),
+      }),
+    )
     .max(2000),
   strokes: z.array(stroke).max(2000).optional(),
   camera: z.strictObject({ pan: point, scale: z.number().min(0.01).max(12) }).optional(),
@@ -80,6 +87,7 @@ const scene = z.strictObject({
   intent: text,
   outcome: text,
   grants: title,
+  room: roomSchema.optional(),
   chapter: title.optional(),
   image: hash.nullable(),
 });
@@ -183,6 +191,7 @@ export const planSchema = z
     assets: z.array(assetSchema).max(300).optional(),
     storyboard: z.array(storyboardSchema).max(500).optional(),
     delivery: engineSchema.optional(),
+    intelligence: intelligenceSchema.optional(),
     tasks: z.array(taskSchema).max(500).optional(),
     timings: z
       .array(z.strictObject({ version: id, times: frameTimes }))
@@ -233,8 +242,11 @@ export const planSchema = z
         check(value === null || slots.get(value) === slot, 'Incorrect equipped character');
     }
     ids(p.boards);
+    const depicted = new Set(p.links.map((l) => l.id));
     for (const b of p.boards) {
       connections(b.edges, ids(b.cards));
+      for (const e of b.edges)
+        check(!e.route || (e.tone === 'ai' && depicted.has(e.route)), 'Missing managed story route');
       ids(b.strokes ?? []);
     }
     const docs = ids(p.documents ?? []);
@@ -265,7 +277,20 @@ export const planSchema = z
       mapped.add(row.scene);
       mapped.add(row.card);
     }
-    ids(p.assets ?? []);
+    const assets = ids(p.assets ?? []);
+    ids(p.intelligence?.decisions ?? []);
+    const ruleIds = new Set(p.rules.map((r) => r.id));
+    const routes = new Set(p.links.flatMap((l) => (l.both ? [l.from + l.id, l.to + l.id] : [l.from + l.id])));
+    for (const s of p.scenes)
+      if (s.room) {
+        ids(s.room.features);
+        for (const f of s.room.features)
+          check(
+            (!f.asset || assets.has(f.asset)) && (!f.rule || ruleIds.has(f.rule)),
+            'Missing room asset or rule',
+          );
+        for (const d of s.room.doors) check(routes.has(s.id + d.link), 'Missing room exit');
+      }
     for (const a of p.assets ?? []) {
       ids(a.versions);
       for (const [keys, available] of [

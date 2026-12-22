@@ -377,3 +377,75 @@ test('offline input does not guess at ambiguously named temples and recognises t
   assert.equal(ask(prompt).decision, 'clarify');
   assert.equal(ask('List scripts').decision, 'clarify');
 });
+
+test('a read-only project check cannot become an Auto edit even if the provider suggests tools', async (t) => {
+  const s = setup(t, () => ({
+    decision: 'project',
+    reply: 'Oops',
+    checks: [],
+    operations: [{ tool: 'section', title: 'Unexpected edit', text: 'No' }],
+  }));
+  const { target } = s.body,
+    plan = s.item.plan;
+  s.body.mode = 'Auto';
+  s.body.prompt = 'Check project';
+  s.body.reviewed = JSON.stringify(
+    selectedText(plan, null, null, false, null, selectionContext(plan, target), {
+      prompt: s.body.prompt,
+      target,
+    }),
+  );
+  s.start();
+  const job = await s.latest();
+  assert.equal(job.status, 'blocked');
+  assert.equal(job.error, 'A design check is read-only.');
+  assert.deepEqual(s.get(), s.item);
+});
+test('decisions and world objects replay without changing time or IDs. New conflicts are visible before approval', async (t) => {
+  const s = setup(t, ({ context }) => {
+    const scene = context.project.rows.find((x) => x.kind === 'scene').id;
+    return {
+      decision: 'project',
+      reply: 'Test exclusion',
+      checks: [],
+      operations: [
+        {
+          tool: 'decision',
+          title: 'Avoid machines',
+          policy: 'avoid',
+          terms: 'scanner',
+          scene,
+          section: null,
+          rule: null,
+          reason: 'Keep it quiet.',
+        },
+        {
+          tool: 'place',
+          title: 'Scanner',
+          kind: 'prop',
+          x: 4,
+          y: 5,
+          asset: null,
+          rule: null,
+          scene,
+          note: '',
+          required: false,
+        },
+      ],
+    };
+  });
+  s.start();
+  const r = await s.latest();
+  assert.equal(r.status, 'waiting', r.error);
+  assert.equal(r.proposal.alerts[0].code, 'mention');
+  assert.deepEqual(s.get(), s.item);
+  s.act('approve', { planHash: r.planHash });
+  const done = await s.latest();
+  assert.equal(done.status, 'updated', done.error);
+  const next = s.get().plan;
+  assert.equal(next.intelligence.decisions[0].revisions[0].date, r.created);
+  assert.equal(next.scenes.find((x) => x.id === r.proposal.world).room.features[0].title, 'Scanner');
+  s.act('restore', { applied: done.applied });
+  assert.equal((await s.latest()).status, 'restored');
+  assert.deepEqual(s.get().plan, s.item.plan);
+});

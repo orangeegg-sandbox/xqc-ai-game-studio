@@ -1,3 +1,4 @@
+import { layoutOf } from './world.mjs';
 import { engineNames, gameAssetPath } from './design.mjs';
 import { areas } from './project-context.mjs';
 
@@ -29,6 +30,37 @@ const chinese = {
   review: '只審查所選設計，指出矛盾和有待決定的事項，提出一次簡短試玩及可量度的驗收條件。',
   notes: '',
 };
+// Inventory for an explicit room / world handoff. Skip unrelated notes,
+// archived decisions, task discussions and unused art by default.
+export function worldBriefIds(plan, only) {
+  const ids = new Set();
+  const roomIds = new Set();
+  for (const scene of plan.scenes) {
+    if (only && scene.id !== only) continue;
+    roomIds.add(scene.id);
+    ids.add(scene.id);
+    for (const f of scene.room?.features ?? []) {
+      ids.add(f.id);
+      if (f.rule) ids.add(f.rule);
+      if (f.asset) ids.add(f.asset);
+    }
+  }
+  for (const row of plan.storyboard ?? [])
+    if (roomIds.has(row.scene)) {
+      ids.add(row.section);
+      ids.add(row.card);
+    }
+  for (const asset of plan.assets ?? []) if (asset.scenes.some((k) => roomIds.has(k))) ids.add(asset.id);
+  for (const d of plan.intelligence?.decisions ?? []) {
+    const v = d.revisions.at(-1);
+    if (v.active && (!v.scene || roomIds.has(v.scene))) ids.add(d.id);
+  }
+  const allowed = new Set([...plan.rules, ...(plan.assets ?? [])].map((row) => row.id));
+  for (const e of plan.intelligence?.dependencies ?? [])
+    if (ids.has(e.subject) && allowed.has(e.depends)) ids.add(e.depends);
+  return [...ids];
+}
+
 // Include routes only when both endpoints were explicitly selected. Never
 // infer links from titles or include another asset's source prompt.
 export function implementationRows(plan, selected, engine, language = 'en') {
@@ -44,17 +76,38 @@ export function implementationRows(plan, selected, engine, language = 'en') {
       if (path)
         row.body += '\n' + (language === 'zh-Hant' ? '遊戲檔案位置' : 'Target game file') + ' — ' + path;
     }
+  for (const row of rows) {
+    if (row.kind === 'feature' || row.kind === 'decision') {
+      const refs = [...new Set([row.scene, ...(row.depends ?? [])])]
+        .map((id) => byId.get(id)?.title)
+        .filter(Boolean);
+      if (refs.length)
+        row.body += '\n' + (language === 'zh-Hant' ? '關聯' : 'Links') + ' — ' + refs.join(' · ');
+    }
+  }
+  const exits = new Map();
+  if (rows.some((r) => r.kind === 'scene')) {
+    for (const { scene, room, exits: doors } of layoutOf(plan)) {
+      if (!byId.has(scene.id) || !scene.room) continue;
+      for (const d of doors) exits.set(scene.id + d.edge.id, d);
+    }
+  }
   for (const edge of plan.links) {
     const a = byId.get(edge.from),
       b = byId.get(edge.to);
-    if (a && b)
+    if (a && b) {
+      const pos = exits.get(edge.from + edge.id);
+      const back = exits.get(edge.to + edge.id);
       a.body +=
         '\n' +
         (edge.both ? '↔ ' : '→ ') +
         b.title +
         ' · ' +
         edge.label +
-        (edge.requires ? ' [' + edge.requires + ']' : '');
+        (edge.requires ? ' [' + edge.requires + ']' : '') +
+        (pos ? ' @ ' + pos.x + ', ' + pos.y : '') +
+        (edge.both && back ? ' ↩ ' + back.x + ', ' + back.y : '');
+    }
   }
   return rows;
 }

@@ -24,6 +24,8 @@ export function sectionText(s) {
 }
 export const areas = /** @type {const} */ ({
   overview: 'Overview',
+  feature: 'World Editor',
+  decision: 'Design decisions',
   section: 'Game Bible',
   scene: 'Story & Rules',
   rule: 'Rules',
@@ -71,9 +73,56 @@ export function sources(plan, hud) {
       'scene',
       s.id,
       s.title,
-      block(s.chapter, s.kind, s.action, s.intent, s.outcome, s.grants && 'Grants — ' + s.grants),
+      block(
+        s.chapter,
+        s.kind,
+        s.action,
+        s.intent,
+        s.outcome,
+        s.grants && 'Grants — ' + s.grants,
+        s.room &&
+          'Room — ' +
+            s.room.width +
+            ' × ' +
+            s.room.height +
+            ' · ' +
+            s.room.palette +
+            ' · map ' +
+            s.room.x +
+            ', ' +
+            s.room.y +
+            ' · spawn ' +
+            s.room.spawn.x +
+            ', ' +
+            s.room.spawn.y,
+      ),
       out.map((l) => (s.id === l.from ? l.to : l.from)),
       { state: s.kind },
+    );
+  }
+  for (const s of plan.scenes)
+    for (const f of s.room?.features ?? []) {
+      add(
+        'feature',
+        f.id,
+        f.title || f.kind,
+        block(
+          f.kind + ' · ' + f.x + ', ' + f.y + ' · ' + f.w + ' × ' + f.h + (f.required ? ' · required' : ''),
+          f.note,
+        ),
+        [s.id, f.asset, f.rule],
+        { scene: s.id, type: f.kind },
+      );
+    }
+  for (const d of plan.intelligence?.decisions ?? []) {
+    const v = d.revisions.at(-1);
+    add(
+      'decision',
+      d.id,
+      v.title,
+      block(v.active ? v.policy : 'Retired', v.terms, v.reason),
+      [v.section, v.scene, v.rule],
+      { state: v.active ? 'active' : 'retired', scene: v.scene },
     );
   }
   for (const r of plan.rules) add('rule', r.id, r.when, block(r.chapter, 'When ' + r.when, 'Then ' + r.then));
@@ -157,11 +206,40 @@ export function sources(plan, hud) {
     const group = [link.scene, link.section, link.card];
     for (const k of group) byId.get(k)?.related.push(...group.filter((v) => v !== k));
   }
-  for (const row of rows)
-    for (const k of row.related) {
-      const other = byId.get(k);
-      if (other && !other.related.includes(row.id)) other.related.push(row.id);
+  // A route, board membership or nearby wall is useful context, but does
+  // not mean every other object changes when one mechanic is edited.
+  // Propagate impact along actual uses. Keep neighbourhood links separate.
+  const uses = new Map(rows.map((r) => [r.id, new Set()]));
+  function use(a, b) {
+    if (!byId.has(a) || !byId.has(b) || a === b) return;
+    uses.get(a).add(b);
+    byId.get(a).related.push(b);
+  }
+  const own = {
+    scene: ['section'],
+    board: ['section', 'card'],
+    card: ['section', 'scene'],
+    feature: ['rule', 'asset'],
+    asset: ['section'],
+    decision: ['section', 'rule'],
+  };
+  for (const row of rows) {
+    const initial = [...row.related];
+    for (const k of initial) {
+      const target = byId.get(k)?.kind;
+      if (target && (!own[row.kind] || own[row.kind].includes(target))) uses.get(row.id).add(k);
+      if (row.kind === 'asset' && target === 'scene') use(k, row.id);
+      if (row.kind === 'decision' && row.state === 'active' && target === 'scene') use(k, row.id);
     }
+    if (row.kind === 'feature') use(row.scene, row.id);
+  }
+  for (const edge of plan.intelligence?.dependencies ?? []) use(edge.subject, edge.depends);
+  const nearby = new Map(rows.map((row) => [row.id, new Set(row.related)]));
+  for (const row of rows) for (const k of row.related) nearby.get(k)?.add(row.id);
+  for (const row of rows) {
+    row.depends = [...uses.get(row.id)];
+    row.related = [...nearby.get(row.id)];
+  }
   return rows;
 }
 export function focusedIds(target, review) {
@@ -241,6 +319,8 @@ export function projectContext(plan, prompt, target, review) {
       title: shorten(title, 160),
       summary,
       screen: r.screen,
+      scene: r.scene,
+
       state,
       status,
       type,
@@ -251,7 +331,12 @@ export function projectContext(plan, prompt, target, review) {
     included.add(id);
     budget -= title.length + summary.length + 80;
   }
-  for (const r of rows) r.related = [...new Set(r.related.filter((k) => included.has(k)))].slice(0, 8);
+  for (const r of rows) {
+    r.related = [...new Set(r.related.filter((k) => included.has(k)))].slice(0, 8);
+    const src = all.find((s) => s.id === r.id);
+    r.depends = src.depends.filter((key) => included.has(key)).slice(0, 8);
+    if (!included.has(r.scene)) delete r.scene;
+  }
   const links = plan.links
     .filter((l) => included.has(l.from) && included.has(l.to))
     .slice(0, 48)
@@ -271,7 +356,11 @@ export function projectContext(plan, prompt, target, review) {
 }
 export function defaultProjectScope(target, reference, prompt) {
   if (
-    /\b(add|insert|create|extend|draft)\b.{0,45}\b(scene|branch|story|task|storyboard|route|asset brief)\b|(?:新增|加一|建立).{0,12}(?:場景|場戲|分支|故事|任務|素材)/i.test(
+    /^(?:what depends on|show impact|check (?:project|world|routes)|檢查|哪些項目依賴)/i.test(prompt.trim())
+  )
+    return true;
+  if (
+    /\b(add|insert|create|extend|draft)\b.{0,45}\b(scene|branch|story|task|storyboard|route|asset brief|room|objective|encounter|character|camera|wall|decision|dependency)\b|(?:新增|加一|建立).{0,12}(?:場景|場戲|分支|故事|任務|素材)/i.test(
       prompt,
     )
   )
@@ -285,7 +374,7 @@ export function defaultProjectScope(target, reference, prompt) {
   )
     return true;
   if (!target || !['hud', 'sound', 'animation', 'character'].includes(target.kind))
-    return /\b(add|insert|edit|create|change|remove|delete|draft|design|connect|update|extend|plan|scene|branch|story|route|bible|canvas|storyboard|asset|project|task|battle|implement)\b|新增|加一|建立|設計|更改|修改|連結|場景|更新|刪除|任務|企劃|白板/i.test(
+    return /\b(add|insert|edit|create|change|remove|delete|draft|design|connect|update|extend|plan|scene|branch|story|route|bible|canvas|storyboard|asset|project|task|battle|implement|room|place|move|world|decision|impact|dependencies|conflict)\b|新增|加一|建立|設計|更改|修改|連結|場景|更新|刪除|任務|企劃|白板|房間|放置|世界|決定|依賴|衝突/i.test(
       prompt,
     );
   return /\b(scene|branch|story|route|bible|canvas|storyboard|asset brief|task)\b|場景|场景|劇情|剧情|分支|任務|白板|企劃/i.test(

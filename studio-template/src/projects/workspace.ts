@@ -52,7 +52,19 @@ export function useWorkspace(initial: Project) {
   }, []);
   const [selectedCards, setSelectedCards] = useState<string[]>([]);
   const [rule, setRule] = useState<string | null>(null);
-  const [storyMode, setStoryMode] = useState<'mechanics' | 'story'>('story');
+  const view = new URLSearchParams(location.search);
+  const [storyMode, setStoryMode] = useState<'mechanics' | 'story' | 'world' | 'intelligence'>(() => {
+    const tab = view.get('view');
+    return tab === 'world' || tab === 'intelligence' || tab === 'mechanics' ? tab : 'story';
+  });
+  const [roomMode, setRoomMode] = useState<'map' | 'room'>(() => (view.get('room') === '1' ? 'room' : 'map'));
+  const [point, selectPoint] = useState(() => view.get('point') ?? '');
+  const [insight, inspect] = useState<'checks' | 'impact' | 'decisions' | 'scope'>(() => {
+    const tab = view.get('report');
+    return tab === 'impact' || tab === 'decisions' || tab === 'scope' ? tab : 'checks';
+  });
+  const [subject, selectSubject] = useState(() => view.get('subject') ?? '');
+  const [deciding, decide] = useState<{ section?: string; scene?: string; id?: string }>();
   const [selectedBoard, selectBoard] = useState(() => {
     const key = new URLSearchParams(location.search).get('board');
     return plan.boards.find((b) => b.id === key)?.id ?? plan.boards[0].id;
@@ -62,7 +74,9 @@ export function useWorkspace(initial: Project) {
     const key = new URLSearchParams(location.search).get('section');
     return plan.sections.find((s) => s.id === key)?.id ?? '';
   });
-  const [scene, selectScene] = useState<string | null>(plan.start);
+  const [selectedScene, selectScene] = useState<string | null>(() => view.get('scene') ?? plan.start);
+  const scene =
+    selectedScene === null ? null : (plan.scenes.find((s) => s.id === selectedScene)?.id ?? plan.start);
   const [reviewId, selectReview] = useState(() => new URLSearchParams(location.search).get('review') || '');
   const [reviewOpen, review] = useState(() => new URLSearchParams(location.search).get('view') === 'reviews');
   const [overview, showOverview] = useState(
@@ -165,6 +179,16 @@ export function useWorkspace(initial: Project) {
     setRule,
     storyMode,
     setStoryMode,
+    roomMode,
+    setRoomMode,
+    point,
+    selectPoint,
+    insight,
+    inspect,
+    subject,
+    selectSubject,
+    deciding,
+    decide,
     openHudReview,
     chapter,
     selectChapter,
@@ -207,6 +231,30 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
       .slice(0, 12)
       .map((c) => c.id);
     return picked?.length ? { kind: 'cards', id: w.board, cards: picked } : { kind: 'board', id: w.board };
+  }
+  if (tab === 'systems' && w.storyMode === 'intelligence') {
+    const id = w.subject;
+    if (w.insight === 'checks' || !id) return;
+    if (w.plan.intelligence?.decisions.some((d) => d.id === id)) return { kind: 'decision', id };
+    if (w.plan.scenes.some((s) => s.room?.features.some((f) => f.id === id))) return { kind: 'feature', id };
+    if (w.plan.scenes.some((s) => s.id === id)) return { kind: 'scene', id };
+    if (w.plan.rules.some((r) => r.id === id)) return { kind: 'rule', id };
+    if (w.plan.assets?.some((a) => a.id === id)) return { kind: 'asset', id };
+    if (w.plan.sections.some((s) => s.id === id)) return { kind: 'section', id };
+    if (w.plan.tasks?.some((s) => s.id === id)) return { kind: 'task', id };
+    if (w.plan.boards.some((b) => b.id === id)) return { kind: 'board', id };
+    const board = w.plan.boards.find((b) => b.cards.some((c) => c.id === id));
+    if (board) return { kind: 'cards', id: board.id, cards: [id] };
+    return;
+  }
+  if (tab === 'systems' && w.storyMode === 'world') {
+    const s =
+      w.plan.scenes.find((s) => s.id === w.scene) ??
+      w.plan.scenes.find((s) => s.id === w.plan.start) ??
+      w.plan.scenes[0];
+    if (w.roomMode === 'room' && s?.room?.features.some((f) => f.id === w.point))
+      return { kind: 'feature', id: w.point };
+    return s ? { kind: 'scene', id: s.id } : undefined;
   }
   if (tab === 'systems' && w.storyMode === 'mechanics')
     return w.rule ? { kind: 'rule', id: w.rule } : undefined;

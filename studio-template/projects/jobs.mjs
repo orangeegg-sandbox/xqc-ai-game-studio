@@ -193,6 +193,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       r.checks = reply.checks;
       if (reply.decision === 'project') {
         requireThat(r.context.project && reply.operations, 'Choose a project action first.', 409);
+        requireThat(!r.context.project.assessment, 'A design check is read-only.', 409);
         prepareProject(store, ferry, r, reply.operations);
         const destructive = reply.operations.some((op) => op.tool === 'remove');
         if (r.mode === 'Auto' && !destructive) return execute(r, control);

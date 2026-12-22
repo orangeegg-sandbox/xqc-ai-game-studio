@@ -35,7 +35,7 @@ export function usePlan(initial: Project) {
     }
     group.current = { key, time: Date.now() };
     future.current = [];
-    show({ ...current, plan: retainLinks(plan) });
+    show({ ...current, plan: retainLinks(plan, current.plan) });
   }, []);
   function step(back: boolean) {
     const from = back ? past : future,

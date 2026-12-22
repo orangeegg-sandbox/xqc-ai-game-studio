@@ -1,6 +1,7 @@
 import { ArrowUpRight, ChevronRight, GitBranch, Layers } from 'lucide-react';
 import type { StudioTab } from '../components/TopBar';
 import { useText } from '../language';
+import { findings } from '../../projects/findings.mjs';
 import { areas } from '../../projects/project-context.mjs';
 export type ProjectChange = {
   tab: StudioTab;
@@ -10,7 +11,13 @@ export type ProjectChange = {
   title: string;
   detail: string;
 };
-export type Proposal = { changes: ProjectChange[]; playable?: boolean };
+export type Proposal = {
+  changes: ProjectChange[];
+  playable?: boolean;
+  world?: string;
+  alertCount?: number;
+  alerts?: { code: keyof typeof findings; level: string; title: string }[];
+};
 export function ProjectPreview({
   proposal,
   updated,
@@ -47,6 +54,21 @@ export function ProjectPreview({
         <b>{ui('Project changes')}</b>
         <small className="push">{proposal.changes.length}</small>
       </div>
+      {proposal.alerts?.length ? (
+        <details open>
+          <summary>
+            <b>
+              {ui('New findings')} · {proposal.alertCount}
+            </b>
+          </summary>
+          {proposal.alerts.map((a, i) => (
+            <div key={i} className="cp-row">
+              <b className={a.level === 'error' ? 'danger' : ''}>{ui(findings[a.code][0])}</b>
+              <p>{a.title}</p>
+            </div>
+          ))}
+        </details>
+      ) : null}
       {groups.map((tab) => {
         const changes = proposal.changes.filter((c) => c.tab === tab);
         const first = changes.filter((c) => c.action === 'add').at(-1) ?? changes[0];

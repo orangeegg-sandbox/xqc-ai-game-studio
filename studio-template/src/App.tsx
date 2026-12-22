@@ -12,6 +12,7 @@ import {
 import {chatTarget, type Workspace } from './projects/workspace';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
 import Brief from './projects/Brief';
+import { RecordDecision } from './projects/Decisions';
 import EngineDelivery from './projects/EngineDelivery';
 import {focusedIds} from '../projects/project-context.mjs';
 import { Chat } from './projects/Chat';
@@ -37,6 +38,8 @@ import type { AttachedMedia } from './components/FloatingPromptBox';
 
 const Sounds = lazy(()=>import('./projects/Sounds'));
 const Animations = lazy(()=>import('./projects/Animations'));
+const WorldEditor = lazy(() => import('./projects/WorldEditor'));
+const IntelligenceView = lazy(() => import('./projects/IntelligenceView'));
 const AssetLibrary=lazy(()=>import('./projects/AssetLibrary'));
 const Characters = lazy(() => import('./projects/Characters'));
 const GalleryTab = lazy(() =>
@@ -74,7 +77,9 @@ function parseUrlParams(): {
   const params = new URLSearchParams(window.location.search);
   const rawGame = params.get('game');
   const view = params.get('view');
-  const rawTab = params.get('tab') ?? (view === 'story' ? 'systems' : view);
+  const rawTab =
+    params.get('tab') ??
+    (view && ['story', 'mechanics', 'world', 'intelligence'].includes(view) ? 'systems' : view);
   const rawAsset = params.get('asset');
   const rawGuide = params.get('guide');
 
@@ -242,8 +247,13 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const dockSize = bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
   // Inspectors in the remaining sample tabs own their internal layout. Keep
   // them at their natural width behind the active drawer on smaller screens.
-  const focusDrawer = docked && !reviewing && mainWidth - dockSize < (uiOpen || motionOpen ||soundsOpen? 740 : 1050) &&
-    ['gallery', '3d-inspect', 'anim-mocap', 'sounds', 'ui-hud'].includes(activeTab);
+  const planning =
+    activeTab === 'systems' && (local?.storyMode === 'world' || local?.storyMode === 'intelligence');
+  const focusDrawer =
+    docked &&
+    !reviewing &&
+    mainWidth - dockSize < (uiOpen || motionOpen || soundsOpen || planning ? 740 : 1050) &&
+    (planning || ['gallery', '3d-inspect', 'anim-mocap', 'sounds', 'ui-hud'].includes(activeTab));
   const closeDocks = () => {
     setBibleDrawerOpen(false);
     setQueueDrawerOpen(false);
@@ -316,12 +326,32 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       setBibleTarget({ id: target || local?.chapter || '' });
     }
     if (local && tab === 'systems' && target) {
-      if(local.plan.rules.some(rule=>rule.id===target)){
+      const owner = local.plan.scenes.find((s) => s.room?.features.some((f) => f.id === target));
+      if (target === 'world' || target === 'intelligence' || target === 'story' || target === 'mechanics') {
+        local.setStoryMode(target);
+        target = null;
+      } else if (owner) {
+        local.setStoryMode('world');
+        local.setRoomMode('room');
+        local.selectScene(owner.id);
+        local.selectPoint(target);
+      } else if (local.plan.intelligence?.decisions.some((d) => d.id === target)) {
+        local.setStoryMode('intelligence');
+        local.inspect('decisions');
+        local.selectSubject(target);
+      } else if (local.plan.rules.some((rule) => rule.id === target)) {
         local.setStoryMode('mechanics');
         local.setRule(target);
-      }else {
+      } else {
         local.setStoryMode('story');
         local.selectScene(target);
+      }
+    }
+    if (local && tab === 'canvas' && target) {
+      const owner = local.plan.boards.find((b) => b.cards.some((c) => c.id === target));
+      if (owner) {
+        local.selectBoard(owner.id);
+        local.setSelectedCards([target]);
       }
     }
     if (local && tab === 'canvas' && target && local.editor.latest.current.plan.boards.some((b) => b.id === target)) {
@@ -420,7 +450,17 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       if (!reviewing && showingBible && local.plan.sections.some((s) => s.id === local.chapter))
         url.searchParams.set('section', local.chapter);
       else url.searchParams.delete('section');
-      url.searchParams.set('view', reviewing ? 'reviews' : activeTab === 'systems' ? 'story' : activeTab);
+      const view = reviewing ? 'reviews' : activeTab === 'systems' ? local.storyMode : activeTab;
+      url.searchParams.set('view', view);
+      const attr = (key: string, value?: string | null | false) => {
+        if (value) url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+      };
+      attr('scene', (view === 'world' || view === 'story') && local.scene);
+      attr('room', view === 'world' && local.roomMode === 'room' && '1');
+      attr('point', view === 'world' && local.roomMode === 'room' && local.point);
+      attr('report', view === 'intelligence' && local.insight);
+      attr('subject', view === 'intelligence' && local.subject);
       if (reviewing && local.reviewId) url.searchParams.set('review', local.reviewId);
       else url.searchParams.delete('review');
     } else {
@@ -438,7 +478,12 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       url.searchParams.delete('guide');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen, reviewing, projectsOpen, uiOpen, local?.hudScreen, local?.hudLayer, tasksOpen, local?.task,spritesOpen,local?.asset,local?.assetLibrary]);
+  }, [
+    activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen,
+    reviewing, projectsOpen, uiOpen, local?.hudScreen, local?.hudLayer, tasksOpen, local?.task,
+    spritesOpen, local?.asset, local?.assetLibrary, local?.storyMode, local?.scene, local?.roomMode,
+    local?.point, local?.insight, local?.subject,
+  ]);
 
   // Apply Light/Dark class & persist to localStorage
   useEffect(() => {
@@ -856,11 +901,23 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         <>
           <SaveIssue local={local} />
           <EngineDelivery w={local}/>
+          {local.deciding && (
+            <RecordDecision
+              w={local}
+              show={(id) => {
+                closeDocks();
+                local.selectSubject(id);
+                local.inspect('decisions');
+                navigate('systems', 'intelligence');
+              }}
+            />
+          )}
           {local.brief&&<Brief plan={local.plan} hud={local.project.connection?.hud} initial={local.brief}
             close={()=>local.openBrief(undefined)} stage={text=>{local.openBrief(undefined);local.attach(undefined);local.stageBrief(text);openChat()}}/>}
           {local.taskIntent&&<NewTask w={local} intent={local.taskIntent} show={id=>navigate('kanban',id)}/>}
           {local.overview && (
             <Overview
+              openPlanning={mode=>{local.showOverview(false);closeDocks();navigate('systems',mode)}}
               local={local}
               close={() => local.showOverview(false)}
               openProjects={() => {
@@ -1029,7 +1086,12 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {activeTab === 'systems' && (
+              {local && planning && (
+                local.storyMode === 'world'
+                  ? <WorldEditor w={local} navigate={navigate} chat={() => openChat()} />
+                  : <IntelligenceView w={local} navigate={navigate} chat={() => openChat()} />
+              )}
+              {activeTab === 'systems' && !planning && (
                 <SystemsStoryTab
                   local={local}
                   activeGame={activeGame}

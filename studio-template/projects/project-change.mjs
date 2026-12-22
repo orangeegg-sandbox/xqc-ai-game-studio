@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { digest, readFile, writeAtomic, requireThat, StudioError } from './files.mjs';
+import { checkDesign } from './intelligence.mjs';
 import { proposeProject } from './project-tools.mjs';
 
 const fingerprint = (p) => digest(JSON.stringify(p));
@@ -16,6 +17,7 @@ const fields = [
   'tasks',
   'hud',
   'timings',
+  'intelligence',
   'sounds',
 ];
 function baseline(store, games, r) {
@@ -53,6 +55,7 @@ export function prepareProject(store, games, r, ops) {
         return id;
       },
       hud,
+      r.created,
     );
   } catch (e) {
     delete r.proposal;
@@ -65,7 +68,27 @@ export function prepareProject(store, games, r, ops) {
   }
   r.proposal.next = fingerprint(result.plan);
   r.proposal.changes = result.changes;
-  r.proposal.playable = !!result.plan.start && result.changes.some((c) => c.kind === 'scene');
+  const placement = result.changes.find((c) => c.kind === 'feature');
+  const changedRoom =
+    placement && result.plan.scenes.find((s) => s.room?.features.some((f) => f.id === placement.id));
+  r.proposal.world =
+    changedRoom?.id ?? (result.changes.some((c) => c.kind === 'scene') ? result.plan.start : null);
+  r.proposal.playable = !!result.plan.start && !!r.proposal.world;
+  const before = checkDesign(item.plan),
+    after = checkDesign(result.plan);
+  const key = (i) => JSON.stringify([i.code, i.subject, i.other, i.detail]);
+  const previous = new Set(before.issues.map(key));
+  const added = after.issues.filter((i) => !previous.has(key(i)) && i.level !== 'note');
+  if (added.length) {
+    r.proposal.alerts = added
+      .slice(0, 8)
+      .map((i) => ({
+        code: i.code,
+        level: i.level,
+        title: after.index.byId.get(i.subject)?.title.slice(0, 160) || '',
+      }));
+    r.proposal.alertCount = added.length;
+  }
   requireThat(Buffer.byteLength(JSON.stringify(r)) < 350000, 'Shorten the proposal and try again.', 413);
 }
 export function replayProposal(store, games, r) {
@@ -77,6 +100,7 @@ export function replayProposal(store, games, r) {
     r.proposal.ops,
     () => r.proposal.ids[i++],
     hud,
+    r.created,
   ).plan;
   requireThat(
     i === r.proposal.ids.length && fingerprint(plan) === r.proposal.next,

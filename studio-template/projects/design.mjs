@@ -113,9 +113,121 @@ export function assetBlobs(plan, format) {
   );
 }
 
+// A decision keeps its previous wording, scope and rationale even when a
+// design changes. Historical references never grant edit access.
+const subject = z.union([
+  id,
+  z.string().regex(/^(?:hud:[a-z]+|music|river|step|talk|light|wish|close|overview)$/),
+]);
+export const decisionRevision = z
+  .strictObject({
+    title: z.string().trim().min(1).max(160),
+    reason: z.string().max(1600),
+    policy: z.enum(['note', 'avoid', 'require']),
+    terms: z.string().max(400),
+    scene: id.nullable(),
+    section: id.nullable(),
+    rule: id.nullable(),
+    active: z.boolean(),
+    basis: z.string().max(1200).optional(),
+    date: z.int().nonnegative().max(8640000000000000),
+  })
+  .refine(
+    (d) => d.policy === 'note' || d.rule || d.terms.split(/[,，、]/).some((t) => t.trim()),
+    'Choose a rule or a keyword.',
+  );
+export const intelligenceSchema = z
+  .strictObject({
+    decisions: z.array(z.strictObject({ id, revisions: z.array(decisionRevision).min(1).max(100) })).max(300),
+    dependencies: z
+      .array(z.strictObject({ subject, depends: subject, reason: z.string().max(300) }))
+      .max(2000),
+    estimates: z.array(z.strictObject({ subject, hours: z.number().positive().max(100000) })).max(2000),
+    capacity: z.number().min(0).max(1000000),
+  })
+  .refine(
+    (d) =>
+      d.dependencies.every((r) => r.subject !== r.depends) &&
+      new Set(d.dependencies.map((r) => r.subject + '/' + r.depends)).size === d.dependencies.length &&
+      new Set(d.estimates.map((e) => e.subject)).size === d.estimates.length,
+    'Invalid dependency or estimate',
+  );
+export const emptyIntelligence = () => ({ decisions: [], dependencies: [], estimates: [], capacity: 0 });
+
 // When a manual editor deletes a source, keep the other tabs' content but
 // remove only the link to the deleted source. The store validates every link.
-export function retainLinks(plan) {
+// Only an arrow created for a specific story route follows its label or
+// deletion. Never repurpose or discard an unbound, hand-drawn connector.
+export function mappedArrow(plan, edge) {
+  const start = plan.storyboard?.find((r) => r.scene === edge.from)?.card;
+  const end = plan.storyboard?.find((r) => r.scene === edge.to)?.card;
+  if (!start || !end) return;
+  const board = plan.boards.find(
+    (b) => b.cards.some((c) => c.id === start) && b.cards.some((c) => c.id === end),
+  );
+  if (!board || board.edges.some((e) => e.from === start && e.to === end)) return;
+  return { board, from: start, to: end };
+}
+export function retainLinks(plan, previous) {
+  if (plan.boards.some((b) => b.edges.some((e) => e.route))) {
+    const routes = new Map(plan.links.map((l) => [l.id, l]));
+    const boards = plan.boards.map((b) => {
+      let changed = false;
+      const edges = b.edges.flatMap((e) => {
+        if (!e.route) return [e];
+        const route = routes.get(e.route);
+        if (route && route.label === e.label) return [e];
+        changed = true;
+        return route ? [{ ...e, label: route.label }] : [];
+      });
+      return changed ? { ...b, edges } : b;
+    });
+    if (boards.some((b, i) => b !== plan.boards[i])) plan = { ...plan, boards };
+  }
+  if (
+    previous &&
+    plan.storyboard?.length &&
+    plan.links !== previous.links &&
+    previous.links.length < plan.links.length
+  ) {
+    const known = new Set(previous.links.map((l) => l.id));
+    for (const edge of plan.links) {
+      if (known.has(edge.id)) continue;
+      const pair = mappedArrow(plan, edge);
+      if (!pair || pair.board.edges.length >= 2000) continue;
+      const drawing = {
+        id: crypto.randomUUID(),
+        from: pair.from,
+        to: pair.to,
+        tone: 'ai',
+        label: edge.label,
+        route: edge.id,
+      };
+      plan = {
+        ...plan,
+        boards: plan.boards.map((b) => (b === pair.board ? { ...b, edges: [...b.edges, drawing] } : b)),
+      };
+    }
+  }
+  if (plan.scenes.some((s) => s.room)) {
+    const rules = new Set(plan.rules.map((r) => r.id)),
+      assets = new Set(plan.assets?.map((a) => a.id));
+    const routes = new Set(
+      plan.links.flatMap((l) => (l.both ? [l.from + l.id, l.to + l.id] : [l.from + l.id])),
+    );
+    const cleaned = plan.scenes.map((s) => {
+      if (!s.room) return s;
+      const doors = s.room.doors.filter((d) => routes.has(s.id + d.link));
+      const features = s.room.features.map((f) => {
+        if ((!f.asset || assets.has(f.asset)) && (!f.rule || rules.has(f.rule))) return f;
+        return { ...f, asset: assets.has(f.asset) ? f.asset : null, rule: rules.has(f.rule) ? f.rule : null };
+      });
+      if (doors.length === s.room.doors.length && features.every((f, i) => f === s.room.features[i]))
+        return s;
+      return { ...s, room: { ...s.room, doors, features } };
+    });
+    if (cleaned.some((s, i) => s !== plan.scenes[i])) plan = { ...plan, scenes: cleaned };
+  }
   if (!plan.storyboard?.length && !plan.assets?.length) return plan;
   const scenes = new Set(plan.scenes.map((s) => s.id)),
     sections = new Set(plan.sections.map((s) => s.id));

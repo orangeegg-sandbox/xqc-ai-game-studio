@@ -1389,10 +1389,10 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
     return [...baseOrder, ...Array.from(extras)].map((label) => ({
       label,
       count:
-        nodes.filter((n) => n.scene === label).length +
-        rules.filter((r) => r.scene === label).length,
+        (local && activeView === 'mechanics' ? 0 : nodes.filter((n) => n.scene === label).length) +
+        (local && activeView === 'story' ? 0 : rules.filter((r) => r.scene === label).length),
     }));
-  }, [activeGame, nodes, rules]);
+  }, [activeGame,nodes,rules,!!local,activeView]);
 
   const sceneNodes = useMemo(
     () => (sceneFilter === 'all' ? nodes : nodes.filter((n) => n.scene === sceneFilter)),
@@ -1586,10 +1586,10 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <MapPin className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                    <span className="truncate">{ui('All scenes')}</span>
+                    <span className="truncate">{ui(local&&activeView==='mechanics'?'All rules':'All scenes')}</span>
                   </span>
                   <span className={`text-[11px] tabular-nums shrink-0 ${mutedCls}`}>
-                    {nodes.length + rules.length}
+                    {local ? activeView==='mechanics'?rules.length:nodes.length : nodes.length + rules.length}
                   </span>
                 </button>
 
@@ -1748,6 +1748,15 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
             >
               {ui('Mechanics & Hit-Juice')}
             </button>
+            {local && (['world', 'intelligence'] as const).map((mode) => (
+              <button
+                key={mode}
+                className={'px-3 py-1 text-[12px] cursor-pointer hover:underline ' + mutedCls}
+                onClick={() => local.setStoryMode(mode)}
+              >
+                {ui(mode === 'world' ? 'World Editor' : 'Project Intelligence')}
+              </button>
+            ))}
           </div>
         </div>
 

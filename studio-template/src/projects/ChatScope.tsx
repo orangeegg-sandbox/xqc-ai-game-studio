@@ -31,6 +31,8 @@ const names = {
   sound: 'Sounds',
   task: 'Tasks',
   asset: 'Assets',
+  feature: 'World Editor',
+  decision: 'Design decisions',
   cards: 'Canvas',
   rule: 'Story & Rules',
 } as const;

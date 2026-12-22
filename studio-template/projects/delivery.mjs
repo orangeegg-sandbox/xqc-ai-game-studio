@@ -1,3 +1,4 @@
+import { layoutOf } from './world.mjs';
 import { zipSync } from 'fflate';
 import { z } from 'zod';
 import { readFileSync, existsSync } from 'node:fs';
@@ -20,6 +21,7 @@ const contract = z.strictObject({
   assets: keys,
   characters: keys,
   story: z.boolean(),
+  rooms: z.boolean().default(false),
   mix: z.boolean(),
   hud: z.boolean(),
   target: z.enum(['files', 'three', 'godot', 'unity', 'unreal']).default('files'),
@@ -42,7 +44,24 @@ async function fbxFor(folder, key, data, signal) {
   writeAtomic(file + '.sha256', digest(output));
   return output;
 }
-export function storyData(plan, files) {
+export function storyData(plan, files, rooms = false) {
+  const included = new Set(files.map((f) => f.asset));
+  const layouts = rooms ? new Map(layoutOf(plan).map((row) => [row.scene.id, row])) : null;
+  const spatial = ({ room, exits, scene }) => ({
+    ...room,
+    doors: scene.kind === 'ending' ? [] : exits.map((d) => ({ link: d.edge.id, x: d.x, y: d.y })),
+    features: room.features.map(({ id, title, kind, x, y, w, h, asset, required }) => ({
+      id,
+      title,
+      kind,
+      x,
+      y,
+      w,
+      h,
+      required,
+      asset: included.has(asset) ? asset : null,
+    })),
+  });
   const outgoing = (key) =>
     plan.links.flatMap((l) => {
       const to = l.from === key ? l.to : l.both && l.to === key ? l.from : undefined;
@@ -57,6 +76,7 @@ export function storyData(plan, files) {
       outcome: s.outcome,
       kind: s.kind,
       grants: s.grants.trim(),
+      ...(layouts ? { room: spatial(layouts.get(s.id)) } : {}),
       exits: s.kind === 'ending' ? [] : outgoing(s.id),
       assets: files.filter((f) => f.scenes?.includes(s.id)).map((f) => f.asset),
     })),
@@ -107,7 +127,15 @@ export async function packageProject(store, project, body, signal, preview = fal
       asset: key,
       version: v.id,
       format: type,
-      scenes: asset.scenes,
+      scenes:
+        config.rooms && config.story
+          ? [
+              ...new Set([
+                ...asset.scenes,
+                ...plan.scenes.filter((s) => s.room?.features.some((f) => f.asset === key)).map((s) => s.id),
+              ]),
+            ]
+          : asset.scenes,
       credit: v.credit,
     });
   }
@@ -147,7 +175,7 @@ export async function packageProject(store, project, body, signal, preview = fal
     requireThat(plan.hud?.draft, 'Save a UI draft first.');
     add(folders.story + '/studio-' + project.slice(0, 8) + '-ui.json', json(plan.hud.draft), { kind: 'hud' });
   }
-  const story = config.story ? storyData(plan, files) : undefined;
+  const story = config.story ? storyData(plan, files, config.rooms) : undefined;
   if (starter && config.target !== 'unreal')
     requireThat(story?.start && story.scenes.length, 'Choose a start scene in Story & Rules.', 409);
   requireThat(files.length || story?.scenes.length, 'Choose assets or a story to export.');

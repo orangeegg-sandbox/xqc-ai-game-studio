@@ -90,6 +90,7 @@ interface BoardNode extends CanvasNodeData {
 }
 
 interface BoardEdge extends CanvasEdgeData {
+  route?: string;
   userCreated?: boolean;
 }
 
@@ -174,7 +175,7 @@ function saveBoard(b: CanvasBoard): Board {
     })),
     edges: b.edges
       .filter((e) => keys.has(e.from) && keys.has(e.to))
-      .map(({ id, from, to, label, tone }) => ({ id, from, to, label, tone })),
+      .map(({ id, from, to, label, tone, route }) => ({ id, from, to, label, tone, route })),
     strokes: b.strokes.map((s) => ({ ...s, color: '#e11d74' as const })),
   };
 }

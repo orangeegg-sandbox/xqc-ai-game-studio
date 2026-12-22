@@ -1,0 +1,440 @@
+.sf-dialog.wm-preview {
+  width: min(1260px, 96vw);
+  height: min(880px, 93dvh);
+  max-height: 94dvh;
+}
+.wm-crop {
+  height: min(54dvh, 460px);
+  display: flex;
+}
+.wm-crop .wm-floor {
+  width: min(95cqw, calc(94cqh * var(--tiles)));
+  overflow: hidden;
+  pointer-events: none;
+}
+.wm-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.wm-rooms {
+  width: 218px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 12px;
+  border-right: 1px solid var(--line);
+  padding: 13px;
+  background: var(--wash);
+}
+.wm-rooms .sf-search {
+  flex: none;
+}
+.wm-rooms .sf-scroll {
+  margin: 0 -4px;
+}
+.wm-rooms .pl-item {
+  padding: 10px 8px;
+  margin-bottom: 3px;
+}
+.wm-rooms .pl-item i {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid;
+}
+.wm-rooms .pl-item:hover {
+  background: var(--paper);
+}
+.wm-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--wash);
+  container: world / inline-size;
+}
+.wm-center .pl-bar {
+  background: var(--paper);
+  gap: 9px;
+}
+.wm-center select.wm-room-select {
+  width: auto;
+  min-width: 70px;
+  max-width: 245px;
+  text-overflow: ellipsis;
+  flex: 1;
+  border: 0;
+  font-weight: 550;
+  font-size: 12px;
+}
+.wm-inspector {
+  width: 272px;
+  min-height: 0;
+  padding: 15px 16px 22px;
+  gap: 12px;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+  flex: none;
+}
+.wm-inspector h3 {
+  font-size: 13px;
+}
+.wm-inspector .sf-line h3 {
+  flex: 1;
+}
+.wm-inspector .pl-link {
+  overflow-wrap: anywhere;
+}
+.wm-inspector .pl-pair select {
+  padding: 7px 4px;
+}
+.wm-tray,
+.wm-foot {
+  min-height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--paper);
+  border-block: 1px solid var(--line);
+  padding: 7px 13px;
+  overflow-x: auto;
+}
+.wm-tray {
+  gap: 3px;
+  border-top: 0;
+  flex-wrap: wrap;
+}
+.wm-tray button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  color: var(--sub);
+  font-weight: 500;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.wm-tray button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.wm-tray button[aria-pressed='true'] {
+  background: var(--pale);
+  color: var(--accent);
+  outline: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.studio-dark .wm-tray button svg {
+  filter: brightness(1.75) saturate(0.8);
+}
+.wm-foot {
+  border-bottom: none;
+  gap: 10px;
+}
+.wm-foot > span,
+.wm-foot > small {
+  color: var(--sub);
+  font-size: 11.5px;
+}
+.wm-foot select {
+  max-width: 220px;
+  padding: 5px 7px;
+  font-size: 11.5px;
+}
+.wm-foot kbd {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 19px;
+  background: color-mix(in srgb, var(--paper) 24%, transparent);
+  border-radius: 4px;
+}
+.wm-field {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: var(--wash);
+  background-image: radial-gradient(color-mix(in srgb, var(--muted) 31%, transparent) 0.8px, transparent 1px);
+  background-size: 19px 19px;
+}
+.wm-field > svg {
+  touch-action: none;
+  user-select: none;
+}
+.wm-overview > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.wm-overview > svg:active {
+  cursor: grabbing;
+}
+.wm-room {
+  cursor: grab;
+}
+.wm-room:hover .wm-name,
+.wm-room:focus-visible .wm-name {
+  text-decoration: underline;
+}
+.wm-room:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+}
+.wm-name {
+  pointer-events: none;
+}
+.wm-zoom,
+.wm-coordinates {
+  position: absolute;
+  right: 13px;
+  bottom: 12px;
+  padding: 3px 6px;
+  background: var(--paper);
+  border-radius: 7px;
+  box-shadow: 0 1px 4px #0c163412;
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+.wm-coordinates {
+  pointer-events: none;
+  padding: 4px 7px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.wm-coordinates span {
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+.wm-floor {
+  width: min(94cqw, calc((100cqh - 78px) * var(--tiles)));
+  aspect-ratio: var(--tiles);
+  max-height: 100%;
+  border-radius: 7px;
+  box-shadow:
+    0 2px 0 1px #16345340,
+    0 7px 18px #202f4a12;
+  overflow: visible;
+}
+.wm-floor.wm-placing,
+.wm-floor.wm-placing .wm-token {
+  cursor: crosshair;
+}
+.wm-token {
+  outline: none;
+  cursor: grab;
+}
+.wm-token:active {
+  cursor: grabbing;
+}
+.wm-floor .wm-token svg {
+  width: 20px;
+  height: 20px;
+}
+.wm-floor .wm-token svg[x='28'] {
+  width: 14px;
+  height: 14px;
+}
+.wm-field .wm-token .wm-tag {
+  visibility: hidden;
+}
+.wm-field .wm-token:is(:hover, :focus-visible, .wm-picked) .wm-tag {
+  visibility: visible;
+}
+.wm-token .wm-focus {
+  stroke: transparent;
+}
+.wm-token:is(.wm-picked, :focus-visible) .wm-focus {
+  stroke: #4f46e5;
+}
+.wm-token:hover:not(.wm-picked) .wm-focus {
+  stroke: #fff;
+}
+.wm-run {
+  outline: none;
+}
+.wm-run .wm-field {
+  cursor: cell;
+}
+.wm-run .wm-token {
+  cursor: pointer;
+}
+.wm-run .wm-inspector {
+  width: 300px;
+  gap: 14px;
+}
+.wm-run .wm-inspector h2 {
+  font-size: 19px;
+  letter-spacing: -0.3px;
+}
+.wm-run .wm-inspector p {
+  font-size: 13px;
+}
+.wm-run .wm-inspector .pl-item {
+  margin-top: 4px;
+}
+.wm-live,
+.wm-win {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 8%, transparent);
+  border-radius: 7px;
+  padding: 7px 10px;
+}
+.wm-live {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 550;
+}
+.wm-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: var(--green);
+}
+.wm-win p {
+  margin-top: 4px;
+}
+.wm-message {
+  border-left: 3px solid var(--accent);
+  padding: 9px 11px;
+  background: var(--pale);
+  border-radius: 2px 6px 6px 2px;
+}
+.wm-empty {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  overflow: auto;
+  padding: 20px;
+  background: var(--wash);
+  text-align: center;
+}
+.wm-empty > div {
+  max-width: 410px;
+  display: grid;
+  gap: 16px;
+}
+.wm-empty h2 {
+  font-size: 21px;
+}
+.wm-empty p {
+  font-size: 13px;
+}
+.wm-empty .pl-actions,
+.wm-motif {
+  justify-content: center;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.wm-motif svg.lucide:nth-child(odd) {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  color: var(--accent);
+  background: var(--pale);
+  border-radius: 10px;
+}
+.wm-outline {
+  max-height: 180px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  display: grid;
+  gap: 7px;
+}
+@container planning (max-width: 1080px) {
+  .wm-rooms {
+    display: none;
+  }
+  .wm-center .pl-bar > .ic {
+    display: none;
+  }
+  .wm-inspector,
+  .wm-run .wm-inspector {
+    width: 255px;
+    padding: 12px;
+  }
+}
+@container world (max-width:710px) {
+  .wm-tray button {
+    padding: 5px 7px;
+  }
+  .wm-tray {
+    gap: 3px;
+  }
+  .wm-foot {
+    flex-wrap: wrap;
+  }
+  .wm-foot select {
+    max-width: 180px;
+  }
+}
+@container world (max-width:610px) {
+  .wm-tray button span {
+    display: none;
+  }
+  .wm-tray button {
+    padding: 7px 10px;
+  }
+  .wm-tray button svg.lucide {
+    width: 16px;
+    height: 16px;
+  }
+  .wm-center .pl-bar {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+}
+@container planning (max-width: 630px) {
+  .sf-dialog.wm-preview {
+    width: min(1260px, 96vw);
+    height: min(880px, 93dvh);
+    max-height: 94dvh;
+  }
+  .wm-crop {
+    height: min(54dvh, 460px);
+    display: flex;
+  }
+  .wm-crop .wm-floor {
+    width: min(95cqw, calc(94cqh * var(--tiles)));
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .wm-main {
+    flex-direction: column;
+    overflow: auto;
+  }
+  .wm-center {
+    flex: auto;
+    min-height: 410px;
+  }
+  .wm-inspector,
+  .wm-run .wm-inspector {
+    width: 100%;
+    border-left: none;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+}

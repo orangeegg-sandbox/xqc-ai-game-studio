@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { ZodError } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { lanternPaths } from './lantern-paths.mjs';
 import { serveBundle } from './preview-host.mjs';
 import { packageProject } from './delivery.mjs';
 import { assetService } from './asset-service.mjs';
@@ -118,6 +119,7 @@ export function studioHandler(storageRoot, options = {}) {
       if (path === 'projects' && req.method === 'GET') return send(store.list());
       if (path === 'projects' && req.method === 'POST') {
         const data = await readBody(req, 4096);
+        if (data.example === 'world') return send(games.describe(store.make(lanternPaths())), 201);
         if (data.example === 'hotaru') {
           const item = games.rpg(),
             r = item.plan.reviews[0];
@@ -173,10 +175,15 @@ export function studioHandler(storageRoot, options = {}) {
             let data = await readBody(req, 32000),
               proposal;
             if (rehearsal) {
-              const { revision, planHash } = z
-                .strictObject({ revision: z.uuid(), planHash: z.string().regex(/^[a-f0-9]{64}$/) })
+              const { revision, planHash, world } = z
+                .strictObject({
+                  revision: z.uuid(),
+                  planHash: z.string().regex(/^[a-f0-9]{64}$/),
+                  world: z.boolean().optional(),
+                })
                 .parse(data);
               proposal = jobs.preview(id, rehearsal[1], revision, planHash);
+              if (world) return send({ plan: proposal });
               data = {
                 revision,
                 target: 'three',

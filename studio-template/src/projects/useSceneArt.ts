@@ -5,18 +5,24 @@ import { candidateFor } from '../../projects/design.mjs';
 
 // A pinned scene image always wins. Otherwise show a local thumbnail of
 // the selected asset. Changing the chosen version refreshes both workspaces.
-export function useSceneArt(project?: string, plan?: Plan) {
+export function useSceneArt(project?: string, plan?: Plan, room?: string) {
+  const placements = plan?.scenes.find((s) => s.id === room)?.room?.features;
   const chosen = useMemo(() => {
     const result = new Map<string, { key: string; model: boolean }>();
     for (const a of plan?.assets ?? []) {
       const v = candidateFor(a);
       if (!v || a.kind === 'audio') continue;
+      if (room) {
+        for (const f of placements ?? [])
+          if (f.asset === a.id) result.set(f.id, { key: v.blob, model: a.kind === 'model' });
+        continue;
+      }
       for (const scene of a.scenes)
         if (!result.has(scene) || a.kind === 'model')
           result.set(scene, { key: v.blob, model: a.kind === 'model' });
     }
     return result;
-  }, [plan?.assets]);
+  }, [plan?.assets, room, placements]);
   const hashes = Array.from(
     new Set(
       Array.from(chosen.values())

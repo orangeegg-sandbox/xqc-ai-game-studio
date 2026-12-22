@@ -5,6 +5,7 @@ import {
   Check,
   ChevronRight,
   Columns2,
+  Map,
   FileUp,
   Folder,
   FolderOpen,
@@ -231,6 +232,21 @@ export function ProjectPicker({
               </span>
               <ChevronRight className="push" />
             </button>
+            <button
+              className="sf-ferry-row"
+              disabled={busy}
+              aria-label={ui('Create world example')}
+              onClick={() =>
+                run(async () => projectUrl(await api<Project>('projects', { example: 'world' }), 'world'))
+              }
+            >
+              <Map />
+              <span>
+                <strong>Hotaru · Lantern paths</strong>
+                <small>{ui('World Editor · Six rooms and two endings · New copy')}</small>
+              </span>
+              <ChevronRight className="push" />
+            </button>
             <h3>{ui('Demo projects · temporary')}</h3>
             <div className="sf-line">
               <button
@@ -266,6 +282,7 @@ export function ProjectPicker({
 }
 
 export function Overview({
+  openPlanning,
   local: w,
   close,
   openProjects,
@@ -273,6 +290,7 @@ export function Overview({
   local: Workspace;
   close: () => void;
   openProjects: () => void;
+  openPlanning: (mode: 'world' | 'intelligence') => void;
 }) {
   const ui = useText();
   const p = w.plan;
@@ -319,6 +337,14 @@ export function Overview({
         >
           <Download />
           {ui('Export backup')}
+        </button>
+      </div>
+      <div className="sf-line">
+        <button className="sf-btn" onClick={() => openPlanning('world')}>
+          {ui('World Editor')}
+        </button>
+        <button className="sf-btn" onClick={() => openPlanning('intelligence')}>
+          {ui('Project Intelligence')}
         </button>
       </div>
       <div className="sf-fields">

@@ -1,5 +1,6 @@
 // An explicitly selected, deterministic offline planner. It never calls a model.
 // Unrecognised requests are clarification prompts, not guesses at a target.
+import { parseOutline } from './outline.mjs';
 const isZh = (s) => /[\p{Script=Han}]/u.test(s);
 function anchorFor(project, prompt) {
   const scenes = project.rows.filter((r) => r.kind === 'scene');
@@ -20,7 +21,12 @@ function anchorFor(project, prompt) {
   }
   if (/\b(?:after|before|from)\s+(?!(?:this|the selected|here|it|the current|current)\b)\S+/i.test(prompt))
     return null;
-  const focused = scenes.find((r) => project.selected.includes(r.id));
+  const focused =
+    scenes.find((r) => project.selected.includes(r.id)) ??
+    scenes.find(
+      (r) =>
+        r.id === project.rows.find((f) => project.selected.includes(f.id) && f.kind === 'feature')?.scene,
+    );
   return focused ?? (scenes.length === 1 ? scenes[0] : null);
 }
 export function localPlan({ prompt, context, placement }) {
@@ -28,6 +34,8 @@ export function localPlan({ prompt, context, placement }) {
   const zh = isZh(prompt),
     say = (en, tc) => (zh ? tc : en);
   const ask = (en, tc) => ({ decision: 'clarify', reply: say(en, tc), checks: [], operations: null });
+  if (!placement && project?.assessment)
+    return { decision: 'answer', reply: project.assessment, checks: [], operations: null };
   if (!project) return ask('Choose Project to plan across tabs.', '選擇「企劃」即可跨分頁規劃。');
   if (
     !placement &&
@@ -40,6 +48,36 @@ export function localPlan({ prompt, context, placement }) {
       '沒有提出改動。請指定操作，或選用 Codex 討論。',
     );
 
+  if (!placement && /[→>＞]/u.test(prompt) && !project.rows.some((r) => r.kind === 'scene')) {
+    const lines = prompt.split(/\r?\n/);
+    const routeLines = lines.filter((t) => /[>→＞]/.test(t));
+    const routes = routeLines.join('\n');
+    const pitch = lines
+      .filter((t) => !/[>→＞]/.test(t))
+      .join('\n')
+      .trim();
+    try {
+      const graph = parseOutline(routes);
+      if (pitch.length > 2200) throw Error();
+      return {
+        decision: 'project',
+        reply:
+          say('Sketch the story and its world', '繪製故事和世界') +
+          ' · ' +
+          graph.nodes.length +
+          say(' rooms, ', ' 個房間，') +
+          graph.edges.length +
+          say(' routes', ' 條路線'),
+        operations: [{ tool: 'outline', pitch, routes, board: project.board ?? null }],
+        checks: [say('Walk every branch from the start.', '從起點試走各個分支。')],
+      };
+    } catch {
+      return ask(
+        'Use one route per line with the same start, e.g. Gate > Bridge > Temple.',
+        '每行寫一條路線，使用相同起點，例如「山門 > 朱橋 > 神殿」。',
+      );
+    }
+  }
   // Match the requested object, not a word in a quoted title or subordinate
   // clause. "Add a task to review the temple scene" must never insert a scene.
   const quotes = [...prompt.matchAll(/[“"「『]([^”"」』\n]{1,130})[”"」』]/gu)];
@@ -52,7 +90,7 @@ export function localPlan({ prompt, context, placement }) {
     command
       .slice(create.index + create[0].length)
       .match(
-        /\b(?:scene|chapter|branch|task|asset|model|image|section|bible|card)\b|場景|场景|分支|一幕|任務|素材|模型|段落|圖卡/i,
+        /\b(?:scene|room|chapter|branch|task|asset|model|image|section|bible|card)\b|場景|房間|场景|分支|一幕|任務|素材|模型|段落|圖卡/i,
       )?.[0];
   const known = (title) =>
     project.rows.some((r) => r.kind === 'scene' && r.title.toLowerCase() === title.toLowerCase());
@@ -64,9 +102,64 @@ export function localPlan({ prompt, context, placement }) {
     );
   const title = names[0]?.[1].trim() || (named ? named[1].trim() : undefined);
   const anchorText = prompt.replace(names[0]?.[0] || (named ? named[0] : ''), '');
+  const tile = command.match(
+    /(?:\bat\b|\bto\b|在|至|到|座標|@)\s*[(（]?\s*(\d{1,2})\s*[,，]\s*(\d{1,2})\s*[)）]?/iu,
+  );
+  if (!placement && tile) {
+    const coord = { x: Number(tile[1]), y: Number(tile[2]) };
+    const focus = project.rows.find((r) => r.kind === 'feature' && project.selected.includes(r.id));
+    if (
+      /^(?:please )?move\b|^移動|^將.*移到/iu.test(command) &&
+      focus &&
+      !quotes.length &&
+      /^(?:please )?move (?:this|it|the selected(?: object)?) to|^移動(?:至|到)|^將(?:這個|此物件)移到/iu.test(
+        command,
+      )
+    ) {
+      return {
+        decision: 'project',
+        reply: focus.title + ' → ' + coord.x + ', ' + coord.y,
+        checks: [],
+        operations: [{ tool: 'move', feature: focus.id, ...coord }],
+      };
+    }
+    const kind = Object.entries({
+      character: /\b(?:character|npc)\b|角色/i,
+      encounter: /\bencounter\b|敵人|遭遇/i,
+      objective: /\bobjective\b|目標/i,
+      prop: /\bprop\b|擺設|道具/i,
+      camera: /\bcamera\b|鏡頭/i,
+      wall: /\bwall\b|牆/i,
+    }).find(([, regex]) => regex.test(command))?.[0];
+    if (kind && /^((please )?(add|place|put|create)\b|新增|放置|在)/iu.test(command)) {
+      const scene = anchorFor(project, anchorText);
+      if (scene && names.length <= 1) {
+        const label = title || kind;
+        return {
+          decision: 'project',
+          reply: scene.title + ' · ' + label + ' @ ' + coord.x + ', ' + coord.y,
+          checks: [],
+          operations: [
+            {
+              tool: 'place',
+              scene: scene.id,
+              title: label,
+              kind,
+              ...coord,
+              asset: null,
+              rule: null,
+              required: kind === 'objective',
+              note: '',
+            },
+          ],
+        };
+      }
+    }
+    return ask('Select a room or object, then specify one placement.', '先選取房間或物件，再指定一個位置。');
+  }
   if (!placement && names.length > 1)
     return ask('Choose one new name at a time.', '請每次只指定一個新名稱。');
-  if (placement || (subject && /scene|chapter|branch|場景|场景|分支|一幕/i.test(subject))) {
+  if (placement || (subject && /scene|room|chapter|branch|場景|房間|场景|分支|一幕/i.test(subject))) {
     const hasScenes = project.rows.some((r) => r.kind === 'scene');
     const anchor = placement
       ? project.rows.find((r) => r.id === placement.scene && r.kind === 'scene')
@@ -161,7 +254,9 @@ export function localPlan({ prompt, context, placement }) {
     const task = /task|任務/i.test(subject);
     const label = title || (task && prompt.match(/\btask\s+to\s+(.{1,130}?)[.!]?$/i)?.[1]);
     if (label) {
-      const linked = /scene|場景|场景/i.test(command) ? (anchorFor(project, anchorText)?.id ?? null) : null;
+      const linked = /scene|room|場景|房間|场景/i.test(command)
+        ? (anchorFor(project, anchorText)?.id ?? null)
+        : null;
       const op = task
         ? { tool: 'task', title: label, note: prompt, criteria: '', subject: linked }
         : /asset|model|image|素材|模型/i.test(subject)

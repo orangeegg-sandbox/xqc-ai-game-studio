@@ -1,10 +1,16 @@
-import { defaultProjectScope, projectContext } from '../../projects/project-context.mjs';
+import { defaultProjectScope } from '../../projects/project-context.mjs';
 import { playerWindow, verifiedPlayer } from './Engine';
 import { ProjectPreview, type Proposal, type ProjectChange } from './ProjectPreview';
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useMemo } from 'react';
 import { DraftPreview, ScopeName, type Scope, type ScreenLink } from './ChatScope';
 import type { ChatTarget, TaskIntent } from './api';
-import { comparisonNotes, designExcerpt, selectedText, selectionContext } from '../../projects/selection.mjs';
+import {
+  comparisonNotes,
+  designExcerpt,
+  selectedText,
+  selectionContext,
+  messageContext as projectContext,
+} from '../../projects/selection.mjs';
 import {
   ArrowRight,
   Bot,
@@ -26,6 +32,7 @@ import { Dialog, Field, Info, Picture } from './ui';
 import type { usePlan } from './usePlan';
 import './chat.css';
 
+const WorldPreview = lazy(() => import('./WorldPreview'));
 type Mode = 'Plan' | 'Auto';
 type Job = {
   id: string;
@@ -285,6 +292,7 @@ export function Chat({
     position: 'after' | 'before' | 'branch';
     title: string;
   }>();
+  const [previewWorld, previewRooms] = useState<{ plan: Project['plan']; start: string }>();
   const [restoring, confirmRestore] = useState<Job>();
   const list = useRef<HTMLDivElement>(null);
   const last = jobs.at(-1);
@@ -658,6 +666,22 @@ export function Chat({
                     ? ui('Try “#1 too dark, #2 move right” or send just the numbered frames for comparison.')
                     : ui('Ask a question or add frames from Compare.')}
             </p>
+            {local && (
+              <div className="sf-line wrap">
+                <button type="button" className="chat-link" onClick={() => compose(ui('Check project'))}>
+                  {ui('Check project')}
+                </button>
+                {target && (
+                  <button
+                    type="button"
+                    className="chat-link"
+                    onClick={() => compose(ui('What depends on this?'))}
+                  >
+                    {ui('What depends on this?')}
+                  </button>
+                )}
+              </div>
+            )}
             {!local && !capability && !selection && !draftingUI && (
               <button type="button" className="chat-link" onClick={() => setProvider('local')}>
                 {ui('Try the offline planner')}
@@ -736,15 +760,35 @@ export function Chat({
             {job.proposal && (
               <ProjectPreview proposal={job.proposal} updated={job.status === 'updated'} jump={jump} />
             )}
-            {job.status === 'waiting' && job.proposal?.playable && (
+            {job.status === 'waiting' && job.proposal?.playable && job.proposal.world && (
               <button
                 className="sf-btn"
                 disabled={!!running || posting || editor.dirty || project.revision !== job.revision}
-                onClick={() => rehearse(job)}
+                onClick={() =>
+                  void operate(async () => {
+                    const result = await api<{ plan: Project['plan'] }>(base + '/' + job.id + '/preview', {
+                      revision: job.revision,
+                      planHash: job.planHash,
+                      world: true,
+                    });
+                    previewRooms({ plan: result.plan, start: job.proposal!.world! });
+                  })
+                }
               >
-                {ui('Rehearse before approval')}
+                {ui('Try proposed rooms')}
               </button>
             )}
+            {job.status === 'waiting' &&
+              job.proposal?.playable &&
+              !job.proposal.changes.every((c) => c.kind === 'feature') && (
+                <button
+                  className="sf-btn"
+                  disabled={!!running || posting || editor.dirty || project.revision !== job.revision}
+                  onClick={() => rehearse(job)}
+                >
+                  {ui('Rehearse before approval')}
+                </button>
+              )}
             <PlanPreview project={project} job={job} />
             {job.edits && <DraftPreview project={project} job={job} openScreen={openScreen} />}
             <details className="chat-events" open={ongoing(job)}>
@@ -1044,6 +1088,7 @@ export function Chat({
                 <summary>
                   {ui('Project context')} · {index.rows.length}
                 </summary>
+                {'assessment' in index && <pre>{String(index.assessment)}</pre>}
                 <div className="cp-index">
                   {index.rows.map((row) => (
                     <div key={row.id}>
@@ -1242,6 +1287,11 @@ export function Chat({
             {problem && <p className="problem">{problem}</p>}
           </div>
         </Dialog>
+      )}
+      {previewWorld && (
+        <Suspense fallback={null}>
+          <WorldPreview id={project.id} {...previewWorld} close={() => previewRooms(undefined)} />
+        </Suspense>
       )}
     </aside>
   );

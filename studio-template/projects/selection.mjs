@@ -1,4 +1,6 @@
 import { starterMix, soundInfo } from './sounds.mjs';
+import { checkDesign } from './intelligence.mjs';
+import { findings, traditionalFindings } from './findings.mjs';
 import { projectContext } from './project-context.mjs';
 import { findVersion, tagNames } from './sprite-sheet.mjs';
 import { contentKeys, layerIds, layerName, screenInfo } from './hud-screens.mjs';
@@ -51,6 +53,35 @@ export function selectionContext(plan, target, connection) {
     };
   }
   const { kind, id } = target;
+  if (kind === 'feature') {
+    const s = plan.scenes.find((s) => s.room?.features.some((f) => f.id === id));
+    const f = s?.room.features.find((f) => f.id === id);
+    if (f)
+      return {
+        kind,
+        title: f.title || f.kind,
+        detail: s.title,
+        scene: s.id,
+        type: f.kind,
+        position: [f.x, f.y],
+        size: [f.w, f.h],
+        required: f.required,
+        note: f.note,
+      };
+  }
+  if (kind === 'decision') {
+    const v = plan.intelligence?.decisions.find((d) => d.id === id)?.revisions.at(-1);
+    if (v)
+      return {
+        kind,
+        title: v.title,
+        detail: v.policy,
+        policy: v.policy,
+        terms: v.terms,
+        reason: v.reason,
+        active: v.active,
+      };
+  }
   if (kind === 'asset') {
     const asset = plan.assets?.find((a) => a.id === id);
     if (asset) return { kind, title: asset.name, detail: asset.kind, brief: asset.brief.slice(0, 2000) };
@@ -89,6 +120,16 @@ export function selectionContext(plan, target, connection) {
       return {
         kind,
         title: s.title,
+        ...(s.room
+          ? {
+              room: {
+                width: s.room.width,
+                height: s.room.height,
+                spawn: s.room.spawn,
+                objects: s.room.features.length,
+              },
+            }
+          : {}),
         action: s.action.slice(0, 900),
         intent: s.intent.slice(0, 900),
         outcome: s.outcome.slice(0, 900),
@@ -170,10 +211,90 @@ export function comparisonNotes(review, reference) {
     .sort((a, b) => a.number - b.number);
 }
 
+// Summaries are present only for explicit read-only requests. Both ends
+// rebuild the same selection, including the exact compact reply.
+export function messageContext(plan, prompt, target, review) {
+  const context = projectContext(plan, prompt, target, review);
+  const text = prompt.trim(),
+    zh = /[\p{Script=Han}]/u.test(text);
+  const say = (en, tc) => (zh ? tc : en);
+  const query =
+    /^(?:(?:please )?(?:check|review|analyze) (?:the |this |my )?(?:project|world|routes)|檢查(?:這個|目前的)?(?:企劃|專案|世界|路線))[.?!。？！]?$/iu.test(
+      text,
+    );
+  const trace =
+    /^(?:what depends on (?:this|it)|show impact|what (?:would|will) (?:be affected|change) if I (?:remove|change) .+|哪些項目依賴這個|檢查影響範圍|移除.+有甚麼影響)[?!.？。！]?$/iu.test(
+      text,
+    );
+  if (!query && !trace) return context;
+  const { issues, routes, index, total, budget } = checkDesign(plan);
+  const title = (id) => index.byId.get(id)?.title?.slice(0, 110) || '…';
+  if (query) {
+    const top = issues.slice(0, 10).map((i) => {
+      const label = findings[i.code][0];
+      return (
+        '• ' +
+        (zh ? traditionalFindings[label] : label) +
+        ' · ' +
+        title(i.subject) +
+        (i.other ? ' → ' + title(i.other) : '')
+      );
+    });
+    const summary = [
+      routes.reached.size + '/' + plan.scenes.length + say(' rooms reached', ' 間房可到達'),
+      say('Findings', '檢查結果') + ' ' + issues.length,
+      say('Estimated', '估計工時') +
+        ' ' +
+        Math.round(total * 100) / 100 +
+        (budget ? ' / ' + budget : '') +
+        ' h',
+    ].join(' · ');
+    return {
+      ...context,
+      assessment: [
+        summary,
+        ...top,
+        ...(issues.length > 10
+          ? [say('Open Project Intelligence for the full list.', '在企劃分析查看完整清單。')]
+          : []),
+      ].join('\n'),
+    };
+  }
+  const named =
+    text.match(/[“"「『]([^”"」』\n]+)[”"」』]/u)?.[1] ?? text.match(/(?:remove|change) ([^?.!]+)/i)?.[1];
+  const matches = named ? index.rows.filter((r) => r.title.toLowerCase() === named.trim().toLowerCase()) : [];
+  const id = named
+    ? matches.length === 1
+      ? matches[0].id
+      : null
+    : context.selected.length === 1
+      ? context.selected[0]
+      : null;
+  if (!id)
+    return {
+      ...context,
+      assessment: say('Select one item or quote its unique title.', '請選取一個項目或用引號指定唯一名稱。'),
+    };
+  const items = index.impact(id);
+  const lines = items
+    .slice(0, 15)
+    .map((e) => '• ' + title(e.id) + (e.depth === 1 ? '' : ' ← ' + title(e.via)));
+  return {
+    ...context,
+    assessment: [
+      title(id) + ' · ' + items.length + say(' affected items', ' 個受影響項目'),
+      ...lines,
+      ...(items.length > 15
+        ? [say('See Impact for the remaining links.', '請在影響範圍查看其餘連結。')]
+        : []),
+    ].join('\n'),
+  };
+}
+
 export function selectedText(plan, review, reference, design, previous, selection, project) {
   const context = {};
   if (selection) context.selection = selection;
-  if (project) context.project = projectContext(plan, project.prompt, project.target, review);
+  if (project) context.project = messageContext(plan, project.prompt, project.target, review);
   if (design) context.design = designExcerpt(plan, review);
   if (review) {
     const notes = comparisonNotes(review, reference);

@@ -139,6 +139,45 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           action: () => local.openReview(),
         }
       );
+      out.push({
+        id: 'world',
+        label: ui('World Editor'),
+        sublabel: ui('Story & Rules'),
+        keywords: 'map room layout run spawn object',
+        group: 'Go to',
+        action: () => onNavigate({ tab: 'systems', selectId: 'world' }),
+      });
+      out.push({
+        id: 'intelligence',
+        label: ui('Project Intelligence'),
+        sublabel: ui('Story & Rules'),
+        keywords: 'checks conflicts scope budget impact decisions dependencies',
+        group: 'Go to',
+        action: () => onNavigate({ tab: 'systems', selectId: 'intelligence' }),
+      });
+      for (const s of local.plan.scenes)
+        for (const f of s.room?.features ?? [])
+          out.push({
+            id: f.id,
+            label: f.title || f.kind,
+            sublabel: ui('World Editor') + ' · ' + s.title,
+            keywords: f.note,
+            group: 'Go to',
+            tab: 'systems',
+            targetId: f.id,
+          });
+      for (const d of local.plan.intelligence?.decisions ?? []) {
+        const v = d.revisions.at(-1)!;
+        out.push({
+          id: d.id,
+          label: v.title,
+          sublabel: ui('Design decisions'),
+          keywords: v.reason,
+          group: 'Go to',
+          tab: 'systems',
+          targetId: d.id,
+        });
+      }
       out.push({id:'engine-files',label:ui('Engine files'),sublabel:ui('Prepare files'),group:'Actions',action:()=>local.deliveryPanel(true)});
       out.push({id:'export-brief',label:ui('Export brief'),sublabel:ui('Selected text'),group:'Actions',action:()=>local.openBrief({ids:[]})});
       for (const b of local.plan.boards) {
