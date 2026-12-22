@@ -1,3 +1,71 @@
+import { contentKeys, layerIds, layerName, screenInfo } from './hud-screens.mjs';
+
+// Both ends derive exactly the same limited excerpt. The browser sends
+// identifiers, never its own filenames, markup or a model-provided layout.
+export function selectionContext(plan, target, connection) {
+  if (!target) return;
+  if (target.kind === 'hud') {
+    const { screen, layer, view } = target;
+    const layout = (view === 'draft' && plan.hud?.draft) || plan.hud?.applied || connection?.hud;
+    if (!connection?.hud || !layout || connection.build !== target.build) return;
+    const ids = layerIds(layout, screen);
+    if (!ids.includes(layer)) return;
+    const layers = ids.map((id) => {
+      const custom = layout.labels.find((l) => l.id === id);
+      const base = custom ?? layout.widgets[id];
+      const { x, y, scale } = layout.placements.find((p) => p.screen === screen && p.widget === id) ?? base;
+      return {
+        id,
+        name: layerName(layout, id),
+        x,
+        y,
+        scale,
+        hidden: !!base.hidden,
+        ...(custom ? { text: custom.text, style: custom.style, icon: custom.icon } : {}),
+        copy: Object.fromEntries(contentKeys(screen, id).map((k) => [k, layout.copy[k]])),
+      };
+    });
+    return {
+      kind: 'hud',
+      screen,
+      title: screenInfo[screen].name,
+      view,
+      layer,
+      detail: layerName(layout, layer),
+      theme: layout.theme,
+      accent: layout.accent,
+      textScale: layout.textScale,
+      layers,
+      icons: connection.hudIcons ? ['lantern', 'traveler', 'keeper'] : [],
+      remainingLabels: 24 - layout.labels.length,
+    };
+  }
+  const { kind, id } = target;
+  if (kind === 'scene') {
+    const s = plan.scenes.find((s) => s.id === id);
+    if (s)
+      return {
+        kind,
+        title: s.title,
+        action: s.action.slice(0, 900),
+        intent: s.intent.slice(0, 900),
+        outcome: s.outcome.slice(0, 900),
+      };
+  }
+  if (kind === 'section') {
+    const s = plan.sections.find((s) => s.id === id);
+    if (s) return { kind, title: s.title, text: s.text.slice(0, 1800) };
+  }
+  if (kind === 'board') {
+    const b = plan.boards.find((b) => b.id === id);
+    if (b) return { kind, title: b.title, cards: b.cards.slice(0, 12).map((c) => c.title) };
+  }
+  if (kind === 'character') {
+    const c = plan.sprites?.characters.find((c) => c.id === id);
+    if (c) return { kind, title: c.name, detail: c.slot };
+  }
+}
+
 // Shared by the consent preview and the authoritative server-side request.
 // The server rebuilds it from the same saved revision, never from client-supplied prose.
 export function designExcerpt(plan, review) {
@@ -28,8 +96,9 @@ export function comparisonNotes(review, reference) {
     .sort((a, b) => a.number - b.number);
 }
 
-export function selectedText(plan, review, reference, design, previous) {
+export function selectedText(plan, review, reference, design, previous, selection) {
   const context = {};
+  if (selection) context.selection = selection;
   if (design) context.design = designExcerpt(plan, review);
   if (review) {
     const notes = comparisonNotes(review, reference);

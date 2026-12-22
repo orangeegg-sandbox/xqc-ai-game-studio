@@ -1,7 +1,8 @@
 import { useCallback, useState, useRef } from 'react';
-import { type Plan, type Project, type HudScreen } from './api';
+import { type Plan, type Project, type HudScreen, type ChatTarget } from './api';
 import { usePlan } from './usePlan';
 import { useEngine } from './Engine';
+import { layerIds } from '../../projects/hud-screens.mjs';
 import { screens } from './hud-layout';
 import type { AttachmentSelection, Origin } from './Review';
 
@@ -9,14 +10,20 @@ export function useWorkspace(initial: Project) {
   const editor = usePlan(initial);
   const { project, latest, change } = editor;
   const { plan, id } = project;
-  const [hudScreen, setHudScreen] = useState<HudScreen>(() => {
+  const [hudScreen, screen] = useState<HudScreen>(() => {
     const screen = new URLSearchParams(location.search).get('screen');
     return screens.find((s) => s === screen) ?? 'title';
   });
+  const [hudLayer, setHudLayer] = useState(() => new URLSearchParams(location.search).get('layer') ?? '');
+  const [inGame, showInGame] = useState(false);
+  const setHudScreen = (value: HudScreen) => {
+    if (hudScreen !== value) setHudLayer('');
+    screen(value);
+  };
   const [notice, notify] = useState('');
   const [chat, showChat] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
-  const actorView = useRef({ character: '', version: '' });
+  const [actorView, setActorView] = useState({ character: '', version: '' });
   const comparison = useRef<AttachmentSelection | undefined>(undefined);
   const [attachment, attach] = useState<AttachmentSelection>();
   const syncPair = useCallback((next: AttachmentSelection) => {
@@ -91,6 +98,11 @@ export function useWorkspace(initial: Project) {
     agentBusy,
     setAgentBusy,
     actorView,
+    setActorView,
+    hudLayer,
+    setHudLayer,
+    inGame,
+    showInGame,
     hudScreen,
     setHudScreen,
     comparison,
@@ -117,4 +129,27 @@ export function useWorkspace(initial: Project) {
 }
 
 export type Workspace = ReturnType<typeof useWorkspace>;
+export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
+  const conn = w.project.connection;
+  const review = w.reviewOpen
+    ? (w.plan.reviews.find((r) => r.id === w.reviewId) ?? w.plan.reviews[0])
+    : undefined;
+  if (w.reviewOpen && !review?.hudScreen) return;
+  if (review?.hudScreen || tab === 'ui-hud') {
+    const screen = review?.hudScreen ?? w.hudScreen;
+    const view = w.inGame && !review ? 'game' : 'draft';
+    const design = (view === 'draft' && w.plan.hud?.draft) || w.plan.hud?.applied || conn?.hud;
+    if (!design || !conn?.build || !conn.hud) return;
+    const ids = layerIds(design, screen);
+    const layer = screen === w.hudScreen && ids.includes(w.hudLayer) ? w.hudLayer : ids[0];
+    return { kind: 'hud', screen, view, layer, build: conn.build };
+  }
+  if (tab === 'bible' && w.chapter) return { kind: 'section', id: w.chapter };
+  if (tab === 'canvas') return { kind: 'board', id: w.board };
+  if (tab === 'systems' && w.scene) return { kind: 'scene', id: w.scene };
+  if (tab === 'gallery') {
+    const id = w.actorView.character || w.plan.sprites?.characters[0]?.id;
+    if (id) return { kind: 'character', id };
+  }
+}
 export type Editing = Pick<Workspace, 'id' | 'plan' | 'change' | 'compare'>;

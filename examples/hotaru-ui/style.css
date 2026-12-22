@@ -766,3 +766,29 @@ dialog::backdrop {
     animation: none;
   }
 }
+
+#game .custom-label:has(.label-art) {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.label-art {
+  width: 2em;
+  height: 2em;
+  flex: none;
+  background-size: 800% 100%;
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+}
+.label-art.traveler {
+  background-image: url('./sprites/traveler.png');
+  background-size: 800% 1600%;
+  background-position: 0 6.666667%;
+}
+.label-art.keeper {
+  background-image: url('./sprites/keeper.png');
+}
+.label-art.lantern {
+  color: var(--trim);
+  width: 1.6em;
+}

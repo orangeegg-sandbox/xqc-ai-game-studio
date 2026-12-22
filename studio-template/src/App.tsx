@@ -9,7 +9,7 @@ import {
   type ActiveBatchItem,
   type NormalizedStudioDataset,
 } from './utils/studioAdapters';
-import type { Workspace } from './projects/workspace';
+import {chatTarget, type Workspace } from './projects/workspace';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
 import { Chat } from './projects/Chat';
 import { TopBar, type StudioTab } from './components/TopBar';
@@ -268,14 +268,16 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const openChat = (withCurrent=false) => {
     closeDocks();
     if(withCurrent&&local?.reviewOpen&&local.comparison.current)local.attach(local.comparison.current);
+    if(withCurrent&&!local?.reviewOpen&&!uiOpen)local?.attach(undefined);
     local?.showChat(true);
   };
   const navigate = (tab: StudioTab, target?: string | null) => {
+    local?.attach(undefined);
     if (tab === 'gallery') setSampleGallery(false);
     if (tab === 'ui-hud') {
       setSampleUI(false);
       const screen = reviewing && local?.plan.reviews.find(r=>r.id===local.reviewId)?.hudScreen;
-      if (screen) local?.setHudScreen(screen);
+      if (screen) {local?.setHudScreen(screen);local?.showInGame(false);}
     }
     local?.review(false);
     if (tab === 'bible') {
@@ -367,6 +369,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       url.searchParams.delete('game');
       if(uiOpen&&!reviewing)url.searchParams.set('screen',local.hudScreen);
       else url.searchParams.delete('screen');
+      if(uiOpen&&!reviewing&&local.hudLayer)url.searchParams.set('layer',local.hudLayer);
+      else url.searchParams.delete('layer');
       if (activeTab === 'canvas' && local.board) url.searchParams.set('board', local.board);
       else url.searchParams.delete('board');
       const showingBible = activeTab === 'bible' || (activeTab === 'canvas' && bibleDrawerOpen);
@@ -391,7 +395,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       url.searchParams.delete('guide');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen, reviewing, projectsOpen, uiOpen, local?.hudScreen]);
+  }, [activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen, reviewing, projectsOpen, uiOpen, local?.hudScreen, local?.hudLayer]);
 
   // Apply Light/Dark class & persist to localStorage
   useEffect(() => {
@@ -1028,7 +1032,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 editor={local.editor}
                 open={local.chat}
                 close={() => local.showChat(false)}
-                selection={local.attachment}
+                target={demoTab?undefined:chatTarget(local,activeTab)}
+                selection={reviewing || (uiOpen && local.plan.reviews.some(r=>r.id===local.attachment?.review&&r.hudScreen===local.hudScreen))?local.attachment:undefined}
+                openScreen={(screen,layer)=>{navigate('ui-hud');local.setHudScreen(screen);local.setHudLayer(layer);local.showInGame(false);}}
                 setSelection={local.attach}
                 busy={local.setAgentBusy}
                 go={local.openReview}

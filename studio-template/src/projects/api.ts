@@ -2,6 +2,7 @@ import { textNow } from '../language';
 import { serviceText } from './serviceText';
 import type { z } from 'zod';
 import type { planSchema } from '../../projects/model.mjs';
+export type ChatTarget = z.infer<typeof import('../../projects/requests.mjs').selectionSchema>;
 export type Plan = z.infer<typeof planSchema>;
 export type Board = Plan['boards'][number];
 export type Card = Board['cards'][number];
@@ -14,6 +15,7 @@ export type GameLayout = NonNullable<Plan['hud']>['draft'];
 export type HudScreen = NonNullable<Review['hudScreen']>;
 export type Connection = {
   hud?: GameLayout;
+  hudIcons?: boolean;
   actors?: Partial<Record<'traveler' | 'keeper', string>>;
   connected: boolean;
   external?: boolean;

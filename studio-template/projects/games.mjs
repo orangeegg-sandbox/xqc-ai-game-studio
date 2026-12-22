@@ -1,9 +1,10 @@
+import { z } from 'zod';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID as uid } from 'node:crypto';
 import { hotaruId, hotaruRoot, hotaruPlan, externalScene, captureHotaru, playHotaru } from './hotaru.mjs';
 import { hudRenderRequest, filled } from './hud.mjs';
-import { screenInfo } from './hud-screens.mjs';
+import { hudReview, referenceOf, screenInfo } from './hud-screens.mjs';
 import { serveBundle } from './preview-host.mjs';
 import { findVersion, sheetMeta } from './sprite-sheet.mjs';
 import { emptyPlan, id } from './model.mjs';
@@ -167,12 +168,13 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       const setting = binding(project);
       if (setting.plugin === hotaruId) {
         try {
-          const { build, actors, defaults } = external(project, plan);
+          const { build, actors, defaults, hudIcons } = external(project, plan);
           return {
             plugin: { id: hotaruId, name: 'Three.js · 螢火橋' },
             connected: true,
             build,
             hud: defaults,
+            hudIcons,
             actors,
             external: true,
           };
@@ -435,11 +437,62 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     return { url: host.url, ticket, build: source.build };
   }
 
+  // Generation takes the selected game screen as a visual input. A request ID
+  // is consumed before any model dispatch, including a failed turn.
+  async function designArt(project, body, jobs, signal) {
+    const { revision, screen, build, width, requestId, prompt } = hudRenderRequest
+      .omit({ against: true })
+      .extend({
+        requestId: id,
+        consent: z.literal(true),
+        prompt: z.string().trim().min(1).max(1800),
+      })
+      .parse(body);
+    const item = store.get(project);
+    requireThat(
+      hotaru(project) && item.revision === revision,
+      'The project changed. Reopen the latest version.',
+      409,
+    );
+    const current = external(project, item.plan);
+    requireThat(
+      current.layout && current.build === build,
+      'The game changed. Reopen the project before editing its interface.',
+      409,
+    );
+    requireThat(!runs.has(project) && runs.size < 2, 'A capture is in progress.', 409);
+    runs.add(project);
+    let png;
+    try {
+      ({ png } = await captureHotaru(current, 'arrival', signal, { screen, width }));
+    } finally {
+      runs.delete(project);
+    }
+    const check = () =>
+      requireThat(
+        hotaru(project) &&
+          store.get(project).revision === revision &&
+          external(project, item.plan).build === build,
+        'The game or project changed. No layout was applied.',
+        409,
+      );
+    check();
+    const bytes = await jobs.artwork(
+      project,
+      requestId,
+      { screen: screenInfo[screen].name, prompt, images: [{ bytes: png }] },
+      signal,
+    );
+    signal.throwIfAborted();
+    check();
+    return store.putImage(project, bytes);
+  }
   async function renderHud(project, body, operation, signal) {
-    requireThat(['apply', 'compare', 'png'].includes(operation), 'Unknown UI operation');
+    requireThat(['apply', 'compare', 'png', 'live'].includes(operation), 'Unknown UI operation');
     const apply = operation === 'apply',
       download = operation === 'png';
-    const { revision, screen, build, width } = hudRenderRequest.parse(body);
+    const { revision, screen, build, width, against } = hudRenderRequest.parse(body);
+    const live = operation === 'live';
     const item = store.get(project);
     requireThat(
       hotaru(project) && item.revision === revision,
@@ -453,19 +506,26 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       409,
     );
     requireThat(!runs.has(project) && runs.size < 2, 'A capture is in progress.', 409);
-    const layout = item.plan.hud?.draft ?? current.layout;
+    const existing = item.plan.reviews.find((r) => r.hudScreen === screen);
+    const hasRef = !!referenceOf(existing);
+    const useRef = against === 'reference' || (apply && hasRef);
+    requireThat(!useRef || hasRef, 'Choose a reference for this screen.', 409);
+    requireThat(!live || useRef, 'Choose a reference for this screen.', 409);
+    const layout = live ? current.layout : (item.plan.hud?.draft ?? current.layout);
     requireThat(filled(layout), 'Fill in empty interface text before rendering.', 422);
-    const nextPlan = { ...item.plan, hud: { draft: layout, applied: layout, previous: current.layout } };
+    const nextPlan = {
+      ...item.plan,
+      hud: { ...item.plan.hud, draft: layout, applied: layout, previous: current.layout },
+    };
     const next = external(project, nextPlan);
     requireThat(!apply || next.build !== current.build, 'The game already uses this layout.', 409);
     runs.add(project);
     try {
       const after = await captureHotaru(next, 'arrival', signal, { screen, width, validateAll: apply });
-      if (!apply) after.proof.hudDraft = true;
+      if (!apply && !live) after.proof.hudDraft = true;
       signal.throwIfAborted();
-      const before = download
-        ? undefined
-        : await captureHotaru(current, 'arrival', signal, { screen, width });
+      const before =
+        download || useRef ? undefined : await captureHotaru(current, 'arrival', signal, { screen, width });
       signal.throwIfAborted();
       requireThat(
         hotaru(project) &&
@@ -476,33 +536,18 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
         409,
       );
       if (download) return after.png;
-      // Keep the same review for each UI state. The art review, annotations
-      // and older frames survive a UI revision. Both frames are real captures.
+      // A chosen design remains the A frame until explicitly changed.
+      // All prior captures and their annotations remain in this review.
       if (apply) item.plan = nextPlan;
-      let review = item.plan.reviews.find((r) => r.hudScreen === screen);
-      if (!review) {
-        review = {
-          id: uid(),
-          name: 'Game UI · ' + screenInfo[screen].name,
-          hudScreen: screen,
-          route: 'arrival',
-          sections: [],
-          scenes: [],
-          versions: [],
-          target: null,
-          active: null,
-          approved: null,
-          notes: [],
-        };
-        item.plan.reviews.push(review);
-      }
+      const review = existing ?? hudReview(screen, width);
+      if (!existing) item.plan.reviews.push(review);
       review.hudWidth = width;
       requireThat(
-        review.versions.length <= 298,
+        review.versions.length <= (before ? 298 : 299),
         'This review is full. Export a backup before continuing.',
         409,
       );
-      addCapture(item, review.id, before, undefined, 'A');
+      if (before) addCapture(item, review.id, before, undefined, 'A');
       addCapture(item, review.id, after);
       return { project: describe(store.save(project, revision, item.plan)), review: review.id };
     } finally {
@@ -542,6 +587,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     openHud,
     closeHud,
     renderHud,
+    designArt,
     render,
     dispose: () => {
       for (const key of previews.keys()) close(key);

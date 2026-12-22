@@ -1,0 +1,122 @@
+/* Independent study for the teahouse screen, layered on the live 3D scene.
+   This stylesheet is used by the reference renderer only. */
+#game {
+  --trim: #f2d08b;
+  --line: #cfad68aa;
+  --ink: #fff8e4;
+  --panel: #092923;
+  --wash: #154539;
+}
+#task {
+  border-radius: 8px;
+  padding: 13px 24px 14px 17px;
+  min-width: 322px;
+  gap: 18px;
+  box-shadow:
+    0 4px 16px #0007,
+    inset 0 0 0 4px #0b261e,
+    inset 0 0 0 5px #a18a57;
+  background:
+    repeating-linear-gradient(116deg, transparent 0 7px, #b9dfbf06 7px 8px),
+    radial-gradient(circle at 46px 51%, #51523344, transparent 20%),
+    linear-gradient(140deg, #1a4939, #0a2924 76%);
+}
+#task .mission {
+  padding-left: 18px;
+  flex: 1;
+}
+#task .mission b {
+  font: 700 20px var(--serif);
+  letter-spacing: 0.15em;
+}
+#task .mission p {
+  font-size: 21px;
+  letter-spacing: 0.085em;
+  margin-top: 6px;
+}
+#task .badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: #ffdb8a;
+  width: 60px;
+}
+#task .badge::before {
+  content: '';
+  position: absolute;
+  width: 42px;
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  border: 1px solid #f4cb78a8;
+  outline: 1px solid #ba8c4370;
+  outline-offset: 4px;
+  background: radial-gradient(circle, #f995222c, transparent);
+}
+#task .badge svg {
+  width: 41px;
+  height: 51px;
+  filter: drop-shadow(0 0 6px #ffd07752);
+}
+#task .badge::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 16px);
+  left: 23px;
+  width: 15px;
+  height: 48px;
+  background: linear-gradient(
+    #bc3623 20%,
+    #ffd374 20% 24%,
+    #af3022 24% 33%,
+    #ffb846 33% 37%,
+    #cd3528 37% 85%,
+    #ff9956
+  );
+  clip-path: polygon(
+    40% 0,
+    60% 0,
+    60% 18%,
+    86% 20%,
+    86% 37%,
+    68% 38%,
+    100% 98%,
+    61% 94%,
+    60% 100%,
+    39% 94%,
+    7% 98%,
+    30% 38%,
+    14% 37%,
+    14% 20%,
+    40% 18%
+  );
+}
+#options button {
+  color: var(--trim);
+  box-shadow:
+    inset 0 0 0 3px #112f28,
+    inset 0 0 0 4px #b8985a,
+    0 3px 13px #03091444;
+}
+#action {
+  background: linear-gradient(#fff3cb, #fae3af);
+  border-radius: 7px;
+  border-color: #882922;
+  box-shadow:
+    inset 0 0 0 3px #fff2c6,
+    inset 0 0 0 4px #bd774e,
+    0 4px 14px #0005;
+  letter-spacing: 0.14em;
+  color: #532f23;
+}
+#action kbd {
+  color: #ffebb6;
+  background: #97372a;
+  border: 1px solid #703324;
+}
+#hint {
+  border-radius: 6px;
+  color: #f2dcab;
+}
+#hint kbd {
+  color: #fff3d4;
+}

@@ -57,6 +57,9 @@ const custom = placement.extend({
   id: z.uuid(),
   screen: hudScreen,
   text: text(72),
+  name: text(60).optional(),
+  icon: z.enum(['traveler', 'keeper', 'lantern']).optional(),
+  hidden: z.boolean().optional(),
   style: z.enum(['plate', 'plain', 'seal']),
 });
 export const hudDesign = z.strictObject({
@@ -130,10 +133,24 @@ export const hudDesign = z.strictObject({
     .max(24)
     .refine((items) => new Set(items.map((i) => i.id)).size === items.length, 'Duplicate UI label'),
 });
+const catalog = z.strictObject({
+  id: z.uuid(),
+  name: text(60).refine((s) => s.trim().length > 0),
+  screens: z.array(hudScreen).max(screens.length),
+});
 export const hudWorkspace = z.strictObject({
   draft: hudDesign,
   applied: hudDesign.optional(),
   previous: hudDesign.optional(),
+  catalogs: z
+    .array(catalog)
+    .max(32)
+    .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length, 'Duplicate catalog')
+    .refine((rows) => {
+      const keys = rows.flatMap((row) => row.screens);
+      return new Set(keys).size === keys.length;
+    }, 'Duplicate screen assignment')
+    .optional(),
 });
 export function filled(design) {
   return (
@@ -146,4 +163,5 @@ export const hudRenderRequest = z.strictObject({
   screen: hudScreen,
   width: hudWidth,
   build: z.string().regex(/^[a-f0-9]{64}$/),
+  against: z.enum(['reference', 'game']).optional(),
 });

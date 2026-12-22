@@ -4,6 +4,7 @@ import { AlertTriangle, LoaderCircle } from 'lucide-react';
 import { useText } from '../language';
 import { api, request, projectPath, message, type GameLayout, type HudScreen } from './api';
 import { moveLayer, positionOf } from './hud-layout';
+import { Picture } from './ui';
 import { hudScreen } from '../../projects/hud.mjs';
 
 const unit = z.number().min(-8192).max(8192);
@@ -42,6 +43,7 @@ type Props = {
   layout: GameLayout;
   screen: HudScreen;
   selected: string;
+  reference?: string;
   width: number;
   guides: boolean;
   play: boolean;
@@ -75,6 +77,7 @@ export function HudStage({
   layout,
   screen,
   selected,
+  reference,
   width,
   guides,
   play,
@@ -87,6 +90,7 @@ export function HudStage({
 }: Props) {
   const ui = useText();
   const [instance, connect] = useState<Instance>();
+  const [split, slide] = useState(50);
   const [ready, loaded] = useState(false);
   const [error, fail] = useState('');
   const [attempt, retry] = useState(0);
@@ -284,6 +288,22 @@ export function HudStage({
           >
             {ui('Retry preview')}
           </button>
+        </div>
+      )}
+      {reference && active && (
+        <div className="gu-reveal">
+          <div style={{ clipPath: 'inset(0 ' + (100 - split) + '% 0 0)' }}>
+            <Picture id={project} blob={reference} alt={ui('Reference A')} />
+          </div>
+          <i style={{ left: split + '%' }}>↔</i>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={split}
+            aria-label={ui('Reference wipe')}
+            onChange={(e) => slide(Number(e.target.value))}
+          />
         </div>
       )}
       {!play && active && (

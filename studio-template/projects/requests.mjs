@@ -2,13 +2,24 @@ import { z } from 'zod';
 import { digest, pngInfo, requireThat } from './files.mjs';
 import { id } from './model.mjs';
 import { engineRevision } from './ferry-render.mjs';
-import { selectedText } from './selection.mjs';
+import { hudScreen } from './hud.mjs';
+import { selectionContext, selectedText } from './selection.mjs';
 
 const imageRequest = z.strictObject({
   version: id,
   kind: z.enum(['left', 'right']),
   data: z.string().max(11500000),
 });
+export const selectionSchema = z.union([
+  z.strictObject({
+    kind: z.literal('hud'),
+    screen: hudScreen,
+    layer: z.string().min(1).max(40),
+    view: z.enum(['draft', 'game']),
+    build: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
+  z.strictObject({ kind: z.enum(['section', 'scene', 'board', 'character']), id }),
+]);
 const requestSchema = z.strictObject({
   id,
   revision: id,
@@ -19,6 +30,7 @@ const requestSchema = z.strictObject({
   edit: z.boolean(),
   textOnly: z.boolean(),
   design: z.boolean().default(false),
+  target: selectionSchema.optional(),
   reviewed: z.string().max(220000),
   reference: z
     .strictObject({ review: id, mark: id.optional(), left: id.optional(), right: id.optional() })
@@ -79,7 +91,19 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
   });
   const previous = req.follow ? lastExchange(req.follow) : null;
   requireThat(!req.follow || previous?.reply, 'Previous exchange unavailable.', 409);
-  const selection = selectedText(item.plan, review, link, req.design, previous);
+  const hud = req.target?.kind === 'hud';
+  const selected = selectionContext(
+    item.plan,
+    req.target,
+    hud ? ferry.status(project, item.plan) : undefined,
+  );
+  requireThat(!req.target || selected, 'This selection changed. Reopen it before sending.', 409);
+  requireThat(
+    !hud || (!req.edit && (!review || review.hudScreen === req.target.screen)),
+    'Choose the matching UI screen.',
+    409,
+  );
+  const selection = selectedText(item.plan, review, link, req.design, previous, selected);
   requireThat(
     Buffer.byteLength(JSON.stringify(selection)) <= 150000,
     '批註文字太長。請縮短留言再送出。',
@@ -147,6 +171,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
       mode: req.mode,
       prompt: req.prompt,
       reference: link,
+      target: req.target,
       context,
       images: images.map(({ bytes, ...rest }) => rest),
       follow: req.follow,

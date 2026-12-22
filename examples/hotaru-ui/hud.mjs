@@ -40,12 +40,24 @@ export function styleHud(design) {
   game.dataset.longtitle = String([...copy.title].length > 5);
   for (const el of game.querySelectorAll('.custom-label')) el.remove();
   for (const label of design.labels) {
+    if (label.hidden) continue;
     const el = document.createElement('div');
     el.dataset.ui = label.id;
     el.dataset.on = label.screen;
     el.className =
       'custom-label ' + (label.style === 'plate' ? 'plate' : label.style === 'seal' ? 'seal' : 'plain');
     el.textContent = label.text;
+    // Only assets already loaded for this game can appear here. No URLs
+    // or markup cross from the editor into the preview.
+    if (label.icon === 'traveler' || label.icon === 'keeper' || label.icon === 'lantern') {
+      const icon =
+        label.icon === 'lantern'
+          ? document.querySelector('#task .badge svg').cloneNode(true)
+          : document.createElement('i');
+      icon.classList.add('label-art', label.icon);
+      icon.setAttribute('aria-hidden', 'true');
+      el.prepend(icon);
+    }
     position(el, label);
     (label.screen === 'pause' ? menu : game).append(el);
   }

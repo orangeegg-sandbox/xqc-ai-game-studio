@@ -4,34 +4,28 @@ import {
   ArrowLeftRight,
   Camera,
   Check,
-  CircleHelp,
   Download,
   Ellipsis,
   ExternalLink,
   Eye,
   EyeOff,
   FileUp,
-  Flag,
   Gamepad2,
   LayoutGrid,
   Layers,
-  MapPin,
   Maximize2,
-  MessageCircle,
   Minimize2,
-  Moon,
   MousePointer2,
   PanelLeftClose,
   PanelLeftOpen,
   Play,
+  Plus,
   Redo2,
   RotateCcw,
   Scan,
-  Sparkles,
   Square,
   Type,
   Undo2,
-  Waypoints,
 } from 'lucide-react';
 import { filled, hudDesign, hudWidths } from '../../projects/hud.mjs';
 import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
@@ -46,6 +40,9 @@ import {
   type HudScreen,
   type Project,
 } from './api';
+import { referenceOf } from '../../projects/hud-screens.mjs';
+import { HudReference } from './HudReference';
+import { HudCatalogs, NewLayer } from './HudCatalogs';
 import { HudInspector } from './HudInspector';
 import { HudStage, type Metrics } from './HudStage';
 import {
@@ -62,17 +59,6 @@ import type { Workspace } from './workspace';
 import './game-ui.css';
 
 type Props = { local: Workspace; darkMode: boolean; demo: () => void };
-const icons = {
-  title: Moon,
-  arrival: MapPin,
-  crossing: Waypoints,
-  shrine: Flag,
-  keeper: MessageCircle,
-  lit: MessageCircle,
-  wish: MessageCircle,
-  pause: CircleHelp,
-  ending: Sparkles,
-};
 type Problem = { screen: HudScreen; width: number; kind: string };
 const layoutFile = (design: GameLayout) =>
   download('ui.json', new Blob([JSON.stringify(design, null, 2) + '\n'], { type: 'application/json' }));
@@ -84,7 +70,8 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
   const [right, setRight] = useState(284);
   const [collapsed, collapse] = useState(false);
   const [tab, showTab] = useState<'screens' | 'layers'>('screens');
-  const [chosen, select] = useState('');
+  const chosen = w.hudLayer,
+    select = w.setHudLayer;
   const [width, setWidth] = useState(
     () => w.plan.reviews.find((r) => r.hudScreen === w.hudScreen)?.hudWidth ?? 1280,
   );
@@ -92,10 +79,13 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
   const [picking, pick] = useState(true);
   const [focus, expand] = useState(false);
   const [play, test] = useState(false);
-  const [original, showOriginal] = useState(false);
+  const original = w.inGame,
+    showOriginal = w.showInGame;
   const [measured, measure] = useState<Metrics>();
   const [more, menu] = useState(false);
-  const [busy, wait] = useState<'apply' | 'compare' | 'png'>();
+  const [busy, wait] = useState<'apply' | 'compare' | 'png' | 'live'>();
+  const [modal, manage] = useState<'catalogs' | 'new'>();
+  const [wipe, split] = useState(false);
   const [problem, fail] = useState('');
   const [issue, block] = useState<Problem>();
   const upload = useRef<HTMLInputElement>(null);
@@ -114,6 +104,8 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
   const editable = !original && !play && !busy;
   const screenName = (name: HudScreen) => ui(screenInfo[name].name);
   const review = w.plan.reviews.find((r) => r.hudScreen === view);
+  const reference = referenceOf(review);
+  const revealing = !!reference && wipe && !play;
   const stop = () => test(false);
 
   useEffect(() => () => abort.current?.abort(), []);
@@ -164,7 +156,9 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
   const name = (id: string) =>
     Object.hasOwn(widgetNames, id)
       ? ui(widgetNames[id as Widget])
-      : layout.labels.find((l) => l.id === id)?.text || ui('Text label');
+      : layout.labels.find((l) => l.id === id)?.name ||
+        layout.labels.find((l) => l.id === id)?.text ||
+        ui('Text label');
   const current = measured?.screen === view && measured.width === width ? measured : undefined;
   const conflict = current?.issues[0];
   const blank = !filled(draft);
@@ -176,12 +170,14 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
     w.edit((p) => ({ ...p, hud: { ...p.hud, draft: next } }), batch ? 'hud:' + batch : '');
   };
   function switchTo(next: HudScreen) {
+    w.attach(undefined);
+    split(false);
     w.setHudScreen(next);
     select('');
     fail('');
     block(undefined);
   }
-  function addLabel() {
+  function addLabel(values: Partial<Caption> = {}) {
     if (!draft || draft.labels.length >= 24) return;
     const next: Caption = {
       id: uid(),
@@ -191,8 +187,14 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
       x: 50,
       y: view === 'pause' || view === 'ending' ? 7 : 40,
       style: 'plate',
+      ...values,
     };
+    while (draft.labels.some((l) => l.screen === view && l.x === next.x && l.y === next.y)) {
+      next.y = (next.y + 13) % 100;
+    }
     change({ ...draft, labels: [...draft.labels, next] });
+    manage(undefined);
+    split(false);
     select(next.id);
     pick(true);
     if (focus) expand(false);
@@ -219,8 +221,8 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
       fail(ui('This layout file is invalid. Your draft was kept.'));
     }
   }
-  async function render(kind: 'apply' | 'compare' | 'png') {
-    if (abort.current || !editable || !current) return;
+  async function render(kind: 'apply' | 'compare' | 'png' | 'live') {
+    if (abort.current || (!editable && kind !== 'live') || !current) return;
     const control = new AbortController();
     abort.current = control;
     menu(false);
@@ -232,7 +234,13 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
       if (snapshot.plan !== w.plan) throw Error(ui('Reopen the saved project before applying changes.'));
       const response = await request(
         projectPath(w.id) + '/hud/' + kind,
-        { revision: snapshot.revision, screen: view, width, build },
+        {
+          revision: snapshot.revision,
+          screen: view,
+          width,
+          build,
+          against: reference && kind !== 'png' ? 'reference' : undefined,
+        },
         control.signal,
       );
       if (kind === 'png') {
@@ -245,6 +253,8 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
         if (snapshot !== w.editor.latest.current)
           throw Error(ui('Reopen the saved project before applying changes.'));
         w.editor.replace(result.project);
+        w.attach(undefined);
+        w.showChat(false);
         w.openReview(result.review);
       }
     } catch (e) {
@@ -258,6 +268,26 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
       wait(undefined);
     }
   }
+  const newLayer = (
+    <button
+      className="gu-add-row"
+      disabled={!editable || draft.labels.length >= 24}
+      onClick={() => manage('new')}
+    >
+      <Plus />
+      {ui('New layer')}
+    </button>
+  );
+  const catalogs = (
+    <HudCatalogs
+      w={w}
+      draft={draft}
+      choose={(s) => {
+        switchTo(s);
+        manage(undefined);
+      }}
+    />
+  );
   const list = (
     <aside className="gu-rail" style={{ width: rail }} aria-label={ui('UI screens')}>
       <div className="gu-rail-head">
@@ -282,31 +312,15 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
       </div>
       <div className="gu-scroll">
         {tab === 'screens' ? (
-          screens.map((s, i) => {
-            const info = screenInfo[s],
-              Icon = icons[s];
-            return (
-              <div key={s}>
-                {(!i || screenInfo[screens[i - 1]].area !== info.area) && <h4>{ui(info.area)}</h4>}
-                <button
-                  className="gu-row"
-                  aria-pressed={view === s}
-                  onClick={() => switchTo(s)}
-                  data-hud-screen={s}
-                >
-                  <Icon />
-                  <span>{screenName(s)}</span>
-                  {view === s && <i />}
-                </button>
-              </div>
-            );
-          })
+          catalogs
         ) : (
           <>
+            {newLayer}
             <h4>{screenName(view)}</h4>
             {layerIds.map((id) => {
-              const canHide = id === 'hint' || id === 'objective';
-              const hidden = canHide && layout.widgets[id].hidden;
+              const custom = layout.labels.find((l) => l.id === id);
+              const canHide = id === 'hint' || id === 'objective' || (custom && conn.hudIcons);
+              const hidden = id === 'hint' || id === 'objective' ? layout.widgets[id].hidden : custom?.hidden;
               const Icon = Object.hasOwn(widgetNames, id) ? Layers : Type;
               return (
                 <div className="gu-row-wrap" key={id}>
@@ -315,6 +329,7 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
                     aria-pressed={selected === id}
                     data-hud-layer={id}
                     onClick={() => {
+                      split(false);
                       select(id);
                       pick(true);
                     }}
@@ -377,6 +392,16 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
                   <PanelLeftOpen />
                 </button>
               )}
+              {!play && small && !stageOnly && (
+                <button
+                  className="ic"
+                  title={ui('Manage screens')}
+                  aria-label={ui('Manage screens')}
+                  onClick={() => manage('catalogs')}
+                >
+                  <PanelLeftOpen />
+                </button>
+              )}
               {!play && (
                 <select
                   className="gu-screen"
@@ -401,6 +426,16 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
             {!play && (
               <>
                 <div className="gu-segments">
+                  {reference && (
+                    <button
+                      aria-label={ui('Reveal reference')}
+                      title={ui('Reveal reference')}
+                      aria-pressed={revealing}
+                      onClick={() => split(!wipe)}
+                    >
+                      <ArrowLeftRight />
+                    </button>
+                  )}
                   <button aria-pressed={!original} onClick={() => showOriginal(false)}>
                     {ui('Draft')}
                   </button>
@@ -473,7 +508,8 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
                 play={play}
                 guides={guides}
                 width={width}
-                editable={picking && !original && !play}
+                editable={picking && !original && !play && !revealing}
+                reference={revealing ? reference.blob : undefined}
                 name={name}
                 select={select}
                 stop={stop}
@@ -486,17 +522,29 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
                 <>
                   <button
                     disabled={original}
-                    aria-pressed={!original && picking}
-                    onClick={() => pick(!picking)}
+                    aria-pressed={!original && picking && !revealing}
+                    onClick={() => {
+                      pick(revealing || !picking);
+                      split(false);
+                    }}
                     title={ui('Drag a layer or use arrow keys')}
                   >
                     <MousePointer2 />
                     {original ? ui('View only') : ui('Pick')}
                   </button>
-                  <button onClick={addLabel} disabled={!editable || draft.labels.length >= 24}>
+                  <button onClick={() => addLabel()} disabled={!editable || draft.labels.length >= 24}>
                     <Type />
                     {ui('Add text')}
                   </button>
+                  {reference && (
+                    <button
+                      disabled={!current || (!original && blank)}
+                      onClick={() => void render(original ? 'live' : 'compare')}
+                    >
+                      <ArrowLeftRight />
+                      {ui('Compare & mark')}
+                    </button>
+                  )}
                   <button aria-pressed={guides} onClick={() => guide(!guides)}>
                     <Scan />
                     {ui('Guides')}
@@ -548,7 +596,7 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
                 {current ? (changed ? ui('Draft changes') : ui('Matches game')) : ui('Checking layout…')}
               </span>
             )}
-            {editable && changed && current && !blank ? (
+            {editable && changed && current && !blank && !reference ? (
               <button
                 type="button"
                 title={ui('Compare the draft against the game without applying it')}
@@ -606,7 +654,19 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
                 </button>
               </div>
               <aside ref={inspector} className="gu-inspector" aria-label={ui('Screen properties')}>
-                <label className="gu-pick-layer">
+                <HudReference
+                  key={view}
+                  w={w}
+                  review={review}
+                  width={width}
+                  study={(v, r) => {
+                    split(false);
+                    showOriginal(false);
+                    w.attach({ review: r.id, left: v.id });
+                    w.showChat(true);
+                  }}
+                />
+                <div className="gu-pick-layer">
                   <Layers />
                   <select
                     value={selected}
@@ -622,10 +682,21 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
                       </option>
                     ))}
                   </select>
-                </label>
+                  <button
+                    type="button"
+                    className="ic"
+                    aria-label={ui('Add layer')}
+                    title={ui('New layer')}
+                    disabled={!editable || draft.labels.length >= 24}
+                    onClick={() => manage('new')}
+                  >
+                    <Plus />
+                  </button>
+                </div>
                 <fieldset disabled={!editable}>
                   <HudInspector
                     design={layout}
+                    assets={!!conn.hudIcons}
                     defaults={source}
                     screen={view}
                     selected={selected}
@@ -649,6 +720,14 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
           e.target.value = '';
         }}
       />
+      {modal === 'new' && (
+        <NewLayer assets={!!conn.hudIcons} add={addLabel} close={() => manage(undefined)} />
+      )}
+      {modal === 'catalogs' && (
+        <Dialog title={ui('Manage screens')} close={() => manage(undefined)}>
+          <div className="gu-compact-list">{catalogs}</div>
+        </Dialog>
+      )}
       {more && (
         <Dialog title={ui('Game UI options')} close={() => menu(false)}>
           <div className="gu-options sf-stack">

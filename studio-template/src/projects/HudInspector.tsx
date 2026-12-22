@@ -2,6 +2,7 @@ import { Copy, Eye, EyeOff, RotateCcw, Trash2 } from 'lucide-react';
 import { copyLimits } from '../../projects/hud.mjs';
 import { uid, type GameLayout, type HudScreen } from './api';
 import { useText } from '../language';
+import { LabelIcon } from './HudCatalogs';
 import { Field as TextField } from './ui';
 import {
   contentKeys,
@@ -21,6 +22,7 @@ const accentNames = { amber: 'Amber', mint: 'Mint', rose: 'Rose', sky: 'Sky' } a
 const styles = { plain: 'Plain', plate: 'Framed', seal: 'Stamp' } as const;
 type Props = {
   design: GameLayout;
+  assets: boolean;
   defaults: GameLayout;
   screen: HudScreen;
   selected: string;
@@ -59,7 +61,7 @@ function Slider({
   );
 }
 
-export function HudInspector({ design, defaults, screen, selected: id, change, select }: Props) {
+export function HudInspector({ design, defaults, screen, selected: id, change, select, assets }: Props) {
   const ui = useText();
   const p = positionOf(design, id, screen)!;
   const label = design.labels.find((c) => c.id === id);
@@ -75,8 +77,8 @@ export function HudInspector({ design, defaults, screen, selected: id, change, s
         : design.placements.filter((item) => item !== override),
     });
   }
-  const toggle = id === 'hint' || id === 'objective';
-  const hidden = toggle && design.widgets[id].hidden;
+  const toggle = id === 'hint' || id === 'objective' || (label && assets);
+  const hidden = id === 'hint' || id === 'objective' ? design.widgets[id].hidden : label?.hidden;
   const keys = contentKeys(screen, id);
   const updateLabel = (props: Partial<Caption>, batch?: string) =>
     change({ ...design, labels: design.labels.map((v) => (v.id === id ? { ...v, ...props } : v)) }, batch);
@@ -148,6 +150,14 @@ export function HudInspector({ design, defaults, screen, selected: id, change, s
           ))}
           {label && (
             <>
+              <TextField
+                label={ui('Layer name')}
+                max={60}
+                value={label.name ?? ''}
+                hint={ui('Optional')}
+                update={(name) => updateLabel({ name }, 'name:' + id)}
+              />
+              {assets && <LabelIcon icon={label.icon} change={(icon) => updateLabel({ icon })} />}
               <TextField
                 label={ui('Text')}
                 value={label.text}

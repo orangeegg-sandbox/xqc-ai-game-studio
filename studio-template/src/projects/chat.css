@@ -40,6 +40,64 @@
   font-weight: 600;
   padding: 4px;
 }
+.chat-scope {
+  gap: 4px;
+  background: var(--pale);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.chat-scope button:first-child {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.chat-location {
+  display: grid;
+  gap: 3px;
+  line-height: 1.4;
+  font-size: 12px;
+  text-align: left;
+}
+.chat-location small {
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 550;
+}
+.chat-location b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-location b span {
+  color: var(--muted);
+  padding-inline: 3px;
+}
+.chat-user .chat-location {
+  margin-block: 5px;
+}
+.chat-context pre {
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 26vh;
+}
+.chat-context summary {
+  cursor: pointer;
+}
+.chat-ui-diff {
+  font-size: 11.5px;
+  display: grid;
+  gap: 4px;
+}
+.chat-ui-diff .chat-link {
+  margin-top: 5px;
+}
+.chat-stage {
+  width: 100%;
+  aspect-ratio: 16/9;
+  container-type: size;
+}
 .chat-connect {
   border: 1px solid var(--line);
   font-size: 11.5px;

@@ -16,6 +16,7 @@
     "pack:aseprite": "node scripts/pack-aseprite.mjs",
     "check:characters": "node scripts/check-characters.mjs",
     "check:hotaru": "node scripts/check-hotaru.mjs",
+    "check:ui-design": "node scripts/check-ui-design.mjs",
     "check:game-ui": "node scripts/check-game-ui.mjs",
     "check:agent": "node scripts/check-agent.mjs",
     "check:session": "node scripts/check-session.mjs",

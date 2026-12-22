@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { comparisonNotes, designExcerpt, selectedText } from '../../projects/selection.mjs';
+import { DraftPreview, ScopeName, type Scope, type ScreenLink } from './ChatScope';
+import type { ChatTarget } from './api';
+import { comparisonNotes, designExcerpt, selectedText, selectionContext } from '../../projects/selection.mjs';
 import {
   ArrowRight,
   Bot,
@@ -27,6 +29,10 @@ type Job = {
   project: string;
   agent: string;
   mode: Mode;
+  target?: ChatTarget;
+  edits?: NonNullable<
+    import('zod').z.infer<typeof import('../../projects/hud-proposal.mjs').hudAnswer>['edits']
+  >;
   revision: string;
   status: string;
   updated: number;
@@ -35,6 +41,7 @@ type Job = {
   follow?: string;
   reference?: AttachmentSelection;
   context: {
+    selection?: Scope;
     review?: { title: string };
     mark?: { number: number; comment: string };
     marks?: { number: number; side: string; comment: string }[];
@@ -60,6 +67,8 @@ type Props = {
   open: boolean;
   close: () => void;
   selection?: AttachmentSelection;
+  target?: ChatTarget;
+  openScreen: ScreenLink;
   setSelection: (a?: AttachmentSelection) => void;
   go: (review: string) => void;
   busy: (status: boolean) => void;
@@ -78,6 +87,7 @@ const states: Record<string, import('../language').Label> = {
   cancelled: 'Stopped',
   declined: 'Plan canceled',
   answered: 'Answered',
+  drafted: 'Draft updated',
 };
 
 function DesignSummary({
@@ -200,7 +210,17 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
   );
 }
 
-export function Chat({ editor, open, close, selection, setSelection, go, busy }: Props) {
+export function Chat({
+  editor,
+  open,
+  close,
+  selection,
+  setSelection,
+  go,
+  busy,
+  target: activeTarget,
+  openScreen,
+}: Props) {
   const { ui, language } = useLanguage();
   const { project, flush } = editor;
   const base = projectPath(project.id) + '/agent';
@@ -208,7 +228,19 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
   const [mode, chooseMode] = useState<Mode>('Plan');
   const [images, prepare] = useState<Prepared[] | null>(null);
   const [edit, allow] = useState(false);
-  const [draft, compose] = useState('');
+  const [detached, detach] = useState('');
+  const targetKey =
+    activeTarget?.kind === 'hud'
+      ? [activeTarget.kind, activeTarget.view, activeTarget.screen, activeTarget.layer].join('/')
+      : activeTarget?.id || '';
+  const candidate = selectionContext(project.plan, activeTarget, project.connection) as Scope | undefined;
+  const target = candidate && detached !== targetKey ? activeTarget : undefined;
+  const scope = target ? candidate : undefined;
+  const draftingUI = target?.kind === 'hud' && target.view === 'draft';
+  const [messages, updateDrafts] = useState<Record<string, string>>({});
+  const draftKey = targetKey || selection?.review || 'general';
+  const draft = messages[draftKey] ?? '';
+  const compose = (value: string) => updateDrafts((old) => ({ ...old, [draftKey]: value }));
   const [jobs, replaceJobs] = useState<Job[]>([]);
   const [follow, link] = useState('');
   const [capability, setCapability] = useState<Capability | null>(null);
@@ -239,8 +271,12 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
     !project.connection.error;
   const marks: Mark[] = comparisonNotes(tied, selection);
   const textual = (!selection?.left && !selection?.right) || capability?.images === false;
-  const suggested =
-    selection?.left || selection?.right
+  const study = !!(draftingUI && selection?.left && !selection?.right && !textual);
+  const suggested = study
+    ? ui(
+        'Study reference A and draft this screen with the available game assets. Keep the game text and explain any differences.',
+      )
+    : selection?.left || selection?.right
       ? marks.length
         ? ui('Compare the numbered differences one by one and suggest specific changes.')
         : ui('Compare these frames and explain which differences matter most.')
@@ -251,6 +287,12 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
   const activeAttach = useRef(selection);
   const seen = useRef(new Set<string>());
   useEffect(() => allow(false), [selection, mode, project.plan]);
+  useEffect(() => {
+    detach('');
+    link('');
+    setDesign(false);
+    expand(false);
+  }, [targetKey]);
   useEffect(() => {
     if (open) start(true);
   }, [open]);
@@ -347,7 +389,8 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
         // The explicit send control authorises this one reviewed snapshot.
         consent: true,
         design: includeDesign,
-        reviewed: JSON.stringify(selectedText(project.plan, tied, selection, includeDesign, previous)),
+        target,
+        reviewed: JSON.stringify(selectedText(project.plan, tied, selection, includeDesign, previous, scope)),
         edit: !!canEdit && edit,
         textOnly: textual,
         reference: selection,
@@ -394,7 +437,12 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
     !!intent &&
     (!selection || (!!tied && (!selection.mark || !!mark))) &&
     (textual || hasImages);
-  const waiting = last?.status === 'waiting' && !selection && !draft && !follow;
+  const waiting =
+    last?.status === 'waiting' &&
+    !selection &&
+    !draft &&
+    !follow &&
+    (!last.target || JSON.stringify(last.target) === JSON.stringify(target));
   const drafting = !running && (!waiting || expanded);
   return (
     <aside className="sf-chat" aria-label={ui('Studio chat')} hidden={!open}>
@@ -424,6 +472,26 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
             <X />
           </button>
         </div>
+        {scope && (
+          <div className="chat-scope sf-line" data-chat-scope={scope.kind}>
+            <button type="button" title={ui('Review message')} onClick={() => previewContext(true)}>
+              <ScopeName scope={scope} />
+            </button>
+            <button
+              className="ic push"
+              aria-label={ui('Remove selection')}
+              title={ui('Remove selection')}
+              onClick={() => detach(targetKey)}
+            >
+              <X />
+            </button>
+          </div>
+        )}
+        {candidate && !scope && (
+          <button className="chat-link" onClick={() => detach('')}>
+            {ui('Use current selection')}
+          </button>
+        )}
         {capability?.images === false && (
           <small>{ui('This text-only connection receives mark numbers and relative positions.')}</small>
         )}
@@ -432,12 +500,20 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
         {!jobs.length && (
           <div className="chat-welcome">
             <h3>
-              {selection ? ui('What would you change in this scene?') : ui('What would you like to discuss?')}
+              {draftingUI
+                ? ui('What should change on this screen?')
+                : selection
+                  ? ui('What would you change in this scene?')
+                  : ui('What would you like to discuss?')}
             </h3>
             <p>
-              {selection
-                ? ui('Try “#1 too dark, #2 move right” or send just the numbered frames for comparison.')
-                : ui('Ask a question or add frames from Compare.')}
+              {draftingUI && !selection
+                ? ui(
+                    'Describe a change to the selected layer, or add a new label. Plan shows a preview first.',
+                  )
+                : selection
+                  ? ui('Try “#1 too dark, #2 move right” or send just the numbered frames for comparison.')
+                  : ui('Ask a question or add frames from Compare.')}
             </p>
           </div>
         )}
@@ -452,6 +528,7 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                     ? '· #' + job.context.mark.number
                     : ''}
               </small>
+              {job.context.selection && <ScopeName scope={job.context.selection} />}
               <p>{job.prompt}</p>
               <button className="chat-link" onClick={() => inspect(job)}>
                 {ui('View sent content')}
@@ -475,6 +552,7 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
               </details>
             ) : null}
             <PlanPreview project={project} job={job} />
+            {job.edits && <DraftPreview project={project} job={job} openScreen={openScreen} />}
             <details className="chat-events" open={ongoing(job)}>
               <summary>{ui('Activity')}</summary>
               {job.events.map((e, i) => (
@@ -488,7 +566,12 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
               <div className="sf-line wrap">
                 <button
                   className="sf-btn primary"
-                  disabled={posting || !!running || offline}
+                  disabled={
+                    posting ||
+                    !!running ||
+                    offline ||
+                    (!!job.edits && (editor.dirty || job.revision !== project.revision))
+                  }
                   onClick={() => command(job, 'approve')}
                 >
                   {ui('Approve plan')}
@@ -509,7 +592,7 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                 </button>
               </div>
             )}
-            {job.status === 'applied' && (
+            {(job.status === 'applied' || job.status === 'drafted') && (
               <button
                 className="sf-btn"
                 disabled={posting || !!running || offline}
@@ -607,7 +690,13 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                 rows={3}
                 maxLength={5000}
                 placeholder={
-                  selection ? ui('Add a note or compare the numbered marks…') : ui('Type a message…')
+                  study
+                    ? suggested
+                    : draftingUI && !selection
+                      ? ui('Describe your UI change…')
+                      : selection
+                        ? ui('Add a note or compare the numbered marks…')
+                        : ui('Type a message…')
                 }
                 value={draft}
                 onChange={(e) => compose(e.target.value)}
@@ -663,11 +752,15 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
             {capability && (
               <small className="chat-disclosure">
                 Codex ·{' '}
-                {canEdit && edit
+                {draftingUI
                   ? mode === 'Plan'
-                    ? ui('Approval required')
-                    : ui('Apply after checks')
-                  : ui('Discussion only')}
+                    ? ui('Preview before editing the draft')
+                    : ui('Update draft only')
+                  : canEdit && edit
+                    ? mode === 'Plan'
+                      ? ui('Approval required')
+                      : ui('Apply after checks')
+                    : ui('Discussion only')}
               </small>
             )}
           </>
@@ -676,6 +769,14 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
       {showContext && (
         <Dialog title={ui('This message')} close={() => previewContext(false)} wide={!textual}>
           <div className="sf-stack">
+            {scope && (
+              <details className="chat-context">
+                <summary>
+                  <ScopeName scope={scope} />
+                </summary>
+                <pre>{JSON.stringify(scope, null, 2)}</pre>
+              </details>
+            )}
             {tied && <h3>{tied.name}</h3>}
             {!textual && (
               <div className="compare-previews">
@@ -772,12 +873,17 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
         </Dialog>
       )}
       {restoring && (
-        <Dialog title={ui('Restore the crate position?')} close={() => confirmRestore(undefined)}>
+        <Dialog
+          title={restoring.edits ? ui('Restore the previous UI draft?') : ui('Restore the crate position?')}
+          close={() => confirmRestore(undefined)}
+        >
           <div className="sf-stack">
             <p>
-              {ui(
-                'Studio will check the current version and recapture the original view before restoring dock.scene.json. Later manual edits are protected.',
-              )}
+              {restoring.edits
+                ? ui('Only this draft will be restored. Later manual changes are protected.')
+                : ui(
+                    'Studio will check the current version and recapture the original view before restoring dock.scene.json. Later manual edits are protected.',
+                  )}
             </p>
             <button
               className="sf-btn primary"

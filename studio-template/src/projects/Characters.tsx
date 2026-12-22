@@ -233,8 +233,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
   const starters = (['traveler', 'keeper'] as const).filter(
     (slot) => !chars.some((c) => c.slot === slot && c.versions.some((ver) => ver.layout === 'hotaru')),
   );
-  const [choice, select] = useState(w.actorView.current.character);
-  const [picked, version] = useState(w.actorView.current.version);
+  const { character: choice, version: picked } = w.actorView;
   const [initial, template] = useState<Slot>('traveler');
   const [mode, display] = useState<Operation | undefined>(() => (reference ? 'create' : undefined));
   const [tools, toolInfo] = useState<Tools>();
@@ -332,9 +331,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
     if (!next) clearReference();
   }
   function choose(c: string, key = '') {
-    w.actorView.current = { character: c, version: key };
-    select(c);
-    version(key);
+    w.setActorView({ character: c, version: key });
     hint('');
     fail('');
   }

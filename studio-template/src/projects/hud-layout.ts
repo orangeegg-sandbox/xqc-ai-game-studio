@@ -5,17 +5,8 @@ export type Widget = keyof GameLayout['widgets'];
 export type Field = keyof GameLayout['copy'];
 export type Layer = GameLayout['widgets']['title'];
 export type Caption = GameLayout['labels'][number];
-export const widgetNames: Record<Widget, Label> = {
-  title: 'Title & crest',
-  start: 'Start button',
-  tools: 'Game controls',
-  objective: 'Quest tracker',
-  action: 'Action prompt',
-  dialogue: 'Dialogue box',
-  pause: 'Pause menu',
-  ending: 'Ending panel',
-  hint: 'Key hints',
-};
+export { widgetNames } from '../../projects/hud-screens.mjs';
+import { contentKeys as keysFor } from '../../projects/hud-screens.mjs';
 export const fields: Record<Field, Label> = {
   moveHint: 'Move label',
   useHint: 'Interact label',
@@ -60,34 +51,7 @@ export const sizes = [
   'Bottom centre',
   'Bottom right',
 ] as const;
-export function contentKeys(screen: HudScreen, id: string): Field[] {
-  if (id === 'dialogue') {
-    if (screen === 'keeper') return ['keeperName', 'keeperLine', 'next'];
-    if (screen === 'wish') return ['shrineName', 'wishLine', 'next'];
-    return ['title', 'lightLine', 'next'];
-  }
-  if (id === 'action')
-    return ['approach', screen === 'arrival' ? 'talk' : screen === 'crossing' ? 'ignite' : 'pray'];
-  if (id === 'objective')
-    return screen === 'shrine'
-      ? ['title', 'shrine', 'complete']
-      : ['title', screen === 'crossing' ? 'crossing' : 'arrival'];
-  return (
-    (
-      {
-        title: ['title', 'subtitle'],
-        start: ['begin'],
-        objective: ['title'],
-        tools: ['audioHint', 'helpHint', 'captureHint'],
-        hint: ['moveHint', 'useHint', 'resetHint'],
-        action: ['approach'],
-        dialogue: ['next'],
-        pause: ['pauseTitle', 'help', 'resume'],
-        ending: ['endTitle', 'endLine', 'roam', 'restart'],
-      } as Record<Widget, Field[]>
-    )[id as Widget] ?? []
-  );
-}
+export const contentKeys = keysFor as (screen: HudScreen, id: string) => Field[];
 export function positionOf(design: GameLayout, id: string, screen: HudScreen): Layer | undefined {
   const override = design.placements.find((p) => p.widget === id && p.screen === screen);
   if (override) return override;

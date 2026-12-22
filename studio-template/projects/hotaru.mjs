@@ -27,6 +27,7 @@ const scripts = [
 const legacy = 'fcef7e5a37f3232092d58b773fc894af4d4f8bd39b9d6b786d9731167d3d3de6';
 const reviewed = 'fdaec40573814d491d36c630b26fdc36b9b9509bc5352ba773bd7185e3d408b7';
 const withHud = 'edc560f4f1446f39838dea00c046f549e5a524838c179c69a6c52c4a863048e5';
+const creative = '779cb9fdb7a29c2ebbcb323e16186be8b6d73fbec463ee60c21f2addecb320f0';
 const levelSchema = z.strictObject({
   title: z.literal('螢火橋'),
   scene: z.literal('hotaru-crossing'),
@@ -74,7 +75,7 @@ export function externalScene(root = hotaruRoot, overrides = {}, applied) {
     }
     const engineRevision = hash.digest('hex');
     requireThat(
-      engineRevision === reviewed || engineRevision === legacy || engineRevision === withHud,
+      [legacy, reviewed, withHud, creative].includes(engineRevision),
       '螢火橋的程式版本與已核對的版本不符。保留原有圖片，請核對外部遊戲資料夾。',
       409,
     );
@@ -105,9 +106,15 @@ export function externalScene(root = hotaruRoot, overrides = {}, applied) {
         409,
       );
     let defaults, layout;
-    if (engineRevision === withHud) {
+    const hudIcons = engineRevision === creative;
+    if (engineRevision === withHud || hudIcons) {
       defaults = hudDesign.parse(JSON.parse(readFile(join(root, 'ui.json'), 64000)));
       layout = applied ? hudDesign.parse(applied) : defaults;
+      requireThat(
+        hudIcons || layout.labels.every((l) => !l.hidden && !l.icon),
+        'This version of the game does not support sprite labels.',
+        409,
+      );
       requireThat(filled(layout), 'The game UI has empty text. Restore ui.json.', 422);
       const data = Buffer.from(JSON.stringify(layout));
       files.set('ui.json', data);
@@ -115,6 +122,7 @@ export function externalScene(root = hotaruRoot, overrides = {}, applied) {
     } else requireThat(!applied, 'This edition of Hotaru Crossing does not support UI layouts.', 409);
     return {
       defaults,
+      hudIcons,
       layout,
       actors,
       level,
@@ -370,10 +378,15 @@ export async function captureHotaru(
       requireThat(initial.screen === screen && initial.rects.length > 0, 'Incorrect game UI state.', 409);
       await page.evaluate(async () => {
         await document.fonts.ready;
-        if (document.querySelector('#message:not([hidden])[data-face=keeper]')) {
-          const portrait = new Image();
-          portrait.src = './sprites/keeper.png';
-          await portrait.decode();
+        for (const role of ['traveler', 'keeper']) {
+          if (
+            document.querySelector('.custom-label:not([hidden]) .' + role) ||
+            (role === 'keeper' && document.querySelector('#message:not([hidden])[data-face=keeper]'))
+          ) {
+            const sprite = new Image();
+            sprite.src = './sprites/' + role + '.png';
+            await sprite.decode();
+          }
         }
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });

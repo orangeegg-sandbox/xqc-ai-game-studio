@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { answerSchema, codex } from './codex.mjs';
 import { id } from './model.mjs';
+import { hudAnswer, proposalFor } from './hud-proposal.mjs';
 import { parseRequest } from './requests.mjs';
 import { digest, directory, locked, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
 import { engineRevision } from './ferry-render.mjs';
@@ -25,6 +26,7 @@ export const planDigest = (r) =>
       r.x,
       r.checks,
       r.images,
+      ...(r.edits ? [r.target, r.edits] : []),
     ]),
   );
 export function createJobs(store, ferry, { agent = codex } = {}) {
@@ -39,7 +41,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     return join(directory(dir), 'record.json');
   };
   const read = (project, key) => {
-    const r = JSON.parse(readFile(file(project, key), 256000));
+    const r = JSON.parse(readFile(file(project, key), 384000));
     requireThat(
       r?.id === key && r.project === project && r.agent === agent.id,
       'Job belongs to a different workspace.',
@@ -83,7 +85,13 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
         await task({ signal, emit, dir: directory(jobDir(r.project, r.id)) });
       } catch (e) {
         r.status =
-          r.status === 'restoring' && r.applied ? 'applied' : signal.aborted ? 'cancelled' : 'blocked';
+          r.status === 'restoring' && r.applied
+            ? r.edits
+              ? 'drafted'
+              : 'applied'
+            : signal.aborted
+              ? 'cancelled'
+              : 'blocked';
         r.error = signal.aborted
           ? '已停止，未套用新改動。'
           : e instanceof StudioError
@@ -96,7 +104,63 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     };
     void run().catch(() => {});
   }
+  function checkDraft(r, item) {
+    const connection = ferry.status(r.project, item.plan);
+    requireThat(
+      connection.hud &&
+        connection.build === r.target.build &&
+        r.target.view === 'draft' &&
+        item.revision === r.revision &&
+        digest(JSON.stringify(item.plan)) === r.planContent,
+      'The screen changed. Review it again before editing the draft.',
+      409,
+    );
+    for (const frame of r.images) {
+      const v = item.plan.reviews
+        .find((v) => v.id === r.reference?.review)
+        ?.versions.find((v) => v.id === frame.version);
+      requireThat(v, 'The selected image changed.', 409);
+      store.image(r.project, v.blob);
+    }
+    const draft = item.plan.hud?.draft ?? connection.hud;
+    try {
+      return proposalFor(draft, r.context.selection, r.edits);
+    } catch {
+      throw new StudioError('The proposed UI changes do not fit this screen. Your draft was kept.', 422);
+    }
+  }
+  function updateDraft(r, control, undo) {
+    const item = store.get(r.project);
+    const plan = item.plan;
+    let draft;
+    const backup = join(control.dir, 'draft-before.json');
+    if (undo) {
+      requireThat(
+        item.revision === r.restoreRevision &&
+          plan.hud &&
+          digest(JSON.stringify(plan.hud.draft)) === r.applied &&
+          ferry.status(r.project, plan).build === r.target.build,
+        'The draft or game has changed. Later edits were kept.',
+        409,
+      );
+      draft = JSON.parse(readFile(backup, 64000));
+    } else {
+      draft = checkDraft(r, item);
+      writeAtomic(backup, JSON.stringify(plan.hud?.draft ?? ferry.status(r.project, plan).hud));
+    }
+    control.signal.throwIfAborted();
+    const saved = store.save(r.project, item.revision, { ...plan, hud: { ...plan.hud, draft } });
+    if (!undo) r.applied = digest(JSON.stringify(saved.plan.hud.draft));
+    Object.assign(r, {
+      saveFrom: item.revision,
+      lastRevision: saved.revision,
+      status: undo ? 'restored' : 'drafted',
+      error: undefined,
+    });
+    control.emit(r.status, undo ? 'UI draft restored' : 'UI draft updated. Play is unchanged.');
+  }
   async function execute(r, control, undo = false) {
+    if (r.edits) return updateDraft(r, control, undo);
     r.status = undo ? 'restoring' : 'checking';
     control.emit('verify', undo ? '檢查復原基準及原畫面' : '驗證工作副本、鏡頭與兩條通道');
     const result = await executeChange({ store, ferry, record: r, undo, ...control });
@@ -111,10 +175,29 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     directory(path);
     event(r, 'queued', '已收到選定內容，啟動唯讀會話');
     dispatch(r, async (control) => {
-      const reply = answerSchema.parse(await agent.run(input, control));
+      const proposing = r.target?.kind === 'hud' && r.target.view === 'draft';
+      const reply = (proposing ? hudAnswer : answerSchema).parse(await agent.run(input, control));
       control.signal.throwIfAborted();
       r.reply = reply.reply;
       r.checks = reply.checks;
+      if (reply.decision === 'draft') {
+        requireThat(proposing && reply.edits, 'Choose a UI draft first.', 409);
+        r.edits = reply.edits;
+        const item = store.get(project);
+        const draft = checkDraft(r, item);
+        if (
+          JSON.stringify(item.plan.hud?.draft ?? ferry.status(project, item.plan).hud) ===
+          JSON.stringify(draft)
+        ) {
+          r.edits = undefined;
+          r.status = 'answered';
+          return control.emit('answered', 'Draft already matches this proposal.');
+        }
+        if (r.mode === 'Auto') return execute(r, control);
+        r.status = 'waiting';
+        r.planHash = planDigest(r);
+        return control.emit('waiting', 'Review the UI draft before applying.');
+      }
       if (reply.decision !== 'move') {
         r.status = 'answered';
         return control.emit('answered', reply.decision === 'clarify' ? '需要釐清' : '回覆完成 · 沒有改檔');
@@ -179,7 +262,9 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       const record = read(project, key);
       if (action === 'restore') {
         requireThat(
-          record.status === 'applied' && body.applied === record.applied,
+          record.status === (record.edits ? 'drafted' : 'applied') &&
+            !!record.applied &&
+            body.applied === record.applied,
           '只能還原已套用且版本一致的修改。',
           409,
         );
@@ -205,8 +290,9 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
             record.revision === body.revision &&
             store.get(project).revision === record.revision &&
             digest(JSON.stringify(store.get(project).plan)) === record.planContent &&
-            record.engine === engineRevision &&
-            ferry.base(project).build === record.base,
+            (record.edits
+              ? ferry.status(project).build === record.target.build
+              : record.engine === engineRevision && ferry.base(project).build === record.base),
           '計劃對應的圖片、企劃或遊戲版本已變更。請重新制定計劃。',
           409,
         );

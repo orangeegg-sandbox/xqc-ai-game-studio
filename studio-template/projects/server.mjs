@@ -152,7 +152,18 @@ export function studioHandler(storageRoot, options = {}) {
             games.closeHud(id, ticket);
             return send({ ok: true });
           }
-          if (action === 'hud/apply' || action === 'hud/compare' || action === 'hud/png') {
+          if (action === 'hud/art') {
+            const data = await readBody(req, 16000);
+            const controller = new AbortController();
+            res.once('close', () => controller.abort());
+            return send(await games.designArt(id, data, jobs, controller.signal), 201);
+          }
+          if (
+            action === 'hud/live' ||
+            action === 'hud/apply' ||
+            action === 'hud/compare' ||
+            action === 'hud/png'
+          ) {
             const body = await readBody(req, 2048);
             const controller = new AbortController();
             res.once('close', () => controller.abort());
