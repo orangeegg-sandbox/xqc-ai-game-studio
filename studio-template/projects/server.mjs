@@ -141,6 +141,24 @@ export function studioHandler(storageRoot, options = {}) {
           if (/^images\/[a-f0-9]{64}$/.test(action)) return send(store.image(id, action.slice(7)), 200, true);
         }
         if (req.method === 'POST') {
+          if (action === 'hud/open') {
+            await readBody(req, 256);
+            const info = await games.openHud(id, req.socket.localPort);
+            if (res.destroyed) games.closeHud(id, info.ticket);
+            return send(info);
+          }
+          if (action === 'hud/close') {
+            const { ticket } = await readBody(req, 256);
+            games.closeHud(id, ticket);
+            return send({ ok: true });
+          }
+          if (action === 'hud/apply' || action === 'hud/compare' || action === 'hud/png') {
+            const body = await readBody(req, 2048);
+            const controller = new AbortController();
+            res.once('close', () => controller.abort());
+            const result = await games.renderHud(id, body, action.slice(4), controller.signal);
+            return send(result, 200, action === 'hud/png');
+          }
           const sprite = /^characters\/(art|generate|preview|apply|edit|sync)$/.exec(action ?? '');
           if (sprite) {
             const data = await readBody(req, 16000);
@@ -188,8 +206,15 @@ export function studioHandler(storageRoot, options = {}) {
           if (!action) {
             const { revision, plan } = await readBody(req, 7 * 1024 * 1024);
             const valid = planSchema.parse(plan);
+            const previous = store.get(id).plan;
             requireThat(
-              isDeepStrictEqual(valid.sprites, store.get(id).plan.sprites),
+              isDeepStrictEqual(valid.hud?.applied, previous.hud?.applied) &&
+                isDeepStrictEqual(valid.hud?.previous, previous.hud?.previous),
+              'Only a verified Game UI capture can change the live layout.',
+              409,
+            );
+            requireThat(
+              isDeepStrictEqual(valid.sprites, previous.sprites),
               '角色版本已更改，請重新開啟企劃。',
               409,
             );

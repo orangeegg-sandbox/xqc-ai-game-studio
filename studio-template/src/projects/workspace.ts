@@ -1,13 +1,18 @@
 import { useCallback, useState, useRef } from 'react';
-import { type Plan, type Project } from './api';
+import { type Plan, type Project, type HudScreen } from './api';
 import { usePlan } from './usePlan';
 import { useEngine } from './Engine';
+import { screens } from './hud-layout';
 import type { AttachmentSelection, Origin } from './Review';
 
 export function useWorkspace(initial: Project) {
   const editor = usePlan(initial);
   const { project, latest, change } = editor;
   const { plan, id } = project;
+  const [hudScreen, setHudScreen] = useState<HudScreen>(() => {
+    const screen = new URLSearchParams(location.search).get('screen');
+    return screens.find((s) => s === screen) ?? 'title';
+  });
   const [notice, notify] = useState('');
   const [chat, showChat] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
@@ -86,6 +91,8 @@ export function useWorkspace(initial: Project) {
     agentBusy,
     setAgentBusy,
     actorView,
+    hudScreen,
+    setHudScreen,
     comparison,
     syncPair,
     attachment,

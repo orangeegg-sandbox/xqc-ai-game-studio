@@ -2,6 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID as uid } from 'node:crypto';
 import { hotaruId, hotaruRoot, hotaruPlan, externalScene, captureHotaru, playHotaru } from './hotaru.mjs';
+import { hudRenderRequest, filled } from './hud.mjs';
+import { screenInfo } from './hud-screens.mjs';
+import { serveBundle } from './preview-host.mjs';
 import { findVersion, sheetMeta } from './sprite-sheet.mjs';
 import { emptyPlan, id } from './model.mjs';
 import { digest, directory, locked, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
@@ -157,18 +160,19 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       const v = asset.version;
       overrides[slot] = { png: store.image(project, v.atlas), meta: sheetMeta(slot, v.times, v.layers) };
     }
-    return externalScene(externalRoot, overrides);
+    return externalScene(externalRoot, overrides, plan.hud?.applied);
   }
   function status(project, plan) {
     try {
       const setting = binding(project);
       if (setting.plugin === hotaruId) {
         try {
-          const { build, actors } = external(project, plan);
+          const { build, actors, defaults } = external(project, plan);
           return {
             plugin: { id: hotaruId, name: 'Three.js · 螢火橋' },
             connected: true,
             build,
+            hud: defaults,
             actors,
             external: true,
           };
@@ -227,6 +231,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       writeAtomic(setting(project), JSON.stringify({ plugin: enabled ? plugin.id : null }));
     });
     close(project);
+    for (const [ticket, preview] of editors) if (preview.project === project) closeHud(project, ticket);
     return status(project);
   }
   function example() {
@@ -239,9 +244,12 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     requireThat(['arrival', 'return'].includes(route), 'Invalid camera.');
     const isRpg = hotaru(project);
     const { plan } = store.get(project);
-    const review = reviewId
-      ? plan.reviews.find((r) => r.id === reviewId)
-      : plan.reviews.find((r) => r.route === route);
+    const requested = reviewId ? plan.reviews.find((r) => r.id === reviewId) : undefined;
+    const review =
+      reviewId && !requested?.hudScreen
+        ? requested
+        : plan.reviews.find((r) => !r.hudScreen && r.route === route);
+    // C always returns a world-only capture to the art review.
     if (isRpg) requireThat(review && review.route === route, '找不到對應的螢火橋審閱。', 409);
     const snapshot = () => (isRpg ? external(project) : base(project));
     const source = snapshot();
@@ -314,17 +322,21 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       }
     return { ...item, connection: status(item.id, item.plan), proofs };
   }
-  function addCapture(item, reviewId, rendered, changedMark) {
+  function addCapture(item, reviewId, rendered, changedMark, side = 'B') {
     const r = item.plan.reviews.find((a) => a.id === reviewId);
-    requireThat(r && r.route === rendered.proof.view, 'Review camera changed.', 409);
+    requireThat(
+      r && r.route === rendered.proof.view && r.hudScreen === rendered.proof.hudScreen,
+      'Review camera changed.',
+      409,
+    );
     requireThat(r.versions.length < 300, 'Create a new review before taking another capture.', 409);
     const { blob } = store.putImage(item.id, rendered.png);
     const created = Date.now();
-    const n = r.versions.filter((v) => v.side === 'B').length + 1;
+    const n = r.versions.filter((v) => v.side === side).length + 1;
     const v = {
       id: uid(),
       blob,
-      side: 'B',
+      side,
       source: 'capture',
       created,
       captureId: uid(),
@@ -336,7 +348,8 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     };
     const details = { ...rendered.proof, blob, id: v.captureId, version: v.id, reviewId };
     writeAtomic(join(evidenceDir(item.id), v.captureId + '.json'), JSON.stringify(details));
-    r.active = v.id;
+    if (side === 'A') r.target = v.id;
+    else r.active = v.id;
     r.versions.push(v);
     if (changedMark)
       for (const note of r.notes)
@@ -368,7 +381,10 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       const source = snapshot();
       const { build } = source;
       const result = isRpg
-        ? await captureHotaru(source, review.route, signal)
+        ? await captureHotaru(source, review.route, signal, {
+            screen: review.hudScreen,
+            width: review.hudWidth,
+          })
         : await render(source.bytes, review.route, { signal });
       signal?.throwIfAborted();
       requireThat(
@@ -386,6 +402,113 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       runs.delete(project);
     }
   }
+  // UI previews are independent of Play. They cannot accept a frame, and
+  // the editor can only embed a verified game on a different loopback port.
+  const editors = new Map();
+  function closeHud(project, ticket) {
+    const live = editors.get(ticket);
+    if (live?.project !== project) return;
+    clearTimeout(live.timer);
+    live.host.close();
+    editors.delete(ticket);
+  }
+  async function openHud(project, port) {
+    requireThat(hotaru(project), 'Connect Hotaru Crossing first.', 409);
+    const source = external(project);
+    requireThat(source.layout, 'Use the UI edition of Hotaru Crossing.', 409);
+    requireThat(editors.size < 12, 'Close other Game UI editors first.', 409);
+    const host = await serveBundle(source.files, undefined, port);
+    try {
+      requireThat(
+        hotaru(project) && external(project).build === source.build,
+        'The game changed. Reopen the project before editing its interface.',
+        409,
+      );
+    } catch (error) {
+      host.close();
+      throw error;
+    }
+    const ticket = uid();
+    const timer = setTimeout(() => closeHud(project, ticket), 30 * 60 * 1000);
+    timer.unref();
+    editors.set(ticket, { project, host, timer });
+    return { url: host.url, ticket, build: source.build };
+  }
+
+  async function renderHud(project, body, operation, signal) {
+    requireThat(['apply', 'compare', 'png'].includes(operation), 'Unknown UI operation');
+    const apply = operation === 'apply',
+      download = operation === 'png';
+    const { revision, screen, build, width } = hudRenderRequest.parse(body);
+    const item = store.get(project);
+    requireThat(
+      hotaru(project) && item.revision === revision,
+      'The project changed. Reopen the latest version.',
+      409,
+    );
+    const current = external(project, item.plan);
+    requireThat(
+      current.layout && build === current.build,
+      'The game changed. Reopen the project before editing its interface.',
+      409,
+    );
+    requireThat(!runs.has(project) && runs.size < 2, 'A capture is in progress.', 409);
+    const layout = item.plan.hud?.draft ?? current.layout;
+    requireThat(filled(layout), 'Fill in empty interface text before rendering.', 422);
+    const nextPlan = { ...item.plan, hud: { draft: layout, applied: layout, previous: current.layout } };
+    const next = external(project, nextPlan);
+    requireThat(!apply || next.build !== current.build, 'The game already uses this layout.', 409);
+    runs.add(project);
+    try {
+      const after = await captureHotaru(next, 'arrival', signal, { screen, width, validateAll: apply });
+      if (!apply) after.proof.hudDraft = true;
+      signal.throwIfAborted();
+      const before = download
+        ? undefined
+        : await captureHotaru(current, 'arrival', signal, { screen, width });
+      signal.throwIfAborted();
+      requireThat(
+        hotaru(project) &&
+          store.get(project).revision === revision &&
+          external(project, item.plan).build === build &&
+          external(project, nextPlan).build === next.build,
+        'The game or project changed. No layout was applied.',
+        409,
+      );
+      if (download) return after.png;
+      // Keep the same review for each UI state. The art review, annotations
+      // and older frames survive a UI revision. Both frames are real captures.
+      if (apply) item.plan = nextPlan;
+      let review = item.plan.reviews.find((r) => r.hudScreen === screen);
+      if (!review) {
+        review = {
+          id: uid(),
+          name: 'Game UI · ' + screenInfo[screen].name,
+          hudScreen: screen,
+          route: 'arrival',
+          sections: [],
+          scenes: [],
+          versions: [],
+          target: null,
+          active: null,
+          approved: null,
+          notes: [],
+        };
+        item.plan.reviews.push(review);
+      }
+      review.hudWidth = width;
+      requireThat(
+        review.versions.length <= 298,
+        'This review is full. Export a backup before continuing.',
+        409,
+      );
+      addCapture(item, review.id, before, undefined, 'A');
+      addCapture(item, review.id, after);
+      return { project: describe(store.save(project, revision, item.plan)), review: review.id };
+    } finally {
+      runs.delete(project);
+    }
+  }
   function checkClaims(project, plan) {
     for (const r of plan.reviews)
       for (const v of r.versions) {
@@ -395,7 +518,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
         }
         const record = proof(project, v);
         requireThat(
-          record?.reviewId === r.id && record.view === r.route,
+          record?.reviewId === r.id && record.view === r.route && record.hudScreen === r.hudScreen,
           'Only the capture service can add a verified game view.',
           422,
         );
@@ -416,9 +539,13 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     close,
     addCapture,
     checkClaims,
+    openHud,
+    closeHud,
+    renderHud,
     render,
     dispose: () => {
       for (const key of previews.keys()) close(key);
+      for (const [ticket, preview] of editors) closeHud(preview.project, ticket);
     },
   };
 }

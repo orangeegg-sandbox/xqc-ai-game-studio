@@ -400,12 +400,14 @@ export function SaveIssue({ local: w }: { local: Workspace }) {
 export function LocalReview({
   local: w,
   character,
+  openHud,
   back,
   jump,
   attach,
 }: {
   local: Workspace;
   character: (blob: string) => void;
+  openHud: () => void;
   back: () => void;
   jump: (type: 'section' | 'scene', id: string) => void;
   attach: () => void;
@@ -449,7 +451,22 @@ export function LocalReview({
         external={w.project.connection?.external}
         setReviewId={w.selectReview}
         create={w.createReview}
-        captureControls={w.engine.controls}
+        captureControls={(r) => (
+          <>
+            {r.hudScreen && (w.project.connection?.hud || w.plan.hud) && (
+              <button
+                className="sf-btn"
+                onClick={() => {
+                  w.setHudScreen(r.hudScreen!);
+                  openHud();
+                }}
+              >
+                {ui('Edit UI')}
+              </button>
+            )}
+            {w.engine.controls(r)}
+          </>
+        )}
         details={(version) => <Evidence project={w.project} version={version} />}
         jump={jump}
         attach={(item) => {

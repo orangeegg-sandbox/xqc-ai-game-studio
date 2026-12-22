@@ -10,7 +10,10 @@ export type Link = Plan['links'][number];
 export type Review = Plan['reviews'][number];
 export type Version = Review['versions'][number];
 export type Mark = Review['notes'][number];
+export type GameLayout = NonNullable<Plan['hud']>['draft'];
+export type HudScreen = NonNullable<Review['hudScreen']>;
 export type Connection = {
+  hud?: GameLayout;
   actors?: Partial<Record<'traveler' | 'keeper', string>>;
   connected: boolean;
   external?: boolean;
@@ -19,6 +22,8 @@ export type Connection = {
   x?: number;
 };
 export type Proof = {
+  hudScreen?: HudScreen;
+  hudDraft?: boolean;
   id: string;
   build: string;
   engineRevision: string;
@@ -68,7 +73,12 @@ async function start() {
     throw Error(textNow('Open the project from the local Studio server.'));
   return (await res.json()).token as string;
 }
-export async function request(path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+export async function request(
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+  keepalive = false,
+): Promise<Response> {
   const method = body === undefined ? 'GET' : 'POST';
   const binary = body instanceof Blob;
   const data = binary ? body : JSON.stringify(body);
@@ -83,6 +93,7 @@ export async function request(path: string, body?: unknown, signal?: AbortSignal
       res = await fetch(root + path, {
         method,
         signal,
+        keepalive,
         headers: {
           ...baseHeaders,
           'X-Studio-Session': token,

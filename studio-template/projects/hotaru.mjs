@@ -8,6 +8,7 @@ import { digest, imageLimit, pngInfo, readFile, requireThat, StudioError } from 
 import { emptyPlan } from './model.mjs';
 import { checkAtlas, checkMeta } from './sprite-files.mjs';
 import { serveBundle } from './preview-host.mjs';
+import { filled, hudDesign, hudScreen, hudWidths } from './hud.mjs';
 
 export const hotaruRoot = fileURLToPath(new URL('../../../HotaruCrossing/', import.meta.url));
 export const hotaruId = 'three-hotaru';
@@ -25,6 +26,7 @@ const scripts = [
 ];
 const legacy = 'fcef7e5a37f3232092d58b773fc894af4d4f8bd39b9d6b786d9731167d3d3de6';
 const reviewed = 'fdaec40573814d491d36c630b26fdc36b9b9509bc5352ba773bd7185e3d408b7';
+const withHud = 'edc560f4f1446f39838dea00c046f549e5a524838c179c69a6c52c4a863048e5';
 const levelSchema = z.strictObject({
   title: z.literal('螢火橋'),
   scene: z.literal('hotaru-crossing'),
@@ -43,7 +45,7 @@ function folder(path) {
   const stat = lstatSync(path);
   requireThat(stat.isDirectory() && !stat.isSymbolicLink(), '請使用實際遊戲資料夾。');
 }
-export function externalScene(root = hotaruRoot, overrides = {}) {
+export function externalScene(root = hotaruRoot, overrides = {}, applied) {
   try {
     folder(root);
     folder(join(root, 'vendor'));
@@ -55,9 +57,24 @@ export function externalScene(root = hotaruRoot, overrides = {}) {
       hash.update(name + '\0' + body + '\0');
       files.set(name, Buffer.from(body));
     }
+    const core = hash.copy().digest('hex');
+    if (core !== legacy && core !== reviewed) {
+      // The UI edition has one extra executable file. Both older games
+      // keep their original allowlist and exact build fingerprints.
+      try {
+        const hud = readFile(join(root, 'hud.mjs'), 128000).toString('utf8').replaceAll('\r\n', '\n');
+        hash.update('hud.mjs\0' + hud + '\0');
+        files.set('hud.mjs', Buffer.from(hud));
+      } catch {
+        throw new StudioError(
+          '螢火橋的程式版本與已核對的版本不符。保留原有圖片，請核對外部遊戲資料夾。',
+          409,
+        );
+      }
+    }
     const engineRevision = hash.digest('hex');
     requireThat(
-      engineRevision === reviewed || engineRevision === legacy,
+      engineRevision === reviewed || engineRevision === legacy || engineRevision === withHud,
       '螢火橋的程式版本與已核對的版本不符。保留原有圖片，請核對外部遊戲資料夾。',
       409,
     );
@@ -66,7 +83,7 @@ export function externalScene(root = hotaruRoot, overrides = {}) {
     files.set('scene.json', bytes);
     const actors = {};
     const parts = [Buffer.from(engineRevision), bytes];
-    if (engineRevision === reviewed) {
+    if (engineRevision !== legacy) {
       folder(join(root, 'sprites'));
       for (const slot of ['traveler', 'keeper']) {
         const png = 'sprites/' + slot + '.png',
@@ -87,7 +104,18 @@ export function externalScene(root = hotaruRoot, overrides = {}) {
         '這一版螢火橋未支援角色圖集。請使用附有 sprites 的新版本。',
         409,
       );
+    let defaults, layout;
+    if (engineRevision === withHud) {
+      defaults = hudDesign.parse(JSON.parse(readFile(join(root, 'ui.json'), 64000)));
+      layout = applied ? hudDesign.parse(applied) : defaults;
+      requireThat(filled(layout), 'The game UI has empty text. Restore ui.json.', 422);
+      const data = Buffer.from(JSON.stringify(layout));
+      files.set('ui.json', data);
+      parts.push(Buffer.from(digest(data)));
+    } else requireThat(!applied, 'This edition of Hotaru Crossing does not support UI layouts.', 409);
     return {
+      defaults,
+      layout,
       actors,
       level,
       files,
@@ -242,7 +270,10 @@ function receipt(source, view, raw, png, mode) {
   const s = stateSchema.parse(raw);
   const { width, height } = pngInfo(png);
   requireThat(
-    width >= 320 && width <= 1600 && width * 9 === height * 16 && s.seed === source.level.seed,
+    width >= 320 &&
+      width <= (mode === 'fixed' ? 1920 : 1600) &&
+      width * 9 === height * 16 &&
+      s.seed === source.level.seed,
     '遊戲畫面尺寸或版本不符。',
     409,
   );
@@ -295,7 +326,17 @@ export async function playHotaru(source, view) {
   return { ...host, ticket: uid(), frame: () => frame };
 }
 
-export async function captureHotaru(source, view, signal) {
+export async function captureHotaru(
+  source,
+  view,
+  signal,
+  { screen, width = 1600, validateAll = false } = {},
+) {
+  if (screen) {
+    hudScreen.parse(screen);
+    requireThat(hudWidths.includes(width), 'Unsupported Game UI resolution.', 422);
+    requireThat(source.layout, 'Use the UI edition of Hotaru Crossing.', 409);
+  }
   requireThat(view === 'arrival' || view === 'return', '請選擇有效視角。');
   const host = await serveBundle(source.files);
   let browser;
@@ -309,24 +350,57 @@ export async function captureHotaru(source, view, signal) {
     browser = await chromium.launch({ channel: 'chrome', headless: true, timeout: 22000 });
     signal?.throwIfAborted();
     const page = await browser.newPage({
-      viewport: { width: 1600, height: 900 },
+      viewport: { width, height: (width * 9) / 16 },
       deviceScaleFactor: 1,
       serviceWorkers: 'block',
     });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e));
     await page.route('**/*', (r) => (r.request().url().startsWith(host.url) ? r.continue() : r.abort()));
-    await page.goto(host.url + '?capture=' + view);
+    await page.goto(host.url + '?capture=' + view + (screen ? '&studio=1&screen=' + screen : ''));
     await page.waitForSelector('html[data-ready=true]', { timeout: 18000 });
     const state = await page.evaluate(() => window.hotaru.state());
     requireThat(
-      state.stage === (view === 'arrival' ? 0 : 2) && state.time === 1.25 && !errors.length,
+      (screen || state.stage === (view === 'arrival' ? 0 : 2)) && state.time === 1.25 && !errors.length,
       '外部遊戲未在指定進度就緒。',
       409,
     );
-    const png = await page.screenshot({ type: 'png' });
+    if (screen) {
+      const initial = await page.evaluate(() => window.hotaru.measure());
+      requireThat(initial.screen === screen && initial.rects.length > 0, 'Incorrect game UI state.', 409);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        if (document.querySelector('#message:not([hidden])[data-face=keeper]')) {
+          const portrait = new Image();
+          portrait.src = './sprites/keeper.png';
+          await portrait.decode();
+        }
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+    }
+    const png = await page.screenshot({ type: 'png', animations: 'disabled' });
+    const result = receipt(source, view, state, png, 'fixed');
+    if (screen) result.proof.hudScreen = screen;
+    if (validateAll) {
+      for (const width of hudWidths) {
+        signal?.throwIfAborted();
+        await page.setViewportSize({ width, height: (width * 9) / 16 });
+        const issue = await page.evaluate(
+          ({ screens, design }) => {
+            for (const name of screens) {
+              const m = window.hotaru.design(name, design);
+              if (m.screen !== name || !m.rects.length) return { name, kind: 'missing' };
+              if (m.issues.length) return { name, kind: m.issues[0].kind };
+            }
+          },
+          { screens: hudScreen.options, design: source.layout },
+        );
+        if (issue) throw new StudioError(`HUD:${issue.name}:${width}:${issue.kind}`, 422);
+      }
+      requireThat(!errors.length, 'Game UI could not render. Nothing was applied.', 422);
+    }
     signal?.throwIfAborted();
-    return receipt(source, view, state, png, 'fixed');
+    return result;
   } catch (e) {
     if (e instanceof StudioError) throw e;
     throw new StudioError('螢火橋未能擷取。請核對 Chrome、WebGL 2 和外部場景。舊圖會保留。', 503);

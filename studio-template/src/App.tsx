@@ -22,6 +22,7 @@ import { ResizeHandle, usePanelWidth } from './components/ResizeHandle';
 import { ModuleTour } from './components/ModuleTour';
 import { IdeasCanvasTab } from './tabs/IdeasCanvasTab';
 import { Settings } from './components/Settings';
+import { openHotaru } from './projects/Engine';
 import { GameBibleTab } from './tabs/GameBibleTab';
 
 import { SystemsStoryTab } from './tabs/SystemsStoryTab';
@@ -35,6 +36,7 @@ const GalleryTab = lazy(() =>
 const Model3DInspectorTab = lazy(() =>
   import('./tabs/Model3DInspectorTab').then(({ Model3DInspectorTab }) => ({ default: Model3DInspectorTab }))
 );
+const GameUI = lazy(() => import('./projects/GameUI'));
 const UiHudPreviewTab = lazy(() =>
   import('./tabs/UiHudPreviewTab').then(({ UiHudPreviewTab }) => ({ default: UiHudPreviewTab }))
 );
@@ -157,6 +159,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   );
   const [inspectStartInMarkup, setInspectStartInMarkup] = useState<boolean>(true);
   const [sampleGallery, setSampleGallery] = useState(false);
+  const [sampleUI, setSampleUI] = useState(false);
+  const [openingUI,setOpeningUI]=useState(false);
   const [referenceArt, setReferenceArt] = useState<string>();
   const [returnToGalleryAssetId, setReturnToGalleryAssetId] = useState<string | null>(null);
   const [draftsByAssetId, setDraftsByAssetId] = useState<Record<string, InlinePromptSegment[]>>(
@@ -215,7 +219,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     : activeProject;
   const reviewing = local?.reviewOpen;
   const spritesOpen = !!local && activeTab === 'gallery' && !sampleGallery;
-  const demoTab = !!local && !reviewing && !spritesOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
+  const editableUI = !!(local?.project.connection?.hud || local?.plan.hud);
+  const uiOpen = editableUI && activeTab === 'ui-hud' && !sampleUI;
+  const demoTab = !!local && !reviewing && !spritesOpen && !uiOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
   const [mainRef, mainWidth] = usePanelWidth();
   const docked = bibleDrawerOpen || queueDrawerOpen || !!local?.chat;
   const dockSize = bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
@@ -228,6 +234,19 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     setQueueDrawerOpen(false);
     local?.showChat(false);
   };
+  async function openHotaruUI() {
+    if (openingUI || local?.agentBusy) return;
+    setOpeningUI(true);
+    try {
+      await local?.editor.flush();
+      const item = await openHotaru();
+      if (!item.connection?.hud) throw Error(ui('UI edition required'));
+      location.assign('/?project=' + item.id + '&view=ui-hud&tab=ui-hud');
+    } catch (error) {
+      triggerInfoToast(error instanceof Error ? error.message : ui('This game preview could not start.'));
+      setOpeningUI(false);
+    }
+  }
   const toggleQueue = () => {
     closeDocks();
     setQueueDrawerOpen(!queueDrawerOpen);
@@ -253,6 +272,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   };
   const navigate = (tab: StudioTab, target?: string | null) => {
     if (tab === 'gallery') setSampleGallery(false);
+    if (tab === 'ui-hud') {
+      setSampleUI(false);
+      const screen = reviewing && local?.plan.reviews.find(r=>r.id===local.reviewId)?.hudScreen;
+      if (screen) local?.setHudScreen(screen);
+    }
     local?.review(false);
     if (tab === 'bible') {
       closeDocks();
@@ -341,6 +365,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     if (!projectsOpen) url.searchParams.delete('projects');
     if (local) {
       url.searchParams.delete('game');
+      if(uiOpen&&!reviewing)url.searchParams.set('screen',local.hudScreen);
+      else url.searchParams.delete('screen');
       if (activeTab === 'canvas' && local.board) url.searchParams.set('board', local.board);
       else url.searchParams.delete('board');
       const showingBible = activeTab === 'bible' || (activeTab === 'canvas' && bibleDrawerOpen);
@@ -365,7 +391,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       url.searchParams.delete('guide');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen, reviewing, projectsOpen]);
+  }, [activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen, reviewing, projectsOpen, uiOpen, local?.hudScreen]);
 
   // Apply Light/Dark class & persist to localStorage
   useEffect(() => {
@@ -781,7 +807,13 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             <div className="studio-demo-notice">
               <b>{ui('Demo ·')} {activeProject.name}</b>
               <span>{ui('Demo changes are temporary')}</span>
-              {activeTab === 'gallery' ? (
+              {activeTab === 'ui-hud' ? (
+                editableUI
+                  ? <button type="button" onClick={() => setSampleUI(false)}>{ui('Game UI')}</button>
+                  : <button type="button" disabled={openingUI || local.agentBusy} onClick={openHotaruUI}>
+                      {openingUI ? ui('Opening…') : ui('Open Hotaru Crossing in Game UI')}
+                    </button>
+              ) : activeTab === 'gallery' ? (
                 <button type="button" onClick={() => setSampleGallery(false)}>{ui('Character sprites')}</button>
               ) : (
                 <button type="button" onClick={() => navigate('canvas')}>{ui('Back to Canvas')}</button>
@@ -797,12 +829,21 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           <button type="button" onClick={() => setProjectsOpen(true)}>{ui('Open project')}</button>
         </div>
       )}
+      {!local && activeTab === 'ui-hud' && (
+        <div className="studio-demo-notice">
+          <b>{ui('UI demo')}</b>
+          <button type="button" disabled={openingUI} onClick={openHotaruUI}>
+            {openingUI ? ui('Opening…') : ui('Open Hotaru Crossing in Game UI')}
+          </button>
+        </div>
+      )}
       {/* Main Active Studio Workspace + Docked Push-Aside Review Queue */}
       <main ref={mainRef} className="relative isolate flex-1 flex min-h-0 overflow-hidden">
         {local && reviewing ? (
           <LocalReview
             local={local}
             back={() => local.review(false)}
+            openHud={() => {closeDocks();navigate('ui-hud')}}
             jump={(type, key) => navigate(type === 'section' ? 'bible' : 'systems', key)}
             character={(blob) => {
               closeDocks();
@@ -901,7 +942,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {activeTab === 'ui-hud' && (
+              {uiOpen && local && (
+                <GameUI local={local} darkMode={darkMode} demo={()=>setSampleUI(true)} />
+              )}
+              {activeTab === 'ui-hud' && !uiOpen && (
                 <UiHudPreviewTab
                   activeGame={activeGame}
                   activeProject={activeProject}

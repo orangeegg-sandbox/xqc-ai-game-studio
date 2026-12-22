@@ -8,3 +8,7 @@ studio-template/projects/ferry/*.mjs text eol=lf
 studio-template/projects/ferry/*.html text eol=lf
 studio-template/projects/ferry/*.json text eol=lf
 docs/studio-plan/evidence/*.diff text eol=lf
+examples/hotaru-ui/*.mjs text eol=lf
+examples/hotaru-ui/*.css text eol=lf
+examples/hotaru-ui/*.html text eol=lf
+examples/hotaru-ui/**/*.json text eol=lf

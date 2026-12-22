@@ -31,6 +31,7 @@ import './review.css';
 export type Origin = { section?: string; scene?: string };
 export type AttachmentSelection = { review: string; mark?: string; left?: string; right?: string };
 type Props = Editing & {
+  project?: import('./api').Project;
   character?: (blob: string) => void;
   comparison: RefObject<AttachmentSelection | undefined>;
   external?: boolean;
@@ -89,7 +90,7 @@ function ReviewSetup({
           {ui('Game camera')}
           <select
             aria-label={ui('Game camera')}
-            disabled={!!current?.versions.some((a) => a.source === 'capture')}
+            disabled={!!current?.hudScreen || !!current?.versions.some((a) => a.source === 'capture')}
             value={v.route}
             onChange={(e) => set({ ...v, route: e.target.value as Review['route'] })}
           >
@@ -114,7 +115,7 @@ function ReviewSetup({
         ))}
         <button
           className="sf-btn primary"
-          disabled={!v.name.trim() || (!v.scenes.length && !v.sections.length)}
+          disabled={!v.name.trim() || (!v.hudScreen && !v.scenes.length && !v.sections.length)}
           onClick={() => save(v)}
         >
           {current ? ui('Save review links') : ui('Create review')}
@@ -186,6 +187,7 @@ export function ReviewPage(props: Props) {
 
 function ReviewDetail({
   plan: p,
+  project,
   id,
   review: r,
   update,
@@ -206,6 +208,16 @@ function ReviewDetail({
   function frameLabel(version: Version) {
     const match = version.source === 'capture' && /^(試玩|實機) (\d+ · [a-f0-9]{7})$/.exec(version.label);
     if (!match) return version.label;
+    if (r.hudScreen)
+      return (
+        (version.side === 'A'
+          ? ui('Before')
+          : project?.proofs?.[version.id]?.hudDraft
+            ? ui('Draft')
+            : ui('After')) +
+        ' · ' +
+        match[2]
+      );
     return ui(match[1] === '試玩' ? 'Playtest {version}' : 'Capture {version}').replace(
       '{version}',
       match[2],
@@ -437,7 +449,7 @@ function ReviewDetail({
               <Plus />
               {ui('Add review')}
             </button>
-            {character && a && a.side === 'A' && (
+            {character && !r.hudScreen && a && a.side === 'A' && (
               <button
                 className="sf-btn"
                 title={ui('Design a character from this reference')}
@@ -449,24 +461,28 @@ function ReviewDetail({
             {captureControls?.(r)}
           </div>
         </div>
-        <details className="rv-links">
-          <summary>
-            {ui('Links ·')} {r.sections.length + r.scenes.length}
-          </summary>
-          <div className="sf-line rv-tags">
-            {r.sections.map((i) => (
-              <button key={i} onClick={() => jump('section', i)}>
-                § {p.sections.find((s) => s.id === i)?.title}
-              </button>
-            ))}
-            {r.scenes.map((i) => (
-              <button key={i} onClick={() => jump('scene', i)}>
-                ↳ {p.scenes.find((s) => s.id === i)?.title}
-              </button>
-            ))}
-            {cards.length > 0 && <button onClick={() => pickFrom('A')}>{ui('+ Choose from Canvas')}</button>}
-          </div>
-        </details>
+        {(!r.hudScreen || r.sections.length + r.scenes.length > 0) && (
+          <details className="rv-links">
+            <summary>
+              {ui('Links ·')} {r.sections.length + r.scenes.length}
+            </summary>
+            <div className="sf-line rv-tags">
+              {r.sections.map((i) => (
+                <button key={i} onClick={() => jump('section', i)}>
+                  § {p.sections.find((s) => s.id === i)?.title}
+                </button>
+              ))}
+              {r.scenes.map((i) => (
+                <button key={i} onClick={() => jump('scene', i)}>
+                  ↳ {p.scenes.find((s) => s.id === i)?.title}
+                </button>
+              ))}
+              {cards.length > 0 && (
+                <button onClick={() => pickFrom('A')}>{ui('+ Choose from Canvas')}</button>
+              )}
+            </div>
+          </details>
+        )}
         <div className="rv-panel rv-stage">
           <div className="sf-line spread rv-controls">
             <div className="sf-line rv-modes">

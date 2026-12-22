@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hudScreen, hudWidth, hudWorkspace } from './hud.mjs';
 
 export const id = z.uuid();
 export const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -112,6 +113,8 @@ const note = z.strictObject({
 });
 const review = z.strictObject({
   id,
+  hudScreen: hudScreen.optional(),
+  hudWidth: hudWidth.optional(),
   name: title,
   route: z.enum(['arrival', 'return']),
   sections: z.array(id).max(200),
@@ -172,6 +175,7 @@ export const planSchema = z
     rules: z.array(rule).max(500),
     reviews: z.array(review).max(500),
     sprites: sprites.optional(),
+    hud: hudWorkspace.optional(),
   })
   .superRefine((p, ctx) => {
     const used = new Set();
@@ -218,15 +222,24 @@ export const planSchema = z
       scenes = ids(p.scenes);
     for (const b of p.boards) {
       const refs = b.sections ?? [];
-      check(new Set(refs).size === refs.length && refs.every((key) => sections.has(key)), 'Invalid board references');
+      check(
+        new Set(refs).size === refs.length && refs.every((key) => sections.has(key)),
+        'Invalid board references',
+      );
     }
     connections(p.links, scenes);
     ids(p.rules);
     check(!p.start || scenes.has(p.start), 'Missing start');
     ids(p.reviews);
+    const uiScreens = new Set();
     for (const r of p.reviews) {
+      check(!!r.hudScreen === !!r.hudWidth, 'Incomplete UI view');
+      if (r.hudScreen) {
+        check(r.route === 'arrival' && !uiScreens.has(r.hudScreen), 'Invalid UI review');
+        uiScreens.add(r.hudScreen);
+      }
       check(
-        r.sections.length + r.scenes.length > 0 &&
+        (r.hudScreen || r.sections.length + r.scenes.length > 0) &&
           r.sections.every((a) => sections.has(a)) &&
           r.scenes.every((a) => scenes.has(a)),
         'Invalid review links',

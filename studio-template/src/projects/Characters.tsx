@@ -254,7 +254,8 @@ export default function Characters({ local: w, demo, reference, clearReference }
   const v = actor?.versions.find((s) => s.id === picked) ?? actor?.versions.at(-1);
   const index = actor?.versions.findIndex((s) => s.id === v?.id) ?? 0;
   const syncIndex = actor?.versions.findIndex((s) => s.id === work?.version) ?? -1;
-  const review = p.reviews.find((r) => r.id === (route || w.reviewId)) ?? p.reviews[0];
+  const artReviews = p.reviews.filter((r) => !r.hudScreen);
+  const review = artReviews.find((r) => r.id === (route || w.reviewId)) ?? artReviews[0];
   const ready = !!(
     w.project.connection?.connected &&
     w.project.connection.external &&
@@ -688,7 +689,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
                   )}
                 </p>
                 <div className="sf-line">
-                  {p.reviews.length > 1 && (
+                  {artReviews.length > 1 && (
                     <select
                       aria-label={ui('Preview scene')}
                       value={review?.id}
@@ -698,7 +699,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
                         preview('');
                       }}
                     >
-                      {p.reviews.map((r) => (
+                      {artReviews.map((r) => (
                         <option key={r.id} value={r.id}>
                           {r.name}
                         </option>

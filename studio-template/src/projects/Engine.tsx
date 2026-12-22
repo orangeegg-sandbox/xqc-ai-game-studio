@@ -414,13 +414,21 @@ export function Evidence({ project, version }: { project: Project; version: Vers
         <summary>
           <b className="good">
             <Check />
-            {proof.mode === 'play' ? ui('Playtest capture') : ui('Game capture')} ·{' '}
-            {[ui('Teahouse'), ui('Carry fire'), ui('Light the lantern'), ui('Make a wish')][proof.stage]}
+            {proof.hudDraft
+              ? ui('Draft capture')
+              : proof.hudScreen
+                ? ui('UI capture')
+                : proof.mode === 'play'
+                  ? ui('Playtest capture')
+                  : ui('Game capture')}{' '}
+            · {[ui('Teahouse'), ui('Carry fire'), ui('Light the lantern'), ui('Make a wish')][proof.stage]}
           </b>
           <span>
             {ui('Hotaru Crossing ·')} {proof.size.join(' × ')} · {proof.build.slice(0, 8)}
           </span>
-          {project.connection?.build !== proof.build && <span>{ui('Previous build')}</span>}
+          {!proof.hudDraft && project.connection?.build !== proof.build && (
+            <span>{ui('Previous build')}</span>
+          )}
           <span className="push">{ui('Capture details ▾')}</span>
         </summary>
         <div>
@@ -453,7 +461,7 @@ export function Evidence({ project, version }: { project: Project; version: Vers
         <span>
           Three.js · {proof.view} · {proof.build.slice(0, 8)}
         </span>
-        {project.connection?.build !== proof.build && <span>{ui('Previous build')}</span>}
+        {!proof.hudDraft && project.connection?.build !== proof.build && <span>{ui('Previous build')}</span>}
         <span className="push">{ui('Capture details ▾')}</span>
       </summary>
       <div>
