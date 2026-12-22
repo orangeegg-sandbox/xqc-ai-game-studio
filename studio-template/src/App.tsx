@@ -12,6 +12,9 @@ import {
 import {chatTarget, type Workspace } from './projects/workspace';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
 import { Chat } from './projects/Chat';
+import Tasks,{NewTask,queueTasks,taskLink} from './projects/Tasks';
+import {screens} from './projects/hud-layout';
+import {events as soundEvents} from '../projects/hotaru-audio.mjs';
 import { TopBar, type StudioTab } from './components/TopBar';
 import { ResourceLibrary } from './components/ResourceLibrary';
 import { CommandPalette } from './components/CommandPalette';
@@ -161,6 +164,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   );
   const [inspectStartInMarkup, setInspectStartInMarkup] = useState<boolean>(true);
   const [sampleGallery, setSampleGallery] = useState(false);
+  const [sampleTasks,setSampleTasks]=useState(false);
   const [sampleSound,setSampleSound]=useState(false);
   const [sampleMotion,setSampleMotion]=useState(false);
   const [sampleUI, setSampleUI] = useState(false);
@@ -227,7 +231,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const uiOpen = editableUI && activeTab === 'ui-hud' && !sampleUI;
   const motionOpen=!!local&&activeTab==='anim-mocap'&&!sampleMotion;
   const soundsOpen=!!local&&activeTab==='sounds'&&!sampleSound;
-  const demoTab = !soundsOpen && !!local && !reviewing && !spritesOpen && !uiOpen && !motionOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
+  const tasksOpen=!!local&&activeTab==='kanban'&&!sampleTasks;
+  const demoTab = !tasksOpen&&!soundsOpen && !!local && !reviewing && !spritesOpen && !uiOpen && !motionOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
   const [mainRef, mainWidth] = usePanelWidth();
   const docked = bibleDrawerOpen || queueDrawerOpen || !!local?.chat;
   const dockSize = bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
@@ -279,12 +284,23 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   };
   const navigate = (tab: StudioTab, target?: string | null) => {
     local?.attach(undefined);
-    if (tab === 'sounds') setSampleSound(false);
+    if(tab==='kanban'){
+      setSampleTasks(false);
+      if(target) {closeDocks();local?.selectTask(target);}
+    }
+    if (tab === 'sounds') {
+      setSampleSound(false);
+      const id=soundEvents.find(key=>key===target);if(id)local?.selectSound(id);
+    }
+    if(local&&target&&(tab==='gallery'||tab==='anim-mocap')){
+      const actor=local.plan.sprites?.characters.find(c=>c.id===target);
+      if(actor){local.setActorView({character:actor.id,version:''});local.setMotion({clip:0,from:0,to:0});}
+    }
     if (tab === 'anim-mocap') setSampleMotion(false);
     if (tab === 'gallery') setSampleGallery(false);
     if (tab === 'ui-hud') {
       setSampleUI(false);
-      const screen = reviewing && local?.plan.reviews.find(r=>r.id===local.reviewId)?.hudScreen;
+      const screen = screens.find(s=>s===target)??(reviewing && local?.plan.reviews.find(r=>r.id===local.reviewId)?.hudScreen);
       if (screen) {local?.setHudScreen(screen);local?.showInGame(false);}
     }
     local?.review(false);
@@ -375,6 +391,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     if (!projectsOpen) url.searchParams.delete('projects');
     if (local) {
       url.searchParams.delete('game');
+      if(tasksOpen&&!reviewing&&local.plan.tasks?.some(t=>t.id===local.task))url.searchParams.set('task',local.task);
+      else url.searchParams.delete('task');
       if(uiOpen&&!reviewing)url.searchParams.set('screen',local.hudScreen);
       else url.searchParams.delete('screen');
       if(uiOpen&&!reviewing&&local.hudLayer)url.searchParams.set('layer',local.hudLayer);
@@ -403,7 +421,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       url.searchParams.delete('guide');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen, reviewing, projectsOpen, uiOpen, local?.hudScreen, local?.hudLayer]);
+  }, [activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen, reviewing, projectsOpen, uiOpen, local?.hudScreen, local?.hudLayer, tasksOpen, local?.task]);
 
   // Apply Light/Dark class & persist to localStorage
   useEffect(() => {
@@ -553,6 +571,14 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   }, [activeGame, activeTab, inspected3DAssetId, pendingGlbs, helpOpen,watchModels,reviewing]);
 
   const currentQueue = queuesByGame[activeGame] || [];
+  const saveQueue=()=>{
+    if(!local||!currentQueue.length)return;
+    const rows=queueTasks(currentQueue,local.plan);
+    if(rows.length+(local.plan.tasks?.length??0)>500){local.notify(ui('This many notes would exceed 500 tasks.'));return;}
+    if(rows.some(t=>t.note.length>12000)){local.notify(ui('Shorten notes to 12,000 characters before saving.'));return;}
+    local.edit(p=>({...p,tasks:[...rows,...(p.tasks??[])]}));
+    navigate('kanban',rows[0].id);
+  };
 
   const handleUpdateAssetDraft = useCallback(
     (assetId: string, segments: InlinePromptSegment[]) => {
@@ -792,7 +818,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         onOpenModuleTour={() => setTourOpenNonce((n) => n + 1)}
         onNotifyPlaytest={triggerInfoToast}
         galleryNeedsLookCount={local ? 0 : galleryNeedsLookCount}
-        kanbanReviewCount={local ? 0 : kanbanReviewCount}
+        kanbanReviewCount={local ? local.plan.tasks?.filter(t=>t.status==='review').length??0 : kanbanReviewCount}
       />
 
       {settingsOpen && (
@@ -804,6 +830,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       {local && (
         <>
           <SaveIssue local={local} />
+          {local.taskIntent&&<NewTask w={local} intent={local.taskIntent} show={id=>navigate('kanban',id)}/>}
           {local.overview && (
             <Overview
               local={local}
@@ -825,6 +852,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   : <button type="button" disabled={openingUI || local.agentBusy} onClick={openHotaruUI}>
                       {openingUI ? ui('Opening…') : ui('Open Hotaru Crossing in Game UI')}
                     </button>
+              ) : activeTab==='kanban'?(
+                <button type="button" onClick={()=>setSampleTasks(false)}>{ui('Studio task board')}</button>
               ) : activeTab==='sounds'?(
                 <button type="button" onClick={()=>setSampleSound(false)}>{ui('Sounds Lab')}</button>
               ) : activeTab==='anim-mocap'?(
@@ -991,7 +1020,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {activeTab === 'kanban' && (
+              {tasksOpen&&local&&<Tasks w={local} darkMode={darkMode} dock={docked} closeDocks={closeDocks} navigate={navigate} discuss={()=>openChat()} demo={()=>setSampleTasks(true)}/>}
+              {activeTab === 'kanban' && !tasksOpen && (
                 <KanbanOfficeTab
                   docked={docked}
                   showTask={closeDocks}
@@ -1047,6 +1077,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 open={local.chat}
                 close={() => local.showChat(false)}
                 target={demoTab?undefined:chatTarget(local,activeTab)}
+                task={(intent,target)=>local.startTask({...intent,target:intent.target??taskLink(target)})}
                 selection={reviewing || (uiOpen && local.plan.reviews.some(r=>r.id===local.attachment?.review&&r.hudScreen===local.hudScreen))?local.attachment:undefined}
                 openScreen={(screen,layer)=>{navigate('ui-hud');local.setHudScreen(screen);local.setHudLayer(layer);local.showInGame(false);}}
                 setSelection={local.attach}
@@ -1101,6 +1132,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         {/* Docked Push-Aside Review Queue Panel (No Backdrop Blur!) */}
         <ReviewQueueDrawer
           privateProject={!!local}
+          saveTasks={local?saveQueue:undefined}
           open={queueDrawerOpen}
           onClose={() => setQueueDrawerOpen(false)}
           activeProject={projectMeta}

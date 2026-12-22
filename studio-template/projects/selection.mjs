@@ -43,6 +43,17 @@ export function selectionContext(plan, target, connection) {
     };
   }
   const { kind, id } = target;
+  if (kind === 'task') {
+    const t = plan.tasks?.find((t) => t.id === id);
+    if (t)
+      return {
+        kind,
+        title: t.title,
+        detail: t.status,
+        note: t.note.slice(0, 2400),
+        criteria: t.criteria.slice(0, 1200),
+      };
+  }
   if (kind === 'scene') {
     const s = plan.scenes.find((s) => s.id === id);
     if (s)

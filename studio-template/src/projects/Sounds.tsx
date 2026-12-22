@@ -671,6 +671,16 @@ export default function Sounds({ local: w, demo, darkMode }: Props) {
               <RotateCcw />
               {ui('Load previous as draft')}
             </button>
+            <button
+              className="sf-btn"
+              onClick={() => {
+                open(undefined);
+                w.startTask({ title: ui(data.title), note: '', target: { kind: 'sound', id: key } });
+              }}
+            >
+              <Plus />
+              {ui('Create task')}
+            </button>
             <button className="sf-btn" onClick={demo}>
               {ui('Sounds demo')}
             </button>

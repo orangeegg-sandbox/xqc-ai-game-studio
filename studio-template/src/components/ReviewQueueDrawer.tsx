@@ -135,6 +135,7 @@ const PLAYTEST_WAVES_BY_GAME: Record<GameId, PlaytestWaveNote[]> = {
 
 interface ReviewQueueDrawerProps {
   privateProject?:boolean;
+  saveTasks?:()=>void;
   open: boolean;
   onClose: () => void;
   activeProject: GameProjectMeta;
@@ -178,6 +179,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
   items,
   activeBatch,
   privateProject,
+  saveTasks,
   onUpdateNote,
   onMoveItem,
   onRemoveItem,
@@ -888,6 +890,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
 
       {drawerView === 'queue' && (
         <div className="p-3 border-t border-slate-400/30 space-y-2 shrink-0">
+          {saveTasks&&items.length>0&&<button type="button" onClick={saveTasks} className="w-full flex items-center justify-center gap-2 p-2 rounded-xl bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-semibold cursor-pointer"><Kanban className="w-4 h-4"/>{ui('Copy notes to Tasks')}</button>}
           <p className="text-xs">{ui('Local only. Review all notes before sharing. Attachments are excluded.')}</p>
           {preview && items.length > 0 && (
             <textarea

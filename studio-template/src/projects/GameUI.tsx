@@ -731,6 +731,20 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
       {more && (
         <Dialog title={ui('Game UI options')} close={() => menu(false)}>
           <div className="gu-options sf-stack">
+            <button
+              className="sf-btn"
+              onClick={() => {
+                menu(false);
+                w.startTask({
+                  title: screenName(view) + ' · ' + name(selected),
+                  note: '',
+                  target: { kind: 'hud', screen: view, layer: selected },
+                });
+              }}
+            >
+              <Plus />
+              {ui('Create task')}
+            </button>
             {review && (
               <button className="sf-btn" onClick={() => w.openReview(review.id)}>
                 <ArrowLeftRight />

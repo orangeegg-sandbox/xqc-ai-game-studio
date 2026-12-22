@@ -2,8 +2,7 @@ import { z } from 'zod';
 import { digest, pngInfo, requireThat } from './files.mjs';
 import { id } from './model.mjs';
 import { engineRevision } from './ferry-render.mjs';
-import { eventKey } from './sounds.mjs';
-import { hudScreen } from './hud.mjs';
+import { selectionSchema } from './targets.mjs';
 import { selectionContext, selectedText } from './selection.mjs';
 
 const imageRequest = z.strictObject({
@@ -11,24 +10,6 @@ const imageRequest = z.strictObject({
   kind: z.enum(['left', 'right']),
   data: z.string().max(11500000),
 });
-export const selectionSchema = z.union([
-  z.strictObject({ kind: z.literal('sound'), id: eventKey }),
-  z.strictObject({
-    kind: z.literal('hud'),
-    screen: hudScreen,
-    layer: z.string().min(1).max(40),
-    view: z.enum(['draft', 'game']),
-    build: z.string().regex(/^[a-f0-9]{64}$/),
-  }),
-  z.strictObject({
-    kind: z.literal('animation'),
-    id,
-    clip: z.number().int().min(0).max(15),
-    from: z.number().int().min(0).max(7),
-    to: z.number().int().min(0).max(7),
-  }),
-  z.strictObject({ kind: z.enum(['section', 'scene', 'board', 'character']), id }),
-]);
 const requestSchema = z.strictObject({
   id,
   revision: id,

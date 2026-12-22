@@ -1,0 +1,521 @@
+import { useState } from 'react';
+import {
+  ArrowUpRight,
+  Check,
+  Columns3,
+  ExternalLink,
+  Link2,
+  ListPlus,
+  MessageSquare,
+  Plus,
+  Redo2,
+  Trash2,
+  Undo2,
+  X,
+} from 'lucide-react';
+import { events } from '../../projects/hotaru-audio.mjs';
+import { soundInfo } from '../../projects/sounds.mjs';
+import { findVersion, tagNames } from '../../projects/sprite-sheet.mjs';
+import { screenInfo, screens, layerIds } from '../../projects/hud-screens.mjs';
+import { useText } from '../language';
+import { Dialog, Field, Picture } from './ui';
+import { uid, type Task, type TaskTarget, type TaskIntent, type Plan, type ChatTarget } from './api';
+import type { Workspace } from './workspace';
+import type { StudioTab } from '../components/TopBar';
+import type { DrawerQueueItem } from '../components/ReviewQueueDrawer';
+import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import './tasks.css';
+
+const columns = {
+  queued: 'Queued',
+  progress: 'In progress',
+  review: 'Ready for review',
+  done: 'Done',
+} as const;
+const order = Object.keys(columns) as Task['status'][];
+const sourceNames = {
+  board: 'Canvas',
+  scene: 'Story & Rules',
+  section: 'Game Bible',
+  character: 'Assets',
+  sound: 'Sounds',
+  animation: 'Animations',
+  hud: 'Game UI',
+  review: 'Compare',
+} as const;
+type Nav = (tab: StudioTab, id?: string) => void;
+type Props = {
+  w: Workspace;
+  darkMode: boolean;
+  demo: () => void;
+  dock: boolean;
+  closeDocks: () => void;
+  navigate: Nav;
+  discuss: () => void;
+};
+export function taskLink(target?: ChatTarget): TaskTarget | undefined {
+  if (target?.kind === 'hud') return { kind: 'hud', screen: target.screen, layer: target.layer };
+  if (target?.kind !== 'task') return target;
+}
+export function queueTasks(items: DrawerQueueItem[], plan: Plan): Task[] {
+  return items.map((item) => {
+    const id = item.targetId;
+    const board = plan.boards.find((b) => b.id === id || b.cards.some((c) => c.id === id));
+    const target: TaskTarget | undefined = board
+      ? { kind: 'board', id: board.id }
+      : id && plan.sections.some((s) => s.id === id)
+        ? { kind: 'section', id }
+        : id && plan.scenes.some((s) => s.id === id)
+          ? { kind: 'scene', id }
+          : undefined;
+    const name = (item.action === 'note' ? '' : '↩ ') + item.targetName;
+    return { id: uid(), title: name.slice(0, 160), note: item.note, criteria: '', status: 'queued', target };
+  });
+}
+function taskName(link: TaskTarget, w: Workspace, ui: ReturnType<typeof useText>) {
+  const plan = w.plan;
+  switch (link.kind) {
+    case 'hud':
+      return ui(screenInfo[link.screen].name);
+    case 'sound':
+      return ui(soundInfo[link.id].title);
+    case 'board':
+      return plan.boards.find((b) => b.id === link.id)?.title;
+    case 'scene':
+      return plan.scenes.find((s) => s.id === link.id)?.title;
+    case 'section':
+      return plan.sections.find((s) => s.id === link.id)?.title;
+    case 'review':
+      return plan.reviews.find((r) => r.id === link.id)?.name;
+    case 'character':
+      return plan.sprites?.characters.find((c) => c.id === link.id)?.name;
+    case 'animation': {
+      const actor = findVersion(plan, link.id)?.character;
+      if (actor)
+        return (
+          actor.name + ' · ' + tagNames(actor.slot)[link.clip] + ' · ' + (link.from + 1) + '–' + (link.to + 1)
+        );
+    }
+  }
+}
+function LinkField({
+  w,
+  value,
+  change,
+}: {
+  w: Workspace;
+  value?: TaskTarget;
+  change: (link?: TaskTarget) => void;
+}) {
+  const ui = useText();
+  const targets: TaskTarget[] = [];
+  if (value) targets.push(value);
+  for (const r of w.plan.reviews)
+    targets.push({ kind: 'review', id: r.id, left: r.target ?? undefined, right: r.active ?? undefined });
+  for (const s of w.plan.sections) targets.push({ kind: 'section', id: s.id });
+  for (const b of w.plan.boards) targets.push({ kind: 'board', id: b.id });
+  for (const s of w.plan.scenes) targets.push({ kind: 'scene', id: s.id });
+  if (w.plan.hud || w.project.connection?.hud)
+    for (const screen of screens) targets.push({ kind: 'hud', screen, layer: screenInfo[screen].layers[0] });
+  for (const c of w.plan.sprites?.characters ?? []) targets.push({ kind: 'character', id: c.id });
+  for (const id of events) targets.push({ kind: 'sound', id });
+  return (
+    <label className="sf-field">
+      {ui('Linked to')}
+      <select
+        aria-label={ui('Linked to')}
+        value={value ? 0 : -1}
+        onChange={(e) => change(targets[Number(e.target.value)])}
+      >
+        <option value={-1}>{ui('No link')}</option>
+        {targets.map((link, i) => {
+          if (i && value && JSON.stringify(value) === JSON.stringify(link)) return null;
+          return (
+            <option value={i} key={i}>
+              {ui(sourceNames[link.kind])} · {taskName(link, w, ui) ?? ui('Unavailable')}
+            </option>
+          );
+        })}
+      </select>
+    </label>
+  );
+}
+export function NewTask({
+  w,
+  intent,
+  show,
+}: {
+  w: Workspace;
+  intent: TaskIntent;
+  show: (id: string) => void;
+}) {
+  const ui = useText();
+  const [title, rename] = useState(intent.title.slice(0, 160)),
+    [note, write] = useState(intent.note.slice(0, 12000));
+  const [target, link] = useState(intent.target);
+  const close = () => w.startTask(undefined);
+  const full = (w.plan.tasks?.length ?? 0) >= 500;
+  function create() {
+    if (!title.trim() || full) return;
+    const task: Task = { id: uid(), title: title.trim(), note, target, criteria: '', status: 'queued' };
+    w.edit((p) => ({ ...p, tasks: [task, ...(p.tasks ?? [])] }));
+    close();
+    show(task.id);
+  }
+  return (
+    <Dialog title={ui('New task')} close={close}>
+      <form
+        className="sf-stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create();
+        }}
+      >
+        <Field label={ui('Task title')} value={title} update={rename} max={160} focus />
+        <Field label={ui('Task notes')} value={note} update={write} rows={4} max={12000} />
+        <LinkField w={w} value={target} change={link} />
+        {full && <p role="alert">{ui('This project already has 500 tasks.')}</p>}
+        <div className="sf-line">
+          <button type="submit" className="sf-btn primary push" disabled={!title.trim() || full}>
+            <Plus />
+            {ui('Create task')}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function Linked({ link, w, go }: { link: TaskTarget; w: Workspace; go: Nav }) {
+  const ui = useText();
+  const r = link.kind === 'review' ? w.plan.reviews.find((r) => r.id === link.id) : undefined;
+  const images =
+    link.kind === 'review'
+      ? [link.left, link.right].flatMap((id) => r?.versions.filter((v) => v.id === id) ?? [])
+      : [];
+  const note = link.kind === 'review' && r?.notes.find((n) => n.id === link.mark);
+  const layout = w.plan.hud?.draft ?? w.project.connection?.hud;
+  const valid =
+    taskName(link, w, ui) !== undefined &&
+    (link.kind !== 'hud' || (layout && layerIds(layout, link.screen).includes(link.layer)));
+  function open() {
+    switch (link.kind) {
+      case 'section':
+        return go('bible', link.id);
+      case 'board':
+        return go('canvas', link.id);
+      case 'scene':
+        return go('systems', link.id);
+      case 'review':
+        return w.openReview(link.id);
+      case 'sound':
+        w.selectSound(link.id);
+        return go('sounds');
+      case 'hud':
+        w.setHudScreen(link.screen);
+        w.setHudLayer(link.layer);
+        w.showInGame(false);
+        return go('ui-hud');
+      case 'character':
+        w.setActorView({ character: link.id, version: '' });
+        return go('gallery');
+      case 'animation': {
+        const actor = findVersion(w.plan, link.id)?.character;
+        if (actor) {
+          w.setActorView({ character: actor.id, version: link.id });
+          w.setMotion({ clip: link.clip, from: link.from, to: link.to });
+          go('anim-mocap');
+        }
+      }
+    }
+  }
+  return (
+    <div className="tk-link">
+      {!!images.length && (
+        <div className="tk-images">
+          {images.map((v) => (
+            <figure key={v.id}>
+              <Picture id={w.id} blob={v.blob} alt={v.label} />
+              <figcaption>
+                {v.side} · {v.label}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      {note && (
+        <small>
+          #{note.number} · {note.comment || ui('Position marker')}
+        </small>
+      )}
+      <button className="chat-link" disabled={!valid} onClick={open}>
+        <ArrowUpRight />
+        {!valid ? ui('Unavailable') : r ? ui('Open latest review') : ui('Open linked item')}
+      </button>
+    </div>
+  );
+}
+export default function Tasks({ w, darkMode, demo, dock, closeDocks, navigate, discuss }: Props) {
+  const ui = useText();
+  const [box, width] = usePanelWidth(),
+    [rail, size] = useState(318);
+  const [drag, drop] = useState(''),
+    [remove, confirm] = useState(false);
+  const tasks = w.plan.tasks ?? [];
+  const current = tasks.find((t) => t.id === w.task);
+  const visible = current && !dock;
+  function patch(t: Task, props: Partial<Task>, batch = '') {
+    w.edit(
+      (p) => ({ ...p, tasks: p.tasks?.map((row) => (row.id === t.id ? { ...row, ...props } : row)) }),
+      batch ? 'task:' + t.id + batch : '',
+    );
+  }
+  const select = (task: string) => {
+    closeDocks();
+    w.selectTask(task);
+  };
+  const pending = w.plan.reviews.flatMap((r) =>
+    r.notes
+      .filter(
+        (n) =>
+          n.status !== 'resolved' &&
+          !tasks.some((t) => t.target?.kind === 'review' && t.target.mark === n.id),
+      )
+      .map((n) => ({ r, n })),
+  );
+  return (
+    <div className="workbench tk-work" ref={box}>
+      <div className="tk-main">
+        <header className="sf-line">
+          <Columns3 />
+          <h2>{ui('Studio task board')}</h2>
+          <button className="ic" title={ui('Office demo')} aria-label={ui('Office demo')} onClick={demo}>
+            <ExternalLink />
+          </button>
+          <button
+            className="ic push"
+            disabled={!w.editor.canUndo}
+            aria-label={ui('Undo')}
+            onClick={() => w.editor.step(true)}
+          >
+            <Undo2 />
+          </button>
+          <button
+            className="ic"
+            disabled={!w.editor.canRedo}
+            aria-label={ui('Redo')}
+            onClick={() => w.editor.step(false)}
+          >
+            <Redo2 />
+          </button>
+          <button
+            className="sf-btn primary"
+            onClick={() => {
+              closeDocks();
+              w.startTask({ title: '', note: '' });
+            }}
+          >
+            <Plus />
+            {ui('New task')}
+          </button>
+        </header>
+        <div className="tk-grid" data-task-grid>
+          {order.map((status) => {
+            const cards = tasks.filter((t) => t.status === status);
+            return (
+              <div
+                key={status}
+                data-lane={status}
+                data-drag={!!drag}
+                onDragOver={(e) => {
+                  if (drag) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const t = tasks.find((t) => t.id === drag);
+                  drop('');
+                  if (t && t.status !== status) patch(t, { status });
+                }}
+              >
+                <div className="tk-heading sf-line">
+                  <i />
+                  {ui(columns[status])}
+                  <span className="push">{cards.length}</span>
+                </div>
+                {cards.map((t) => (
+                  <button
+                    draggable
+                    key={t.id}
+                    aria-pressed={visible && t === current}
+                    className="tk-card"
+                    onClick={() => select(t.id)}
+                    onDragStart={(e) => {
+                      drop(t.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', t.id);
+                    }}
+                    onDragEnd={() => drop('')}
+                  >
+                    <b>{t.title || ui('Untitled task')}</b>
+                    {t.note && <span>{t.note}</span>}
+                    {t.target && (
+                      <small>
+                        <Link2 />
+                        {ui(sourceNames[t.target.kind])}
+                      </small>
+                    )}
+                  </button>
+                ))}
+                {!cards.length && <span className="tk-no-cards">{ui('No tasks')}</span>}
+              </div>
+            );
+          })}
+        </div>
+        {!!pending.length && (
+          <section className="tk-inbox">
+            <h3>
+              {ui('Open review marks')} · {pending.length}
+            </h3>
+            {pending.map(({ r, n }) => {
+              const v = r.versions.find((v) => v.id === n.version);
+              return (
+                <button
+                  key={n.id}
+                  className="sf-line"
+                  onClick={() => {
+                    closeDocks();
+                    w.startTask({
+                      title: r.name + ' · #' + n.number,
+                      note: n.comment,
+                      target: {
+                        kind: 'review',
+                        id: r.id,
+                        mark: n.id,
+                        left: v?.side === 'A' ? n.version : (r.target ?? undefined),
+                        right: v?.side === 'B' ? n.version : (r.active ?? undefined),
+                      },
+                    });
+                  }}
+                >
+                  <ListPlus />
+                  <span>
+                    #{n.number} · {n.comment || ui('Position marker')}
+                  </span>
+                  <small>{r.name}</small>
+                </button>
+              );
+            })}
+          </section>
+        )}
+      </div>
+      {visible && (
+        <>
+          {width > 1000 && (
+            <ResizeHandle
+              side="left"
+              width={rail}
+              minWidth={280}
+              maxWidth={390}
+              darkMode={darkMode}
+              onResize={size}
+              ariaLabel={ui('Resize task details')}
+            />
+          )}
+          <aside className="tk-detail" style={{ width: width > 1000 ? rail : 276 }}>
+            <header className="sf-line">
+              <b>{ui('Task details')}</b>
+              <button className="ic push" aria-label={ui('Close detail drawer')} onClick={() => select('')}>
+                <X />
+              </button>
+            </header>
+            <section className="sf-stack">
+              <Field
+                label={ui('Task title')}
+                value={current.title}
+                update={(title) => patch(current, { title }, 'title')}
+              />
+              <label className="sf-field">
+                {ui('Status')}
+                <select
+                  aria-label={ui('Task status')}
+                  value={current.status}
+                  onChange={(e) => patch(current, { status: e.target.value as Task['status'] })}
+                >
+                  {order.map((s) => (
+                    <option key={s} value={s}>
+                      {ui(columns[s])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Field
+                label={ui('Task notes')}
+                rows={4}
+                value={current.note}
+                update={(note) => patch(current, { note }, 'note')}
+                max={12000}
+              />
+              <Field
+                label={ui('Acceptance criteria')}
+                rows={3}
+                value={current.criteria}
+                update={(criteria) => patch(current, { criteria }, 'criteria')}
+                max={3000}
+              />
+              <LinkField w={w} value={current.target} change={(target) => patch(current, { target })} />
+              {current.target && <Linked link={current.target} w={w} go={navigate} />}
+            </section>
+            <footer className="sf-line">
+              <button
+                className="ic"
+                aria-label={ui('Delete task')}
+                title={ui('Delete task')}
+                onClick={() => confirm(true)}
+              >
+                <Trash2 />
+              </button>
+              <button className="sf-btn push" onClick={discuss}>
+                <MessageSquare />
+                {ui('Chat')}
+              </button>
+              <button
+                className="sf-btn primary"
+                onClick={() =>
+                  patch(current, {
+                    status: current.status === 'done' ? 'queued' : order[order.indexOf(current.status) + 1],
+                  })
+                }
+              >
+                <Check />
+                {current.status === 'done'
+                  ? ui('Reopen')
+                  : current.status === 'queued'
+                    ? ui('Start task')
+                    : current.status === 'progress'
+                      ? ui('Request review')
+                      : ui('Mark done')}
+              </button>
+            </footer>
+          </aside>
+          {remove && (
+            <Dialog title={ui('Delete task')} close={() => confirm(false)}>
+              <div className="sf-line">
+                <b>{current.title}</b>
+                <button
+                  className="sf-btn danger push"
+                  onClick={() => {
+                    w.edit((p) => ({ ...p, tasks: p.tasks?.filter((t) => t.id !== current.id) }));
+                    confirm(false);
+                    select('');
+                  }}
+                >
+                  {ui('Delete task')}
+                </button>
+              </div>
+            </Dialog>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

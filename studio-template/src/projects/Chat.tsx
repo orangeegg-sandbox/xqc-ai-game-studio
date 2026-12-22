@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DraftPreview, ScopeName, type Scope, type ScreenLink } from './ChatScope';
-import type { ChatTarget } from './api';
+import type { ChatTarget, TaskIntent } from './api';
 import { comparisonNotes, designExcerpt, selectedText, selectionContext } from '../../projects/selection.mjs';
 import {
   ArrowRight,
@@ -69,6 +69,7 @@ type Props = {
   selection?: AttachmentSelection;
   target?: ChatTarget;
   openScreen: ScreenLink;
+  task: (intent: TaskIntent, target?: ChatTarget) => void;
   setSelection: (a?: AttachmentSelection) => void;
   go: (review: string) => void;
   busy: (status: boolean) => void;
@@ -220,6 +221,7 @@ export function Chat({
   busy,
   target: activeTarget,
   openScreen,
+  task,
 }: Props) {
   const { ui, language } = useLanguage();
   const { project, flush } = editor;
@@ -607,6 +609,33 @@ export function Chat({
             {job.reference && (
               <button className="chat-link" onClick={() => go(job.reference!.review)}>
                 {ui('Open linked review')} <ArrowRight />
+              </button>
+            )}
+            {!ongoing(job) && (
+              <button
+                type="button"
+                className="chat-link"
+                onClick={() =>
+                  task(
+                    {
+                      title:
+                        job.context.selection?.title || job.context.review?.title || job.prompt.slice(0, 100),
+                      note: [job.prompt, job.reply].filter(Boolean).join('\n\n'),
+                      target: job.reference
+                        ? {
+                            kind: 'review',
+                            id: job.reference.review,
+                            left: job.reference.left,
+                            right: job.reference.right,
+                            mark: job.reference.mark,
+                          }
+                        : undefined,
+                    },
+                    job.target,
+                  )
+                }
+              >
+                {ui('Create task')}
               </button>
             )}
             {job.reply && !ongoing(job) && (

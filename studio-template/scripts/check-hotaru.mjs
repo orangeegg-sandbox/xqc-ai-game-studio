@@ -155,6 +155,9 @@ await fixture(
     await click('Close chat');
     await nav('Tasks');
     await page.getByText('Studio task board').waitFor();
+    await page.locator('.tk-inbox button').first().click();
+    await page.getByRole('dialog').getByRole('button',{name:'Create task'}).click();
+    await button('Close detail drawer').waitFor();
     await click('Open Game Bible alongside');
     await button('Full Page ↗').waitFor();
     assert.equal(await button('Close detail drawer').count(), 0);

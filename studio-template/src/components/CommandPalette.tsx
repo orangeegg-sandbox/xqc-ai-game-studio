@@ -1,3 +1,6 @@
+import {screens,screenInfo} from '../../projects/hud-screens.mjs';
+import {events} from '../../projects/hotaru-audio.mjs';
+import {soundInfo} from '../../projects/sounds.mjs';
 import { useText } from '../language';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
@@ -84,14 +87,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const items = useMemo<PaletteItem[]>(() => {
     const out: PaletteItem[] = [
       // Go to (all 8 Studio tabs, matching TopBar left-to-right order)
-      { id: 'tab-kanban', label: ui('Tasks (Kanban & Studio Floor)'), sublabel: ui('Live AI team floor, tasks & before/after review'), keywords: 'tasks kanban office bots review', group: 'Go to', tab: 'kanban' },
+      { id: 'tab-kanban', label: ui('Tasks (Kanban & Studio Floor)'), sublabel: local?ui('Tasks, linked reviews and acceptance criteria'):ui('Live AI team floor, tasks & before/after review'), keywords: 'tasks kanban office bots review', group: 'Go to', tab: 'kanban' },
       { id: 'tab-canvas', label: ui('Canvas (Ideas & Boards)'), sublabel: ui('Multi-board whiteboard · Sketch ideas, pick & iterate with AI'), keywords: 'canvas whiteboard sketch sticky thariq boards', group: 'Go to', tab: 'canvas' },
       { id: 'tab-bible', label: 'Game Bible', sublabel: ui('Linked multi-doc vault · [[WikiLinks]], WYSIWYG & highlight-to-cite'), keywords: 'bible doc plan cite markdown obsidian vault wikilinks', group: 'Go to', tab: 'bible' },
       { id: 'tab-gallery', label: ui('Assets & Character Dossier'), sublabel: ui('Browse 3D models, 2D art, Adjust Look & Compare'), keywords: 'assets gallery models characters 3d dossier', group: 'Go to', tab: 'gallery' },
       { id: 'tab-ui-hud', label: ui('Game UI & HUD'), sublabel: ui('Drag HUD widgets, swipe themes, draw markup'), keywords: 'game ui hud menu preview', group: 'Go to', tab: 'ui-hud' },
       { id: 'tab-systems', label: ui('Story & Rules'), sublabel: ui('Story flow graph, mechanics rules & hit feel'), keywords: 'story rules systems mechanics nodes', group: 'Go to', tab: 'systems' },
-      { id: 'tab-mocap', label: ui('Animations & Mocap'), sublabel: ui('4-view mocap, multi-range timeline & character moves'), keywords: 'animations mocap timeline sprites moves', group: 'Go to', tab: 'anim-mocap' },
-      { id: 'tab-sounds', label: ui('Sounds Lab'), sublabel: ui('Music, SFX, Play over music & Voice Cast'), keywords: 'sounds audio music sfx voice', group: 'Go to', tab: 'sounds' },
+      { id: 'tab-mocap', label: ui('Animations & Mocap'), sublabel: local?ui('Sprite clips, timing and game preview'):ui('4-view mocap, multi-range timeline & character moves'), keywords: 'animations mocap timeline sprites moves', group: 'Go to', tab: 'anim-mocap' },
+      { id: 'tab-sounds', label: ui('Sounds Lab'), sublabel: local?ui('Mix, audition and export game sounds'):ui('Music, SFX, Play over music & Voice Cast'), keywords: 'sounds audio music sfx voice', group: 'Go to', tab: 'sounds' },
       // Actions
       {
         id: 'act-theme',
@@ -178,6 +181,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           tab: 'systems',
           targetId: s.id,
         });
+      for(const task of local.plan.tasks??[])out.push({id:task.id,label:task.title||ui('Untitled task'),sublabel:ui('Tasks'),keywords:task.note+' '+task.criteria,group:'Kanban Tasks',tab:'kanban',targetId:task.id});
+      if(local.project.connection?.hud||local.plan.hud)for(const key of screens){
+        const catalog=local.plan.hud?.catalogs?.find(c=>c.screens.includes(key));
+        out.push({id:'hud-'+key,label:ui(screenInfo[key].name),sublabel:[ui('Game UI'),catalog?.name??ui(screenInfo[key].area)].join(' · '),keywords:key+' '+(catalog?.name??''),group:'Go to',tab:'ui-hud',targetId:key});
+      }
+      for(const actor of local.plan.sprites?.characters??[]){
+        out.push({id:actor.id,label:actor.name,sublabel:ui('Assets'),group:'3D & Assets',tab:'gallery',targetId:actor.id});
+        out.push({id:'motion-'+actor.id,label:actor.name,sublabel:ui('Animations'),group:'3D & Assets',tab:'anim-mocap',targetId:actor.id});
+      }
+      for(const id of events)out.push({id:'sound-'+id,label:ui(soundInfo[id].title),sublabel:ui('Sounds Lab'),keywords:id+' '+ui(soundInfo[id].category),group:'Sounds Lab',tab:'sounds',targetId:id});
       for (const r of local.plan.reviews)
         out.push({
           id: r.id,

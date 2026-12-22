@@ -2,6 +2,7 @@ import { textNow, useLanguage, useText } from '../language';
 import { useState, useRef, useEffect, type ReactNode, type RefObject } from 'react';
 import {
   Columns2,
+  ListPlus,
   Circle,
   Pin,
   Type,
@@ -32,6 +33,7 @@ export type Origin = { section?: string; scene?: string };
 export type AttachmentSelection = { review: string; mark?: string; left?: string; right?: string };
 type Props = Editing & {
   project?: import('./api').Project;
+  startTask?: (intent: import('./api').TaskIntent) => void;
   character?: (blob: string) => void;
   comparison: RefObject<AttachmentSelection | undefined>;
   external?: boolean;
@@ -196,6 +198,7 @@ function ReviewDetail({
   create,
   setReviewId,
   attach: queue,
+  startTask,
   character,
   comparison,
   external,
@@ -605,6 +608,30 @@ function ReviewDetail({
                 {count
                   ? ui('Discuss ') + count + (count === 1 ? ui(' mark') : ui(' marks'))
                   : ui('Compare together')}
+              </button>
+            )}
+            {startTask && (a || b) && (
+              <button
+                className="ic"
+                title={ui('Create task')}
+                aria-label={ui('Create task')}
+                onClick={() => {
+                  const mark = n && [a?.id, b?.id].includes(n.version) ? n : undefined;
+                  startTask({
+                    title: r.name + (mark ? ' · #' + mark.number : ''),
+                    note: mark
+                      ? mark.comment
+                      : r.notes
+                          .filter(
+                            (m) => m.status !== 'resolved' && (m.version === a?.id || m.version === b?.id),
+                          )
+                          .map((m) => '#' + m.number + ' ' + m.comment)
+                          .join('\n'),
+                    target: { kind: 'review', id: r.id, mark: mark?.id, left: a?.id, right: b?.id },
+                  });
+                }}
+              >
+                <ListPlus />
               </button>
             )}
             <small>

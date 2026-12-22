@@ -500,6 +500,18 @@ function Timeline({
             <button className="chat-link" onClick={assets}>
               {ui('Open in Assets')} <ExternalLink />
             </button>
+            <button
+              className="chat-link push"
+              onClick={() =>
+                w.startTask({
+                  title: actor.name + ' · ' + tags[clip],
+                  note: ui('Frame') + ' ' + (from + 1) + '–' + (to + 1),
+                  target: { kind: 'animation', id: v.id, clip, from, to },
+                })
+              }
+            >
+              {ui('Create task')}
+            </button>
           </div>
           <div className="an-save">
             {problem && (

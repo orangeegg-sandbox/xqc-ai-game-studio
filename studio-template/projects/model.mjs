@@ -1,3 +1,4 @@
+import { taskSchema } from './targets.mjs';
 import { soundsSchema } from './sounds.mjs';
 import { z } from 'zod';
 import { hudScreen, hudWidth, hudWorkspace } from './hud.mjs';
@@ -178,6 +179,7 @@ export const planSchema = z
     reviews: z.array(review).max(500),
     sprites: sprites.optional(),
     sounds: soundsSchema.optional(),
+    tasks: z.array(taskSchema).max(500).optional(),
     timings: z
       .array(z.strictObject({ version: id, times: frameTimes }))
       .max(128)
@@ -202,6 +204,7 @@ export const planSchema = z
       for (const e of rows)
         check(e.from !== e.to && nodes.has(e.from) && nodes.has(e.to), 'Invalid connection');
     };
+    ids(p.tasks ?? []);
     ids(p.sounds?.takes ?? []);
     const timed = new Set();
     for (const draft of p.timings ?? []) {

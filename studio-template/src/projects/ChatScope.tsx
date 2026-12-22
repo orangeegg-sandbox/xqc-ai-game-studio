@@ -29,6 +29,7 @@ const names = {
   character: 'Assets',
   animation: 'Animations',
   sound: 'Sounds',
+  task: 'Tasks',
 } as const;
 export function ScopeName({ scope }: { scope: Scope }) {
   const ui = useText();
