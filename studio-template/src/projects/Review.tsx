@@ -30,6 +30,7 @@ import './review.css';
 export type Origin = { section?: string; scene?: string };
 export type AttachmentSelection = { review: string; mark?: string; left?: string; right?: string };
 type Props = Editing & {
+  character?: (blob: string) => void;
   comparison: RefObject<AttachmentSelection | undefined>;
   external?: boolean;
   syncPair: (value: AttachmentSelection) => void;
@@ -183,6 +184,7 @@ function ReviewDetail({
   create,
   setReviewId,
   attach: queue,
+  character,
   comparison,
   external,
   syncPair,
@@ -405,6 +407,11 @@ function ReviewDetail({
               <Plus />
               新增審閱
             </button>
+            {character && a && a.side === 'A' && (
+              <button className="sf-btn" title="用這張參考圖設計角色" onClick={() => character(a.blob)}>
+                製作角色
+              </button>
+            )}
             {captureControls?.(r)}
           </div>
         </div>

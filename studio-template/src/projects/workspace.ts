@@ -11,6 +11,7 @@ export function useWorkspace(initial: Project) {
   const [notice, notify] = useState('');
   const [chat, showChat] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
+  const actorView = useRef({ character: '', version: '' });
   const comparison = useRef<AttachmentSelection | undefined>(undefined);
   const [attachment, attach] = useState<AttachmentSelection>();
   const syncPair = useCallback((next: AttachmentSelection) => {
@@ -77,6 +78,7 @@ export function useWorkspace(initial: Project) {
     showChat,
     agentBusy,
     setAgentBusy,
+    actorView,
     comparison,
     syncPair,
     attachment,

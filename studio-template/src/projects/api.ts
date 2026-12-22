@@ -9,6 +9,7 @@ export type Review = Plan['reviews'][number];
 export type Version = Review['versions'][number];
 export type Mark = Review['notes'][number];
 export type Connection = {
+  actors?: Partial<Record<'traveler' | 'keeper', string>>;
   connected: boolean;
   external?: boolean;
   error?: string;

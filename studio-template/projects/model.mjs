@@ -121,6 +121,34 @@ const review = z.strictObject({
   active: id.nullable(),
   notes: z.array(note).max(1000),
 });
+export const slotSchema = z.enum(['traveler', 'keeper']);
+const dye = z
+  .string()
+  .regex(/^[a-fA-F0-9]{6}$/)
+  .nullable();
+const spriteVersion = z.strictObject({
+  id,
+  created: z.number().int().nonnegative(),
+  art: hash,
+  atlas: hash,
+  native: hash,
+  origin: z.enum(['local', 'aseprite', 'codex']),
+  layout: z.enum(['hotaru', 'custom']),
+  accent: dye,
+  cloth: dye,
+  layers: z.array(title).min(1).max(64),
+  times: z.array(z.number().int().min(40).max(2000)).max(128),
+  reference: hash.optional(),
+  prompt: z.string().max(1800).optional(),
+});
+const sprites = z.strictObject({
+  characters: z
+    .array(
+      z.strictObject({ id, name: title, slot: slotSchema, versions: z.array(spriteVersion).min(1).max(48) }),
+    )
+    .max(80),
+  equipped: z.strictObject({ traveler: id.nullable(), keeper: id.nullable() }),
+});
 export const planSchema = z
   .strictObject({
     name: title.refine((s) => s.trim().length > 0),
@@ -142,6 +170,7 @@ export const planSchema = z
     links: z.array(link).max(2000),
     rules: z.array(rule).max(500),
     reviews: z.array(review).max(500),
+    sprites: sprites.optional(),
   })
   .superRefine((p, ctx) => {
     const used = new Set();
@@ -161,6 +190,19 @@ export const planSchema = z
       for (const e of rows)
         check(e.from !== e.to && nodes.has(e.from) && nodes.has(e.to), 'Invalid connection');
     };
+    if (p.sprites) {
+      ids(p.sprites.characters);
+      const slots = new Map();
+      for (const c of p.sprites.characters) {
+        ids(c.versions);
+        for (const v of c.versions) {
+          check(v.times.length === (c.slot === 'traveler' ? 128 : 8), 'Incorrect sprite frame count');
+          slots.set(v.id, c.slot);
+        }
+      }
+      for (const [slot, value] of Object.entries(p.sprites.equipped))
+        check(value === null || slots.get(value) === slot, 'Incorrect equipped character');
+    }
     ids(p.boards);
     for (const b of p.boards) {
       connections(b.edges, ids(b.cards));
@@ -207,6 +249,8 @@ export const planSchema = z
 export function imagesOf(plan) {
   return new Set(
     [
+      ...(plan.sprites?.characters.flatMap((c) => c.versions.flatMap((v) => [v.art, v.atlas, v.reference])) ??
+        []),
       ...plan.boards.flatMap((b) => b.cards.map((c) => c.image)),
       ...plan.sections.flatMap((s) => s.media?.map((m) => m.blob) ?? []),
       ...plan.scenes.map((s) => s.image),

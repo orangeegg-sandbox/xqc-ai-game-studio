@@ -1,0 +1,20 @@
+{
+  "name": "hotaru-studio-characters",
+  "displayName": "Studio Characters",
+  "description": "Edit and return layered character animation sheets to the local Studio workspace.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Studio"
+  },
+  "license": "MIT",
+  "categories": [
+    "Scripts"
+  ],
+  "contributes": {
+    "scripts": [
+      {
+        "path": "./studio.lua"
+      }
+    ]
+  }
+}

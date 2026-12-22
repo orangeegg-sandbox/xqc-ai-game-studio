@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { ZodError } from 'zod';
+import { isDeepStrictEqual } from 'node:util';
 import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
 import { createGames } from './games.mjs';
+import { characterService } from './characters.mjs';
 import { createJobs } from './jobs.mjs';
 import { imageLimit, requireThat, StudioError } from './files.mjs';
 
@@ -37,6 +39,7 @@ export function studioHandler(storageRoot, options = {}) {
   const store = createStore(storageRoot);
   const games = createGames(store, options);
   const jobs = createJobs(store, games, options);
+  const characters = characterService(store, games, jobs, options);
   const authorised = new Map();
   const sessions = new Map();
   async function handle(req, res, next) {
@@ -81,6 +84,18 @@ export function studioHandler(storageRoot, options = {}) {
       );
       sessions.set(token, Date.now());
       const path = url.slice('/api/studio/'.length);
+      const download = (name, bytes) => {
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': 'attachment; filename="' + name + '"',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Cross-Origin-Resource-Policy': 'same-origin',
+        });
+        res.end(bytes);
+      };
+      if (path === 'aseprite-extension' && req.method === 'GET')
+        return download('Studio-Characters.aseprite-extension', characters.extension());
       if (path === 'projects' && req.method === 'GET') return send(store.list());
       if (path === 'projects' && req.method === 'POST') {
         const data = await readBody(req, 4096);
@@ -106,6 +121,12 @@ export function studioHandler(storageRoot, options = {}) {
         const [, id, action] = project;
         if (req.method === 'GET') {
           if (!action) return send(games.describe(store.get(id)));
+          if (action === 'characters') return send(await characters.status());
+          const asset = /^characters\/([a-f0-9-]{36})\/(png|json|aseprite|zip|status)$/.exec(action ?? '');
+          if (asset) {
+            if (asset[2] === 'status') return send(characters.inspect(id, asset[1]));
+            return download('character.' + asset[2], characters.download(id, asset[1], asset[2]));
+          }
           if (action === 'scene') return send(games.base(id).level);
           if (action === 'agent')
             return send({
@@ -120,6 +141,14 @@ export function studioHandler(storageRoot, options = {}) {
           if (/^images\/[a-f0-9]{64}$/.test(action)) return send(store.image(id, action.slice(7)), 200, true);
         }
         if (req.method === 'POST') {
+          const sprite = /^characters\/(art|generate|preview|apply|edit|sync)$/.exec(action ?? '');
+          if (sprite) {
+            const data = await readBody(req, 16000);
+            const controller = new AbortController();
+            res.once('close', () => controller.abort());
+            const result = await characters.operate(id, sprite[1], data, controller.signal);
+            return send(result, 200, sprite[1] === 'preview');
+          }
           if (action === 'agent/connect') {
             store.get(id);
             const { enabled } = await readBody(req, 2048);
@@ -158,7 +187,13 @@ export function studioHandler(storageRoot, options = {}) {
           if (action === 'backup') return send(store.backup(id, (await readBody(req, 7 * 1024 * 1024)).plan));
           if (!action) {
             const { revision, plan } = await readBody(req, 7 * 1024 * 1024);
-            games.checkClaims(id, planSchema.parse(plan));
+            const valid = planSchema.parse(plan);
+            requireThat(
+              isDeepStrictEqual(valid.sprites, store.get(id).plan.sprites),
+              '角色版本已更改，請重新開啟企劃。',
+              409,
+            );
+            games.checkClaims(id, valid);
             const saved = store.save(id, revision, plan);
             return send({ revision: saved.revision, updated: saved.updated });
           }

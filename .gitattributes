@@ -1,6 +1,8 @@
 *.cmd text eol=crlf
 *.png binary
 *.jpg binary
+*.aseprite-extension binary
+studio-template/aseprite/*.lua text eol=lf
 # The fixture and renderer are compared byte for byte across checkouts.
 studio-template/projects/ferry/*.mjs text eol=lf
 studio-template/projects/ferry/*.html text eol=lf

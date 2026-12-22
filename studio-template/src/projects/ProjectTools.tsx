@@ -372,11 +372,13 @@ export function SaveIssue({ local: w }: { local: Workspace }) {
 
 export function LocalReview({
   local: w,
+  character,
   back,
   jump,
   attach,
 }: {
   local: Workspace;
+  character: (blob: string) => void;
   back: () => void;
   jump: (type: 'section' | 'scene', id: string) => void;
   attach: () => void;
@@ -415,6 +417,7 @@ export function LocalReview({
       </div>
       <ReviewPage
         {...w}
+        character={character}
         external={w.project.connection?.external}
         setReviewId={w.selectReview}
         create={w.createReview}

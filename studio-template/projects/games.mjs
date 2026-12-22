@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID as uid } from 'node:crypto';
 import { hotaruId, hotaruRoot, hotaruPlan, externalScene, captureHotaru, playHotaru } from './hotaru.mjs';
+import { findVersion, sheetMeta } from './sprite-sheet.mjs';
 import { emptyPlan, id } from './model.mjs';
 import { digest, directory, locked, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
 import { engineRevision, original, parseLevel, renderGame, serveGame } from './ferry-render.mjs';
@@ -147,16 +148,28 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     const bytes = readFile(scenePath(project), sizeLimit);
     return { bytes, build: digest(bytes), level: parseLevel(bytes) };
   }
-  function status(project) {
+  function external(project, plan = store.get(project).plan) {
+    const overrides = {};
+    for (const [slot, key] of Object.entries(plan.sprites?.equipped ?? {})) {
+      if (!key) continue;
+      const asset = findVersion(plan, key);
+      requireThat(asset?.character.slot === slot, '角色版本與位置不符。', 409);
+      const v = asset.version;
+      overrides[slot] = { png: store.image(project, v.atlas), meta: sheetMeta(slot, v.times, v.layers) };
+    }
+    return externalScene(externalRoot, overrides);
+  }
+  function status(project, plan) {
     try {
       const setting = binding(project);
       if (setting.plugin === hotaruId) {
         try {
-          const { build } = externalScene(externalRoot);
+          const { build, actors } = external(project, plan);
           return {
             plugin: { id: hotaruId, name: 'Three.js · 螢火橋' },
             connected: true,
             build,
+            actors,
             external: true,
           };
         } catch (e) {
@@ -224,18 +237,18 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
   }
   async function play(project, { route, reviewId }) {
     requireThat(['arrival', 'return'].includes(route), 'Invalid camera.');
-    const external = hotaru(project);
+    const isRpg = hotaru(project);
     const { plan } = store.get(project);
     const review = reviewId
       ? plan.reviews.find((r) => r.id === reviewId)
       : plan.reviews.find((r) => r.route === route);
-    if (external) requireThat(review && review.route === route, '找不到對應的螢火橋審閱。', 409);
-    const snapshot = () => (external ? externalScene(externalRoot) : base(project));
+    if (isRpg) requireThat(review && review.route === route, '找不到對應的螢火橋審閱。', 409);
+    const snapshot = () => (isRpg ? external(project) : base(project));
     const source = snapshot();
-    const game = external ? await playHotaru(source, route) : await serveGame(source.bytes);
+    const game = isRpg ? await playHotaru(source, route) : await serveGame(source.bytes);
     try {
       requireThat(
-        snapshot().build === source.build && (external ? hotaru(project) : connected(project)),
+        snapshot().build === source.build && (isRpg ? hotaru(project) : connected(project)),
         'Scene changed before preview.',
         409,
       );
@@ -244,7 +257,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       timer.unref();
       previews.set(project, { game, timer, reviewId: review?.id, build: source.build });
       return {
-        url: game.url + (external ? '?studio=1&popup=1' : '?view=' + route),
+        url: game.url + (isRpg ? '?studio=1&popup=1' : '?view=' + route),
         build: source.build,
         ticket: game.ticket,
         reviewId: review?.id,
@@ -267,7 +280,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     const item = store.get(project);
     requireThat(item.revision === revision, '企劃已更新，請重開核對。', 409);
     requireThat(
-      externalScene(externalRoot).build === session.build,
+      external(project, item.plan).build === session.build,
       '場景檔案已改動，請重新試玩。未取代原圖。',
       409,
     );
@@ -299,7 +312,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
           if (actual.reviewId === r.id && actual.view === r.route) proofs[v.id] = actual;
         } catch {}
       }
-    return { ...item, connection: status(item.id), proofs };
+    return { ...item, connection: status(item.id, item.plan), proofs };
   }
   function addCapture(item, reviewId, rendered, changedMark) {
     const r = item.plan.reviews.find((a) => a.id === reviewId);
@@ -330,7 +343,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
         if (note.id === changedMark && note.status === 'open') note.status = 'verify';
     return details;
   }
-  async function capture(project, { revision, reviewId }, signal) {
+  async function capture(project, { revision, reviewId }, signal, costume) {
     const item = store.get(project);
     requireThat(revision === item.revision, 'The project changed. Reopen the latest version.', 409);
     const review = item.plan.reviews.find((r) => r.id === reviewId);
@@ -338,21 +351,35 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     requireThat(!runs.has(project) && runs.size < 2, 'A capture is in progress.', 409);
     runs.add(project);
     try {
-      const external = hotaru(project);
-      const snapshot = () => (external ? externalScene(externalRoot) : base(project));
+      const isRpg = hotaru(project);
+      if (costume) {
+        const { version, slot } = costume;
+        requireThat(isRpg && item.plan.sprites, '請先建立角色及連接螢火橋。', 409);
+        requireThat(
+          version === null || findVersion(item.plan, version)?.character.slot === slot,
+          '角色類別不符。',
+          422,
+        );
+        // This plan is a detached snapshot. Publish the selection and the
+        // screenshot in one revision only after the render has succeeded.
+        item.plan.sprites.equipped[slot] = version;
+      }
+      const snapshot = () => (isRpg ? external(project, item.plan) : base(project));
       const source = snapshot();
       const { build } = source;
-      const result = external
+      const result = isRpg
         ? await captureHotaru(source, review.route, signal)
         : await render(source.bytes, review.route, { signal });
       signal?.throwIfAborted();
       requireThat(
-        (external ? hotaru(project) : connected(project)) &&
+        (isRpg ? hotaru(project) : connected(project)) &&
+          store.get(project).revision === revision &&
           snapshot().build === build &&
           build === result.proof.build,
         'Scene changed while capturing. No new image was published.',
         409,
       );
+      if (costume?.preview) return result.png;
       addCapture(item, reviewId, result);
       return describe(store.save(project, item.revision, item.plan));
     } finally {

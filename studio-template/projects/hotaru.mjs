@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import { z } from 'zod';
 import { digest, imageLimit, pngInfo, readFile, requireThat, StudioError } from './files.mjs';
 import { emptyPlan } from './model.mjs';
+import { checkAtlas, checkMeta } from './sprite-files.mjs';
 import { serveBundle } from './preview-host.mjs';
 
 export const hotaruRoot = fileURLToPath(new URL('../../../HotaruCrossing/', import.meta.url));
@@ -22,7 +23,8 @@ const scripts = [
   'vendor/three.module.min.js',
   'vendor/three.core.min.js',
 ];
-const reviewed = 'fcef7e5a37f3232092d58b773fc894af4d4f8bd39b9d6b786d9731167d3d3de6';
+const legacy = 'fcef7e5a37f3232092d58b773fc894af4d4f8bd39b9d6b786d9731167d3d3de6';
+const reviewed = 'fdaec40573814d491d36c630b26fdc36b9b9509bc5352ba773bd7185e3d408b7';
 const levelSchema = z.strictObject({
   title: z.literal('螢火橋'),
   scene: z.literal('hotaru-crossing'),
@@ -41,7 +43,7 @@ function folder(path) {
   const stat = lstatSync(path);
   requireThat(stat.isDirectory() && !stat.isSymbolicLink(), '請使用實際遊戲資料夾。');
 }
-export function externalScene(root = hotaruRoot) {
+export function externalScene(root = hotaruRoot, overrides = {}) {
   try {
     folder(root);
     folder(join(root, 'vendor'));
@@ -55,18 +57,42 @@ export function externalScene(root = hotaruRoot) {
     }
     const engineRevision = hash.digest('hex');
     requireThat(
-      engineRevision === reviewed,
+      engineRevision === reviewed || engineRevision === legacy,
       '螢火橋的程式版本與已核對的版本不符。保留原有圖片，請核對外部遊戲資料夾。',
       409,
     );
     const bytes = readFile(join(root, 'scene.json'), 8000);
     const level = levelSchema.parse(JSON.parse(bytes.toString('utf8')));
     files.set('scene.json', bytes);
+    const actors = {};
+    const parts = [Buffer.from(engineRevision), bytes];
+    if (engineRevision === reviewed) {
+      folder(join(root, 'sprites'));
+      for (const slot of ['traveler', 'keeper']) {
+        const png = 'sprites/' + slot + '.png',
+          json = 'sprites/' + slot + '.json';
+        const art = overrides[slot]?.png ?? readFile(join(root, png), 1024 * 1024);
+        const meta = overrides[slot]?.meta ?? JSON.parse(readFile(join(root, json), 128000));
+        checkAtlas(art, slot);
+        checkMeta(meta, slot);
+        const manifest = Buffer.from(JSON.stringify(meta));
+        files.set(png, art);
+        files.set(json, manifest);
+        actors[slot] = digest(art);
+        parts.push(Buffer.from(actors[slot]), Buffer.from(digest(manifest)));
+      }
+    } else
+      requireThat(
+        !Object.keys(overrides).length,
+        '這一版螢火橋未支援角色圖集。請使用附有 sprites 的新版本。',
+        409,
+      );
     return {
+      actors,
       level,
       files,
       engineRevision,
-      build: digest(Buffer.concat([Buffer.from(engineRevision), bytes])),
+      build: digest(Buffer.concat(parts)),
     };
   } catch (err) {
     if (err instanceof StudioError) throw err;
@@ -124,16 +150,14 @@ export function hotaruPlan(root = hotaruRoot) {
     image: i === 0 ? blob : null,
   }));
   plan.start = plan.scenes[0].id;
-  plan.links = plan.scenes
-    .slice(0, 2)
-    .map((s, i) => ({
-      id: uid(),
-      from: s.id,
-      to: plan.scenes[i + 1].id,
-      label: i === 0 ? '過橋' : '登上石階',
-      both: false,
-      requires: s.grants,
-    }));
+  plan.links = plan.scenes.slice(0, 2).map((s, i) => ({
+    id: uid(),
+    from: s.id,
+    to: plan.scenes[i + 1].id,
+    label: i === 0 ? '過橋' : '登上石階',
+    both: false,
+    requires: s.grants,
+  }));
   const version = {
     id: uid(),
     side: 'A',
@@ -230,6 +254,7 @@ function receipt(source, view, raw, png, mode) {
       build: source.build,
       engineRevision: source.engineRevision,
       engine: 'Three.js',
+      actors: source.actors,
       time: s.time,
       seed: s.seed,
       stage: s.stage,

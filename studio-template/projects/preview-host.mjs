@@ -40,11 +40,13 @@ export async function serveBundle(assets, receiveFrame) {
     const type =
       name === 'index.html'
         ? 'text/html'
-        : name.endsWith('.css')
-          ? 'text/css'
-          : name.endsWith('.json')
-            ? 'application/json'
-            : 'text/javascript';
+        : name.endsWith('.png')
+          ? 'image/png'
+          : name.endsWith('.css')
+            ? 'text/css'
+            : name.endsWith('.json')
+              ? 'application/json'
+              : 'text/javascript';
     res.writeHead(200, {
       'Content-Type': type + '; charset=utf-8',
       'Cache-Control': 'no-store',

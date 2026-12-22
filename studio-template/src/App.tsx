@@ -26,6 +26,7 @@ import { SystemsStoryTab } from './tabs/SystemsStoryTab';
 
 import type { AttachedMedia } from './components/FloatingPromptBox';
 
+const Characters = lazy(() => import('./projects/Characters'));
 const GalleryTab = lazy(() =>
   import('./tabs/GalleryTab').then(({ GalleryTab }) => ({ default: GalleryTab }))
 );
@@ -147,6 +148,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     initial.assetId || 'sh-mech-v2'
   );
   const [inspectStartInMarkup, setInspectStartInMarkup] = useState<boolean>(true);
+  const [sampleGallery, setSampleGallery] = useState(false);
+  const [referenceArt, setReferenceArt] = useState<string>();
   const [returnToGalleryAssetId, setReturnToGalleryAssetId] = useState<string | null>(null);
   const [draftsByAssetId, setDraftsByAssetId] = useState<Record<string, InlinePromptSegment[]>>(
     () => buildInitialDraftsByAssetId(dataset, initial.tab === '3d-inspect')
@@ -201,7 +204,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       }
     : activeProject;
   const reviewing = local?.reviewOpen;
-  const demoTab = !!local && !reviewing && !['bible', 'canvas', 'systems'].includes(activeTab);
+  const spritesOpen = !!local && activeTab === 'gallery' && !sampleGallery;
+  const demoTab = !!local && !reviewing && !spritesOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
   const [mainRef, mainWidth] = usePanelWidth();
   const docked = bibleDrawerOpen || queueDrawerOpen || !!local?.chat;
   const dockSize = bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
@@ -229,6 +233,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     local?.showChat(true);
   };
   const navigate = (tab: StudioTab, target?: string | null) => {
+    if (tab === 'gallery') setSampleGallery(false);
     local?.review(false);
     if (tab === 'bible') setBibleDrawerOpen(false);
     if (local && tab === 'systems' && target) local.selectScene(target);
@@ -389,7 +394,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   }, [undoToast, handleRunUndo, helpOpen, local, demoTab, queueDrawerOpen, searchOpen, focusDrawer, libraryOpen, askCodexOpen]);
 
   // Keep Three.js out of the planning workspace until a 3D demo is opened.
-  const watchModels = !reviewing && ['gallery', '3d-inspect', 'anim-mocap'].includes(activeTab);
+  const watchModels = !reviewing && !spritesOpen && ['gallery', '3d-inspect', 'anim-mocap'].includes(activeTab);
   useEffect(() => {
     if (!watchModels) return;
     let closed = false;
@@ -740,12 +745,21 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             <div className="studio-demo-notice">
               <b>Demo · {activeProject.name}</b>
               <span>示範操作不會儲存</span>
-              <button type="button" onClick={() => navigate('canvas')}>
-                Back to Canvas
-              </button>
+              {activeTab === 'gallery' ? (
+                <button type="button" onClick={() => setSampleGallery(false)}>角色精靈</button>
+              ) : (
+                <button type="button" onClick={() => navigate('canvas')}>Back to Canvas</button>
+              )}
             </div>
           )}
         </>
+      )}
+      {!local && activeTab === 'gallery' && (
+        <div className="studio-demo-notice">
+          <b>Assets · Demo</b>
+          <span>角色精靈可在本機專案製作</span>
+          <button type="button" onClick={() => setProjectsOpen(true)}>開啟專案</button>
+        </div>
       )}
       {/* Main Active Studio Workspace + Docked Push-Aside Review Queue */}
       <main ref={mainRef} className="relative isolate flex-1 flex min-h-0 overflow-hidden">
@@ -754,6 +768,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             local={local}
             back={() => local.review(false)}
             jump={(type, key) => navigate(type === 'section' ? 'bible' : 'systems', key)}
+            character={(blob) => {
+              closeDocks();
+              setReferenceArt(blob);
+              navigate('gallery');
+            }}
             attach={openChat}
           />
         ) : (
@@ -800,7 +819,15 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {activeTab === 'gallery' && (
+              {local && spritesOpen && (
+                <Characters
+                  local={local}
+                  demo={() => setSampleGallery(true)}
+                  reference={referenceArt}
+                  clearReference={() => setReferenceArt(undefined)}
+                />
+              )}
+              {activeTab === 'gallery' && !spritesOpen && (
                 <GalleryTab
                   dataset={dataset}
                   activeGame={activeGame}

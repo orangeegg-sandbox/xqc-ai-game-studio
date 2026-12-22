@@ -64,6 +64,10 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   assert.equal(before.plan.boards[0].cards[0].title, 'Local-only compass');
   for (const tab of ['Tasks', 'Assets', 'Game UI', 'Animations', 'Sounds']) {
     await go(tab);
+    if (tab === 'Assets') {
+      await page.getByRole('heading', { name: '角色精靈', exact: true }).waitFor();
+      await click('Demo Gallery');
+    }
     await page.locator('.studio-demo-notice').waitFor();
     await page.locator('[data-loading-workspace]').waitFor({ state: 'hidden' });
     assert.equal(new URL(page.url()).searchParams.get('project'), id);

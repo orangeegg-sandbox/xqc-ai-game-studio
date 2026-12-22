@@ -13,6 +13,15 @@ import {
   StudioError,
   writeAtomic,
 } from './files.mjs';
+import {
+  checkAtlas,
+  nativeBytes,
+  nativeFile,
+  putSource,
+  sourcesOf,
+  sourceLimit,
+  verifySource,
+} from './sprite-files.mjs';
 import { id, hash, planSchema, imagesOf, emptyPlan } from './model.mjs';
 
 const format = 1;
@@ -29,6 +38,7 @@ const archive = z.strictObject({
   format: z.literal('studio-backup-v1'),
   plan: planSchema,
   images: z.record(hash, z.string()),
+  sources: z.record(hash, z.string()).optional(),
 });
 function json(path) {
   return JSON.parse(readFile(path, planLimit).toString('utf8'));
@@ -48,11 +58,13 @@ function verifyImages(plan, read) {
   requireThat(images.size <= 350, 'Too many images in this project.');
   for (const key of images) {
     const bytes = read(key);
+    requireThat(Buffer.isBuffer(bytes), 'Image missing.');
     requireThat(digest(bytes) === key, 'Image does not match the saved version.');
     pngInfo(bytes);
     total += bytes.length;
     requireThat(total <= 60 * 1024 * 1024, 'This project exceeds the 60 MB media limit.', 413);
   }
+  return total;
 }
 
 export function createStore(storageRoot) {
@@ -78,7 +90,7 @@ export function createStore(storageRoot) {
     requireThat(digest(bytes) === key, 'Image is damaged.', 422);
     return bytes;
   }
-  function make(plan, images = new Map()) {
+  function make(plan, images = new Map(), sources = new Map()) {
     const newId = randomUUID();
     const item = {
       format,
@@ -88,10 +100,23 @@ export function createStore(storageRoot) {
       plan: planSchema.parse(plan),
     };
     const data = encode(item);
-    verifyImages(item.plan, (k) => images.get(k));
+    let size = verifyImages(item.plan, (k) => images.get(k));
+    requireThat(images.size === imagesOf(item.plan).size, 'Unexpected set of images.');
+    const expected = sourcesOf(item.plan);
+    requireThat(sources.size === expected.size, 'Unexpected character files.');
+    for (const [key, slot] of expected) {
+      const file = sources.get(key);
+      verifySource(file, slot);
+      requireThat(digest(file) === key, 'Character source changed.');
+      size += file.length;
+    }
+    requireThat(size <= 60 * 1024 * 1024, 'Project media limit exceeded.', 413);
+    for (const c of item.plan.sprites?.characters ?? [])
+      for (const v of c.versions) checkAtlas(images.get(v.atlas), c.slot);
     const dir = join(base, newId);
     mkdirSync(dir, { mode: 0o700 });
     for (const bytes of images.values()) putImage(newId, bytes);
+    for (const [key, slot] of expected) putSource(dir, slot, sources.get(key));
     writeAtomic(join(dir, 'project.json'), data);
     return item;
   }
@@ -165,6 +190,14 @@ export function createStore(storageRoot) {
         );
         total += stat.size;
       }
+      for (const [key] of sourcesOf(next.plan)) {
+        const stat = lstatSync(nativeFile(dir, key));
+        requireThat(
+          stat.isFile() && !stat.isSymbolicLink() && stat.size <= sourceLimit,
+          'Invalid sprite source.',
+        );
+        total += stat.size;
+      }
       requireThat(
         total <= 60 * 1024 * 1024 && imagesOf(next.plan).size <= 350,
         'Limit of 350 images or 60 MB per project.',
@@ -180,15 +213,38 @@ export function createStore(storageRoot) {
   function backup(projectId, plan) {
     const valid = planSchema.parse(plan);
     const images = {};
-    verifyImages(valid, (key) => {
+    let total = verifyImages(valid, (key) => {
       const bytes = image(projectId, key);
       images[key] = bytes.toString('base64');
       return bytes;
     });
-    return { format: 'studio-backup-v1', plan: valid, images };
+    const sources = {};
+    for (const [key, slot] of sourcesOf(valid)) {
+      const bytes = nativeBytes(folder(projectId), slot, key);
+      total += bytes.length;
+      requireThat(total <= 60 * 1024 * 1024, 'Project media limit exceeded.', 413);
+      sources[key] = bytes.toString('base64');
+    }
+    return {
+      format: 'studio-backup-v1',
+      plan: valid,
+      images,
+      ...(Object.keys(sources).length ? { sources } : {}),
+    };
   }
   function copy(input) {
-    const { plan, images } = archive.parse(input);
+    const { plan, images, sources = {} } = archive.parse(input);
+    const files = new Map();
+    const expected = sourcesOf(plan);
+    requireThat(Object.keys(sources).length === expected.size, 'Unexpected set of sprite sources.');
+    for (const [key] of expected) {
+      const raw = sources[key];
+      requireThat(
+        raw && raw.length <= (sourceLimit * 4) / 3 + 4 && /^[A-Za-z0-9+/]*={0,2}$/.test(raw),
+        'Missing or invalid character source.',
+      );
+      files.set(key, Buffer.from(raw, 'base64'));
+    }
     const blobs = new Map();
     const refs = imagesOf(plan);
     requireThat(refs.size === Object.keys(images).length, 'Unexpected set of images.');
@@ -206,7 +262,7 @@ export function createStore(storageRoot) {
         }
         v.captureId = null;
       }
-    return make(plan, blobs);
+    return make(plan, blobs, files);
   }
   function recover(projectId) {
     const { plan } = get(projectId, true);

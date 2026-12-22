@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { answerSchema, codex } from './codex.mjs';
 import { id } from './model.mjs';
 import { parseRequest } from './requests.mjs';
@@ -140,6 +140,33 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     });
     return r;
   }
+  async function artwork(project, requestId, input, signal) {
+    signal.throwIfAborted();
+    requireThat(!active.has(project), '請先等候進行中的操作完成。', 409);
+    requireThat(agent.artwork && agent.available(), '未有可用的 Codex 圖像會話。', 409);
+    // A transport retry, including one after the service restarts, cannot
+    // spend allowance twice. A failed turn still consumes this request ID.
+    const dir = directory(join(store.folder(project), 'character-art'));
+    try {
+      writeFileSync(join(dir, id.parse(requestId) + '.request'), String(Date.now()), {
+        flag: 'wx',
+        mode: 0o600,
+      });
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      throw new StudioError('這次生成已送出，沒有再次使用額度。', 409);
+    }
+    const controller = new AbortController();
+    active.set(project, { id: requestId, controller });
+    try {
+      const combined = AbortSignal.any([controller.signal, signal]);
+      const bytes = await agent.artwork(input, combined);
+      combined.throwIfAborted();
+      return bytes;
+    } finally {
+      active.delete(project);
+    }
+  }
   function control(project, key, action, body) {
     if (action === 'cancel') {
       const current = active.get(project);
@@ -219,6 +246,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
   }
   return {
     agent,
+    artwork,
     start,
     control,
     watch,
