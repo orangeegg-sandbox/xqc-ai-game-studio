@@ -130,18 +130,19 @@ const dye = z
   .string()
   .regex(/^[a-fA-F0-9]{6}$/)
   .nullable();
+const frameTimes = z.array(z.number().int().min(40).max(2000)).max(128);
 const spriteVersion = z.strictObject({
   id,
   created: z.number().int().nonnegative(),
   art: hash,
   atlas: hash,
   native: hash,
-  origin: z.enum(['local', 'aseprite', 'codex']),
+  origin: z.enum(['local', 'aseprite', 'codex', 'timing']),
   layout: z.enum(['hotaru', 'custom']),
   accent: dye,
   cloth: dye,
   layers: z.array(title).min(1).max(64),
-  times: z.array(z.number().int().min(40).max(2000)).max(128),
+  times: frameTimes,
   reference: hash.optional(),
   prompt: z.string().max(1800).optional(),
 });
@@ -175,6 +176,10 @@ export const planSchema = z
     rules: z.array(rule).max(500),
     reviews: z.array(review).max(500),
     sprites: sprites.optional(),
+    timings: z
+      .array(z.strictObject({ version: id, times: frameTimes }))
+      .max(128)
+      .optional(),
     hud: hudWorkspace.optional(),
   })
   .superRefine((p, ctx) => {
@@ -195,6 +200,15 @@ export const planSchema = z
       for (const e of rows)
         check(e.from !== e.to && nodes.has(e.from) && nodes.has(e.to), 'Invalid connection');
     };
+    const timed = new Set();
+    for (const draft of p.timings ?? []) {
+      const actor = p.sprites?.characters.find((c) => c.versions.some((v) => v.id === draft.version));
+      check(
+        actor && !timed.has(draft.version) && draft.times.length === (actor.slot === 'traveler' ? 128 : 8),
+        'Invalid animation draft',
+      );
+      timed.add(draft.version);
+    }
     if (p.sprites) {
       ids(p.sprites.characters);
       const slots = new Map();

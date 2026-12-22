@@ -142,8 +142,8 @@ export function studioHandler(storageRoot, options = {}) {
         }
         if (req.method === 'POST') {
           if (action === 'hud/open') {
-            await readBody(req, 256);
-            const info = await games.openHud(id, req.socket.localPort);
+            const preview = await readBody(req, 512);
+            const info = await games.openHud(id, req.socket.localPort, preview);
             if (res.destroyed) games.closeHud(id, info.ticket);
             return send(info);
           }
@@ -170,7 +170,7 @@ export function studioHandler(storageRoot, options = {}) {
             const result = await games.renderHud(id, body, action.slice(4), controller.signal);
             return send(result, 200, action === 'hud/png');
           }
-          const sprite = /^characters\/(art|generate|preview|apply|edit|sync)$/.exec(action ?? '');
+          const sprite = /^characters\/(art|generate|preview|apply|edit|sync|timing)$/.exec(action ?? '');
           if (sprite) {
             const data = await readBody(req, 16000);
             const controller = new AbortController();

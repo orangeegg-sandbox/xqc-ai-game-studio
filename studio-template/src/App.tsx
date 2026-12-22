@@ -29,6 +29,7 @@ import { SystemsStoryTab } from './tabs/SystemsStoryTab';
 
 import type { AttachedMedia } from './components/FloatingPromptBox';
 
+const Animations = lazy(()=>import('./projects/Animations'));
 const Characters = lazy(() => import('./projects/Characters'));
 const GalleryTab = lazy(() =>
   import('./tabs/GalleryTab').then(({ GalleryTab }) => ({ default: GalleryTab }))
@@ -159,6 +160,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   );
   const [inspectStartInMarkup, setInspectStartInMarkup] = useState<boolean>(true);
   const [sampleGallery, setSampleGallery] = useState(false);
+  const [sampleMotion,setSampleMotion]=useState(false);
   const [sampleUI, setSampleUI] = useState(false);
   const [openingUI,setOpeningUI]=useState(false);
   const [referenceArt, setReferenceArt] = useState<string>();
@@ -221,13 +223,14 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const spritesOpen = !!local && activeTab === 'gallery' && !sampleGallery;
   const editableUI = !!(local?.project.connection?.hud || local?.plan.hud);
   const uiOpen = editableUI && activeTab === 'ui-hud' && !sampleUI;
-  const demoTab = !!local && !reviewing && !spritesOpen && !uiOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
+  const motionOpen=!!local&&activeTab==='anim-mocap'&&!sampleMotion;
+  const demoTab = !!local && !reviewing && !spritesOpen && !uiOpen && !motionOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
   const [mainRef, mainWidth] = usePanelWidth();
   const docked = bibleDrawerOpen || queueDrawerOpen || !!local?.chat;
   const dockSize = bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
   // Inspectors in the remaining sample tabs own their internal layout. Keep
   // them at their natural width behind the active drawer on smaller screens.
-  const focusDrawer = docked && !reviewing && mainWidth - dockSize < 1050 &&
+  const focusDrawer = docked && !reviewing && mainWidth - dockSize < (uiOpen || motionOpen ? 740 : 1050) &&
     ['gallery', '3d-inspect', 'anim-mocap', 'sounds', 'ui-hud'].includes(activeTab);
   const closeDocks = () => {
     setBibleDrawerOpen(false);
@@ -273,6 +276,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   };
   const navigate = (tab: StudioTab, target?: string | null) => {
     local?.attach(undefined);
+    if (tab === 'anim-mocap') setSampleMotion(false);
     if (tab === 'gallery') setSampleGallery(false);
     if (tab === 'ui-hud') {
       setSampleUI(false);
@@ -456,7 +460,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   }, [undoToast, handleRunUndo, helpOpen, local, demoTab, queueDrawerOpen, searchOpen, focusDrawer, libraryOpen, askCodexOpen]);
 
   // Keep Three.js out of the planning workspace until a 3D demo is opened.
-  const watchModels = !reviewing && !spritesOpen && ['gallery', '3d-inspect', 'anim-mocap'].includes(activeTab);
+  const watchModels = !reviewing && !spritesOpen && !motionOpen && ['gallery', '3d-inspect', 'anim-mocap'].includes(activeTab);
   useEffect(() => {
     if (!watchModels) return;
     let closed = false;
@@ -817,6 +821,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   : <button type="button" disabled={openingUI || local.agentBusy} onClick={openHotaruUI}>
                       {openingUI ? ui('Opening…') : ui('Open Hotaru Crossing in Game UI')}
                     </button>
+              ) : activeTab==='anim-mocap'?(
+                <button type="button" onClick={()=>setSampleMotion(false)}>{ui('Sprite animation')}</button>
               ) : activeTab === 'gallery' ? (
                 <button type="button" onClick={() => setSampleGallery(false)}>{ui('Character sprites')}</button>
               ) : (
@@ -969,7 +975,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {activeTab === 'anim-mocap' && (
+              {motionOpen && local&&<Animations local={local} darkMode={darkMode} assets={()=>navigate('gallery')} demo={()=>setSampleMotion(true)}/>}
+              {activeTab === 'anim-mocap' && !motionOpen && (
                 <AnimationMocapTab
                   activeGame={activeGame}
                   activeProject={activeProject}

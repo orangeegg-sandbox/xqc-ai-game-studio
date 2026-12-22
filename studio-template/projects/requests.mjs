@@ -18,6 +18,13 @@ export const selectionSchema = z.union([
     view: z.enum(['draft', 'game']),
     build: z.string().regex(/^[a-f0-9]{64}$/),
   }),
+  z.strictObject({
+    kind: z.literal('animation'),
+    id,
+    clip: z.number().int().min(0).max(15),
+    from: z.number().int().min(0).max(7),
+    to: z.number().int().min(0).max(7),
+  }),
   z.strictObject({ kind: z.enum(['section', 'scene', 'board', 'character']), id }),
 ]);
 const requestSchema = z.strictObject({

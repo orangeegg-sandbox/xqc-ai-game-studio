@@ -68,6 +68,7 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
       await page.getByRole('heading', { name: 'Character sprites', exact: true }).waitFor();
       await click('Demo Gallery');
     }
+    if (tab === 'Animations') await click('Mocap demo');
     await page.locator('.studio-demo-notice').waitFor();
     await page.locator('[data-loading-workspace]').waitFor({ state: 'hidden' });
     assert.equal(new URL(page.url()).searchParams.get('project'), id);

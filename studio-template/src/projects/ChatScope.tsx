@@ -27,6 +27,7 @@ const names = {
   scene: 'Story & Rules',
   section: 'Game Bible',
   character: 'Assets',
+  animation: 'Animations',
 } as const;
 export function ScopeName({ scope }: { scope: Scope }) {
   const ui = useText();

@@ -18,7 +18,7 @@ import { unzipSync } from 'fflate';
 import { generatedPng } from '../projects/codex.mjs';
 import { extension } from '../projects/aseprite.mjs';
 import { characterService } from '../projects/characters.mjs';
-import { checkAtlas, checkMeta, nativeFile, verifySource } from '../projects/sprite-files.mjs';
+import { checkAtlas, checkMeta, nativeFile, retimeSource, verifySource } from '../projects/sprite-files.mjs';
 import { sheetMeta } from '../projects/sprite-sheet.mjs';
 import { createStore } from '../projects/store.mjs';
 import { createJobs } from '../projects/jobs.mjs';
@@ -95,6 +95,17 @@ test('published extension matches its reviewed scripts without Aseprite installe
   assert.equal(JSON.parse(Buffer.from(contents['package.json'])).contributes.scripts[0].path, './studio.lua');
 });
 
+test('retiming edits only the little-endian durations and protects the source bytes', () => {
+  const original = native(),
+    changed = retimeSource(original, 'keeper', [40, 80, 120, 180, 240, 320, 500, 2000]);
+  assert.deepEqual(original, native());
+  assert.equal(changed.readUInt16LE(128 + 16 * 7 + 8), 2000);
+  assert.deepEqual(retimeSource(changed, 'keeper', Array(8).fill(120)), original);
+  for (const ms of [39, 2001, 80.4, NaN])
+    assert.throws(() => retimeSource(original, 'keeper', Array(8).fill(ms)));
+  assert.throws(() => retimeSource(original, 'keeper', [95]));
+  assert.throws(() => retimeSource(original, 'traveler', Array(128).fill(180)));
+});
 test('sprite sources, metadata, timing, pivots and frame counts are validated before use', () => {
   const { sheet, source, times, layers } = sprite();
   const meta = sheetMeta('keeper', times, layers);

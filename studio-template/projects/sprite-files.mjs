@@ -7,7 +7,20 @@ import { sheetMeta, tagNames } from './sprite-sheet.mjs';
 const HEX = /^[a-f0-9]{64}$/;
 export const sourceLimit = 6 * 1024 * 1024;
 
-export function verifySource(bytes, slot) {
+// Aseprite frame headers contain an unsigned duration at byte 8. Leave
+// every cel, layer, tag, palette entry and compressed pixel stream intact.
+export function retimeSource(bytes, slot, times) {
+  requireThat(
+    times.length === tagNames(slot).length * 8 &&
+      times.every((t) => Number.isInteger(t) && t >= 40 && t <= 2000),
+    'Invalid animation timing.',
+    422,
+  );
+  const next = Buffer.from(bytes);
+  verifySource(next, slot, (at, i) => next.writeUInt16LE(times[i], at + 8));
+  return next;
+}
+export function verifySource(bytes, slot, frame) {
   requireThat(
     Buffer.isBuffer(bytes) &&
       bytes.length >= 128 &&
@@ -26,6 +39,7 @@ export function verifySource(bytes, slot) {
     requireThat(at + 16 <= bytes.length && bytes.readUInt16LE(at + 4) === 0xf1fa, '原稿缺少動畫格。', 422);
     const size = bytes.readUInt32LE(at);
     requireThat(size >= 16 && at + size <= bytes.length, '原稿的動畫格不完整。', 422);
+    frame?.(at, i);
     at += size;
   }
   requireThat(at === bytes.length, '原稿含有未能識別的資料。', 422);

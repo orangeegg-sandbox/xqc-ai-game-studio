@@ -23,6 +23,7 @@ export function useWorkspace(initial: Project) {
   const [notice, notify] = useState('');
   const [chat, showChat] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
+  const [motion, setMotion] = useState({ clip: 0, from: 0, to: 0 });
   const [actorView, setActorView] = useState({ character: '', version: '' });
   const comparison = useRef<AttachmentSelection | undefined>(undefined);
   const [attachment, attach] = useState<AttachmentSelection>();
@@ -98,6 +99,8 @@ export function useWorkspace(initial: Project) {
     agentBusy,
     setAgentBusy,
     actorView,
+    motion,
+    setMotion,
     setActorView,
     hudLayer,
     setHudLayer,
@@ -147,9 +150,27 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
   if (tab === 'bible' && w.chapter) return { kind: 'section', id: w.chapter };
   if (tab === 'canvas') return { kind: 'board', id: w.board };
   if (tab === 'systems' && w.scene) return { kind: 'scene', id: w.scene };
+  if (tab === 'anim-mocap') {
+    const { actor, version } = currentActor(w);
+    if (actor && version)
+      return {
+        kind: 'animation',
+        id: version.id,
+        ...w.motion,
+        clip: actor.slot === 'keeper' ? 0 : w.motion.clip,
+      };
+  }
   if (tab === 'gallery') {
     const id = w.actorView.character || w.plan.sprites?.characters[0]?.id;
     if (id) return { kind: 'character', id };
   }
+}
+export function currentActor(w: Workspace) {
+  const list = w.plan.sprites?.characters ?? [];
+  const actor = list.find((c) => c.id === w.actorView.character) ?? list[0];
+  return {
+    actor,
+    version: actor?.versions.find((v) => v.id === w.actorView.version) ?? actor?.versions.at(-1),
+  };
 }
 export type Editing = Pick<Workspace, 'id' | 'plan' | 'change' | 'compare'>;

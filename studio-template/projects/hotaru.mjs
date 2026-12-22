@@ -27,7 +27,7 @@ const scripts = [
 const legacy = 'fcef7e5a37f3232092d58b773fc894af4d4f8bd39b9d6b786d9731167d3d3de6';
 const reviewed = 'fdaec40573814d491d36c630b26fdc36b9b9509bc5352ba773bd7185e3d408b7';
 const withHud = 'edc560f4f1446f39838dea00c046f549e5a524838c179c69a6c52c4a863048e5';
-const creative = '779cb9fdb7a29c2ebbcb323e16186be8b6d73fbec463ee60c21f2addecb320f0';
+const creative = '63f6f4d4ff8b77ffefe2afeac387121763370fa4c21ac2297c120f52aba28a73';
 const levelSchema = z.strictObject({
   title: z.literal('螢火橋'),
   scene: z.literal('hotaru-crossing'),

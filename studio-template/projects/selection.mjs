@@ -1,3 +1,4 @@
+import { findVersion, tagNames } from './sprite-sheet.mjs';
 import { contentKeys, layerIds, layerName, screenInfo } from './hud-screens.mjs';
 
 // Both ends derive exactly the same limited excerpt. The browser sends
@@ -59,6 +60,22 @@ export function selectionContext(plan, target, connection) {
   if (kind === 'board') {
     const b = plan.boards.find((b) => b.id === id);
     if (b) return { kind, title: b.title, cards: b.cards.slice(0, 12).map((c) => c.title) };
+  }
+  if (kind === 'animation') {
+    const item = findVersion(plan, id);
+    const { clip, from, to } = target;
+    if (!item || from > to) return;
+    const name = tagNames(item.character.slot)[clip];
+    if (!name) return;
+    const times = plan.timings?.find((t) => t.version === id)?.times ?? item.version.times;
+    return {
+      kind,
+      title: item.character.name,
+      detail: name + ' · ' + (from + 1) + (to === from ? '' : '–' + (to + 1)),
+      clip: name,
+      frames: [from + 1, to + 1],
+      milliseconds: times.slice(clip * 8, clip * 8 + 8),
+    };
   }
   if (kind === 'character') {
     const c = plan.sprites?.characters.find((c) => c.id === id);

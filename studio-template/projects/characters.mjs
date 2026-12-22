@@ -5,7 +5,7 @@ import { zipSync } from 'fflate';
 import { z } from 'zod';
 import { aseprite, extension } from './aseprite.mjs';
 import { findVersion, sheetMeta } from './sprite-sheet.mjs';
-import { checkAtlas, nativeBytes, putSource, sourceLimit } from './sprite-files.mjs';
+import { retimeSource, checkAtlas, nativeBytes, putSource, sourceLimit } from './sprite-files.mjs';
 import { digest, directory, pngInfo, readFile, requireThat, writeAtomic } from './files.mjs';
 import { hash, id, slotSchema } from './model.mjs';
 
@@ -147,29 +147,51 @@ export function characterService(store, games, jobs, { spriteTool = aseprite } =
         const asset = versionOf(item, input.version);
         who = asset.character;
         const prior = asset.version;
-        const dir = workDir(project, prior.id);
-        const file = join(dir, 'edit.aseprite');
-        if (action === 'edit') {
-          if (!existsSync(file))
-            writeAtomic(file, nativeBytes(store.folder(project), who.slot, prior.native));
-          else readFile(file, sourceLimit);
-          writeAtomic(
-            join(dir, 'studio-link.json'),
-            JSON.stringify({ format: 'studio-character-edit-v1', id: prior.id, slot: who.slot }),
+        if (action === 'timing') {
+          const draft = plan.timings?.find((d) => d.version === prior.id);
+          requireThat(
+            draft && draft.times.some((t, i) => prior.times[i] !== t),
+            'Change the clip timing first.',
+            409,
           );
-          await spriteTool.open(file);
-          return { opened: true };
+          const source = retimeSource(
+            nativeBytes(store.folder(project), who.slot, prior.native),
+            who.slot,
+            draft.times,
+          );
+          output = {
+            sheet: store.image(project, prior.atlas),
+            source,
+            layers: prior.layers,
+            times: draft.times,
+          };
+          version = { ...prior, origin: 'timing' };
+          plan.timings = plan.timings.filter((d) => d !== draft);
+        } else {
+          const dir = workDir(project, prior.id);
+          const file = join(dir, 'edit.aseprite');
+          if (action === 'edit') {
+            if (!existsSync(file))
+              writeAtomic(file, nativeBytes(store.folder(project), who.slot, prior.native));
+            else readFile(file, sourceLimit);
+            writeAtomic(
+              join(dir, 'studio-link.json'),
+              JSON.stringify({ format: 'studio-character-edit-v1', id: prior.id, slot: who.slot }),
+            );
+            await spriteTool.open(file);
+            return { opened: true };
+          }
+          requireThat(action === 'sync' && existsSync(file), '請先從 Studio 開啟 Aseprite 工作副本。', 409);
+          const doc = readFile(file, sourceLimit);
+          requireThat(changed(who, doc), '尚未有新修改，請先在 Aseprite 儲存。', 409);
+          output = await spriteTool.convert({ slot: who.slot, document: doc, signal });
+          requireThat(
+            digest(readFile(file, sourceLimit)) === digest(doc),
+            '轉換期間工作副本已更新，請重新同步。',
+            409,
+          );
+          version = { ...prior, origin: 'aseprite' };
         }
-        requireThat(action === 'sync' && existsSync(file), '請先從 Studio 開啟 Aseprite 工作副本。', 409);
-        const doc = readFile(file, sourceLimit);
-        requireThat(changed(who, doc), '尚未有新修改，請先在 Aseprite 儲存。', 409);
-        output = await spriteTool.convert({ slot: who.slot, document: doc, signal });
-        requireThat(
-          digest(readFile(file, sourceLimit)) === digest(doc),
-          '轉換期間工作副本已更新，請重新同步。',
-          409,
-        );
-        version = { ...prior, origin: 'aseprite' };
       }
       signal.throwIfAborted();
       get(project, input.revision);

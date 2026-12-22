@@ -44,6 +44,8 @@ type Props = {
   screen: HudScreen;
   selected: string;
   reference?: string;
+  version?: string;
+  pose?: { slot: 'traveler' | 'keeper'; row: number; frame: number };
   width: number;
   guides: boolean;
   play: boolean;
@@ -78,6 +80,8 @@ export function HudStage({
   screen,
   selected,
   reference,
+  version,
+  pose,
   width,
   guides,
   play,
@@ -128,7 +132,7 @@ export function HudStage({
     };
     window.addEventListener('pagehide', onHide);
     const open = async () => {
-      const response = await api<Instance>(root + 'open', {});
+      const response = await api<Instance>(root + 'open', { version });
       if (disposed) {
         release(response.ticket);
         return;
@@ -151,7 +155,7 @@ export function HudStage({
       window.clearTimeout(timer);
       if (session) release(session.ticket);
     };
-  }, [root, build, attempt, report]);
+  }, [root, build, attempt, report, version]);
   useEffect(() => {
     if (bounds || error) return;
     const timer = window.setTimeout(() => fail(ui('This game preview could not start.')), 24000);
@@ -223,6 +227,11 @@ export function HudStage({
     });
     return () => cancelAnimationFrame(id);
   }, [instance, ready, live, screen, play, width, editable]);
+
+  useLayoutEffect(() => {
+    if (!instance || !ready || !version || !pose || play || bounds?.screen !== screen) return;
+    frame.current?.contentWindow?.postMessage({ type: 'hotaru:pose', ...pose }, verify(instance.url).origin);
+  }, [instance, ready, version, pose, bounds, screen, play]);
 
   function start(event: PointerEvent<HTMLButtonElement>, r: Rect) {
     if (!editable || event.button !== 0 || !event.isPrimary) return;

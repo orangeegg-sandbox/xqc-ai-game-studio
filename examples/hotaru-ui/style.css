@@ -792,3 +792,7 @@ dialog::backdrop {
   color: var(--trim);
   width: 1.6em;
 }
+
+#game[data-posing] > :not(#world) {
+  visibility: hidden;
+}

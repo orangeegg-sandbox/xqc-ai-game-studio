@@ -414,15 +414,25 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     live.host.close();
     editors.delete(ticket);
   }
-  async function openHud(project, port) {
+  async function openHud(project, port, options = {}) {
     requireThat(hotaru(project), 'Connect Hotaru Crossing first.', 409);
-    const source = external(project);
+    const { version } = z.strictObject({ version: id.optional() }).parse(options);
+    const item = store.get(project);
+    const current = external(project, item.plan);
+    // Preview an immutable sprite version without changing the equipped slot.
+    let source = current;
+    if (version) {
+      const actor = findVersion(item.plan, version)?.character;
+      requireThat(current.hudIcons && actor, 'This game does not support the selected animation.', 409);
+      item.plan.sprites.equipped[actor.slot] = version;
+      source = external(project, item.plan);
+    }
     requireThat(source.layout, 'Use the UI edition of Hotaru Crossing.', 409);
     requireThat(editors.size < 12, 'Close other Game UI editors first.', 409);
     const host = await serveBundle(source.files, undefined, port);
     try {
       requireThat(
-        hotaru(project) && external(project).build === source.build,
+        hotaru(project) && external(project).build === current.build,
         'The game changed. Reopen the project before editing its interface.',
         409,
       );
@@ -434,7 +444,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     const timer = setTimeout(() => closeHud(project, ticket), 30 * 60 * 1000);
     timer.unref();
     editors.set(ticket, { project, host, timer });
-    return { url: host.url, ticket, build: source.build };
+    return { url: host.url, ticket, build: current.build };
   }
 
   // Generation takes the selected game screen as a visual input. A request ID

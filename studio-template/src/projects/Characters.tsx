@@ -42,7 +42,7 @@ type Operation = 'create' | 'remix' | 'tools' | 'preview' | 'pack' | 'reset';
 type Work = { edited: boolean; pending: boolean; version?: string };
 type Saved = { project: Project; character: string; version: string };
 
-function Frame({ src, index, slot }: { src?: string; index: number; slot: Slot }) {
+export function Frame({ src, index, slot }: { src?: string; index: number; slot: Slot }) {
   const rows = slot === 'traveler' ? 16 : 1;
   return (
     <span
@@ -535,11 +535,13 @@ export default function Characters({ local: w, demo, reference, clearReference }
                     {actor.versions.map((ver, k) => (
                       <option key={ver.id} value={ver.id}>
                         v{k + 1} ·{' '}
-                        {ver.origin === 'aseprite'
-                          ? 'Aseprite'
-                          : ver.origin === 'codex'
-                            ? ui('AI art')
-                            : ui('Local')}
+                        {ver.origin === 'timing'
+                          ? ui('Animation timing')
+                          : ver.origin === 'aseprite'
+                            ? 'Aseprite'
+                            : ver.origin === 'codex'
+                              ? ui('AI art')
+                              : ui('Local')}
                       </option>
                     ))}
                   </select>

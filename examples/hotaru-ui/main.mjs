@@ -376,7 +376,26 @@ if (embedded) {
   window.addEventListener('message', (event) => {
     if (event.source !== window.parent || event.origin !== origin) return;
     const data = event.data;
+    if (data?.type === 'hotaru:pose' && !rehearsing) {
+      const { slot, row, frame } = data;
+      if (
+        !['traveler', 'keeper'].includes(slot) ||
+        !Number.isInteger(row) ||
+        row < 0 ||
+        row >= (slot === 'keeper' ? 1 : 16) ||
+        !Number.isInteger(frame) ||
+        frame < 0 ||
+        frame >= 8
+      )
+        return;
+      p.still = { slot, row, frame };
+      $('game').setAttribute('data-posing', slot);
+      scene.display(p, t);
+      return;
+    }
     if (data?.type !== 'hotaru:layout' || !Number.isSafeInteger(data.seq)) return;
+    delete p.still;
+    $('game').removeAttribute('data-posing');
     try {
       const measured = designFrame(data.screen, data.layout, data.play === true);
       event.source.postMessage({ type: 'hotaru:metrics', seq: data.seq, measured }, origin);

@@ -232,7 +232,9 @@ export function Chat({
   const targetKey =
     activeTarget?.kind === 'hud'
       ? [activeTarget.kind, activeTarget.view, activeTarget.screen, activeTarget.layer].join('/')
-      : activeTarget?.id || '';
+      : activeTarget?.kind === 'animation'
+        ? ['animation', activeTarget.id, activeTarget.clip, activeTarget.from, activeTarget.to].join('/')
+        : activeTarget?.id || '';
   const candidate = selectionContext(project.plan, activeTarget, project.connection) as Scope | undefined;
   const target = candidate && detached !== targetKey ? activeTarget : undefined;
   const scope = target ? candidate : undefined;
