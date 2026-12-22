@@ -45,6 +45,9 @@ import { pastePlainText } from '../utils/pastePlainText';
 
 import type { Workspace } from '../projects/workspace';
 import { uid, message, upload, type Plan } from '../projects/api';
+import { Eye as PreviewIcon, Trash2 as DeleteSectionIcon } from 'lucide-react';
+import { BoardLinks } from '../projects/BoardLinks';
+import { useText } from '../language';
 import { useImageUrls } from '../projects/ui';
 
 export interface GameBibleTabProps {
@@ -67,7 +70,7 @@ export interface GameBibleTabProps {
   dockedMode?: boolean;
   onExpandFullPage?: () => void;
   onCloseDocked?: () => void;
-  highlightSectionId?: string | null;
+  sectionTarget?: { id: string };
 }
 
 interface BibleBullet {
@@ -816,7 +819,8 @@ const EditableRichText: React.FC<EditableRichTextProps> = ({
       }}
       onBlur={(e: React.FocusEvent<HTMLElement>) => {
         focusedRef.current = false;
-        onCommit(sanitizeInlineHtml(e.currentTarget.innerHTML));
+        const next = sanitizeInlineHtml(e.currentTarget.innerHTML);
+        if (next !== safeHtml) onCommit(next);
       }}
       className={`${className} ${editClassName} outline-none rounded-md transition-shadow`}
     />
@@ -836,8 +840,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   dockedMode = false,
   onExpandFullPage,
   onCloseDocked,
-  highlightSectionId,
+  sectionTarget,
 }) => {
+  const ui = useText();
   const hideCanvasLink = currentTab === 'canvas';
 
   // Obsidian-style Multi-Document Vault per game (docs/game-bible/*.md + [[WikiLinks]] + Backlinks)
@@ -870,7 +875,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
   // Collapsible AI Direction Chat (minimized by default in docked mode for max reading room!)
   const [dockedChatOpen, setDockedChatOpen] = useState<boolean>(false);
-  const [directionOpen, setFullChatOpen] = useState<boolean>(true);
+  const [directionOpen, setFullChatOpen] = useState<boolean>(!local);
   const fullChatOpen = directionOpen && !local?.chat && !hideDirection;
   const [viewMode, setViewMode] = useState<'doc' | 'map'>('doc');
   const [hoveredMapDocId, setHoveredMapDocId] = useState<string | null>(null);
@@ -882,12 +887,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     () => vaultDocs.find((d) => d.id === activeDocId) ?? vaultDocs[0],
     [vaultDocs, activeDocId]
   );
+  const displayTitle = (doc: BibleDoc) => local && doc.id === 'overview' ? ui('Overview & Core Loop') : doc.title;
   const sections = activeDoc.sections;
   const edit = local?.edit;
   const remember = local?.selectChapter;
-  useEffect(() => {
-    remember?.(activeDocId);
-  }, [remember, activeDocId]);
   const wikiDocRefs = useMemo(
     () => vaultDocs.map((d) => ({ id: d.id, slug: d.slug, title: d.title })),
     [vaultDocs]
@@ -977,7 +980,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   }, [vaultDocs]);
 
   // Layout pane widths (full-page 3-pane resizable layout)
-  const [tocWidth, setTocWidth] = useState<number>(220);
+  const [tocWidth, setTocWidth] = useState<number>(local ? 242 : 220);
   const [tocCollapsed, setTocCollapsed] = useState<boolean>(false);
   const [aiPanelWidth, setAiPanelWidth] = useState<number>(380);
 
@@ -987,7 +990,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   const [hoveredTickId, setHoveredTickId] = useState<string | null>(null);
 
   // WYSIWYG Block Editor state
-  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [isEditing, setIsEditing] = useState<boolean>(!!local && !dockedMode);
+  useEffect(() => {
+    remember?.(sections.find(s => s.id === activeSectionId)?.id ?? activeDocId);
+  }, [activeDocId, activeSectionId, sections, remember]);
   const [focusedSectionId, setFocusedSectionId] = useState<string | null>(null);
   const [editedSectionIdsByGame, setEditedSectionIdsByGame] = useState<Record<GameId, string[]>>({
     'last-lantern': [],
@@ -1162,8 +1168,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     }
   }, [activeGame]);
 
-  // Deep-link highlight from Ctrl+K quick-jump: switch to the owning doc & scroll to the section
+  // A fresh activation also returns to a section already open in the side panel.
   useEffect(() => {
+    const highlightSectionId = sectionTarget?.id;
     if (!highlightSectionId) return;
     const targetId = highlightSectionId.startsWith('sb-')
       ? 'sec-' + highlightSectionId.slice(3)
@@ -1177,6 +1184,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       setDocHistory((prev) => (currentDocId ? [...prev.slice(-9), currentDocId] : prev));
       setActiveDocIdByGame((prev) => ({ ...prev, [activeGame]: owningDoc.id }));
     }
+    programmaticScrollUntilRef.current = Date.now() + 650;
+    setDockedIndexOpen(false);
     setFocusedSectionId(targetId);
     setActiveSectionId(targetId);
     setNoteSectionId(targetId);
@@ -1194,7 +1203,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       timeoutIdsRef.current = timeoutIdsRef.current.filter((t) => t !== timerId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [highlightSectionId, activeGame]);
+  }, [sectionTarget, activeGame]);
 
   // Keep AI panel target section dropdown synced with scrollspy unless user has active citations targeting something specific
   useEffect(() => {
@@ -1266,6 +1275,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
     const pickActiveSection = () => {
       if (Date.now() < programmaticScrollUntilRef.current) return;
+      if (root.scrollHeight <= root.clientHeight + 2) return;
       if (root.scrollTop + root.clientHeight >= root.scrollHeight - 24) {
         setActiveSectionId(sections[sections.length - 1].id);
         return;
@@ -1382,12 +1392,14 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
   const handleJumpSection = useCallback((sectionId: string, targetElId?: string) => {
     programmaticScrollUntilRef.current = Date.now() + 650;
+    setViewMode('doc');
+    setFocusedSectionId(sectionId);
     setActiveSectionId(sectionId);
     setNoteSectionId(sectionId);
-    const el = document.getElementById(targetElId || sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(targetElId || sectionId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }, []);
 
   // Mark a section as edited in this preview
@@ -1453,7 +1465,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   );
 
   // WYSIWYG toolbar actions (zero raw Markdown syntax!)
-  const targetEditSectionId = focusedSectionId || activeSectionId || sections[0]?.id;
+  const targetSection = sections.find(s => s.id === (local ? activeSectionId : focusedSectionId))
+    ?? sections.find(s => s.id === activeSectionId) ?? sections[0];
+  const targetEditSectionId = targetSection?.id;
 
   const handleToolbarCommand = (cmd: 'bold' | 'italic' | 'heading') => {
     if (cmd === 'bold') {
@@ -1575,7 +1589,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           ...p.sections,
           {
             id: newId,
-            title: nextIndex + '. New Design Section',
+            title: nextIndex + '. ' + ui('New Design Section'),
             text: '',
             document: activeDocId === 'overview' ? undefined : activeDocId,
           },
@@ -1943,7 +1957,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     ? 'bg-[#141926] border-[#253046]'
     : 'bg-[#f8f9fb] border-[#e5e7eb]';
   const imgFrameRing = darkMode ? 'border-white/10 bg-[#141926]' : 'border-black/10 bg-[#f8f9fb]';
-  const editRingCls = darkMode
+  const editRingCls = local ? 'bible-field' : darkMode
     ? 'bg-indigo-500/[0.06] ring-1 ring-indigo-400/35 focus:ring-2 focus:ring-indigo-400 px-2 py-1 -mx-2'
     : 'bg-indigo-50/55 ring-1 ring-indigo-300/80 focus:ring-2 focus:ring-indigo-500 px-2 py-1 -mx-2';
 
@@ -1989,7 +2003,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           <span className="inline-flex items-center gap-1">
             <Quote className="w-3 h-3 text-indigo-400" />
             <span>
-              Cited passages ({citations.length})
+              {ui('Cited passages (')}{citations.length})
             </span>
           </span>
           <button
@@ -2002,7 +2016,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               darkMode ? 'text-slate-300 hover:text-white' : 'text-slate-500 hover:text-slate-900'
             }`}
           >
-            Clear all
+            {ui('Clear all')}
           </button>
         </div>
 
@@ -2059,7 +2073,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                       setCitations((prev) => prev.filter((c) => c.id !== chip.id));
                       if (editingCitationId === chip.id) setEditingCitationId(null);
                     }}
-                    aria-label="Remove citation"
+                    aria-label={ui('Remove citation')}
                     className={`p-0.5 rounded transition-colors cursor-pointer shrink-0 ${
                       darkMode
                         ? 'text-slate-300 hover:text-white hover:bg-white/10'
@@ -2087,7 +2101,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                       rows={2}
                       value={editingCitationDraft}
                       onChange={(e) => setEditingCitationDraft(e.target.value)}
-                      placeholder="Edit your comment for this cited snippet..."
+                      placeholder={ui('Edit your comment for this cited snippet...')}
                       className={`w-full rounded-md border px-2 py-1.5 text-[12px] outline-none resize-none ${
                         darkMode
                           ? 'bg-[#141926] border-[#253046] text-slate-100 placeholder:text-slate-400 focus:border-indigo-400'
@@ -2104,7 +2118,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                             : 'text-slate-600 hover:bg-slate-100'
                         }`}
                       >
-                        Cancel
+                        {ui('Cancel')}
                       </button>
                       <button
                         type="button"
@@ -2120,7 +2134,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                         }}
                         className="px-2.5 py-1 rounded text-[11.5px] font-medium bg-indigo-600 text-white hover:bg-indigo-500 cursor-pointer"
                       >
-                        Save
+                        {ui('Save')}
                       </button>
                     </div>
                   </div>
@@ -2135,7 +2149,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
   // Sticky Notion-style visual formatting toolbar (shown only in Edit mode, zero raw Markdown!)
   const renderFormattingToolbar = () => {
-    if (!isEditing) return null;
+    if (!isEditing || viewMode === 'map' || (local && !sections.length)) return null;
     const btnCls = `inline-flex items-center gap-1 px-2 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
       darkMode
         ? 'text-slate-200 hover:bg-white/10 hover:text-white'
@@ -2145,7 +2159,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     return (
       <div
         role="toolbar"
-        aria-label="Visual document formatting toolbar"
+        aria-label={ui('Visual document formatting toolbar')}
         className={`sticky top-0 z-20 border-b py-2 flex flex-wrap items-center justify-between gap-2 backdrop-blur-md ${
           !dockedMode && tocCollapsed ? 'pl-28 pr-4' : 'px-4'
         } ${
@@ -2159,31 +2173,31 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => handleToolbarCommand('heading')}
-            title="Format selection as sub-heading"
+            title={ui('Format selection as sub-heading')}
             className={btnCls}
           >
             <Heading2 className="w-3.5 h-3.5" />
-            <span>Heading</span>
+            <span>{ui('Heading')}</span>
           </button>
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => handleToolbarCommand('bold')}
-            title="Bold selected text"
+            title={ui('Bold selected text')}
             className={btnCls}
           >
             <Bold className="w-3.5 h-3.5" />
-            <span>Bold</span>
+            <span>{ui('Bold')}</span>
           </button>
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => handleToolbarCommand('italic')}
-            title="Italicize selected text"
+            title={ui('Italicize selected text')}
             className={btnCls}
           >
             <Italic className="w-3.5 h-3.5" />
-            <span>Italic</span>
+            <span>{ui('Italic')}</span>
           </button>
 
           <span
@@ -2193,34 +2207,34 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           <button
             type="button"
             onClick={() => targetEditSectionId && handleAddBulletToSection(targetEditSectionId)}
-            title="Add a bullet point to the active section"
+            title={ui('Add a bullet point to the active section')}
             className={btnCls}
           >
             <List className="w-3.5 h-3.5" />
-            <span>Bullet</span>
+            <span>{ui('Bullet')}</span>
           </button>
           <button
             type="button"
             onClick={() => targetEditSectionId && handleAddTableRowToSection(targetEditSectionId)}
-            title="Add a tuning or spec row to the active section"
+            title={ui('Add a tuning or spec row to the active section')}
             className={btnCls}
           >
             <Table2 className="w-3.5 h-3.5" />
-            <span>+ Add Table Row</span>
+            <span>{local && !targetSection?.table ? ui('Table') : ui('+ Add Table Row')}</span>
           </button>
           <button
             type="button"
             onClick={() => editorMediaInputRef.current?.click()}
-            title="Insert image, video, GIF, or reference file into the active section"
+            title={ui('Insert image, video, GIF, or reference file into the active section')}
             className={btnCls}
           >
             <ImagePlus className="w-3.5 h-3.5" />
-            <span>Insert Media</span>
+            <span>{ui('Insert Media')}</span>
           </button>
           <button
             type="button"
             onClick={handleAddNewSection}
-            title="Append a new editable section to this document"
+            title={ui('Append a new editable section to this document')}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
               darkMode
                 ? 'bg-indigo-500/20 text-indigo-200 hover:bg-indigo-500/30 border border-indigo-400/30'
@@ -2228,18 +2242,18 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             }`}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Section</span>
+            <span>{ui('Add Section')}</span>
           </button>
 
           <div className="relative">
             <button
               type="button"
               onClick={() => setLinkPickerOpen((v) => !v)}
-              title="Insert a clickable [[WikiLink]] to another Game Bible document"
+              title={ui('Insert a clickable [[WikiLink]] to another Game Bible document')}
               className={btnCls}
             >
               <Link2 className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Link Doc</span>
+              <span>{ui('Link Doc')}</span>
             </button>
             {linkPickerOpen && (
               <div
@@ -2269,7 +2283,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                       }`}
                     >
                       <FileText className="w-3 h-3 shrink-0 text-indigo-400" />
-                      <span className="truncate">{doc.title}</span>
+                      <span className="truncate">{displayTitle(doc)}</span>
                     </button>
                   ))}
               </div>
@@ -2279,7 +2293,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
         <input
           ref={editorMediaInputRef}
-          aria-label="插入圖片檔案"
+          aria-label={ui('Insert image file')}
           type="file"
           multiple
           accept={local?'image/jpeg,image/png,image/webp':'image/*,video/*,.gif,.pdf,.txt,.json,.md,.mp3,.wav'}
@@ -2296,7 +2310,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   const renderViewModeToggle = (compact = false) => (
     <div
       role="tablist"
-      aria-label="Game Bible view mode"
+      aria-label={ui('Game Bible view mode')}
       className={`inline-flex items-center p-0.5 rounded-lg border shrink-0 ${
         darkMode
           ? 'bg-[#141926] border-[#253046]'
@@ -2321,7 +2335,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         }`}
       >
         <FileText className="w-3 h-3" />
-        <span>Doc</span>
+        <span>{ui('Doc')}</span>
       </button>
       <button
         type="button"
@@ -2344,7 +2358,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         }`}
       >
         <Network className="w-3 h-3" />
-        <span>Map</span>
+        <span>{ui('Map')}</span>
       </button>
     </div>
   );
@@ -2360,14 +2374,14 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     }
 
     return (
-      <section className="py-5 space-y-3" aria-label="Visual Concept Map">
+      <section className="py-5 space-y-3" aria-label={ui('Visual Concept Map')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-0.5">
             <h2 className={`text-[15px] font-semibold tracking-[-0.01em] ${inkPrimary}`}>
-              Visual Concept Map · {vaultGraph.nodes.length} linked docs
+              {ui('Visual Concept Map ·')} {vaultGraph.nodes.length} {ui('linked docs')}
             </h2>
             <p className={`text-[12px] ${inkMuted}`}>
-              Hover any card to trace its [[WikiLinks]] · click to jump straight into that visual doc
+              {ui('Hover any card to trace its [[WikiLinks]] · click to jump straight into that visual doc')}
             </p>
           </div>
           <button
@@ -2380,7 +2394,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             }`}
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Doc</span>
+            <span>{ui('Back to Doc')}</span>
           </button>
         </div>
 
@@ -2427,7 +2441,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                       {node.title}
                     </div>
                     <div className={`text-[10.5px] ${inkMuted}`}>
-                      {node.sectionCount} section{node.sectionCount === 1 ? '' : 's'} · {linksCount} link{linksCount === 1 ? '' : 's'}
+                      {node.sectionCount} {ui('section')}{node.sectionCount === 1 ? '' : 's'} · {linksCount} {ui('link')}{linksCount === 1 ? '' : 's'}
                     </div>
                     {node.summaryPreview && (
                       <p className={`text-[11px] leading-snug line-clamp-2 ${inkMuted}`}>
@@ -2543,7 +2557,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                         {node.title}
                       </div>
                       <div className={`text-[10px] truncate ${inkMuted}`}>
-                        {node.sectionCount} sec · {linksCount} link{linksCount === 1 ? '' : 's'}
+                        {node.sectionCount} {ui('sec ·')} {linksCount} {ui('link')}{linksCount === 1 ? '' : 's'}
                       </div>
                     </div>
                   </button>
@@ -2560,13 +2574,14 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   const renderDocumentArticle = () => (
     <article
       ref={docArticleRef}
+      data-bible={local ? (isEditing ? 'edit' : 'read') : undefined}
       onMouseUp={handleDocumentMouseUp}
       className={
         dockedMode
-          ? 'mx-auto max-w-full px-4 pr-8 pt-4 pb-10'
+          ? 'mx-auto max-w-full pl-4 pr-12 pt-4 pb-10'
           : viewMode === 'map'
             ? 'mx-auto max-w-[920px] px-6 pt-6 pb-16'
-            : 'mx-auto max-w-[740px] px-6 pr-10 pt-6 pb-16'
+            : local ? 'mx-auto max-w-[890px] px-9 pr-12 pt-8 pb-16' : 'mx-auto max-w-[740px] px-6 pr-10 pt-6 pb-16'
       }
     >
       {/* Document H1 header + Back button + Edit Document toggle + Synced pill */}
@@ -2585,14 +2600,14 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   }`}
                 >
                   <ArrowLeft className="w-3 h-3" />
-                  <span>Back</span>
+                  <span>{ui('Back')}</span>
                 </button>
               )}
               <span
                 className={`text-[11px] font-medium ${inkMuted}`}
                 title={activeDoc.fileName}
               >
-                {activeDoc.fileName}
+                {local ? activeProject?.name : activeDoc.fileName}
               </span>
             </div>
             <h1
@@ -2600,17 +2615,17 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 dockedMode ? 'text-[20px]' : 'text-[26px]'
               } font-semibold tracking-[-0.02em] leading-[1.15] [text-wrap:balance] ${inkPrimary}`}
             >
-              {activeDoc.title}
+              {displayTitle(activeDoc)}
             </h1>
-            <p className={`mt-1.5 text-[13px] ${inkMuted}`}>
-              {activeProject?.name} · Vault Doc
+            {!local && <p className={`mt-1.5 text-[13px] ${inkMuted}`}>
+              {activeProject?.name} {ui('· Vault Doc')}
               {activeProject ? ` · ${activeProject.engine}` : ''}
               {!isEditing && (
                 <span className="ml-2 opacity-85">
-                  · Highlight text to cite
+                  {ui('· Highlight text to cite')}
                 </span>
               )}
-            </p>
+            </p>}
           </div>
 
           {!dockedMode && (
@@ -2627,7 +2642,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   }`}
                 >
                   <PanelRightOpen className="w-3.5 h-3.5" />
-                  <span>AI Direction</span>
+                  <span>{ui('AI Direction')}</span>
                   {citations.length > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-500 text-white leading-none tabular-nums">
                       {citations.length}
@@ -2639,10 +2654,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 type="button"
                 onClick={() => {
                   setCiteOverlay(null);
+                  setViewMode('doc');
                   setIsEditing((v) => !v);
                 }}
+                title={local ? (isEditing ? ui('Switch to reading view') : ui('Edit document')) : undefined}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12.5px] font-medium transition-colors cursor-pointer ${
-                  isEditing
+                  isEditing && !local
                     ? darkMode
                       ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/30'
                       : 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700'
@@ -2653,13 +2670,13 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               >
                 {isEditing ? (
                   <>
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Done Editing</span>
+                    {local ? <PreviewIcon className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />}
+                    <span>{local ? ui('Preview') : ui('Done Editing')}</span>
                   </>
                 ) : (
                   <>
                     <Pencil className="w-3.5 h-3.5" />
-                    <span>Edit Document</span>
+                    <span>{ui('Edit Document')}</span>
                   </>
                 )}
               </button>
@@ -2668,7 +2685,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         </div>
 
         {/* Crisp green status pill + 1-click Queue Bible edits for AI whenever edited */}
-        {hasBibleEdits && (
+        {hasBibleEdits && !local && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[12px] font-medium ${
@@ -2678,7 +2695,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-              <span>Local draft · {activeDoc.fileName}</span>
+              <span>{ui('Local draft ·')} {activeDoc.fileName}</span>
             </span>
 
             <button
@@ -2697,12 +2714,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               {bibleEditQueued ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  <span>Bible edits queued</span>
+                  <span>{ui('Bible edits queued')}</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Queue Bible edits for AI</span>
+                  <span>{ui('Queue Bible edits for AI')}</span>
                 </>
               )}
             </button>
@@ -2718,14 +2735,14 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         {local && sections.length === 0 && (
           <div className="my-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-[13px]">
             <p className={inkMuted}>
-              {local.plan.pitch || '寫下第一個設計決定，以及玩家會在哪一幕看見它。'}
+              {local.plan.pitch || ui('Write the first design decision and where the player will see it.')}
             </p>
             <button
               className="mt-3 cursor-pointer font-medium text-indigo-600 dark:text-indigo-300"
               onClick={handleAddNewSection}
-              aria-label="新增段落"
+              aria-label={ui('Add section')}
             >
-              + Add Section
+              {ui('+ Add Section')}
             </button>
           </div>
         )}
@@ -2735,7 +2752,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             <section
               key={section.id}
               id={section.id}
+              data-current={local && activeSectionId === section.id ? 'true' : undefined}
+              onFocusCapture={() => {setFocusedSectionId(section.id);setActiveSectionId(section.id)}}
               onClick={() => {
+                setActiveSectionId(section.id);
                 if (isEditing) setFocusedSectionId(section.id);
               }}
               className={`py-5 ${isLast ? '' : `border-b ${hairline}`}`}
@@ -2745,7 +2765,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <EditableRichText
                     as="h2"
-                    html={local?escapeText(section.title):section.title} label="段落標題"
+                    html={local?escapeText(section.title):section.title} label={ui('Section title')}
                     isEditing={isEditing}
                     resetKey={`${activeGame}-${section.id}-title`}
                     className={`${
@@ -2766,7 +2786,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   {!local&&originBadge(section.origin)}
                 </div>
                 {local && (
-                  <div className="flex gap-2 shrink-0 flex-wrap items-center">
+                  <div className="flex gap-2 max-w-full flex-wrap items-center bible-section-actions">
                     {local.plan.reviews
                       .filter((r) => r.sections.includes(section.id))
                       .map((r) => (
@@ -2779,23 +2799,26 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                         </button>
                       ))}
                     <button className="studio-mini" onClick={() => local.compare('section', section.id)}>
-                      Compare
+                      {ui('Compare')}
                     </button>
                     {isEditing && (
                       <button
                         className="studio-text-link text-red-500"
-                        title="刪除段落"
-                        aria-label="刪除段落"
+                        title={local.plan.reviews.some(r=>r.sections.includes(section.id)) ? ui('Unlink the review before deleting this section') : ui('Delete section')}
+                        aria-label={ui('Delete section')}
                         disabled={local.plan.reviews.some((r) => r.sections.includes(section.id))}
                         onClick={() => {
-                          if (confirm('刪除這個段落？'))
+                          const hasBoards=local.plan.boards.some(b=>b.sections?.includes(section.id));
+                          if (confirm(hasBoards ? ui('Unlink this section from its boards and delete it?') : ui('Delete this section?')))
                             local.edit((p) => ({
                               ...p,
+                              boards: p.boards.map(b=>b.sections?.includes(section.id) ?
+                                {...b,sections:b.sections.filter(key=>key!==section.id)}:b),
                               sections: p.sections.filter((s) => s.id !== section.id),
                             }));
                         }}
                       >
-                        Delete
+                        <DeleteSectionIcon className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
@@ -2805,10 +2828,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   canvasLinkButton(section.linkedNodeId)}
               </div>
 
+              {local && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
+
               {/* Section summary paragraph */}
               <EditableRichText
                 as="p"
-                html={section.summary} label="設計要求和驗收條件" placeholder="Add design notes…"
+                html={section.summary} label={ui('Design requirements and acceptance criteria')} placeholder={ui('Add design notes…')}
                 isEditing={isEditing}
                 resetKey={`${activeGame}-${activeDoc.id}-${section.id}-summary`}
                 docs={wikiDocRefs}
@@ -2823,7 +2848,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               />
 
               {/* Bullet list (if any or in Edit mode) */}
-              {((section.bullets && section.bullets.length > 0) || isEditing) && (
+              {((section.bullets && section.bullets.length > 0) || (!local && isEditing)) && (
                 <div className="mt-3">
                   {section.bullets && section.bullets.length > 0 && (
                     <ul
@@ -2884,8 +2909,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                                     bullets: (sec.bullets || []).filter((b) => b.id !== bullet.id),
                                   }))
                                 }
-                                title="Remove bullet"
-                                aria-label="Remove bullet"
+                                title={ui('Remove bullet')}
+                                aria-label={ui('Remove bullet')}
                                 className={`p-1 rounded opacity-70 hover:opacity-100 cursor-pointer shrink-0 ${
                                   darkMode
                                     ? 'text-slate-300 hover:bg-rose-500/20 hover:text-rose-300'
@@ -2901,7 +2926,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                     </ul>
                   )}
 
-                  {isEditing && (
+                  {!local && isEditing && (
                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -2913,7 +2938,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                         }`}
                       >
                         <Plus className="w-3 h-3" />
-                        <span>Add bullet</span>
+                        <span>{ui('Add bullet')}</span>
                       </button>
                       {!section.table && (
                         <button
@@ -2926,7 +2951,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                           }`}
                         >
                           <Table2 className="w-3 h-3" />
-                          <span>Add tuning table</span>
+                          <span>{ui('Add tuning table')}</span>
                         </button>
                       )}
                     </div>
@@ -3041,8 +3066,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                                     };
                                   })
                                 }
-                                title="Delete row"
-                                aria-label="Delete table row"
+                                title={ui('Delete row')}
+                                aria-label={ui('Delete table row')}
                                 className={`p-1 rounded cursor-pointer ${
                                   darkMode
                                     ? 'text-slate-300 hover:bg-rose-500/20 hover:text-rose-300'
@@ -3069,7 +3094,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                       }`}
                     >
                       <Plus className="w-3 h-3" />
-                      <span>Add table row</span>
+                      <span>{ui('Add table row')}</span>
                     </button>
                   )}
                 </div>
@@ -3087,7 +3112,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                         subtitle: section.figure!.subtitle,
                       })
                     }
-                    title="Click to inspect full resolution"
+                    title={ui('Click to inspect full resolution')}
                     className={`block w-full overflow-hidden rounded-lg border cursor-zoom-in transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111827] ${imgFrameRing}`}
                   >
                     <img
@@ -3199,7 +3224,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                     </div>
                     <p className={`mt-0.5 text-[12px] ${inkMuted}`}>
                       {section.audio.subtitle}
-                      {masterMuted ? ' · Master audio muted' : ''}
+                      {masterMuted ? ui(' · Master audio muted') : ''}
                     </p>
                   </div>
                   <audio
@@ -3223,7 +3248,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         <footer className={`mt-8 pt-4 border-t space-y-2 ${hairline}`}>
           <div className={`flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.04em] ${inkMuted}`}>
             <Link2 className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Referenced in ({backlinks.length})</span>
+            <span>{ui('Referenced in (')}{backlinks.length})</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {backlinks.map((refDoc) => (
@@ -3250,7 +3275,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   // T3-Code Style Vertical Jump-Bar / Section Tick Rail on right margin of scroll pane
   const renderJumpRail = () => (
     <nav
-      aria-label="Quick section jump rail"
+      aria-label={ui('Quick section jump rail')}
       className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex flex-col items-end gap-1.5 py-2 select-none pointer-events-auto"
     >
       {jumpRailTicks.map((tick) => {
@@ -3336,7 +3361,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#111827] hover:bg-[#1e293b] text-white border border-slate-700/90 shadow-xl text-[12.5px] font-semibold tracking-[-0.01em] cursor-pointer transition-transform active:scale-95"
           >
             <Quote className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Cite</span>
+            <span>{ui('Cite')}</span>
           </button>
         </div>
       );
@@ -3346,7 +3371,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       <div
         ref={citeOverlayRef}
         role="dialog"
-        aria-label="Cite selected Game Bible passage"
+        aria-label={ui('Cite selected Game Bible passage')}
         style={{
           position: 'fixed',
           top: citeOverlay.popTop,
@@ -3367,7 +3392,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         >
           <div className="flex items-center gap-1.5 min-w-0 text-[12px] font-semibold">
             <Quote className="w-3.5 h-3.5 shrink-0 text-indigo-400" />
-            <span className="truncate">Cite · {citeOverlay.sectionLabel}</span>
+            <span className="truncate">{ui('Cite ·')} {citeOverlay.sectionLabel}</span>
           </div>
           <button
             type="button"
@@ -3376,7 +3401,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               setCiteComment('');
               setCiteFiles([]);
             }}
-            aria-label="Close citation popover"
+            aria-label={ui('Close citation popover')}
             className={`p-1 rounded-md cursor-pointer ${
               darkMode
                 ? 'text-slate-300 hover:bg-white/10 hover:text-white'
@@ -3411,7 +3436,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 handleSaveCitation();
               }
             }}
-            placeholder="Add an optional comment..."
+            placeholder={ui('Add an optional comment...')}
             className={`w-full rounded-lg border px-2.5 py-2 text-[12.5px] leading-[1.45] outline-none resize-none transition-colors ${
               darkMode
                 ? 'bg-[#0c0f16] border-[#253046] text-slate-100 placeholder:text-slate-400 focus:border-indigo-400'
@@ -3442,7 +3467,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className={`inline-flex items-center gap-1.5 text-[11.5px] ${inkMuted}`}>
                 <Paperclip className="w-3 h-3 shrink-0" />
-                <span>Drop images, videos, GIFs, or files</span>
+                <span>{ui('Drop images, videos, GIFs, or files')}</span>
               </span>
               <button
                 type="button"
@@ -3453,7 +3478,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                     : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                Attach
+                {ui('Attach')}
               </button>
             </div>
 
@@ -3519,14 +3544,14 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              Cancel
+              {ui('Cancel')}
             </button>
             <button
               type="button"
               onClick={handleSaveCitation}
               className="px-3.5 py-1.5 rounded-lg text-[12px] font-semibold bg-indigo-500 hover:bg-indigo-400 text-white shadow-xs transition-colors cursor-pointer"
             >
-              Save
+              {ui('Save')}
             </button>
           </div>
         </div>
@@ -3554,7 +3579,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             <button
               type="button"
               onClick={() => setDockedIndexOpen((v) => !v)}
-              title="Browse vault docs and page sections" aria-label="Index"
+              data-bible-index title={ui('Browse vault docs and page sections')} aria-label={ui('Index')}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11.5px] font-medium transition-colors cursor-pointer ${
                 dockedIndexOpen
                   ? darkMode
@@ -3566,7 +3591,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               }`}
             >
               <ListTree className="w-3 h-3" />
-              <span>Index</span>
+              <span>{ui('Index')}</span>
             </button>
 
             <button
@@ -3575,7 +3600,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 setCiteOverlay(null);
                 setIsEditing((v) => !v);
               }}
-              title={isEditing ? 'Done editing' : 'Edit Game Bible'}
+              title={isEditing ? ui('Done editing') : ui('Edit Game Bible')}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11.5px] font-medium transition-colors cursor-pointer ${
                 isEditing
                   ? darkMode
@@ -3587,20 +3612,20 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               }`}
             >
               {isEditing ? <Check className="w-3 h-3" /> : <Pencil className="w-3 h-3" />}
-              <span>{isEditing ? 'Done' : 'Edit'}</span>
+              <span>{isEditing ? ui('Done') : ui('Edit')}</span>
             </button>
 
             {onExpandFullPage && (
               <button
                 type="button"
-                aria-label="Full Page ↗" title="Full Page" onClick={onExpandFullPage}
+                data-bible-expand aria-label={ui('Full Page ↗')} title={ui('Full Page')} onClick={onExpandFullPage}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11.5px] font-medium transition-colors cursor-pointer ${
                   darkMode
                     ? 'bg-[#141926] border-[#253046] text-slate-200 hover:bg-[#1e293b] hover:text-white'
                     : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-950'
                 }`}
               >
-                <span>Full Page</span>
+                <span>{ui('Full Page')}</span>
                 <Maximize2 className="w-3 h-3 opacity-75" />
               </button>
             )}
@@ -3609,8 +3634,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               <button
                 type="button"
                 onClick={onCloseDocked}
-                aria-label="Close Game Bible drawer"
-                title="Close Game Bible"
+                aria-label={ui('Close Game Bible drawer')}
+                title={ui('Close Game Bible')}
                 className={`p-1 rounded-md transition-colors cursor-pointer ${
                   darkMode
                     ? 'text-slate-300 hover:bg-white/10 hover:text-white'
@@ -3647,7 +3672,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 }`}
               >
                 <FileText className="w-2.5 h-2.5 opacity-70" />
-                <span>{doc.title}</span>
+                <span>{displayTitle(doc)}</span>
               </button>
             );
           })}
@@ -3663,7 +3688,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <span className={`text-[10px] font-semibold uppercase tracking-wider ${inkMuted}`}>
-                  Vault Docs ({vaultDocs.length})
+                  {ui('Vault Docs (')}{vaultDocs.length})
                 </span>
                 <button
                   type="button"
@@ -3673,7 +3698,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   }`}
                 >
                   <Plus className="w-3 h-3" />
-                  <span>New Doc</span>
+                  <span>{ui('New Doc')}</span>
                 </button>
               </div>
               {creatingDoc && (
@@ -3681,13 +3706,13 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   <input
                     type="text"
                     autoFocus
-                    value={newDocTitle} maxLength={160} aria-label="Document name"
+                    value={newDocTitle} maxLength={160} aria-label={ui('Document name')}
                     onChange={(e) => setNewDocTitle(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleCreateNewDoc();
                       if (e.key === 'Escape') setCreatingDoc(false);
                     }}
-                    placeholder="Doc title..."
+                    placeholder={ui('Doc title...')}
                     className={`flex-1 min-w-0 h-7 px-2 rounded border text-[11.5px] outline-none ${
                       darkMode
                         ? 'bg-[#0c0f16] border-[#253046] text-white'
@@ -3699,7 +3724,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                     onClick={handleCreateNewDoc}
                     className="h-7 px-2 rounded bg-indigo-500 text-white text-[11px] font-medium cursor-pointer"
                   >
-                    Add
+                    {ui('Add')}
                   </button>
                 </div>
               )}
@@ -3719,7 +3744,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                           : 'text-slate-600 hover:bg-slate-200/60'
                     }`}
                   >
-                    <span className="truncate">{doc.title}</span>
+                    <span className="truncate">{displayTitle(doc)}</span>
                     <span className={`text-[10px] shrink-0 ${inkMuted}`}>{doc.fileName}</span>
                   </button>
                 ))}
@@ -3728,7 +3753,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
             <div className={`pt-2 border-t space-y-1 ${hairline}`}>
               <div className={`text-[10px] font-semibold uppercase tracking-wider ${inkMuted}`}>
-                On This Page
+                {local ? ui('Outline') : ui('On This Page')}
               </div>
               {sections.map((item) => (
                 <button
@@ -3778,15 +3803,15 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           >
             <span className={`inline-flex items-center gap-1.5 font-medium ${inkPrimary}`}>
               <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-              <span>AI Direction</span>
+              <span>{ui('AI Direction')}</span>
               {citations.length > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500 text-white leading-none tabular-nums">
-                  {citations.length} cited
+                  {citations.length} {ui('cited')}
                 </span>
               )}
             </span>
             <span className={`inline-flex items-center gap-1 text-[11px] ${inkMuted}`}>
-              <span>Open chat or highlight to cite</span>
+              <span>{ui('Open chat or highlight to cite')}</span>
               <ChevronUp className="w-3.5 h-3.5" />
             </span>
           </button>
@@ -3799,7 +3824,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             <div className="flex items-center gap-1.5 min-w-0">
               <Sparkles className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
               <select
-                aria-label="Target Game Bible section"
+                aria-label={ui('Target Game Bible section')}
                 value={noteSectionId}
                 onChange={(e) => setNoteSectionId(e.target.value)}
                 className={`h-7 px-2 rounded-md border text-[11.5px] font-medium max-w-[180px] outline-none cursor-pointer ${
@@ -3827,13 +3852,13 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 }`}
               >
                 <Paperclip className="w-3 h-3" />
-                <span>Attach</span>
+                <span>{ui('Attach')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setDockedChatOpen(false)}
-                title="Minimize AI Direction chat"
-                aria-label="Minimize AI Direction chat"
+                title={ui('Minimize AI Direction chat')}
+                aria-label={ui('Minimize AI Direction chat')}
                 className={`inline-flex items-center gap-0.5 px-1.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
                   darkMode
                     ? 'text-slate-300 hover:bg-white/10 hover:text-white'
@@ -3854,7 +3879,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             onDropFiles={handleDropPanelFiles}
             darkMode={darkMode}
             minHeightClass="min-h-[64px]"
-            placeholder="Highlight text above to cite, or type AI direction — drop images, videos, GIFs, or files..."
+            placeholder={ui('Highlight text above to cite, or type AI direction — drop images, videos, GIFs, or files...')}
           />
 
           <button
@@ -3869,12 +3894,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             {noteSubmitted ? (
               <>
                 <Check className="w-3.5 h-3.5" />
-                <span>Queued for AI</span>
+                <span>{ui('Queued for AI')}</span>
               </>
             ) : (
               <>
                 <Plus className="w-3.5 h-3.5" />
-                <span>Add to Review Queue</span>
+                <span>{ui('Add to Review Queue')}</span>
               </>
             )}
           </button>
@@ -3907,7 +3932,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       {!tocCollapsed && (
         <>
           <aside
-            aria-label="Game Bible table of contents"
+            aria-label={ui('Game Bible table of contents')}
             style={{ width: tocWidth }}
             className={`shrink-0 h-full border-r flex flex-col justify-between px-3.5 py-5 overflow-y-auto overscroll-contain ${sidebarBg}`}
           >
@@ -3924,8 +3949,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   <button
                     type="button"
                     onClick={() => setTocCollapsed(true)}
-                    title="Collapse table of contents"
-                    aria-label="Collapse table of contents"
+                    title={ui('Collapse table of contents')}
+                    aria-label={ui('Collapse table of contents')}
                     className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#111827] ${
                       darkMode
                         ? 'text-slate-300 hover:text-white hover:bg-white/10'
@@ -3938,9 +3963,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 <div className={`mt-1.5 flex items-center gap-1.5 text-[12px] ${inkMuted}`}>
                   <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] shrink-0" />
                   <span className="truncate">
-                    {hasBibleEdits
+                    {local ? local.plan.name : hasBibleEdits
                       ? `Local draft · ${activeDoc.fileName}`
-                      : local?'Local project':'Synced from Canvas'}
+                      : ui('Synced from Canvas')}
                   </span>
                 </div>
               </div>
@@ -3951,18 +3976,18 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               <div className="mb-4 space-y-1">
                 <div className="flex items-center justify-between px-2 pb-1">
                   <span className={`text-[10.5px] font-semibold uppercase tracking-[0.06em] ${inkMuted}`}>
-                    Vault Docs ({vaultDocs.length})
+                    {local ? ui('Documents') : ui('Vault Docs')} ({vaultDocs.length})
                   </span>
                   <button
                     type="button"
                     onClick={() => setCreatingDoc((v) => !v)}
-                    title="Create a new Game Bible document"
+                    title={ui('Create a new Game Bible document')}
                     className={`inline-flex items-center gap-0.5 text-[11px] font-medium cursor-pointer ${
                       darkMode ? 'text-indigo-300 hover:text-indigo-200' : 'text-indigo-600 hover:text-indigo-800'
                     }`}
                   >
                     <Plus className="w-3 h-3" />
-                    <span>New</span>
+                    <span>{ui('New')}</span>
                   </button>
                 </div>
 
@@ -3971,13 +3996,13 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                     <input
                       type="text"
                       autoFocus
-                      value={newDocTitle} maxLength={160} aria-label="Document name"
+                      value={newDocTitle} maxLength={160} aria-label={ui('Document name')}
                       onChange={(e) => setNewDocTitle(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleCreateNewDoc();
                         if (e.key === 'Escape') setCreatingDoc(false);
                       }}
-                      placeholder="Doc title..."
+                      placeholder={ui('Doc title...')}
                       className={`flex-1 min-w-0 h-7 px-2 rounded border text-[12px] outline-none ${
                         darkMode
                           ? 'bg-[#0c0f16] border-[#253046] text-white'
@@ -3989,12 +4014,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                       onClick={handleCreateNewDoc}
                       className="h-7 px-2 rounded bg-indigo-500 text-white text-[11px] font-medium cursor-pointer"
                     >
-                      Add
+                      {ui('Add')}
                     </button>
                   </div>
                 )}
 
-                <nav aria-label="Vault documents" className="space-y-0.5">
+                <nav aria-label={ui('Vault documents')} className="space-y-0.5">
                   {vaultDocs.map((doc) => {
                     const isDocActive = doc.id === activeDoc.id;
                     return (
@@ -4013,7 +4038,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                         }`}
                       >
                         <FileText className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                        <span className="truncate">{doc.title}</span>
+                        <span className="truncate">{displayTitle(doc)}</span>
                       </button>
                     );
                   })}
@@ -4023,11 +4048,11 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               <div className={`border-t mb-3 ${hairline}`} />
 
               <div className={`px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] ${inkMuted}`}>
-                On This Page
+                {local ? ui('Outline') : ui('On This Page')}
               </div>
 
               {/* Document outline links */}
-              <nav aria-label="Document sections" className="space-y-0.5">
+              <nav aria-label={ui('Document sections')} className="space-y-0.5">
                 {sections.map((item) => {
                   const isActive = activeSectionId === item.id;
                   const isEdited = editedSectionIds.includes(item.id);
@@ -4064,21 +4089,21 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               {/* 1-click Open Ideas Canvas link */}
               <button
                 type="button"
-                onClick={() => onJumpToCanvasNode(sections[0]?.linkedNodeId || 'n-human-1')}
+                onClick={() => onJumpToCanvasNode(local ? (local.plan.boards.find(b=>b.sections?.includes(activeSectionId))?.id ?? local.board) : (sections[0]?.linkedNodeId || 'n-human-1'))}
                 className={`w-full flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#111827] ${
                   darkMode
                     ? 'text-[#cbd5e1] hover:bg-white/5 hover:text-white'
                     : 'text-[#111827] hover:bg-[#eceef2]'
                 }`}
               >
-                <span className="truncate">Open Ideas Canvas</span>
+                <span className="truncate">{ui('Open Ideas Canvas')}</span>
                 <ArrowUpRight className="w-3.5 h-3.5 opacity-70 shrink-0" />
               </button>
             </div>
 
             {/* Quiet footer metadata */}
             <div className={`pt-4 border-t px-2 text-[12px] leading-[1.5] ${hairline} ${inkMuted}`}>
-              <div>{local?'Saved with this project':'Auto-updated when Canvas picks change'}</div>
+              <div>{local?ui('Saved with this project'):ui('Auto-updated when Canvas picks change')}</div>
             </div>
           </aside>
 
@@ -4089,7 +4114,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             maxWidth={340}
             onResize={setTocWidth}
             darkMode={darkMode}
-            ariaLabel="Resize Game Bible table of contents"
+            ariaLabel={ui('Resize Game Bible table of contents')}
           />
         </>
       )}
@@ -4101,8 +4126,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           <button
             type="button"
             onClick={() => setTocCollapsed(false)}
-            title="Expand table of contents"
-            aria-label="Expand table of contents"
+            title={ui('Expand table of contents')}
+            aria-label={ui('Expand table of contents')}
             className={`absolute top-4 left-4 z-30 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-medium shadow-xs backdrop-blur-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#111827] ${
               darkMode
                 ? 'bg-[#0f141e]/92 border-[#253046] text-[#e2e8f0] hover:bg-[#1e293b] hover:text-white'
@@ -4110,7 +4135,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             }`}
           >
             <PanelLeftOpen className="w-3.5 h-3.5 shrink-0" />
-            <span>Contents</span>
+            <span>{ui('Contents')}</span>
           </button>
         )}
 
@@ -4135,12 +4160,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         maxWidth={540}
         onResize={setAiPanelWidth}
         darkMode={darkMode}
-        ariaLabel="Resize AI Direction panel"
+        ariaLabel={ui('Resize AI Direction panel')}
       />
 
       {/* PANE 3: Dedicated Collapsible AI Direction Chat Panel */}
       <aside
-        aria-label="AI Direction chat panel"
+        aria-label={ui('AI Direction chat panel')}
         style={{ width: aiPanelWidth }}
         className={`shrink-0 h-full border-l flex flex-col overflow-hidden ${panelBg}`}
       >
@@ -4149,7 +4174,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className={`flex items-center gap-2 text-[13.5px] font-semibold ${inkPrimary}`}>
               <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" />
-              <span>AI Direction</span>
+              <span>{ui('AI Direction')}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span
@@ -4164,8 +4189,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               <button
                 type="button"
                 onClick={() => setFullChatOpen(false)}
-                title="Minimize AI Direction panel"
-                aria-label="Minimize AI Direction panel"
+                title={ui('Minimize AI Direction panel')}
+                aria-label={ui('Minimize AI Direction panel')}
                 className={`p-1 rounded-md transition-colors cursor-pointer ${
                   darkMode
                     ? 'text-slate-300 hover:bg-white/10 hover:text-white'
@@ -4177,7 +4202,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             </div>
           </div>
           <p className={`mt-1 text-[12px] leading-[1.45] ${inkMuted}`}>
-            Highlight any passage in the Bible to cite it directly, or drop references below for your AI.
+            {ui('Highlight any passage in the Bible to cite it directly, or drop references below for your AI.')}
           </p>
         </div>
 
@@ -4190,11 +4215,11 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 htmlFor="bible-ai-section-select"
                 className={`block text-[11.5px] font-medium uppercase tracking-[0.04em] ${inkMuted}`}
               >
-                Target section
+                {ui('Target section')}
               </label>
               <select
                 id="bible-ai-section-select"
-                aria-label="Target Game Bible section"
+                aria-label={ui('Target Game Bible section')}
                 value={noteSectionId}
                 onChange={(e) => setNoteSectionId(e.target.value)}
                 className={`w-full h-9 px-2.5 rounded-lg border text-[12.5px] font-medium outline-none cursor-pointer transition-colors ${
@@ -4224,9 +4249,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               >
                 <Quote className="w-3.5 h-3.5 mt-0.5 shrink-0 text-indigo-400" />
                 <span>
-                  <strong className={`font-medium ${inkPrimary}`}>Highlight-to-Cite:</strong> select
-                  any sentence in the Bible and click <strong className={inkPrimary}>” Cite</strong>{' '}
-                  to pin an exact quote chip here.
+                  <strong className={`font-medium ${inkPrimary}`}>{ui('Highlight-to-Cite:')}</strong> {ui('select any sentence in the Bible and click')} <strong className={inkPrimary}>{ui('” Cite')}</strong>{' '}
+                  {ui('to pin an exact quote chip here.')}
                 </span>
               </div>
             )}
@@ -4237,7 +4261,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 <span
                   className={`text-[11.5px] font-medium uppercase tracking-[0.04em] ${inkMuted}`}
                 >
-                  Direction & references
+                  {ui('Direction & references')}
                 </span>
                 <button
                   type="button"
@@ -4249,7 +4273,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   }`}
                 >
                   <Paperclip className="w-3 h-3" />
-                  <span>Attach media</span>
+                  <span>{ui('Attach media')}</span>
                 </button>
               </div>
 
@@ -4260,7 +4284,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 onDropFiles={handleDropPanelFiles}
                 darkMode={darkMode}
                 minHeightClass="min-h-[116px]"
-                placeholder="Describe what to change in this spec — drop images, videos, GIFs, or files right where you mention them..."
+                placeholder={ui('Describe what to change in this spec — drop images, videos, GIFs, or files right where you mention them...')}
               />
 
               <input
@@ -4291,12 +4315,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               {noteSubmitted ? (
                 <>
                   <Check className="w-4 h-4" />
-                  <span>Added to Review Queue</span>
+                  <span>{ui('Added to Review Queue')}</span>
                 </>
               ) : (
                 <>
                   <Plus className="w-4 h-4" />
-                  <span>Add to Review Queue</span>
+                  <span>{ui('Add to Review Queue')}</span>
                 </>
               )}
             </button>
@@ -4309,7 +4333,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 <span
                   className={`text-[11.5px] font-medium uppercase tracking-[0.04em] ${inkMuted}`}
                 >
-                  Queued this session
+                  {ui('Queued this session')}
                 </span>
                 <span className={`text-[11px] tabular-nums ${inkMuted}`}>
                   {sessionQueueLog.length}
@@ -4340,7 +4364,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                             <Quote className="w-3 h-3 text-indigo-400" />
                             <span>
                               {entry.citationCount}{' '}
-                              {entry.citationCount === 1 ? 'citation' : 'citations'}
+                              {entry.citationCount === 1 ? ui('citation') : ui('citations')}
                             </span>
                           </span>
                         )}
@@ -4349,7 +4373,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                             <Paperclip className="w-3 h-3" />
                             <span>
                               {entry.attachmentCount}{' '}
-                              {entry.attachmentCount === 1 ? 'ref' : 'refs'}
+                              {entry.attachmentCount === 1 ? ui('ref') : ui('refs')}
                             </span>
                           </span>
                         )}
@@ -4368,10 +4392,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         >
           <span className="inline-flex items-center gap-1.5 truncate">
             <Send className="w-3 h-3 shrink-0 opacity-75" />
-            <span className="truncate">{local?'Local review queue · session only':'Local preview only'}</span>
+            <span className="truncate">{local?ui('Local review queue · session only'):ui('Local preview only')}</span>
           </span>
           <span className="tabular-nums shrink-0">
-            {citations.length > 0 ? `${citations.length} cited` : 'Ready'}
+            {citations.length > 0 ? `${citations.length} cited` : ui('Ready')}
           </span>
         </div>
       </aside>

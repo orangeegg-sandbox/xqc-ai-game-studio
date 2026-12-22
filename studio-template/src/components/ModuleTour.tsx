@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useState, useEffect } from 'react';
 import { X, ArrowRight, ArrowLeft, Sparkles, HelpCircle, Check } from 'lucide-react';
 import type { StudioTab } from './TopBar';
@@ -176,6 +177,7 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
   autoShowOnFirstVisit = false,
   hideFloatingReopen = false,
 }) => {
+  const ui = useText();
   const tour = MODULE_TOURS[tab];
   const [open, setOpen] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
@@ -246,7 +248,7 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
         }`}
       >
         <HelpCircle className="w-3.5 h-3.5 text-indigo-500" />
-        <span>{tab === 'canvas' ? 'Thariq Canvas Tour' : 'Tour'}</span>
+        <span>{tab === 'canvas' ? ui('Thariq Canvas Tour') : ui('Tour')}</span>
       </button>
     );
   }
@@ -284,7 +286,7 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
         <button
           type="button"
           onClick={handleDismiss}
-          aria-label="Close walkthrough"
+          aria-label={ui('Close walkthrough')}
           className={`p-1 rounded-md cursor-pointer ${
             darkMode ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-white'
           }`}
@@ -324,7 +326,7 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
                 : 'bg-slate-50 border-slate-200 text-slate-700'
             }`}
           >
-            <strong className="font-semibold">Tip:</strong> {step.tip}
+            <strong className="font-semibold">{ui('Tip:')}</strong> {step.tip}
           </div>
         )}
 
@@ -336,7 +338,7 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
               darkMode ? 'text-slate-400 hover:text-slate-200' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            Skip tour
+            {ui('Skip tour')}
           </button>
 
           <div className="flex items-center gap-1.5">
@@ -351,7 +353,7 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
                 }`}
               >
                 <ArrowLeft className="w-3 h-3" />
-                <span>Back</span>
+                <span>{ui('Back')}</span>
               </button>
             )}
             <button
@@ -369,11 +371,11 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
               {isLast ? (
                 <>
                   <Check className="w-3 h-3" />
-                  <span>Got it</span>
+                  <span>{ui('Got it')}</span>
                 </>
               ) : (
                 <>
-                  <span>Next</span>
+                  <span>{ui('Next')}</span>
                   <ArrowRight className="w-3 h-3" />
                 </>
               )}

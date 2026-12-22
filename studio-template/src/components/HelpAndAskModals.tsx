@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
@@ -96,6 +97,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
   onSelectTab,
   darkMode = false,
 }) => {
+  const ui = useText();
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -115,7 +117,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Welcome to Open Studio"
+        aria-label={ui('Welcome to Open Studio')}
         className={`w-full max-w-[920px] rounded-2xl border shadow-2xl overflow-hidden flex flex-col ${
           darkMode
             ? 'bg-slate-900 border-slate-700 text-slate-100'
@@ -139,10 +141,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="text-[15px] font-semibold tracking-[-0.015em] leading-tight">
-                Welcome to Open Studio
+                {ui('Welcome to Open Studio')}
               </h2>
               <p className={`text-[11.5px] leading-tight mt-0.5 ${darkMode ? 'text-slate-400' : 'text-[#6b7280]'}`}>
-                Explore game direction with local examples
+                {ui('Explore game direction with local examples')}
               </p>
             </div>
           </div>
@@ -150,7 +152,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Welcome modal"
+            aria-label={ui('Close Welcome modal')}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
               darkMode
                 ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -167,10 +169,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           <section className="space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="text-[12.5px] font-semibold tracking-[-0.01em]">
-                Studio Overview · 8 Visual Workspaces
+                {ui('Studio Overview · 8 Visual Workspaces')}
               </h3>
               <span className={`text-[11px] ${darkMode ? 'text-slate-400' : 'text-[#6b7280]'}`}>
-                Click any workspace to jump straight in
+                {ui('Click any workspace to jump straight in')}
               </span>
             </div>
 
@@ -213,7 +215,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
             >
               <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${darkMode ? 'text-slate-300' : 'text-[#374151]'}`}>
                 <Keyboard className="w-3.5 h-3.5 opacity-75" />
-                <span>Shortcuts</span>
+                <span>{ui('Shortcuts')}</span>
               </span>
 
               <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
@@ -254,10 +256,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({
             </div>
             <div className="min-w-0 text-[12px] leading-snug">
               <div className="font-semibold">
-                What happens to my changes?
+                {ui('What happens to my changes?')}
               </div>
               <p className={`mt-0.5 ${darkMode ? 'text-indigo-200/90' : 'text-indigo-900/85'}`}>
-                The sample keeps edits in this window. Save your own notes before leaving. <strong>Nothing is sent to a chat or written into a game project.</strong>
+                {ui('The sample keeps edits in this window. Save your own notes before leaving.')} <strong>{ui('Nothing is sent to a chat or written into a game project.')}</strong>
               </p>
             </div>
           </section>
@@ -272,7 +274,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
                   : 'bg-[#111827] text-white hover:bg-[#1f2937]'
               }`}
             >
-              <span>Got it — Let&apos;s Build</span>
+              <span>{ui('Got it — Let\'s Build')}</span>
             </button>
           </div>
         </div>
@@ -286,10 +288,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           }`}
         >
           <span>
-            Review your notes before sharing any text manually.
+            {ui('Review your notes before sharing any text manually.')}
           </span>
           <span className="inline-flex items-center gap-1">
-            Press{' '}
+            {ui('Press')}{' '}
             <kbd
               className={`px-1.5 py-0.5 rounded border text-[10px] font-medium ${
                 darkMode
@@ -299,7 +301,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
             >
               Esc
             </kbd>{' '}
-            to dismiss
+            {ui('to dismiss')}
           </span>
         </div>
       </div>
@@ -322,6 +324,7 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
   onQueueQuestion,
   darkMode = false,
 }) => {
+  const ui = useText();
   const [question, setQuestion] = useState('');
   const [queued, setQueued] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
@@ -376,12 +379,12 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
       >
         <span className="text-[12px] font-semibold flex items-center gap-1.5">
           <MessageSquarePlus className="w-3.5 h-3.5 text-[#4b5563] dark:text-slate-300" />
-          <span>Draft question · {activeProject.name}</span>
+          <span>{ui('Draft question ·')} {activeProject.name}</span>
         </span>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close question draft"
+          aria-label={ui('Close question draft')}
           className="p-0.5 rounded text-[#6b7280] hover:text-[#111827] cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
@@ -397,7 +400,7 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleSubmit(question);
             }}
-            placeholder="Draft a note for local review..."
+            placeholder={ui('Draft a note for local review...')}
             className={`flex-1 rounded-lg border px-3 py-1.5 text-[12px] outline-none ${
               darkMode
                 ? 'bg-slate-800 border-slate-700 text-slate-100'
@@ -406,7 +409,7 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
           />
           <button
             type="button"
-            aria-label="Queue question locally"
+            aria-label={ui('Queue question locally')}
             onClick={() => handleSubmit(question)}
             disabled={!question.trim()}
             className={`px-2.5 py-1.5 rounded-lg disabled:opacity-40 text-[11.5px] font-medium flex items-center gap-1 cursor-pointer ${
@@ -421,7 +424,7 @@ export const AskCodexPopover: React.FC<AskCodexPopoverProps> = ({
 
         <div className="space-y-1.5">
           <div className="text-[11px] font-medium text-[#6b7280]">
-            Quick starters (adds straight to Queue)
+            {ui('Quick starters (adds straight to Queue)')}
           </div>
           {starters.map((s) => (
             <button

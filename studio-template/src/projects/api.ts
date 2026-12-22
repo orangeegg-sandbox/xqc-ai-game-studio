@@ -1,3 +1,5 @@
+import { textNow } from '../language';
+import { serviceText } from './serviceText';
 import type { z } from 'zod';
 import type { planSchema } from '../../projects/model.mjs';
 export type Plan = z.infer<typeof planSchema>;
@@ -63,7 +65,7 @@ let session: Promise<string> | undefined;
 async function start() {
   const res = await fetch(root + 'session', { headers: baseHeaders });
   if (!res.ok || !res.headers.get('content-type')?.includes('application/json'))
-    throw Error('請從本機 Studio 服務開啟專案。');
+    throw Error(textNow('Open the project from the local Studio server.'));
   return (await res.json()).token as string;
 }
 export async function request(path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
@@ -89,7 +91,7 @@ export async function request(path: string, body?: unknown, signal?: AbortSignal
         body: data,
       });
     } catch {
-      throw Error('本機服務未連線。請確認 Studio 仍在運行。');
+      throw Error(textNow('Studio is offline. Check that the local server is running.'));
     }
     // Only the session guard returns 401, before a request can perform any work.
     if (res.status === 401 && i === 0) {
@@ -98,11 +100,11 @@ export async function request(path: string, body?: unknown, signal?: AbortSignal
     }
     if (!res.ok) {
       const problem = await res.json().catch(() => null);
-      throw Error(problem?.error || 'Studio request failed.');
+      throw Error(serviceText(problem?.error || 'Studio request failed.'));
     }
     return res;
   }
-  throw Error('Session unavailable.');
+  throw Error(serviceText('Session unavailable.'));
 }
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   return (await request(path, body)).json();
@@ -120,7 +122,7 @@ export async function backup({ id, plan }: Project) {
 }
 export async function upload(project: string, file: File) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 16 * 1024 * 1024)
-    throw Error('請選擇 16 MB 內的 PNG、JPG 或 WebP 圖片。');
+    throw Error(textNow('Choose a PNG, JPG or WebP file up to 16 MB.'));
   const img = await createImageBitmap(file);
   try {
     const scale = Math.min(1, 1920 / Math.max(img.width, img.height));
@@ -136,4 +138,5 @@ export async function upload(project: string, file: File) {
     img.close();
   }
 }
-export const message = (error: unknown) => (error instanceof Error ? error.message : '操作失敗，請重試。');
+export const message = (error: unknown) =>
+  error instanceof Error ? error.message : textNow('The operation failed. Try again.');

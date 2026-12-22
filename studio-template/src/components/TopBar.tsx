@@ -2,7 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Search,
   Layers,
-  BookOpen,
+  BookOpenText,
+  PanelRightOpen,
+  PanelRightClose,
+  Settings as SettingsIcon,
   Box,
   Kanban,
   Flame,
@@ -40,6 +43,7 @@ export type StudioTab =
 
 import type { Workspace } from '../projects/workspace';
 import { message } from '../projects/api';
+import { useText } from '../language';
 import { launchHotaru } from '../projects/Engine';
 
 interface TopBarProps {
@@ -51,6 +55,7 @@ interface TopBarProps {
   activeTab: StudioTab;
   onSelectTab: (tab: StudioTab) => void;
   onOpenSearch: () => void;
+  onSettings: () => void;
   onOpenLibrary: () => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
@@ -94,6 +99,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   activeTab,
   onSelectTab,
   onOpenSearch,
+  onSettings,
   onOpenLibrary,
   darkMode,
   onToggleDarkMode,
@@ -109,6 +115,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   galleryNeedsLookCount,
   kanbanReviewCount,
 }) => {
+  const ui = useText();
   const [launching,setLaunching]=useState(false);
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -125,57 +132,48 @@ export const TopBar: React.FC<TopBarProps> = ({
     tooltip?: string;
   }[] = [
     {
+      id: 'canvas',
+      label: ui('Canvas'),
+      icon: <Layers className="w-3.5 h-3.5" />,
+      tooltip: ui('Ideas Canvas · Brainstorm boards & iterate with AI'),
+    },
+    {
       id: 'kanban',
-      label: 'Tasks',
+      label: ui('Tasks'),
       icon: <Kanban className="w-3 h-3" />,
       badge: kanbanReviewCount > 0 ? kanbanReviewCount : undefined,
-      tooltip: 'Tasks & Pixel Studio Floor',
-    },
-    {
-      id: 'canvas',
-      label: 'Canvas',
-      icon: <Layers className="w-3 h-3" />,
-      tooltip: 'Ideas Canvas · Brainstorm boards & iterate with AI',
-    },
-    {
-      id: 'bible',
-      label: 'Game Bible',
-      icon: <BookOpen className="w-3 h-3" />,
-      tooltip:
-        activeTab === 'bible'
-          ? 'Living Game Bible (Full Page)'
-          : 'Peek & cite your Game Bible beside your workspace',
+      tooltip: ui('Tasks & Pixel Studio Floor'),
     },
     {
       id: 'gallery',
-      label: 'Assets',
+      label: ui('Assets'),
       icon: <Box className="w-3 h-3" />,
       badge: galleryNeedsLookCount > 0 ? galleryNeedsLookCount : undefined,
-      tooltip: 'Assets, Characters & 3D/2D Dossier',
+      tooltip: ui('Assets, Characters & 3D/2D Dossier'),
     },
     {
       id: 'ui-hud',
-      label: 'Game UI',
+      label: ui('Game UI'),
       icon: <LayoutGrid className="w-3 h-3" />,
-      tooltip: 'Game UI & HUD Previewer',
+      tooltip: ui('Game UI & HUD Previewer'),
     },
     {
       id: 'systems',
-      label: 'Story & Rules',
+      label: ui('Story & Rules'),
       icon: <GitBranch className="w-3 h-3" />,
-      tooltip: 'Story Flow & Combat/Hit-Juice Rules',
+      tooltip: ui('Story Flow & Combat/Hit-Juice Rules'),
     },
     {
       id: 'anim-mocap',
-      label: 'Animations',
+      label: ui('Animations'),
       icon: <Film className="w-3 h-3" />,
-      tooltip: 'Character Animations & Webcam Mocap',
+      tooltip: ui('Character Animations & Webcam Mocap'),
     },
     {
       id: 'sounds',
-      label: 'Sounds',
+      label: ui('Sounds'),
       icon: <Music className="w-3 h-3" />,
-      tooltip: 'Sounds, Music & Voice Lab',
+      tooltip: ui('Sounds, Music & Voice Lab'),
     },
   ];
 
@@ -193,6 +191,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header
+      data-sample={!local || undefined}
       className={`studio-top h-[48px] shrink-0 border-b px-2 flex items-center justify-between gap-1 z-30 select-none overflow-hidden ${surfaceCls}`}
     >
       {/* Left: Brand + Game Switcher */}
@@ -201,8 +200,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="flex items-center gap-1 shrink-0 cursor-pointer"
           type="button"
           onClick={onProjects}
-          title="Projects · 新增、開啟、匯入備份"
-          aria-label="我的專案"
+          title={ui('Projects · Create, open or import a backup')}
+          aria-label={ui('My projects')}
           disabled={local?.agentBusy}
         >
           <div
@@ -219,12 +218,12 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenLibrary}
-          title="Offline resources & skill guides"
-          aria-label="Library"
+          title={ui('Offline resources & skill guides')}
+          aria-label={ui('Library')}
           className={`flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold ${darkMode ? 'bg-indigo-950 text-indigo-200 hover:bg-indigo-900' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'}`}
         >
           <Library className="h-3.5 w-3.5" />
-          <span className="hidden min-[1550px]:inline">Library</span>
+          <span className="hidden min-[1740px]:inline">{ui('Library')}</span>
         </button>
 
         <div className={`h-4 w-px shrink-0 ${darkMode ? 'bg-slate-700' : 'bg-[#e5e7eb]'}`} />
@@ -236,19 +235,19 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => local.showOverview(true)}
                 className={`flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium rounded-md cursor-pointer shadow-2xs ${darkMode ? 'bg-slate-700' : 'bg-white ring-1 ring-[#e5e7eb]'}`}
-                title={local.plan.name + ' · Project overview'}
-                aria-label="Overview"
+                title={local.plan.name + ui(' · Project overview')}
+                aria-label={ui('Overview')}
               >
                 <FolderOpen className="w-3 h-3 text-indigo-500" />
-                <span className="truncate max-w-[clamp(68px,9vw,172px)]">{local.plan.name || '未命名'}</span>
+                <span className="truncate max-w-[clamp(68px,9vw,172px)]">{local.plan.name || ui('Untitled')}</span>
                 <span
-                  title={local.editor.error ? '未儲存' : local.editor.dirty ? '儲存中' : '已儲存'}
+                  title={local.editor.error ? ui('Unsaved') : local.editor.dirty ? ui('Saving') : ui('Saved')}
                   className={`sf-save text-[10px] ${local.editor.error ? 'text-red-500' : local.editor.dirty ? 'text-amber-600' : 'text-emerald-600'}`}
                   role="status"
                 >
                   <span className="inline-block rounded-full w-1.5 h-1.5 bg-current mr-0.5" />
                   <span className={local.editor.error ? '' : 'max-[1549px]:sr-only'}>
-                    {local.editor.error ? '未儲存' : local.editor.dirty ? '儲存中' : '已儲存'}
+                    {local.editor.error ? ui('Unsaved') : local.editor.dirty ? ui('Saving') : ui('Saved')}
                   </span>
                 </span>
               </button>
@@ -256,22 +255,22 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className="p-1 cursor-pointer"
                 type="button"
                 onClick={() => void local.editor.exportDraft().catch((e) => local.notify(message(e)))}
-                title="匯出備份"
-                aria-label="匯出備份"
+                title={ui('Export backup')}
+                aria-label={ui('Export backup')}
               >
                 <Download className="h-3.5 w-3.5" />
               </button>
             </div>
             <button
               type="button"
-              title="Visual Review · 概念圖與實機對照"
-              aria-label="Visual Review"
+              title={ui('Visual Review · Compare the concept with gameplay')}
+              aria-label={ui('Visual Review')}
               aria-pressed={local.reviewOpen}
               onClick={() => (local.reviewOpen ? local.review(false) : local.openReview())}
               className={`flex items-center gap-1 border rounded-lg py-1 px-1.5 text-[10.5px] font-medium cursor-pointer ${local.reviewOpen ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200' : utilBtnCls}`}
             >
               <Columns2 className="w-3.5 h-3.5" />
-              <span className="hidden min-[1320px]:inline">Compare</span>
+              <span className="hidden min-[1320px]:inline">{ui('Compare')}</span>
             </button>
           </>
         ) : (
@@ -280,7 +279,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <div
               className={`flex items-center p-0.5 rounded-lg border shrink-0 ${railBg}`}
               role="tablist"
-              aria-label="Game switcher"
+              aria-label={ui('Game switcher')}
             >
               {projects.map((project) => {
                 const isActive = project.id === activeGame;
@@ -315,6 +314,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     )}
                     <span>{isLantern ? 'Last Lantern' : 'Space Hoops'}</span>
                     <span
+                      data-activity
                       title={meta.tooltip}
                       className={`inline-flex items-center gap-1 px-1 py-0.5 rounded text-[9.5px] font-medium tabular-nums leading-none ${
                         isActive
@@ -335,16 +335,16 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
             <button
               type="button"
-              title="新增專案或打開已有企劃"
-              aria-label="新增或開啟專案"
+              title={ui('Create or open a project')}
+              aria-label={ui('New or existing project')}
               className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-1 text-[10.5px] cursor-pointer ${utilBtnCls}`}
               onClick={onProjects}
             >
               <Plus className="w-3 h-3" />
-              <span className="hidden min-[1580px]:inline">Project</span>
+              <span className="hidden min-[1740px]:inline">{ui('Project')}</span>
             </button>
             <span className="text-[9px] uppercase tracking-wide text-slate-500 dark:text-slate-400 ml-1">
-              Demo
+              {ui('Demo')}
             </span>
           </>
         )}
@@ -353,11 +353,24 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Center: 8 Crisp Scannable Primary Tabs */}
       <nav
         className={`flex items-center gap-0.5 p-0.5 rounded-lg border min-w-0 overflow-x-auto ${railBg}`}
-        aria-label="Primary workspace views"
+        aria-label={ui('Primary workspace views')}
         ref={navRef}
       >
+        <div className="bible-switch">
+          <button type="button" className="bible-main" aria-pressed={activeTab === 'bible' && !local?.reviewOpen}
+            title={ui('Open Game Bible editor')} onClick={() => onSelectTab('bible')}>
+            <BookOpenText aria-hidden="true" />Game Bible
+          </button>
+          {activeTab !== 'bible' && onToggleBibleDrawer && (
+            <button type="button" className="bible-split" aria-expanded={bibleDrawerOpen}
+              title={bibleDrawerOpen ? ui('Close side view') : ui('Open Game Bible alongside')}
+              aria-label={bibleDrawerOpen ? ui('Close side view') : ui('Open Game Bible alongside')}
+              onClick={onToggleBibleDrawer}>
+              {bibleDrawerOpen ? <PanelRightClose/> : <PanelRightOpen/>}
+            </button>
+          )}
+        </div>
         {tabs.map((tab) => {
-          const isBibleDocked = tab.id === 'bible' && bibleDrawerOpen && activeTab !== 'bible';
           const isActive =
             !local?.reviewOpen &&
             (activeTab === tab.id || (tab.id === 'gallery' && activeTab === '3d-inspect'));
@@ -366,23 +379,13 @@ export const TopBar: React.FC<TopBarProps> = ({
               key={tab.id}
               type="button"
               title={tab.tooltip}
-              aria-pressed={isActive || isBibleDocked}
-              onClick={() => {
-                if (tab.id === 'bible' && activeTab !== 'bible' && onToggleBibleDrawer) {
-                  onToggleBibleDrawer();
-                } else {
-                  onSelectTab(tab.id);
-                }
-              }}
+              aria-pressed={isActive}
+              onClick={() => onSelectTab(tab.id)}
               className={`flex items-center gap-1 px-1.5 py-1 rounded-md text-[10px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 isActive
                   ? darkMode
                     ? 'bg-slate-700 text-white shadow-2xs font-medium'
                     : 'bg-white text-[#111827] shadow-2xs ring-1 ring-[#e5e7eb] font-medium'
-                  : isBibleDocked
-                    ? darkMode
-                      ? 'bg-indigo-950/80 text-indigo-200 ring-1 ring-indigo-500/60 font-medium'
-                      : 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-300 font-medium'
                     : darkMode
                       ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-700/50'
                       : 'text-[#4b5563] hover:text-[#111827] hover:bg-white/60'
@@ -394,19 +397,12 @@ export const TopBar: React.FC<TopBarProps> = ({
                     ? darkMode
                       ? 'text-white'
                       : 'text-[#111827]'
-                    : isBibleDocked
-                      ? darkMode
-                        ? 'text-indigo-300'
-                        : 'text-indigo-600'
                       : 'text-[#9ca3af]'
                 }
               >
                 {tab.icon}
               </span>
               <span>{tab.label}</span>
-              {isBibleDocked && (
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" aria-hidden="true" />
-              )}
               {tab.badge !== undefined && (
                 <span
                   className={`text-[9px] font-medium tabular-nums px-1 py-0.5 rounded-full leading-none ${
@@ -434,7 +430,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               className="px-2 py-1 flex items-center gap-1.5 cursor-pointer"
-              title={local.engine.enabled ? '試玩 Three.js' : '專案連接'}
+              title={local.engine.enabled ? ui('Play Three.js') : ui('Project connections')}
               onClick={() =>
                 local.engine.play(
                   local.reviewOpen ? local.plan.reviews.find((r) => r.id === local.reviewId) : undefined
@@ -444,12 +440,12 @@ export const TopBar: React.FC<TopBarProps> = ({
               <span
                 className={`w-1.5 h-1.5 rounded-full ${local.engine.enabled ? 'bg-emerald-500' : 'bg-slate-400'}`}
               />
-              {local.engine.enabled ? 'Play' : 'Connect'}
+              {local.engine.enabled ? ui('Play') : ui('Connect')}
             </button>
             <button
               type="button"
-              aria-label="專案連接"
-              title="Connections"
+              aria-label={ui('Project connections')}
+              title={ui('Connections')}
               onClick={local.engine.connect}
               className="px-1.5 border-l border-slate-200 dark:border-slate-700 cursor-pointer"
             >
@@ -459,21 +455,23 @@ export const TopBar: React.FC<TopBarProps> = ({
         ) : (
           <button
             type="button" className={`flex items-center gap-1.5 border rounded-lg px-2 py-1 font-medium text-[10.5px] whitespace-nowrap cursor-pointer ${utilBtnCls}`}
-            title="試玩外部遊戲螢火橋，並在 Studio 開啟概念圖對照"
-            aria-label="Play · 螢火橋" disabled={launching}
+            title={ui('Play Hotaru Crossing and compare the game with the concept in Studio')}
+            aria-label={ui('Play · Hotaru Crossing')} disabled={launching}
             onClick={async()=>{
               setLaunching(true);
               try{await launchHotaru()}catch(e){onNotifyPlaytest?.(message(e))}
               finally{setLaunching(false)}
             }}>
-            <Play className="w-3 h-3 text-emerald-500 fill-current"/>{launching?'開啟中…':'Play · 螢火橋'}
+            <Play className="w-3 h-3 text-emerald-500 fill-current"/>
+            <span className="hidden min-[1380px]:inline">{launching?ui('Opening…'):ui('Play · Hotaru Crossing')}</span>
+            <span className="min-[1380px]:hidden">{launching?ui('Opening…'):ui('Play')}</span>
           </button>
         )}
         {/* Global Ctrl+K Quick-Jump */}
         <button
           type="button"
           onClick={onOpenSearch}
-          title="Quick jump to any asset, sound, canvas zone, or task (Ctrl+K)"
+          title={ui('Quick jump to any asset, sound, canvas zone, or task (Ctrl+K)')}
           className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${utilBtnCls}`}
         >
           <Search className={`w-3 h-3 ${darkMode ? 'text-slate-300' : 'text-[#9ca3af]'}`} />
@@ -484,12 +482,16 @@ export const TopBar: React.FC<TopBarProps> = ({
           </kbd>
         </button>
 
+        <button type="button" onClick={onSettings} title={ui('Studio settings')} aria-label={ui('Settings')}
+          className={`w-6.5 h-6.5 rounded-lg border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${utilBtnCls}`}>
+          <SettingsIcon className="w-3.5 h-3.5" />
+        </button>
         {/* Light / Dark Toggle */}
         <button
           type="button"
           onClick={onToggleDarkMode}
-          title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-          aria-label="Toggle light or dark mode"
+          title={darkMode ? ui('Switch to light mode') : ui('Switch to dark mode')}
+          aria-label={ui('Toggle light or dark mode')}
           className={`w-6.5 h-6.5 rounded-lg border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${utilBtnCls}`}
         >
           {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
@@ -502,14 +504,14 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onOpenModuleTour}
             title={
               activeTab === 'canvas'
-                ? 'Open Thariq Canvas walkthrough'
-                : 'Open quick walkthrough for this workspace'
+                ? ui('Open Thariq Canvas walkthrough')
+                : ui('Open quick walkthrough for this workspace')
             }
-            aria-label={activeTab === 'canvas' ? 'Thariq Canvas Tour' : 'Module Tour'}
+            aria-label={activeTab === 'canvas' ? ui('Thariq Canvas Tour') : ui('Module Tour')}
             className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shadow-2xs shrink-0 ${utilBtnCls}`}
           >
             <Sparkles className="w-3 h-3 text-indigo-500 shrink-0" />
-            <span>Tour</span>
+            <span>{ui('Tour')}</span>
           </button>
         )}
 
@@ -517,8 +519,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onToggleAskCodex}
-          title={local ? 'Studio chat · Codex' : 'Draft a question for the local review queue'}
-          aria-label={local ? 'Studio chat' : 'Draft'}
+          title={local ? ui('Studio chat · Codex') : ui('Draft a question for the local review queue')}
+          aria-label={local ? ui('Studio chat') : ui('Draft')}
           aria-pressed={askCodexOpen}
           className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shadow-2xs shrink-0 ${
             askCodexOpen
@@ -531,7 +533,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           }`}
         >
           <MessageSquarePlus className={`w-3 h-3 shrink-0 ${darkMode ? 'text-slate-300' : 'text-[#4b5563]'}`} />
-          <span>{local ? (local.agentBusy ? '處理中…' : 'Chat') : 'Draft'}</span>
+          <span>{local ? (local.agentBusy ? ui('Working…') : ui('Chat')) : ui('Draft')}</span>
         </button>
 
         {/* Primary CTA: Docked Review Queue Toggle */}
@@ -539,7 +541,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenReviewQueue}
           aria-pressed={queueOpen}
-          title={queueOpen ? 'Close docked Review Queue' : 'Open docked Review Queue beside workspace'}
+          title={queueOpen ? ui('Close docked Review Queue') : ui('Open docked Review Queue beside workspace')}
           className={`flex items-center gap-1 px-1.5 py-1 rounded-lg text-[10px] font-medium shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             queueOpen
               ? 'bg-[#c2255c] hover:bg-[#a61e4d] text-white'
@@ -549,7 +551,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           }`}
         >
           <ListChecks className="w-3 h-3 shrink-0 opacity-90" />
-          <span>Queue</span>
+          <span>{ui('Queue')}</span>
           <span
             className={`px-1.5 py-0.5 rounded-full text-[9px] font-medium tabular-nums leading-none ${
               queueOpen

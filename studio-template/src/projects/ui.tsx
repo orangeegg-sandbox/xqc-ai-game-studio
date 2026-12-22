@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { Compass, ImagePlus, X } from 'lucide-react';
 import { request, projectPath, upload, message } from './api';
@@ -20,6 +21,7 @@ export function Dialog({
   children: ReactNode;
   wide?: boolean;
 }) {
+  const ui = useText();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = ref.current!;
@@ -39,7 +41,7 @@ export function Dialog({
     >
       <div className="sf-line spread">
         <h2>{title}</h2>
-        <button className="ic" aria-label="關閉" onClick={close}>
+        <button className="ic" aria-label={ui('Close')} onClick={close}>
           <X />
         </button>
       </div>
@@ -156,8 +158,10 @@ export function Picture({
   alt: string;
   style?: CSSProperties;
 }) {
+  const ui = useText();
   const url = useImage(id, blob);
-  if (!url) return <span className="sf-missing">{url === '' ? '圖片無法讀取' : '載入中…'}</span>;
+  if (!url)
+    return <span className="sf-missing">{url === '' ? ui('Cannot read image') : ui('Loading…')}</span>;
   return <img draggable={false} src={url} alt={alt} style={style} />;
 }
 export function ImageInput({
@@ -169,6 +173,7 @@ export function ImageInput({
   label: string;
   done: (image: string, file: string) => void;
 }) {
+  const ui = useText();
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState(''),
     [busy, setBusy] = useState(false);
@@ -181,7 +186,7 @@ export function ImageInput({
         ref={input}
         hidden
         accept="image/png,image/jpeg,image/webp"
-        aria-label={label + '檔案'}
+        aria-label={label + ui(' file')}
         onChange={async (e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
@@ -200,7 +205,7 @@ export function ImageInput({
       />
       <button className="sf-btn" type="button" disabled={busy} onClick={() => input.current?.click()}>
         <ImagePlus />
-        {busy ? '處理中…' : label}
+        {busy ? ui('Working…') : label}
       </button>
       {problem && (
         <small className="problem" role="alert">

@@ -1,3 +1,4 @@
+import { useLanguage, useText } from '../language';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -34,6 +35,7 @@ export function ProjectPicker({
   close: () => void;
   startupError?: string;
 }) {
+  const { ui, language } = useLanguage();
   const [recent, list] = useState<Recent[]>([]);
   const [query, search] = useState('');
   const [creating, create] = useState(false);
@@ -56,7 +58,7 @@ export function ProjectPicker({
       await local?.editor.flush();
       location.assign(await load());
     } catch (e) {
-      fail(e instanceof SyntaxError ? '請選擇 Studio 匯出的 JSON 備份。' : message(e));
+      fail(e instanceof SyntaxError ? ui('Select a JSON backup exported by Studio.') : message(e));
       wait(false);
     }
   }
@@ -64,7 +66,7 @@ export function ProjectPicker({
   const filtered = recent.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <Dialog
-      title={creating ? '新增專案' : 'Projects'}
+      title={creating ? ui('New project') : ui('Projects')}
       close={() => {
         if (!busy) creating ? create(false) : close();
       }}
@@ -78,14 +80,20 @@ export function ProjectPicker({
               void run(async () => projectUrl(await api<Project>('projects', { name: name.trim() })));
           }}
         >
-          <Field label="專案名稱" value={name} update={rename} focus hint="例如　最後一班渡輪" />
-          <p>建立本機企劃，從空白 Canvas 開始。之後可以連接引擎和 Codex。</p>
+          <Field
+            label={ui('Project name')}
+            value={name}
+            update={rename}
+            focus
+            hint={ui('e.g. The Last Ferry')}
+          />
+          <p>{ui('Start with a blank local canvas. You can connect an engine and Codex later.')}</p>
           <div className="sf-line">
             <button type="button" className="sf-btn" onClick={() => create(false)}>
-              取消
+              {ui('Cancel')}
             </button>
             <button className="sf-btn primary push" disabled={!name.trim() || busy}>
-              建立專案
+              {ui('Create project')}
             </button>
           </div>
         </form>
@@ -95,8 +103,8 @@ export function ProjectPicker({
             <label className="sf-search">
               <Search />
               <input
-                placeholder="Search projects…"
-                aria-label="搜尋專案"
+                placeholder={ui('Search projects…')}
+                aria-label={ui('Search projects')}
                 value={query}
                 onChange={(e) => search(e.target.value)}
                 autoFocus
@@ -105,7 +113,7 @@ export function ProjectPicker({
             <input
               type="file"
               hidden
-              aria-label="匯入備份檔案"
+              aria-label={ui('Import backup file')}
               ref={input}
               accept="application/json,.json"
               onChange={(e) => {
@@ -113,22 +121,22 @@ export function ProjectPicker({
                 e.target.value = '';
                 if (f)
                   void run(async () => {
-                    if (f.size > 96 * 1024 * 1024) throw Error('備份大於 96 MB。');
+                    if (f.size > 96 * 1024 * 1024) throw Error(ui('This backup exceeds 96 MB.'));
                     return projectUrl(await api<Project>('import', JSON.parse(await f.text())));
                   });
               }}
             />
             <button className="sf-btn" disabled={busy} onClick={() => input.current?.click()}>
               <FileUp />
-              匯入備份
+              {ui('Import backup')}
             </button>
             <button className="sf-btn primary" disabled={busy} onClick={() => create(true)}>
               <Plus />
-              新增專案
+              {ui('New project')}
             </button>
           </div>
           <div className="sf-picker-list">
-            <h3>Local projects</h3>
+            <h3>{ui('Local projects')}</h3>
             {filtered.map((p) => (
               <button
                 key={p.id}
@@ -141,7 +149,13 @@ export function ProjectPicker({
                     return;
                   }
                   if (!p.issue) void run(async () => projectUrl(p));
-                  else if (confirm('從上一個有效版本建立獨立副本？原始檔案會保留。'))
+                  else if (
+                    confirm(
+                      ui(
+                        'Restore the previous valid revision as a separate copy? The original will be kept.',
+                      ),
+                    )
+                  )
                     void run(async () => projectUrl(await api<Project>(projectPath(p.id) + '/recover', {})));
                 }}
               >
@@ -151,27 +165,34 @@ export function ProjectPicker({
                   <small>
                     {p.issue
                       ? p.recoverable
-                        ? '從上一版還原為副本'
-                        : '檔案格式不支援或已損壞。原檔已保留。'
-                      : p.scenes + ' scenes · ' + p.reviews + ' reviews'}
+                        ? ui('Restore previous revision as a copy')
+                        : ui('Unsupported or damaged file. The original was kept.')
+                      : p.scenes +
+                        (p.scenes === 1 ? ui(' scene · ') : ui(' scenes · ')) +
+                        p.reviews +
+                        (p.reviews === 1 ? ui(' review') : ui(' reviews'))}
                   </small>
                 </span>
                 {local?.id === p.id ? (
                   <Check className="push good" />
                 ) : (
                   <small className="push">
-                    {p.updated ? new Date(p.updated).toLocaleString('zh-HK', { hour12: false }) : ''}
+                    {p.updated ? new Date(p.updated).toLocaleString(language, { hour12: false }) : ''}
                   </small>
                 )}
               </button>
             ))}
             {!filtered.length && (
-              <p>{query ? '沒有相符的本機專案。' : '暫時未有本機專案，可先試玩下方範例。'}</p>
+              <p>
+                {query
+                  ? ui('No matching local projects.')
+                  : ui('No local projects yet. Try an example below.')}
+              </p>
             )}
             <button
               className="sf-ferry-row"
               disabled={busy}
-              aria-label="開啟螢火橋"
+              aria-label={ui('Open Hotaru Crossing')}
               onClick={() =>
                 run(async () => {
                   const p = await openHotaru();
@@ -181,8 +202,8 @@ export function ProjectPicker({
             >
               <Columns2 />
               <span>
-                <strong>{busy ? '正在準備…' : '螢火橋 · HD-2D RPG'}</strong>
-                <small>外部遊戲　·　Play 及概念圖對照</small>
+                <strong>{busy ? ui('Preparing…') : ui('Hotaru Crossing · HD-2D RPG')}</strong>
+                <small>{ui('External game · Play and compare with concept art')}</small>
               </span>
               <ChevronRight className="push" />
             </button>
@@ -197,20 +218,20 @@ export function ProjectPicker({
                     return projectUrl(p, 'reviews') + '&review=' + p.plan.reviews[0].id;
                   } catch (e) {
                     await refresh();
-                    throw Error('已建立專案，未能擷取。' + message(e));
+                    throw Error(ui('Project created. Capture failed.') + message(e));
                   }
                 })
               }
-              aria-label="建立範例並擷取"
+              aria-label={ui('Create example and capture')}
             >
               <Ship />
               <span>
-                <strong>{busy ? '正在準備…' : '建立範例並擷取'}</strong>
-                <small>Three.js · 渡輪閘口 · 新的私人副本</small>
+                <strong>{busy ? ui('Preparing…') : ui('Create example and capture')}</strong>
+                <small>{ui('Three.js · Ferry Gate · New private copy')}</small>
               </span>
               <ChevronRight className="push" />
             </button>
-            <h3>Demo projects · temporary</h3>
+            <h3>{ui('Demo projects · temporary')}</h3>
             <div className="sf-line">
               <button
                 className="sf-btn"
@@ -230,7 +251,9 @@ export function ProjectPicker({
               </button>
             </div>
           </div>
-          <small>企劃和圖片保存在 .studio/projects。匯入備份會建立新副本。</small>
+          <small>
+            {ui('Projects and images are saved in .studio/projects. Imports create separate copies.')}
+          </small>
         </>
       )}
       {error && (
@@ -251,23 +274,24 @@ export function Overview({
   close: () => void;
   openProjects: () => void;
 }) {
+  const ui = useText();
   const p = w.plan;
   const rows = [
-    ['name', '遊戲名稱', 0],
-    ['pitch', '一句話構思', 2],
-    ['audience', '目標玩家', 2],
-    ['core', '核心玩法', 2],
-    ['question', '第一次試玩要驗證甚麼？', 2],
-    ['platform', '平台', 0],
-    ['budget', '開發時間與預算', 0],
-    ['scope', '今次不做甚麼？', 2],
+    ['name', ui('Game name'), 0],
+    ['pitch', ui('One-line pitch'), 2],
+    ['audience', ui('Target audience'), 2],
+    ['core', ui('Core loop'), 2],
+    ['question', ui('What should the first playtest verify?'), 2],
+    ['platform', ui('Platform'), 0],
+    ['budget', ui('Schedule and budget'), 0],
+    ['scope', ui('Out of scope'), 2],
   ] as const;
   return (
-    <Dialog title="Project overview" close={close} wide>
+    <Dialog title={ui('Project overview')} close={close} wide>
       <div className="sf-line sf-project-tools">
         <button className="sf-btn" onClick={openProjects}>
           <FolderOpen />
-          我的專案
+          {ui('My projects')}
         </button>
         <button
           className="sf-btn"
@@ -277,7 +301,7 @@ export function Overview({
           }}
         >
           <Link2 />
-          {w.engine.enabled ? 'Three.js' : 'Connections'}
+          {w.engine.enabled ? 'Three.js' : ui('Connections')}
         </button>
         <button
           className="sf-btn"
@@ -287,14 +311,14 @@ export function Overview({
           }}
         >
           <Columns2 />
-          Visual Review
+          {ui('Visual Review')}
         </button>
         <button
           className="sf-btn push"
           onClick={() => void w.editor.exportDraft().catch((e) => w.notify(message(e)))}
         >
           <Download />
-          匯出備份
+          {ui('Export backup')}
         </button>
       </div>
       <div className="sf-fields">
@@ -311,7 +335,7 @@ export function Overview({
       <div className="sf-line">
         <button
           className="ic"
-          aria-label="復原"
+          aria-label={ui('Undo')}
           onClick={() => w.editor.step(true)}
           disabled={!w.editor.canUndo}
         >
@@ -319,15 +343,15 @@ export function Overview({
         </button>
         <button
           className="ic"
-          aria-label="重做"
+          aria-label={ui('Redo')}
           onClick={() => w.editor.step(false)}
           disabled={!w.editor.canRedo}
         >
           <Redo2 />
         </button>
-        <small>{w.editor.error || w.notice || (w.editor.dirty ? '儲存中…' : '已儲存')}</small>
+        <small>{w.editor.error || w.notice || (w.editor.dirty ? ui('Saving…') : ui('Saved'))}</small>
         <button className="sf-btn primary push" onClick={close}>
-          完成
+          {ui('Done')}
         </button>
       </div>
     </Dialog>
@@ -335,6 +359,7 @@ export function Overview({
 }
 
 export function SaveIssue({ local: w }: { local: Workspace }) {
+  const ui = useText();
   const { editor, notice, notify } = w;
   const { error, flush } = editor;
   if (!notice && !error) return null;
@@ -351,19 +376,21 @@ export function SaveIssue({ local: w }: { local: Workspace }) {
                   .catch(() => {})
               }
             >
-              重試儲存
+              {ui('Retry save')}
             </button>
-            <button onClick={() => editor.exportDraft().catch((e) => notify(message(e)))}>匯出草稿</button>
+            <button onClick={() => editor.exportDraft().catch((e) => notify(message(e)))}>
+              {ui('Export draft')}
+            </button>
             <button
               onClick={() => {
-                if (confirm('放棄未儲存的修改，重新開啟已儲存版本？')) location.reload();
+                if (confirm(ui('Discard unsaved changes and reopen the saved version?'))) location.reload();
               }}
             >
-              重開
+              {ui('Reopen')}
             </button>
           </>
         ) : (
-          <button onClick={() => notify('')}>關閉</button>
+          <button onClick={() => notify('')}>{ui('Close')}</button>
         )}
       </div>
     </div>
@@ -383,22 +410,23 @@ export function LocalReview({
   jump: (type: 'section' | 'scene', id: string) => void;
   attach: () => void;
 }) {
+  const ui = useText();
   return (
     <div className="workbench review-workspace">
       <div className="sf-line rv-nav">
-        <button className="sf-btn" aria-label="返回工作區" onClick={back}>
+        <button className="sf-btn" aria-label={ui('Back to workspace')} onClick={back}>
           <ArrowLeft />
-          Back
+          {ui('Back')}
         </button>
         <Columns2 />
-        <b>Visual Review</b>
+        <b>{ui('Visual Review')}</b>
         <span>/</span>
         <span className="truncate">{w.plan.name}</span>
         <div className="sf-line push">
           <button
             className="ic"
-            aria-label="復原"
-            title="Undo"
+            aria-label={ui('Undo')}
+            title={ui('Undo')}
             disabled={!w.editor.canUndo}
             onClick={() => w.editor.step(true)}
           >
@@ -406,8 +434,8 @@ export function LocalReview({
           </button>
           <button
             className="ic"
-            aria-label="重做"
-            title="Redo"
+            aria-label={ui('Redo')}
+            title={ui('Redo')}
             disabled={!w.editor.canRedo}
             onClick={() => w.editor.step(false)}
           >

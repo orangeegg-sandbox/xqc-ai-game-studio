@@ -218,6 +218,7 @@ export function hotaruPlan(root = hotaruRoot) {
   plan.boards[0] = {
     ...plan.boards[0],
     title: '山驛 · Art direction',
+    sections: [plan.sections[0].id],
     cards,
     edges: [
       { id: uid(), from: cards[0].id, to: cards[1].id },

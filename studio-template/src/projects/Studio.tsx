@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { useEffect, useState } from 'react';
 import App from '../App';
 import { api, message, projectPath, type Project } from './api';
@@ -12,13 +13,14 @@ function LocalStudio({ initial }: { initial: Project }) {
 }
 
 export function Studio() {
+  const ui = useText();
   const [key] = useState(() => new URLSearchParams(location.search).get('project'));
   const [project, load] = useState<Project>();
   const [error, fail] = useState('');
   useEffect(() => {
     if (!key) return;
     if (!/^[a-f0-9-]{36}$/.test(key)) {
-      fail('找不到這個專案。');
+      fail(ui('Project not found.'));
       return;
     }
     let active = true;
@@ -37,7 +39,7 @@ export function Studio() {
   if (key && !error)
     return (
       <div className="h-full grid place-items-center text-xs" role="status">
-        Opening Studio…
+        {ui('Opening Studio…')}
       </div>
     );
   return <App startupError={error} />;

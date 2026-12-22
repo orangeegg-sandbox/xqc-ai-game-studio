@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Check, Scan, Undo2 } from 'lucide-react';
 import { ImageInput, useImage } from './ui';
@@ -25,6 +26,7 @@ function extent(list: Point[]): Rect {
 // All points are in image coordinates. Changing the viewport never changes
 // the cut path. The original picture and its review annotations stay intact.
 export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
+  const ui = useText();
   const [ref, select] = useState(initial);
   const image = useImage(id, ref);
   const [view, zoom] = useState<Rect>();
@@ -37,7 +39,7 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
   const photo = useRef<HTMLImageElement>(null);
   const down = useRef<Point | null>(null);
   const grid = useRef<SVGSVGElement>(null);
-  const order = slot === 'keeper' ? ['全身像'] : ['右側', '正面', '背面'];
+  const order = slot === 'keeper' ? [ui('Full body')] : [ui('Right side'), ui('Front'), ui('Back view')];
   function reset() {
     down.current = null;
     zoom(undefined);
@@ -90,7 +92,7 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
       if (r.w >= 10 && r.h >= 15) {
         zoom(r);
         fail('');
-      } else fail('請拖曳框選完整角色，頭頂和腳底預留少許空間。');
+      } else fail(ui('Drag around the whole character. Leave space above the head and below the feet.'));
       box(undefined);
     }
     down.current = null;
@@ -101,7 +103,7 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
     fail('');
     try {
       const area = extent(points);
-      if (area.w < 6 || area.h < 15) throw Error('選取範圍太小。');
+      if (area.w < 6 || area.h < 15) throw Error(ui('The selection is too small.'));
       const part = document.createElement('canvas');
       part.width = 512;
       part.height = 640;
@@ -128,7 +130,7 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
       const ctx = merged.getContext('2d')!;
       frames.forEach((c, i) => ctx.drawImage(c, i * 512, 0));
       const blob = await new Promise<Blob>((resolve, reject) =>
-        merged.toBlob((b) => (b ? resolve(b) : reject(Error('擷取失敗。'))), 'image/png'),
+        merged.toBlob((b) => (b ? resolve(b) : reject(Error(ui('Capture failed.')))), 'image/png'),
       );
       const art = await upload(id, new File([blob], 'character.png', { type: 'image/png' }));
       finish(art.blob, ref);
@@ -142,22 +144,26 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
   return (
     <fieldset className="sf-stack" disabled={working}>
       <div className="sf-line">
-        <select aria-label="取樣來源" value={ref ?? ''} onChange={(e) => source(e.target.value)}>
-          {!ref && <option value="">選擇參考圖</option>}
-          {ref && !choices.some((o) => o.key === ref) && <option value={ref}>已上載的圖片</option>}
+        <select aria-label={ui('Source image')} value={ref ?? ''} onChange={(e) => source(e.target.value)}>
+          {!ref && <option value="">{ui('Choose reference')}</option>}
+          {ref && !choices.some((o) => o.key === ref) && <option value={ref}>{ui('Uploaded image')}</option>}
           {choices.map((o) => (
             <option key={o.key} value={o.key}>
               {o.name}
             </option>
           ))}
         </select>
-        <ImageInput label="上載概念圖" id={id} done={source} />
+        <ImageInput label={ui('Upload concept')} id={id} done={source} />
       </div>
       <div className="sf-line spread">
         <b>
           {pieces.length + 1} / {order.length}　{order[pieces.length]}
         </b>
-        <small>{view ? '沿輪廓點選或描繪，會自動連回起點。' : '在圖上拖曳，框住整個角色。'}</small>
+        <small>
+          {view
+            ? ui('Click or trace the outline. The last point will connect to the first.')
+            : ui('Drag a box around the entire character.')}
+        </small>
       </div>
       <div className="sc-trace">
         {image && (
@@ -182,7 +188,7 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
               down.current = null;
               box(undefined);
             }}
-            aria-label="角色輪廓編輯器"
+            aria-label={ui('Character outline editor')}
             role="img"
           >
             <image href={image} x="0" y="0" width={bounds!.w} height={bounds!.h} preserveAspectRatio="none" />
@@ -215,7 +221,7 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
             )}
           </svg>
         ) : (
-          <span>選擇或上載角色所在的圖片</span>
+          <span>{ui('Choose or upload a picture of the character')}</span>
         )}
       </div>
       <div className="sf-line">
@@ -228,12 +234,12 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
               reset();
             }}
           >
-            上一張
+            {ui('Previous view')}
           </button>
         )}
         <button type="button" className="sf-btn" disabled={!view} onClick={reset}>
           <Scan />
-          重新框選
+          {ui('Reselect')}
         </button>
         <button
           type="button"
@@ -242,7 +248,7 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
           onClick={() => path((old) => old.slice(0, -1))}
         >
           <Undo2 />
-          上一步
+          {ui('Back one step')}
         </button>
         <button
           type="button"
@@ -251,7 +257,7 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
           onClick={() => void accept()}
         >
           <Check />
-          {pieces.length + 1 === order.length ? '使用立繪' : '確認此視角'}
+          {pieces.length + 1 === order.length ? ui('Use artwork') : ui('Confirm view')}
         </button>
       </div>
       {error && (
@@ -261,9 +267,11 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
       )}
       <small>
         {slot === 'traveler'
-          ? '四向行走需要三個視角，可逐張上載。只有單張時，選「村民」製作待機動畫。'
-          : '使用目前的全身輪廓製作待機動畫。'}
-        取樣只在本機進行。
+          ? ui(
+              'Four-way walking needs three views. Upload them separately or choose Keeper for a single idle pose.',
+            )
+          : ui('Make an idle animation from the selected silhouette.')}
+        {ui('Tracing stays on this device.')}
       </small>
     </fieldset>
   );

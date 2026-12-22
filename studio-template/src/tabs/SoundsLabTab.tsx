@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
@@ -476,6 +477,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
   darkMode,
   onAddToReviewQueue,
 }) => {
+  const ui = useText();
   // Custom sounds generated live in session (isolated per game)
   const [generatedSounds, setGeneratedSounds] = useState<SoundAssetItem[]>([]);
 
@@ -1062,7 +1064,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
       return (
         <span className={labelCls}>
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-          <span>Up to date</span>
+          <span>{ui('Up to date')}</span>
         </span>
       );
     }
@@ -1070,14 +1072,14 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
       return (
         <span className={labelCls}>
           <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-          <span>Updating</span>
+          <span>{ui('Updating')}</span>
         </span>
       );
     }
     return (
       <span className={labelCls}>
         <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-        <span>Needs look</span>
+        <span>{ui('Needs look')}</span>
       </span>
     );
   };
@@ -1097,7 +1099,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
       {sidebarOpen && (
         <>
         <aside
-          aria-label="Sounds navigation and filters"
+          aria-label={ui('Sounds navigation and filters')}
           style={{ width: sidebarWidth }}
           className={`shrink-0 border-r flex flex-col p-3 select-none overflow-y-auto ${
             darkMode
@@ -1113,13 +1115,13 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                   darkMode ? 'text-slate-200' : 'text-[#111827]'
                 }`}
               >
-                Sounds
+                {ui('Sounds')}
               </span>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                title="Collapse sidebar"
-                aria-label="Collapse sidebar"
+                title={ui('Collapse sidebar')}
+                aria-label={ui('Collapse sidebar')}
                 className={`p-1 rounded-md transition-colors cursor-pointer ${
                   darkMode
                     ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -1142,8 +1144,8 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search sounds..."
-                aria-label="Search sounds"
+                placeholder={ui('Search sounds...')}
+                aria-label={ui('Search sounds')}
                 className={`w-full text-[12px] bg-transparent outline-none ${
                   darkMode ? 'placeholder:text-slate-400' : 'placeholder:text-[#6b7280]'
                 }`}
@@ -1152,7 +1154,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Clear sound search"
+                  aria-label={ui('Clear sound search')}
                   className={`${mutedTextCls} hover:opacity-100 cursor-pointer`}
                 >
                   <X className="w-3 h-3" />
@@ -1167,7 +1169,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                   darkMode ? 'text-slate-400' : 'text-[#6b7280]'
                 }`}
               >
-                Scenes / Places
+                {ui('Scenes / Places')}
               </div>
               <div className="space-y-0.5">
                 <button
@@ -1177,7 +1179,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <MapPin className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                    <span className="truncate">All scenes</span>
+                    <span className="truncate">{ui('All scenes')}</span>
                   </span>
                   <span className={`text-[11px] tabular-nums shrink-0 ${mutedTextCls}`}>
                     {gameSounds.length}
@@ -1210,7 +1212,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                   darkMode ? 'text-slate-400' : 'text-[#6b7280]'
                 }`}
               >
-                Categories
+                {ui('Categories')}
               </div>
               <div className="space-y-0.5">
                 {categories.map((cat) => {
@@ -1260,7 +1262,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
           maxWidth={340}
           onResize={setSidebarWidth}
           darkMode={darkMode}
-          ariaLabel="Resize sounds sidebar"
+          ariaLabel={ui('Resize sounds sidebar')}
         />
         </>
       )}
@@ -1278,8 +1280,8 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                title="Expand sounds sidebar"
-                aria-label="Expand sounds sidebar"
+                title={ui('Expand sounds sidebar')}
+                aria-label={ui('Expand sounds sidebar')}
                 className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer shrink-0 ${
                   darkMode
                     ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white'
@@ -1287,17 +1289,17 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                 }`}
               >
                 <PanelLeftOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>Filters</span>
+                <span>{ui('Filters')}</span>
               </button>
             )}
 
             <span className={`inline-flex items-center gap-1.5 text-[12.5px] font-semibold ${darkMode ? 'text-slate-100' : 'text-[#111827]'}`}>
               <Waves className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-              <span>Sounds Lab</span>
+              <span>{ui('Sounds Lab')}</span>
             </span>
 
             <span className={`text-[12px] font-medium truncate ${mutedTextCls}`}>
-              {filteredSounds.length} {filteredSounds.length === 1 ? 'sound' : 'sounds'}
+              {filteredSounds.length} {filteredSounds.length === 1 ? ui('sound') : ui('sounds')}
               {sceneFilter !== 'all' ? ` · ${sceneFilter}` : ''}
               {catFilter !== 'All' ? ` · ${catFilter}` : ''}
             </span>
@@ -1316,7 +1318,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                     : 'border-[#e5e7eb] bg-[#f8f9fb] text-[#4b5563] hover:text-[#111827]'
                 }`}
               >
-                Reset
+                {ui('Reset')}
               </button>
             )}
           </div>
@@ -1339,7 +1341,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                   onToggleMasterMute();
                 }}
                 aria-pressed={masterMuted}
-                title={masterMuted ? 'Unmute Studio audio' : 'Mute Studio audio'}
+                title={masterMuted ? ui('Unmute Studio audio') : ui('Mute Studio audio')}
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   masterMuted
                     ? darkMode
@@ -1355,7 +1357,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                 ) : (
                   <Volume2 className="w-3.5 h-3.5 shrink-0" />
                 )}
-                <span>{masterMuted ? 'Unmute' : 'Mute'}</span>
+                <span>{masterMuted ? ui('Unmute') : ui('Mute')}</span>
               </button>
 
               <input
@@ -1364,7 +1366,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                 max={100}
                 step={1}
                 value={masterMuted ? 0 : volumePct}
-                aria-label="Audio volume"
+                aria-label={ui('Audio volume')}
                 onChange={(e) => {
                   const next = Number(e.target.value);
                   setVolumePct(next);
@@ -1391,9 +1393,9 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                     : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#374151]'
                 }`}
               >
-                Space
+                {ui('Space')}
               </kbd>
-              <span>Quick audition</span>
+              <span>{ui('Quick audition')}</span>
             </span>
           </div>
         </div>
@@ -1416,7 +1418,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
           <button
             type="button"
             onClick={() => setAudioToast(null)}
-            aria-label="Dismiss audio notice"
+            aria-label={ui('Dismiss audio notice')}
             className="opacity-70 hover:opacity-100 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
@@ -1435,7 +1437,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
         >
           <span className="flex items-center gap-2 font-medium">
             <VolumeX className={`w-4 h-4 ${darkMode ? 'text-rose-400' : 'text-rose-600'}`} />
-            Studio audio is currently muted.
+            {ui('Studio audio is currently muted.')}
           </span>
           <button
             type="button"
@@ -1445,7 +1447,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
             }}
             className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer transition-colors"
           >
-            Unmute Audio
+            {ui('Unmute Audio')}
           </button>
         </div>
       )}
@@ -1487,7 +1489,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>
                     {activeGame === 'space-hoops'
-                      ? 'Generate first Space Hoops SFX'
+                      ? ui('Generate first Space Hoops SFX')
                       : `Generate first ${activeProject.name} SFX`}
                   </span>
                 </button>
@@ -1504,7 +1506,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                       : 'border-[#d1d5db] bg-white text-[#111827] hover:bg-[#f3f4f6]'
                   }`}
                 >
-                  Clear filters
+                  {ui('Clear filters')}
                 </button>
               </div>
             </div>
@@ -1611,8 +1613,8 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                             e.stopPropagation();
                             toggleShortlist(snd.id);
                           }}
-                          title={isShortlisted ? 'Remove from shortlist' : 'Star for shortlist'}
-                          aria-label={isShortlisted ? 'Remove from shortlist' : 'Star for shortlist'}
+                          title={isShortlisted ? ui('Remove from shortlist') : ui('Star for shortlist')}
+                          aria-label={isShortlisted ? ui('Remove from shortlist') : ui('Star for shortlist')}
                           aria-pressed={isShortlisted}
                           className={`p-1 rounded-md border transition-colors cursor-pointer ${
                             isShortlisted
@@ -1645,7 +1647,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                           e.stopPropagation();
                           togglePlay(snd);
                         }}
-                        title={isPlaying ? 'Pause preview (Space)' : 'Play audio preview (Space)'}
+                        title={isPlaying ? ui('Pause preview (Space)') : ui('Play audio preview (Space)')}
                         className={`w-8.5 h-8.5 rounded-lg flex items-center justify-center shrink-0 transition-colors cursor-pointer shadow-2xs ${
                           isPlaying
                             ? 'bg-rose-500 text-white hover:bg-rose-600'
@@ -1685,7 +1687,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                           }`}
                         >
                           <Music className="w-3 h-3 shrink-0" />
-                          <span>Play over music</span>
+                          <span>{ui('Play over music')}</span>
                         </button>
                       )}
 
@@ -1770,7 +1772,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
                         ) : (
                           <>
                             <Plus className="w-3 h-3" />
-                            <span>Another take</span>
+                            <span>{ui('Another take')}</span>
                           </>
                         )}
                       </button>
@@ -1792,7 +1794,7 @@ export const SoundsLabTab: React.FC<SoundsLabTabProps> = ({
               maxWidth={540}
               onResize={setRightPanelWidth}
               darkMode={darkMode}
-              ariaLabel="Resize sounds direction panel"
+              ariaLabel={ui('Resize sounds direction panel')}
             />
             <div
               style={{ width: rightPanelWidth }}

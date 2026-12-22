@@ -14,6 +14,9 @@ import {
 import type { AttachmentSelection } from './Review';
 import { Attachments, type Prepared } from './Attachments';
 import { api, projectPath, uid, message, request, type Project, type Mark, type Proof } from './api';
+import { useLanguage, useText } from '../language';
+import { serviceText } from './serviceText';
+import { HelpChoice } from './HelpChoice';
 import { Dialog, Info, Picture } from './ui';
 import type { usePlan } from './usePlan';
 import './chat.css';
@@ -62,22 +65,61 @@ type Props = {
   busy: (status: boolean) => void;
 };
 const ongoing = (r: Job) => ['thinking', 'checking', 'applying', 'restoring'].includes(r.status);
-const states: Record<string, string> = {
-  thinking: '分析中',
-  checking: '驗證中',
-  applying: '套用中',
-  interrupted: '需要核對',
-  waiting: '等候批准',
-  applied: '已套用 · 待驗收',
-  restoring: '還原中',
-  restored: '已還原',
-  blocked: '未套用',
-  cancelled: '已停止',
-  declined: '計劃已取消',
-  answered: '已回覆',
+const states: Record<string, import('../language').Label> = {
+  thinking: 'Analyzing',
+  checking: 'Verifying',
+  applying: 'Applying',
+  interrupted: 'Needs review',
+  waiting: 'Awaiting approval',
+  applied: 'Applied · Review pending',
+  restoring: 'Restoring',
+  restored: 'Restored',
+  blocked: 'Not applied',
+  cancelled: 'Stopped',
+  declined: 'Plan canceled',
+  answered: 'Answered',
 };
 
+function DesignSummary({
+  project,
+  review,
+}: {
+  project: Project;
+  review?: Project['plan']['reviews'][number];
+}) {
+  const ui = useText();
+  // Render the same explicit selection that the service checks on send.
+  const excerpt = designExcerpt(project.plan, review);
+  const rows = [
+    [ui('Game name'), excerpt.title],
+    [ui('One-line pitch'), excerpt.pitch],
+    [ui('Target audience'), excerpt.audience],
+    [ui('What should the first playtest verify?'), excerpt.question],
+    ...excerpt.sections.map((s: { title: string; text: string }) => [
+      s.title || ui('Untitled section'),
+      s.text || ui('No content'),
+    ]),
+    ...excerpt.scenes.map((s: { title: string; action: string; intent: string; outcome: string }) => [
+      s.title || ui('Scene'),
+      [s.action, s.intent, s.outcome].filter(Boolean).join(' · ') || ui('No content'),
+    ]),
+  ];
+  return (
+    <dl aria-label={ui('Design summary')} className="chat-summary">
+      {rows.map(([key, value], i) =>
+        key && value ? (
+          <div key={i}>
+            <dt>{key}</dt>
+            <dd>{value}</dd>
+          </div>
+        ) : null,
+      )}
+    </dl>
+  );
+}
+
 function PlanPreview({ project, job }: { project: Project; job: Job }) {
+  const ui = useText();
   const review = project.plan.reviews.find((r) => r.id === job.reference?.review);
   const version = review?.versions.find((v) => v.id === job.reference?.right);
   const proof = version ? project.proofs?.[version.id] : undefined;
@@ -112,7 +154,7 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
           return (
             <figure>
               <div className="chat-plan-image">
-                <Picture id={project.id} blob={version.blob} alt="修改前的畫面" />
+                <Picture id={project.id} blob={version.blob} alt={ui('Before the change')} />
                 <i
                   style={{
                     left: x0 * 100 + '%',
@@ -131,21 +173,26 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
                   }}
                 />
               </div>
-              <figcaption>提案示意 · 白框是原位，綠框是預計位置，尚未改檔。</figcaption>
+              <figcaption>
+                {ui(
+                  'Plan preview · White marks the current position and green the proposed one. No files changed.',
+                )}
+              </figcaption>
             </figure>
           );
         })()}
       {result && version && (
         <figure className="chat-versions">
           <div>
-            <Picture id={project.id} blob={version.blob} alt="原始實機" />
+            <Picture id={project.id} blob={version.blob} alt={ui('Original capture')} />
           </div>
           <div>
-            <Picture id={project.id} blob={result.blob} alt="最新實機" />
+            <Picture id={project.id} blob={result.blob} alt={ui('Latest capture')} />
           </div>
           <figcaption>
-            原圖 / {job.restoredVersion ? '還原' : '套用'} · 引路燈{' '}
-            {job.proof && !job.proof.mode ? job.proof.light.visible : '–'}/15 · 東西通道已驗證
+            {ui('Original /')} {job.restoredVersion ? ui('Restore') : ui('Apply')} {ui('· Guide light')}{' '}
+            {job.proof && !job.proof.mode ? job.proof.light.visible : '–'}
+            {ui('/15 · Both routes verified')}
           </figcaption>
         </figure>
       )}
@@ -154,6 +201,7 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
 }
 
 export function Chat({ editor, open, close, selection, setSelection, go, busy }: Props) {
+  const { ui, language } = useLanguage();
   const { project, flush } = editor;
   const base = projectPath(project.id) + '/agent';
   const [started, start] = useState(false);
@@ -194,8 +242,8 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
   const suggested =
     selection?.left || selection?.right
       ? marks.length
-        ? '請按編號逐一比較畫面差異，提出具體修改建議。'
-        : '請比較這次的畫面，說明最值得改善的地方。'
+        ? ui('Compare the numbered differences one by one and suggest specific changes.')
+        : ui('Compare these frames and explain which differences matter most.')
       : '';
   const intent = draft.trim() || suggested;
   const current = useRef(editor);
@@ -237,7 +285,7 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
         refreshed.revision === rev
       ) {
         current.current.replace(refreshed);
-      } else fail('實機版本已更新，仍保留這裏的草稿。請先匯出草稿，再重新開啟企劃核對。');
+      } else fail(ui('The game frame changed. Export your draft before reopening the project.'));
     };
     const watch = async () => {
       const data = await api<{ jobs: Job[]; available: boolean; connected: Capability | null }>(base);
@@ -349,40 +397,47 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
   const waiting = last?.status === 'waiting' && !selection && !draft && !follow;
   const drafting = !running && (!waiting || expanded);
   return (
-    <aside className="sf-chat" aria-label="Studio chat" hidden={!open}>
+    <aside className="sf-chat" aria-label={ui('Studio chat')} hidden={!open}>
       <div className="chat-head">
         <div className="sf-line">
           <Bot />
-          <select aria-label="Agent" value="codex" onChange={() => {}}>
+          <select aria-label={ui('Agent')} value="codex" onChange={() => {}}>
             <option value="codex">Codex</option>
             <option value="other" disabled>
-              其他 Agent · 未接入
+              {ui('Other agents · Unavailable')}
             </option>
           </select>
           <button
             className={'chat-connect push' + (capability ? ' connected' : '')}
-            aria-label={capability ? '中斷連接' : '連接 Codex'}
-            title={capability ? capability.version + ' · 按此中斷連接' : '使用本機 ChatGPT 登入'}
+            aria-label={capability ? ui('Disconnect') : ui('Connect Codex')}
+            title={
+              capability
+                ? capability.version + ui(' · Click to disconnect')
+                : ui('Use the local ChatGPT sign-in')
+            }
             disabled={!!running || posting || offline || installed === false}
             onClick={connect}
           >
-            {capability ? '已連接' : installed === false ? '未安裝' : '連接 Codex'}
+            {capability ? ui('Connected') : installed === false ? ui('Not installed') : ui('Connect Codex')}
           </button>
-          <button className="ic" aria-label="收起對話" onClick={close}>
+          <button className="ic" aria-label={ui('Close chat')} onClick={close}>
             <X />
           </button>
         </div>
-        {capability?.images === false && <small>此連接只支援文字，會附上編號和相對位置。</small>}
-        {!capability && installed !== false && <small>連接只檢查登入。送出時才使用雲端模型額度。</small>}
+        {capability?.images === false && (
+          <small>{ui('This text-only connection receives mark numbers and relative positions.')}</small>
+        )}
       </div>
       <div className="chat-log" ref={list} aria-live="polite">
         {!jobs.length && (
           <div className="chat-welcome">
-            <h3>{selection ? '這一幕想改甚麼？' : '想先討論哪一部分？'}</h3>
+            <h3>
+              {selection ? ui('What would you change in this scene?') : ui('What would you like to discuss?')}
+            </h3>
             <p>
               {selection
-                ? '可以只寫「#1 太暗，#2 向右移」。也可以直接送出，讓 Codex 按編號比較。'
-                : '直接寫下問題，或從 Compare 加入畫面。'}
+                ? ui('Try “#1 too dark, #2 move right” or send just the numbered frames for comparison.')
+                : ui('Ask a question or add frames from Compare.')}
             </p>
           </div>
         )}
@@ -390,28 +445,30 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
           <section key={job.id} className="chat-turn" data-status={job.status}>
             <div className="chat-user">
               <small>
-                {job.mode} · {job.images.length} 張圖{' '}
+                {job.mode} · {job.images.length} {job.images.length === 1 ? ui('image') : ui('images')}{' '}
                 {job.context.marks?.length
-                  ? '· ' + job.context.marks.length + ' 個標記'
+                  ? '· ' + job.context.marks.length + ui(' marks')
                   : job.context.mark
                     ? '· #' + job.context.mark.number
                     : ''}
               </small>
               <p>{job.prompt}</p>
               <button className="chat-link" onClick={() => inspect(job)}>
-                檢視已送出的內容
+                {ui('View sent content')}
               </button>
             </div>
             <div className="sf-line">
               <Bot />
               <b>Codex</b>
-              <small>{states[job.status] || job.status}</small>
+              <small>{states[job.status] ? ui(states[job.status]) : job.status}</small>
             </div>
             {job.reply && <p>{job.reply}</p>}
-            {job.error && <p className="problem">{job.error}</p>}
+            {job.error && <p className="problem">{serviceText(job.error, language)}</p>}
             {job.checks?.length ? (
               <details>
-                <summary>建議檢查 · {job.checks.length}</summary>
+                <summary>
+                  {ui('Suggested checks ·')} {job.checks.length}
+                </summary>
                 {job.checks.map((c, i) => (
                   <p key={i}>{c}</p>
                 ))}
@@ -419,10 +476,11 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
             ) : null}
             <PlanPreview project={project} job={job} />
             <details className="chat-events" open={ongoing(job)}>
-              <summary>工作紀錄</summary>
+              <summary>{ui('Activity')}</summary>
               {job.events.map((e, i) => (
                 <p key={i}>
-                  {new Date(e.time).toLocaleTimeString('zh-HK', { hour12: false })}　{e.label}
+                  {new Date(e.time).toLocaleTimeString(language, { hour12: false })}　
+                  {serviceText(e.label, language)}
                 </p>
               ))}
             </details>
@@ -433,21 +491,21 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                   disabled={posting || !!running || offline}
                   onClick={() => command(job, 'approve')}
                 >
-                  批准此計劃
+                  {ui('Approve plan')}
                 </button>
                 <button
                   className="sf-btn"
                   disabled={posting || !!running}
                   onClick={() => command(job, 'decline', true)}
                 >
-                  修改方案
+                  {ui('Revise plan')}
                 </button>
                 <button
                   className="sf-btn"
                   disabled={posting || !!running}
                   onClick={() => command(job, 'decline')}
                 >
-                  取消計劃
+                  {ui('Cancel plan')}
                 </button>
               </div>
             )}
@@ -458,18 +516,18 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                 onClick={() => confirmRestore(job)}
               >
                 <RotateCcw />
-                還原此次改動
+                {ui('Undo this change')}
               </button>
             )}
             {job.reference && (
               <button className="chat-link" onClick={() => go(job.reference!.review)}>
-                開啟對應審閱 <ArrowRight />
+                {ui('Open linked review')} <ArrowRight />
               </button>
             )}
             {job.reply && !ongoing(job) && (
               <button className="chat-link" onClick={() => link(follow === job.id ? '' : job.id)}>
                 <MessageSquarePlus />
-                {follow === job.id ? '移除引用' : '引用這次問答'}
+                {follow === job.id ? ui('Remove quote') : ui('Quote this exchange')}
               </button>
             )}
           </section>
@@ -477,9 +535,9 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
       </div>
       {offline && (
         <div className="chat-offline">
-          連線已中斷，未自動重送。
+          {ui('Disconnected. Nothing was resubmitted.')}
           <button className="chat-link" onClick={() => reconnect(retries + 1)}>
-            核對紀錄
+            {ui('Check history')}
           </button>
         </div>
       )}
@@ -496,11 +554,11 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
             disabled={posting || offline}
           >
             <CircleStop />
-            停止處理
+            {ui('Stop')}
           </button>
         ) : !drafting ? (
           <button className="sf-btn" onClick={() => expand(true)}>
-            另寫訊息
+            {ui('New message')}
           </button>
         ) : (
           <>
@@ -521,11 +579,13 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
               )}
               {follow && (
                 <div className="sf-line sf-quoted">
-                  <span className="truncate">引用 · {previous?.prompt}</span>
+                  <span className="truncate">
+                    {ui('Quoting ·')} {previous?.prompt}
+                  </span>
                   <button
                     type="button"
                     className="ic push"
-                    aria-label="移除問答引用"
+                    aria-label={ui('Remove quoted exchange')}
                     onClick={() => link('')}
                   >
                     <X />
@@ -534,19 +594,21 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
               )}
               {includeDesign && (
                 <button className="chat-link" onClick={() => setDesign(false)}>
-                  設計摘要 ×
+                  {ui('Design summary ×')}
                 </button>
               )}
               {canEdit && edit && (
                 <button type="button" className="chat-link" onClick={() => allow(false)}>
-                  允許調整木箱 ×
+                  {ui('Allow crate edit ×')}
                 </button>
               )}
               <textarea
-                aria-label="對話訊息"
+                aria-label={ui('Chat message')}
                 rows={3}
                 maxLength={5000}
-                placeholder={selection ? '補充想法，或直接按編號比較…' : '輸入訊息…'}
+                placeholder={
+                  selection ? ui('Add a note or compare the numbered marks…') : ui('Type a message…')
+                }
                 value={draft}
                 onChange={(e) => compose(e.target.value)}
               />
@@ -557,7 +619,11 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                       type="button"
                       key={m}
                       aria-pressed={mode === m}
-                      title={m === 'Plan' ? '先看方案，批准後執行' : '獲授權的修改會在驗證後套用'}
+                      title={
+                        m === 'Plan'
+                          ? ui('Preview the plan and approve before applying')
+                          : ui('Apply authorized changes after verification')
+                      }
                       onClick={() => chooseMode(m)}
                     >
                       {m}
@@ -567,8 +633,8 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                 <button
                   type="button"
                   className="ic"
-                  aria-label="核對內容"
-                  title="查看附圖、設計摘要及操作範圍"
+                  aria-label={ui('Review message')}
+                  title={ui('Check images, design summary and edit permissions')}
                   onClick={() => previewContext(true)}
                 >
                   <Ellipsis />
@@ -576,35 +642,39 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                 <button
                   type="button"
                   className="sf-btn primary push"
-                  aria-label={mode === 'Plan' ? '送出 Plan' : '執行 Auto'}
+                  aria-label={mode === 'Plan' ? ui('Send plan') : ui('Run Auto')}
                   title={
                     !capability
-                      ? '請先連接 Codex'
+                      ? ui('Connect Codex first')
                       : textual
-                        ? '送給 Codex'
+                        ? ui('Send to Codex')
                         : hasImages
-                          ? '把這次對照和全部編號送給 Codex'
-                          : '正在準備圖片'
+                          ? ui('Send the comparison and all open marks to Codex')
+                          : ui('Preparing images')
                   }
                   onClick={send}
                   disabled={!canSend}
                 >
-                  {posting ? '處理中' : mode === 'Auto' && canEdit && edit ? '執行' : '送出'}
+                  {posting ? ui('Working') : mode === 'Auto' && canEdit && edit ? ui('Run') : ui('Send')}
                   <ArrowUp />
                 </button>
               </div>
             </div>
             {capability && (
               <small className="chat-disclosure">
-                送往 Codex 雲端
-                {canEdit && edit ? (mode === 'Plan' ? ' · 批准後才改動' : ' · 驗證後會套用') : ' · 只討論'}
+                Codex ·{' '}
+                {canEdit && edit
+                  ? mode === 'Plan'
+                    ? ui('Approval required')
+                    : ui('Apply after checks')
+                  : ui('Discussion only')}
               </small>
             )}
           </>
         )}
       </div>
       {showContext && (
-        <Dialog title="這次對話" close={() => previewContext(false)} wide>
+        <Dialog title={ui('This message')} close={() => previewContext(false)} wide={!textual}>
           <div className="sf-stack">
             {tied && <h3>{tied.name}</h3>}
             {!textual && (
@@ -615,7 +685,7 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                     <figcaption>{i.label}</figcaption>
                   </figure>
                 ))}
-                {!hasImages && <small>正在準備圖片…</small>}
+                {!hasImages && <small>{ui('Preparing images…')}</small>}
               </div>
             )}
             {!!marks.length && (
@@ -625,12 +695,12 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                     <b>
                       {m.version === selection?.left ? 'A' : 'B'} · #{m.number}
                     </b>
-                    　{m.comment || '位置標記'}
+                    　{m.comment || ui('Position marker')}
                   </p>
                 ))}
               </div>
             )}
-            <p>{intent || '尚未輸入要求'}</p>
+            <p>{intent || ui('No message yet')}</p>
             {follow && (
               <p>
                 {previous?.prompt}
@@ -647,34 +717,42 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                   previewContext(false);
                 }}
               >
-                用這則留言起草，送出前可修改
+                {ui('Use this comment as the draft')}
               </button>
             )}
-            <label className="sf-line">
-              <input type="checkbox" checked={includeDesign} onChange={(e) => setDesign(e.target.checked)} />
-              附上設計摘要
-            </label>
-            {includeDesign && <pre>{JSON.stringify(designExcerpt(project.plan, tied), null, 2)}</pre>}
+            <HelpChoice
+              checked={includeDesign}
+              change={setDesign}
+              label={ui('Include design summary')}
+              hint={
+                tied
+                  ? ui(
+                      'Send the pitch, audience and playtest question with up to three linked sections and three scenes. This grants no editing permission.',
+                    )
+                  : ui(
+                      'Include the pitch, audience and playtest question. This grants no editing permission.',
+                    )
+              }
+            />
+            {includeDesign && <DesignSummary project={project} review={tied} />}
             {canEdit && (
-              <label className="sf-line">
-                <input type="checkbox" checked={edit} onChange={(e) => allow(e.target.checked)} />
-                此要求可改動渡輪範例的木箱 X 座標
-              </label>
+              <HelpChoice
+                checked={edit}
+                change={allow}
+                label={ui('Allow moving the ferry crate')}
+                hint={ui(
+                  'Only the selected decorative crate can move to the right. Plan waits for approval. Auto applies a verified change.',
+                )}
+              />
             )}
-            <Info>
-              {canEdit && edit
-                ? '只允許把選取的裝飾木箱往右移。會附上位置、燈位和保留條件。'
-                : '只討論，不改遊戲。'}
-              按「送出」才會把此內容送往 Codex 雲端，使用現有帳戶額度。
-            </Info>
             <button className="sf-btn primary" onClick={() => previewContext(false)}>
-              完成
+              {ui('Done')}
             </button>
           </div>
         </Dialog>
       )}
       {showRequest && (
-        <Dialog title="送出內容紀錄" close={() => inspect(undefined)}>
+        <Dialog title={ui('Sent content')} close={() => inspect(undefined)}>
           <div className="sf-stack">
             <p>{showRequest.prompt}</p>
             <p>
@@ -687,20 +765,26 @@ export function Chat({ editor, open, close, selection, setSelection, go, busy }:
                 2,
               )}
             </pre>
-            <Info>只記錄圖片識別及摘要，不會再次呼叫模型。</Info>
+            <Info>
+              {ui('Only image IDs and a summary are stored. Opening this record makes no model request.')}
+            </Info>
           </div>
         </Dialog>
       )}
       {restoring && (
-        <Dialog title="還原木箱位置？" close={() => confirmRestore(undefined)}>
+        <Dialog title={ui('Restore the crate position?')} close={() => confirmRestore(undefined)}>
           <div className="sf-stack">
-            <p>先核對現有版本，重拍原本畫面，再還原 dock.scene.json。新的手動修改不會被覆蓋。</p>
+            <p>
+              {ui(
+                'Studio will check the current version and recapture the original view before restoring dock.scene.json. Later manual edits are protected.',
+              )}
+            </p>
             <button
               className="sf-btn primary"
               disabled={posting}
               onClick={() => command(restoring, 'restore')}
             >
-              確認還原
+              {ui('Confirm restore')}
             </button>
             {problem && <p className="problem">{problem}</p>}
           </div>

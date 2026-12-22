@@ -29,6 +29,7 @@ const stroke = z.strictObject({
 const board = z.strictObject({
   id,
   title,
+  sections: z.array(id).max(200).optional(),
   cards: z.array(card).max(500),
   edges: z
     .array(edge.extend({ label: title.optional(), tone: z.enum(['human', 'ai', 'sync']).optional() }))
@@ -215,6 +216,10 @@ export const planSchema = z
     }
     const sections = ids(p.sections),
       scenes = ids(p.scenes);
+    for (const b of p.boards) {
+      const refs = b.sections ?? [];
+      check(new Set(refs).size === refs.length && refs.every((key) => sections.has(key)), 'Invalid board references');
+    }
     connections(p.links, scenes);
     ids(p.rules);
     check(!p.start || scenes.has(p.start), 'Missing start');

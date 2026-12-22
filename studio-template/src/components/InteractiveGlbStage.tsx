@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useEffect, useRef, useState } from 'react';
 import { DemoReference } from './DemoReference';
 import * as THREE from 'three';
@@ -40,6 +41,7 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
   hideHud = false,
   darkMode = false,
 }) => {
+  const ui = useText();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -492,7 +494,7 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
             }`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-            <span>Live 3D Orbit</span>
+            <span>{ui('Live 3D Orbit')}</span>
             {label && (
               <span className={darkMode ? 'text-slate-400 font-normal' : 'text-slate-400 font-normal'}>
                 · {label}
@@ -505,7 +507,7 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
             <button
               type="button"
               onClick={() => setAutoRotate((v) => !v)}
-              title="Toggle Turntable Spin"
+              title={ui('Toggle Turntable Spin')}
               className={`p-1.5 rounded-md border text-[11px] transition-colors cursor-pointer ${
                 autoRotate
                   ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
@@ -519,7 +521,7 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
             <button
               type="button"
               onClick={() => setWireframe((v) => !v)}
-              title="Toggle Wireframe"
+              title={ui('Toggle Wireframe')}
               className={`p-1.5 rounded-md border text-[11px] transition-colors cursor-pointer ${
                 wireframe
                   ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
@@ -548,7 +550,7 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
             }`}
           >
             <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" />
-            <span>Loading GLB mesh…</span>
+            <span>{ui('Loading GLB mesh…')}</span>
           </div>
         </div>
       )}

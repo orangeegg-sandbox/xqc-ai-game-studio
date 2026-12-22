@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { useState } from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import { uid, type Link, type Scene } from './api';
@@ -11,7 +12,7 @@ export const types = {
   explore: 'Explore',
   rest: 'Rest',
   ending: 'Ending',
-};
+} as const;
 
 export function SceneProperties({
   local: w,
@@ -24,6 +25,7 @@ export function SceneProperties({
   close: () => void;
   add: () => void;
 }) {
+  const ui = useText();
   const p = w.plan;
   const [target, pick] = useState('');
   const [confirm, ask] = useState(false);
@@ -41,33 +43,56 @@ export function SceneProperties({
     );
   const reviewed = p.reviews.some((r) => r.scenes.includes(s.id));
   return (
-    <Dialog title="Scene & routes" close={close} wide>
+    <Dialog title={ui('Scene & routes')} close={close} wide>
       <div className="sf-stack">
         <div className="sf-fields">
-          <Field label="場景名稱" value={s.title} update={(v) => update({ title: v })} />
+          <Field label={ui('Scene name')} value={s.title} update={(v) => update({ title: v })} />
           <label className="sf-field">
-            類別
+            {ui('Type')}
             <select value={s.kind} onChange={(e) => update({ kind: e.target.value as Scene['kind'] })}>
               {Object.entries(types).map(([id, type]) => (
                 <option key={id} value={id}>
-                  {type}
+                  {ui(type)}
                 </option>
               ))}
             </select>
           </label>
-          <Field label="Chapter" value={s.chapter ?? 'Chapter 1'} update={(v) => update({ chapter: v })} />
-          <Field label="抵達時取得" value={s.grants} update={(v) => update({ grants: v })} hint="例如 船票" />
-          <Field label="玩家行動" rows={2} value={s.action} update={(v) => update({ action: v })} />
-          <Field label="預期感受" rows={2} value={s.intent} update={(v) => update({ intent: v })} />
-          <Field label="行動結果" rows={2} value={s.outcome} update={(v) => update({ outcome: v })} />
+          <Field
+            label={ui('Chapter')}
+            value={s.chapter ?? 'Chapter 1'}
+            update={(v) => update({ chapter: v })}
+          />
+          <Field
+            label={ui('Granted on arrival')}
+            value={s.grants}
+            update={(v) => update({ grants: v })}
+            hint={ui('e.g. Ticket')}
+          />
+          <Field
+            label={ui('Player action')}
+            rows={2}
+            value={s.action}
+            update={(v) => update({ action: v })}
+          />
+          <Field
+            label={ui('Intended feeling')}
+            rows={2}
+            value={s.intent}
+            update={(v) => update({ intent: v })}
+          />
+          <Field label={ui('Outcome')} rows={2} value={s.outcome} update={(v) => update({ outcome: v })} />
           <div className="sf-line flex-wrap">
             <ImageInput
               id={w.id}
-              label={s.image ? '更換圖片' : '加入圖片'}
+              label={s.image ? ui('Replace image') : ui('Add image')}
               done={(v) => update({ image: v })}
             />
             {s.image && (
-              <button className="ic danger" aria-label="移除圖片" onClick={() => update({ image: null })}>
+              <button
+                className="ic danger"
+                aria-label={ui('Remove image')}
+                onClick={() => update({ image: null })}
+              >
                 <Trash2 />
               </button>
             )}
@@ -80,31 +105,37 @@ export function SceneProperties({
               {p.start === s.id ? (
                 <>
                   <Check />
-                  起點
+                  {ui('Start')}
                 </>
               ) : (
-                '設為起點'
+                ui('Set as start')
               )}
             </button>
           </div>
         </div>
-        <h3>Routes · {outgoing.length}</h3>
+        <h3>
+          {ui('Routes ·')} {outgoing.length}
+        </h3>
         {outgoing.map((l) => (
           <div key={l.id} className="sf-line flex-wrap border-b border-slate-200 dark:border-slate-700 pb-3">
-            <b className="w-24 truncate">→ {p.scenes.find((t) => t.id === l.to)?.title || 'Untitled'}</b>
-            <Field label="選項文字" value={l.label} update={(label) => route(l, { label })} />
-            <Field label="通過所需條件" value={l.requires} update={(requires) => route(l, { requires })} />
+            <b className="w-24 truncate">→ {p.scenes.find((t) => t.id === l.to)?.title || ui('Untitled')}</b>
+            <Field label={ui('Choice text')} value={l.label} update={(label) => route(l, { label })} />
+            <Field
+              label={ui('Required to pass')}
+              value={l.requires}
+              update={(requires) => route(l, { requires })}
+            />
             <label className="sf-line">
               <input
                 type="checkbox"
                 checked={l.both}
                 onChange={(e) => route(l, { both: e.target.checked })}
               />
-              可返回
+              {ui('Allow return')}
             </label>
             <button
               className="ic danger"
-              aria-label="刪除連線"
+              aria-label={ui('Delete connection')}
               onClick={() => w.edit((old) => ({ ...old, links: old.links.filter((a) => a.id !== l.id) }))}
             >
               <Trash2 />
@@ -112,11 +143,15 @@ export function SceneProperties({
           </div>
         ))}
         <div className="sf-line">
-          <select aria-label="連到現有項目" value={target} onChange={(e) => pick(e.target.value)}>
-            <option value="">Connect to…</option>
+          <select
+            aria-label={ui('Link to existing scene')}
+            value={target}
+            onChange={(e) => pick(e.target.value)}
+          >
+            <option value="">{ui('Connect to…')}</option>
             {choices.map((n) => (
               <option key={n.id} value={n.id}>
-                {n.title || 'Untitled'}
+                {n.title || ui('Untitled')}
               </option>
             ))}
           </select>
@@ -134,16 +169,16 @@ export function SceneProperties({
               pick('');
             }}
           >
-            連接
+            {ui('Link scene')}
           </button>
           <button className="sf-btn" onClick={add}>
             <Plus />
-            新增並連接
+            {ui('Add and link')}
           </button>
         </div>
         <div className="sf-line">
           {reviewed ? (
-            <small>已連結審閱。刪除前請先調整關聯。</small>
+            <small>{ui('This scene is linked to a review. Update its links before deleting it.')}</small>
           ) : (
             <button
               className="sf-btn danger"
@@ -165,11 +200,11 @@ export function SceneProperties({
                 close();
               }}
             >
-              {confirm ? '確認刪除場景和連線' : '刪除場景'}
+              {confirm ? ui('Confirm scene and connection deletion') : ui('Delete scene')}
             </button>
           )}
           <button className="sf-btn primary push" onClick={close}>
-            完成
+            {ui('Done')}
           </button>
         </div>
       </div>

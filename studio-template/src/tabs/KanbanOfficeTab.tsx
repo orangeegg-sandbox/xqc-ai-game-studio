@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   Users,
@@ -645,6 +646,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
   onTriggerUndoToast,
   onJumpToResult,
 }) => {
+  const ui = useText();
   const [tasks, setTasks] = useState<KanbanTask[]>(dataset.tasks);
   const [workers, setWorkers] = useState<OfficeWorker[]>(dataset.officeWorkers);
 
@@ -1107,7 +1109,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
           <GitCompare className="w-3 h-3 text-emerald-500 shrink-0" />
-          <span>A/B Check</span>
+          <span>{ui('A/B Check')}</span>
         </span>
         <span
           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold tabular-nums ${
@@ -1135,7 +1137,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
               darkMode ? 'text-emerald-300' : 'text-emerald-800'
             }`}
           >
-            Run A
+            {ui('Run A')}
           </span>
           <span className={`truncate ${darkMode ? 'text-slate-300' : 'text-[#374151]'}`}>
             {ab.runA}
@@ -1147,7 +1149,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
               darkMode ? 'text-sky-300' : 'text-sky-800'
             }`}
           >
-            Run B
+            {ui('Run B')}
           </span>
           <span className={`truncate ${darkMode ? 'text-slate-300' : 'text-[#374151]'}`}>
             {ab.runB}
@@ -1178,20 +1180,20 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                     darkMode ? 'text-slate-100' : 'text-[#111827]'
                   }`}
                 >
-                  Studio task board
+                  {ui('Studio task board')}
                 </h2>
-                {!compact&&!docked&&<span className={`text-[11.5px] truncate ${mutedTextCls}`}>Click a card for details</span>}
+                {!compact&&!docked&&<span className={`text-[11.5px] truncate ${mutedTextCls}`}>{ui('Click a card for details')}</span>}
               </div>
 
-              {!docked&&<button type="button" className="studio-mini ml-auto" aria-label={floorVisible?'收起 Pixel Studio':'顯示 Pixel Studio'}
+              {!docked&&<button type="button" className="studio-mini ml-auto" aria-label={floorVisible?ui('Collapse Pixel Studio'):ui('Show Pixel Studio')}
                 onClick={()=>{if(compact)setOfficeExpanded(true);else hideOffice(!officeHidden)}}>
-                {floorVisible?<ChevronDown className="w-3 h-3"/>:<ChevronUp className="w-3 h-3"/>} Pixel Studio
+                {floorVisible?<ChevronDown className="w-3 h-3"/>:<ChevronUp className="w-3 h-3"/>} {ui('Pixel Studio')}
               </button>}
               <button
                 type="button"
                 onClick={() => setSessionRecapOpen((v) => !v)}
                 aria-expanded={sessionRecapOpen}
-                title="Toggle Last Session Recap (Last Verified Action, Known Issue, Next Single Change)"
+                title={ui('Toggle Last Session Recap (Last Verified Action, Known Issue, Next Single Change)')}
                 className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer shrink-0 ${
                   sessionRecapOpen
                     ? darkMode
@@ -1201,7 +1203,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                 }`}
               >
                 <History className="w-3 h-3 opacity-80 shrink-0" />
-                <span>Last Session Recap</span>
+                <span>{ui('Last Session Recap')}</span>
                 {sessionRecapOpen ? (
                   <ChevronUp className="w-3 h-3 opacity-75 shrink-0" />
                 ) : (
@@ -1222,7 +1224,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   <div className="flex items-center gap-1.5 text-[10.5px] font-semibold">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                     <span className={darkMode ? 'text-emerald-300' : 'text-emerald-800'}>
-                      Last Verified Action
+                      {ui('Last Verified Action')}
                     </span>
                   </div>
                   <p className={`text-[11px] leading-snug line-clamp-2 ${mutedTextCls}`}>
@@ -1238,7 +1240,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   <div className="flex items-center gap-1.5 text-[10.5px] font-semibold">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
                     <span className={darkMode ? 'text-amber-300' : 'text-amber-900'}>
-                      Known Issue
+                      {ui('Known Issue')}
                     </span>
                   </div>
                   <p className={`text-[11px] leading-snug line-clamp-2 ${mutedTextCls}`}>
@@ -1254,7 +1256,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   <div className="flex items-center gap-1.5 text-[10.5px] font-semibold">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
                     <span className={darkMode ? 'text-sky-300' : 'text-sky-800'}>
-                      Next Single Change
+                      {ui('Next Single Change')}
                     </span>
                   </div>
                   <p className={`text-[11px] leading-snug line-clamp-2 ${mutedTextCls}`}>
@@ -1339,7 +1341,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                             {isFirstFrame && (
                               <div className="flex items-center">
                                 <span
-                                  title="Early verified preview published while the full batch finishes"
+                                  title={ui('Early verified preview published while the full batch finishes')}
                                   className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-medium ${
                                     darkMode
                                       ? 'bg-slate-800 border-slate-700 text-emerald-300'
@@ -1348,7 +1350,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                                 >
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                                   <Eye className={`w-2.5 h-2.5 shrink-0 ${mutedTextCls}`} />
-                                  <span>Early preview</span>
+                                  <span>{ui('Early preview')}</span>
                                 </span>
                               </div>
                             )}
@@ -1419,7 +1421,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
             }
             onResize={setBoardHeightPct}
             darkMode={darkMode}
-            ariaLabel="Resize task board and Pixel Studio Floor"
+            ariaLabel={ui('Resize task board and Pixel Studio Floor')}
           />
         )}
 
@@ -1436,8 +1438,8 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
             }`}
           >
             <div className="flex items-center gap-2">
-              <span className="text-[12.5px] font-semibold">Pixel Studio Floor</span>
-              <span className={`text-[11px] ${mutedTextCls}`}>Live studio team</span>
+              <span className="text-[12.5px] font-semibold">{ui('Pixel Studio Floor')}</span>
+              <span className={`text-[11px] ${mutedTextCls}`}>{ui('Live studio team')}</span>
               {selectedWorker && (
                 <span
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-medium ${
@@ -1447,7 +1449,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   }`}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                  <span>Selected: {selectedWorker.name}</span>
+                  <span>{ui('Selected:')} {selectedWorker.name}</span>
                 </span>
               )}
               {reviewInboxTasks.length > 0 && (
@@ -1459,7 +1461,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                     setInboxTweakText('');
                     setInboxOpen(true);
                   }}
-                  title="Open Review Inbox to approve or tweak waiting items"
+                  title={ui('Open Review Inbox to approve or tweak waiting items')}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium tabular-nums transition-colors cursor-pointer ${
                     darkMode
                       ? 'bg-amber-950/70 hover:bg-amber-900/70 border-amber-700/70 text-amber-200'
@@ -1467,7 +1469,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   }`}
                 >
                   <AlertCircle className="w-3 h-3 text-amber-500" />
-                  <span>{reviewInboxTasks.length} waiting</span>
+                  <span>{reviewInboxTasks.length} {ui('waiting')}</span>
                 </button>
               )}
             </div>
@@ -1490,7 +1492,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       if (e.key === 'Enter') handleSaveRename();
                       if (e.key === 'Escape') setRenamingWorker(false);
                     }}
-                    aria-label="Worker display name"
+                    aria-label={ui('Worker display name')}
                     className={`w-32 text-[11px] px-1.5 py-0.5 rounded border outline-none ${
                       darkMode
                         ? 'bg-slate-900 border-slate-600 text-slate-100'
@@ -1500,7 +1502,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   <button
                     type="button"
                     onClick={handleSaveRename}
-                    aria-label="Save worker name"
+                    aria-label={ui('Save worker name')}
                     className={`p-0.5 rounded cursor-pointer ${
                       darkMode ? 'bg-white text-slate-900' : 'bg-[#111827] text-white'
                     }`}
@@ -1519,7 +1521,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
                 >
                   <Pencil className="w-3 h-3 opacity-75" />
-                  <span>Rename worker</span>
+                  <span>{ui('Rename worker')}</span>
                 </button>
               )}
 
@@ -1528,7 +1530,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setEmotePanelOpen((v) => !v)}
-                  title="Drop any emote or image onto a robot worker's face screen"
+                  title={ui('Drop any emote or image onto a robot worker\'s face screen')}
                   className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                     emotePanelOpen
                       ? darkMode
@@ -1538,7 +1540,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   }`}
                 >
                   <SmilePlus className="w-3 h-3" />
-                  <span>Drop emote on face</span>
+                  <span>{ui('Drop emote on face')}</span>
                 </button>
 
                 {emotePanelOpen && selectedWorker && (
@@ -1549,9 +1551,9 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                         : 'bg-white border-[#e5e7eb] text-[#111827]'
                     }`}
                   >
-                    <div className="font-semibold">Face screen · {selectedWorker.name}</div>
+                    <div className="font-semibold">{ui('Face screen ·')} {selectedWorker.name}</div>
                     <p className={`text-[11px] ${mutedTextCls}`}>
-                      Drag an image onto any worker below, or pick one:
+                      {ui('Drag an image onto any worker below, or pick one:')}
                     </p>
                     <div className="flex gap-1.5">
                       {presetEmotes.map((em) => (
@@ -1590,20 +1592,20 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                 onClick={() => setOfficeExpanded((v) => !v)}
                 title={
                   officeExpanded
-                    ? 'Collapse office back to split Kanban view'
-                    : 'Expand office to full view'
+                    ? ui('Collapse office back to split Kanban view')
+                    : ui('Expand office to full view')
                 }
                 className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
               >
                 {officeExpanded ? (
                   <>
                     <Minimize2 className="w-3 h-3 opacity-75" />
-                    <span>Collapse</span>
+                    <span>{ui('Collapse')}</span>
                   </>
                 ) : (
                   <>
                     <Maximize2 className="w-3 h-3 opacity-75" />
-                    <span>Expand</span>
+                    <span>{ui('Expand')}</span>
                   </>
                 )}
               </button>
@@ -1615,7 +1617,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
             <div className="relative h-full max-w-full aspect-[16/9] rounded-xl overflow-hidden shadow-inner border border-slate-700/60 select-none">
               <img
                 src="/assets/studio-office.jpg"
-                alt="Pixel-Art Studio Floor Office"
+                alt={ui('Pixel-Art Studio Floor Office')}
                 className="w-full h-full object-cover block"
               />
 
@@ -1757,7 +1759,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
             maxWidth={600}
             onResize={setDrawerWidth}
             darkMode={darkMode}
-            ariaLabel="Resize task detail drawer"
+            ariaLabel={ui('Resize task detail drawer')}
           />
           <aside
             style={{width:drawerSize}}
@@ -1788,7 +1790,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                 <span className="opacity-60">·</span>
                 <span className="tabular-nums">
                   {selectedTask.agents.length}{' '}
-                  {selectedTask.agents.length === 1 ? 'worker' : 'workers'}
+                  {selectedTask.agents.length === 1 ? ui('worker') : ui('workers')}
                 </span>
                 {(() => {
                   const elapsed = getTaskElapsedMinutes(selectedTask);
@@ -1820,8 +1822,8 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
             <button
               type="button"
               onClick={() => setSelectedTaskId(null)}
-              title="Close detail drawer"
-              aria-label="Close detail drawer"
+              title={ui('Close detail drawer')}
+              aria-label={ui('Close detail drawer')}
               className={`p-1 rounded-md cursor-pointer shrink-0 transition-colors ${
                 darkMode
                   ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -1873,14 +1875,13 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   <div className="flex items-center gap-1.5 text-[11.5px] leading-snug">
                     <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                     <span>
-                      Running <strong className="tabular-nums font-semibold">{elapsed}m</strong> ·
-                      checkpoint ready
+                      {ui('Running')} <strong className="tabular-nums font-semibold">{elapsed}m</strong> {ui('· checkpoint ready')}
                     </span>
                   </div>
                   <details className="w-full text-xs">
-                    <summary className="cursor-pointer">Review checkpoint note</summary>
+                    <summary className="cursor-pointer">{ui('Review checkpoint note')}</summary>
                     <p className="select-text mt-2">
-                      Checkpoint for {stripAudioJargon(selectedTask.title)}. Verify current progress and list what remains.
+                      {ui('Checkpoint for')} {stripAudioJargon(selectedTask.title)}{ui('. Verify current progress and list what remains.')}
                     </p>
                   </details>
                 </div>
@@ -1925,10 +1926,10 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                     }`}
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                    <span>Early preview ready</span>
+                    <span>{ui('Early preview ready')}</span>
                   </div>
                   <p className={`text-[11px] leading-snug ${mutedTextCls}`}>
-                    First look is ready while the rest of the walk cycle finishes.
+                    {ui('First look is ready while the rest of the walk cycle finishes.')}
                   </p>
                 </div>
               </div>
@@ -1942,7 +1943,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   : 'bg-[#f8f9fb] border-[#e5e7eb]'
               }`}
             >
-              <div className={`text-[12px] font-medium mb-1 ${mutedTextCls}`}>Streamer note</div>
+              <div className={`text-[12px] font-medium mb-1 ${mutedTextCls}`}>{ui('Streamer note')}</div>
               <p
                 className={`text-[12.5px] leading-[1.5] ${
                   darkMode ? 'text-slate-100' : 'text-[#111827]'
@@ -1965,7 +1966,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       darkMode ? 'text-slate-100' : 'text-[#111827]'
                     }`}
                   >
-                    Before &amp; after proof
+                    {ui('Before & after proof')}
                   </h4>
 
                   <div className="flex items-center gap-1 shrink-0">
@@ -1973,7 +1974,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       type="button"
                       onClick={() => setHighlightChanges((v) => !v)}
                       aria-pressed={highlightChanges}
-                      title="Highlight what changed between Before and After"
+                      title={ui('Highlight what changed between Before and After')}
                       className={`flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         highlightChanges
                           ? darkMode
@@ -1983,7 +1984,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       }`}
                     >
                       <Flame className="w-3 h-3" />
-                      <span>Highlight changes</span>
+                      <span>{ui('Highlight changes')}</span>
                     </button>
 
                     <button
@@ -1991,8 +1992,8 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       onClick={() =>
                         setCompareMode((m) => (m === 'side_by_side' ? 'slider' : 'side_by_side'))
                       }
-                      title="Switch between side-by-side and split slider"
-                      aria-label="Toggle compare layout"
+                      title={ui('Switch between side-by-side and split slider')}
+                      aria-label={ui('Toggle compare layout')}
                       className={`p-1 rounded-md border cursor-pointer transition-colors ${secondaryBtnCls}`}
                     >
                       {compareMode === 'side_by_side' ? (
@@ -2027,21 +2028,21 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                             });
                           }
                         }}
-                        title="Click to zoom Before image"
+                        title={ui('Click to zoom Before image')}
                         className={`relative aspect-[16/10] rounded-lg overflow-hidden bg-slate-900 border cursor-zoom-in group ${
                           darkMode ? 'border-slate-700' : 'border-[#e5e7eb]'
                         }`}
                       >
                         <img
                           src={selectedTask.proof.beforeImage}
-                          alt="Before"
+                          alt={ui('Before')}
                           className="w-full h-full object-contain"
                         />
                         <span className="absolute bottom-1.5 right-1.5 p-1 rounded bg-slate-950/75 text-white opacity-0 group-hover:opacity-100 transition-opacity">
                           <ZoomIn className="w-3 h-3" />
                         </span>
                       </div>
-                      <div className={`text-[11px] font-medium ${mutedTextCls}`}>Before</div>
+                      <div className={`text-[11px] font-medium ${mutedTextCls}`}>{ui('Before')}</div>
                     </div>
 
                     <div className="space-y-1">
@@ -2065,7 +2066,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                             });
                           }
                         }}
-                        title="Click to zoom After image"
+                        title={ui('Click to zoom After image')}
                         className={`relative aspect-[16/10] rounded-lg overflow-hidden bg-slate-900 border cursor-zoom-in group ${
                           highlightChanges
                             ? 'border-amber-400 ring-1 ring-amber-400/50'
@@ -2076,7 +2077,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       >
                         <img
                           src={selectedTask.proof.afterImage}
-                          alt="After"
+                          alt={ui('After')}
                           className="w-full h-full object-contain"
                         />
                         {highlightChanges && (
@@ -2095,7 +2096,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                           darkMode ? 'text-slate-100' : 'text-[#111827]'
                         }`}
                       >
-                        After
+                        {ui('After')}
                       </div>
                     </div>
                   </div>
@@ -2121,7 +2122,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                           });
                         }
                       }}
-                      title="Click to open full-size preview"
+                      title={ui('Click to open full-size preview')}
                       className={`relative aspect-[16/10] rounded-lg overflow-hidden bg-slate-900 border cursor-zoom-in group ${
                         highlightChanges
                           ? 'border-amber-400 ring-1 ring-amber-400/50'
@@ -2132,7 +2133,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                     >
                       <img
                         src={selectedTask.proof.afterImage}
-                        alt="After"
+                        alt={ui('After')}
                         className="w-full h-full object-contain"
                       />
                       <div
@@ -2141,7 +2142,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       >
                         <img
                           src={selectedTask.proof.beforeImage}
-                          alt="Before"
+                          alt={ui('Before')}
                           className="w-full h-full object-contain"
                         />
                       </div>
@@ -2157,10 +2158,10 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                         style={{ left: `${sliderPct}%` }}
                       />
                       <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#111827]/85 text-white text-[10px] font-medium">
-                        Before
+                        {ui('Before')}
                       </span>
                       <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-emerald-700/90 text-white text-[10px] font-medium">
-                        After
+                        {ui('After')}
                       </span>
                     </div>
                     <input
@@ -2168,7 +2169,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       min={5}
                       max={95}
                       value={sliderPct}
-                      aria-label="Before and after split position"
+                      aria-label={ui('Before and after split position')}
                       onChange={(e) => setSliderPct(Number(e.target.value))}
                       className={`w-full cursor-pointer ${
                         darkMode ? 'accent-white' : 'accent-[#111827]'
@@ -2186,7 +2187,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">Highlight intensity</span>
+                      <span className="font-medium">{ui('Highlight intensity')}</span>
                       <span className="tabular-nums font-semibold">{diffIntensity}%</span>
                     </div>
                     <input
@@ -2195,18 +2196,18 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       max={100}
                       step={5}
                       value={diffIntensity}
-                      aria-label="Highlight changes intensity"
+                      aria-label={ui('Highlight changes intensity')}
                       onChange={(e) => setDiffIntensity(Number(e.target.value))}
                       className="w-full h-1.5 accent-amber-500 cursor-pointer"
                     />
                     <div className={`flex items-center gap-3 text-[10.5px] ${mutedTextCls}`}>
                       <span className="inline-flex items-center gap-1">
                         <span className="w-2 h-2 rounded-full bg-amber-400" />
-                        Warm lift
+                        {ui('Warm lift')}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                        Contrast shift
+                        {ui('Contrast shift')}
                       </span>
                     </div>
                   </div>
@@ -2241,7 +2242,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                           : 'text-indigo-600 hover:text-indigo-800'
                       }`}
                     >
-                      <span>Inspect result →</span>
+                      <span>{ui('Inspect result →')}</span>
                     </button>
                   )}
                 </div>
@@ -2266,7 +2267,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       darkMode ? 'text-slate-100' : 'text-[#111827]'
                     }`}
                   >
-                    What was created · Inspect result
+                    {ui('What was created · Inspect result')}
                   </h4>
                   <span
                     className={`px-2 py-0.5 rounded-full border text-[10.5px] font-medium whitespace-nowrap ${
@@ -2279,7 +2280,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                           : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#4b5563]'
                     }`}
                   >
-                    {selectedTask.column === 'done' ? 'Finished result' : 'Live preview'}
+                    {selectedTask.column === 'done' ? ui('Finished result') : ui('Live preview')}
                   </span>
                 </div>
 
@@ -2381,7 +2382,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       }`}
                     >
                       <Volume2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>Open in Sounds Lab →</span>
+                      <span>{ui('Open in Sounds Lab →')}</span>
                     </button>
                   </div>
                 ) : (
@@ -2407,7 +2408,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                             });
                           }
                         }}
-                        title="Click to zoom full result preview"
+                        title={ui('Click to zoom full result preview')}
                         className={`relative aspect-[16/10] w-full rounded-lg overflow-hidden border cursor-zoom-in group ${
                           darkMode
                             ? 'bg-slate-950 border-slate-700'
@@ -2421,7 +2422,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                         />
                         <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-950/80 text-white text-[10.5px] font-medium opacity-85 group-hover:opacity-100 transition-opacity">
                           <ZoomIn className="w-3 h-3" />
-                          <span>Zoom</span>
+                          <span>{ui('Zoom')}</span>
                         </span>
                       </div>
                     )}
@@ -2465,7 +2466,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   darkMode ? 'text-slate-100' : 'text-[#111827]'
                 }`}
               >
-                What Codex did
+                {ui('What Codex did')}
               </h4>
               <p
                 className={`text-[12.5px] leading-[1.5] ${
@@ -2534,28 +2535,28 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
             {confirmingRevert ? (
               <div
                 role="alertdialog"
-                aria-label="Confirm revert to Before"
+                aria-label={ui('Confirm revert to Before')}
                 className={`rounded-lg border px-3 py-2 flex flex-wrap items-center justify-between gap-2 ${
                   darkMode
                     ? 'bg-rose-950/50 border-rose-700/70 text-rose-100'
                     : 'bg-rose-50 border-rose-200 text-rose-950'
                 }`}
               >
-                <span className="text-[12px] font-semibold">Revert to Before?</span>
+                <span className="text-[12px] font-semibold">{ui('Revert to Before?')}</span>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => handleQueueFollowUp(selectedTask, true)}
                     className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11.5px] font-semibold cursor-pointer transition-colors"
                   >
-                    Yes, queue revert
+                    {ui('Yes, queue revert')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmingRevert(false)}
                     className={`px-2.5 py-1 rounded-md border text-[11.5px] font-medium cursor-pointer transition-colors ${secondaryBtnCls}`}
                   >
-                    Cancel
+                    {ui('Cancel')}
                   </button>
                 </div>
               </div>
@@ -2575,14 +2576,14 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       }`}
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Queue note</span>
+                      <span>{ui('Queue note')}</span>
                     </button>
 
                     {/* DISABLED Approve with explicit honest tooltip */}
                     <button
                       type="button"
                       disabled
-                      title="Not ready for approval yet"
+                      title={ui('Not ready for approval yet')}
                       className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border text-[12px] font-medium opacity-45 cursor-not-allowed whitespace-nowrap ${
                         darkMode
                           ? 'border-slate-700 bg-slate-800 text-slate-400'
@@ -2590,7 +2591,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       }`}
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>Approve</span>
+                      <span>{ui('Approve')}</span>
                     </button>
                   </>
                 ) : (
@@ -2605,7 +2606,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       }`}
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>Approve</span>
+                      <span>{ui('Approve')}</span>
                     </button>
 
                     <button
@@ -2615,7 +2616,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       className={`flex items-center justify-center gap-1 px-3 py-2 rounded-lg border disabled:opacity-40 text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${secondaryBtnCls}`}
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Queue note</span>
+                      <span>{ui('Queue note')}</span>
                     </button>
                   </>
                 )}
@@ -2623,11 +2624,11 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmingRevert(true)}
-                  title="Revert back to Before version"
+                  title={ui('Revert back to Before version')}
                   className={`flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${secondaryBtnCls}`}
                 >
                   <RotateCcw className="w-3.5 h-3.5 opacity-75" />
-                  <span>Revert</span>
+                  <span>{ui('Revert')}</span>
                 </button>
               </div>
             )}
@@ -2645,7 +2646,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Review Inbox"
+            aria-label={ui('Review Inbox')}
             className={`w-full max-w-[680px] rounded-2xl border shadow-2xl overflow-hidden flex flex-col ${
               darkMode
                 ? 'bg-slate-900 border-slate-700 text-slate-100'
@@ -2661,7 +2662,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                <h3 className="text-[14px] font-semibold tracking-[-0.015em]">Review Inbox</h3>
+                <h3 className="text-[14px] font-semibold tracking-[-0.015em]">{ui('Review Inbox')}</h3>
                 {reviewInboxTasks.length > 0 && (
                   <span
                     className={`px-2 py-0.5 rounded-md border text-[11px] font-medium tabular-nums ${
@@ -2670,7 +2671,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                         : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#374151]'
                     }`}
                   >
-                    {safeInboxIndex + 1} of {reviewInboxTasks.length} Ready
+                    {safeInboxIndex + 1} {ui('of')} {reviewInboxTasks.length} {ui('Ready')}
                   </span>
                 )}
               </div>
@@ -2687,8 +2688,8 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                         setInboxTweakOpen(false);
                         setInboxTweakText('');
                       }}
-                      title="Previous item (←)"
-                      aria-label="Previous waiting item"
+                      title={ui('Previous item (←)')}
+                      aria-label={ui('Previous waiting item')}
                       className={`p-1 rounded-md border transition-colors cursor-pointer ${secondaryBtnCls}`}
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
@@ -2700,8 +2701,8 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                         setInboxTweakOpen(false);
                         setInboxTweakText('');
                       }}
-                      title="Next item (→)"
-                      aria-label="Next waiting item"
+                      title={ui('Next item (→)')}
+                      aria-label={ui('Next waiting item')}
                       className={`p-1 rounded-md border transition-colors cursor-pointer ${secondaryBtnCls}`}
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -2711,7 +2712,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setInboxOpen(false)}
-                  aria-label="Close Review Inbox"
+                  aria-label={ui('Close Review Inbox')}
                   className={`p-1 rounded-md cursor-pointer transition-colors ${
                     darkMode
                       ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -2764,11 +2765,11 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                         >
                           <img
                             src={activeInboxTask.proof.beforeImage}
-                            alt="Before"
+                            alt={ui('Before')}
                             className="w-full h-full object-contain"
                           />
                         </div>
-                        <div className={`text-[11px] font-medium ${mutedTextCls}`}>Before</div>
+                        <div className={`text-[11px] font-medium ${mutedTextCls}`}>{ui('Before')}</div>
                       </div>
                       <div className="space-y-1">
                         <div
@@ -2795,7 +2796,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                         >
                           <img
                             src={activeInboxTask.proof.afterImage}
-                            alt="After"
+                            alt={ui('After')}
                             className="w-full h-full object-contain"
                           />
                         </div>
@@ -2804,7 +2805,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                             darkMode ? 'text-slate-100' : 'text-[#111827]'
                           }`}
                         >
-                          After
+                          {ui('After')}
                         </div>
                       </div>
                     </div>
@@ -2849,7 +2850,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                     }`}
                   >
                     <div className={`text-[11px] font-medium mb-0.5 ${mutedTextCls}`}>
-                      Your direction
+                      {ui('Your direction')}
                     </div>
                     <p className="text-[12.5px] leading-relaxed">
                       {stripAudioJargon(activeInboxTask.userPromptQuote)}
@@ -2865,7 +2866,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleSubmitInboxTweak(activeInboxTask);
                         }}
-                        placeholder="Describe what to tweak in plain English..."
+                        placeholder={ui('Describe what to tweak in plain English...')}
                         className={`flex-1 px-3 py-2 rounded-lg border text-[12.5px] outline-none ${
                           darkMode
                             ? 'bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-400'
@@ -2882,7 +2883,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                             : 'bg-[#111827] text-white hover:bg-[#1f2937]'
                         }`}
                       >
-                        Queue tweak
+                        {ui('Queue tweak')}
                       </button>
                     </div>
                   )}
@@ -2895,7 +2896,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   }`}
                 >
                   <span className={`text-[11px] ${mutedTextCls}`}>
-                    Use ← / → keys to step through waiting items
+                    {ui('Use ← / → keys to step through waiting items')}
                   </span>
                   <div className="flex items-center gap-2">
                     <button
@@ -2912,7 +2913,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       }`}
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>Approve</span>
+                      <span>{ui('Approve')}</span>
                     </button>
 
                     <button
@@ -2927,7 +2928,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       }`}
                     >
                       <Pencil className="w-3.5 h-3.5" />
-                      <span>Tweak</span>
+                      <span>{ui('Tweak')}</span>
                     </button>
 
                     <button
@@ -2939,7 +2940,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>Inspect</span>
+                      <span>{ui('Inspect')}</span>
                     </button>
 
                     <button
@@ -2947,8 +2948,8 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       disabled={reviewInboxTasks.length <= 1}
                       title={
                         reviewInboxTasks.length > 1
-                          ? 'Step to next waiting item'
-                          : 'Only 1 item waiting right now'
+                          ? ui('Step to next waiting item')
+                          : ui('Only 1 item waiting right now')
                       }
                       onClick={() => {
                         setInboxIndex((i) => (i + 1) % reviewInboxTasks.length);
@@ -2957,7 +2958,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                       }}
                       className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg border text-[12px] font-medium transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${secondaryBtnCls}`}
                     >
-                      <span>Next →</span>
+                      <span>{ui('Next →')}</span>
                     </button>
                   </div>
                 </div>
@@ -2968,9 +2969,9 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="text-[14px] font-semibold">All caught up</h4>
+                  <h4 className="text-[14px] font-semibold">{ui('All caught up')}</h4>
                   <p className={`text-[12px] ${mutedTextCls}`}>
-                    No items waiting for review right now.
+                    {ui('No items waiting for review right now.')}
                   </p>
                 </div>
                 <button
@@ -2980,7 +2981,7 @@ export const KanbanOfficeTab: React.FC<KanbanOfficeTabProps> = ({
                     darkMode ? 'bg-white text-slate-900' : 'bg-[#111827] text-white'
                   }`}
                 >
-                  Back to board
+                  {ui('Back to board')}
                 </button>
               </div>
             )}

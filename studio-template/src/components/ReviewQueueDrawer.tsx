@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
@@ -187,6 +188,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
   onAddBatchToReviewQueue,
   darkMode = false,
 }) => {
+  const ui = useText();
   const [preview, setPreview] = useState(false);
   const [drawerView, setDrawerView] = useState<'queue' | 'history'>('queue');
   const [notesExpanded, setNotesExpanded] = useState(false);
@@ -262,10 +264,10 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
         maxWidth={680}
         onResize={setDrawerWidth}
         darkMode={darkMode}
-        ariaLabel="Resize Review Queue"
+        ariaLabel={ui('Resize Review Queue')}
       />
       <aside
-        aria-label="Review Queue"
+        aria-label={ui('Review Queue')}
         style={{ width: drawerWidth }}
         className={`max-w-[56vw] shrink-0 h-full flex flex-col border-l shadow-lg ${
           darkMode
@@ -281,10 +283,10 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
       >
         <div className="min-w-0">
           <h2 className="text-[13.5px] font-bold truncate">
-            Review Queue · {activeProject.name}
+            {ui('Review Queue ·')} {activeProject.name}
           </h2>
           <p className={`text-[11px] mt-0.5 truncate ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-            {privateProject?'Manual draft · this session only':'Pinned beside your workspace until closed.'}
+            {privateProject?ui('Manual draft · this session only'):ui('Pinned beside your workspace until closed.')}
           </p>
         </div>
 
@@ -293,7 +295,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
             type="button"
             onClick={() => setDrawerView((v) => (v === 'history' ? 'queue' : 'history'))}
             aria-pressed={drawerView === 'history'}
-            title="View example playtest notes"
+            title={ui('View example playtest notes')}
             className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
               drawerView === 'history'
                 ? darkMode
@@ -305,14 +307,14 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
             }`}
           >
             <Clock className="w-3 h-3" />
-            <span>Playtest notes</span>
+            <span>{ui('Playtest notes')}</span>
             <span className="tabular-nums opacity-80">({inGameNotes.length})</span>
           </button>}
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Review Queue"
+            aria-label={ui('Close Review Queue')}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
               darkMode
                 ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -334,14 +336,14 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
             }`}
           >
             <ChevronLeft className="w-3.5 h-3.5" />
-            <span>Back to Active Queue</span>
+            <span>{ui('Back to Active Queue')}</span>
           </button>
 
           {/* Saved In-Game Notes Reference */}
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <h3 className={`text-[11px] font-bold uppercase tracking-wide ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                Latest In-Game Notes ({inGameNotes.length})
+                {ui('Latest In-Game Notes (')}{inGameNotes.length})
               </h3>
               <button
                 type="button"
@@ -354,7 +356,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                 }`}
               >
                 {notesAdded ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
-                <span>{notesAdded ? 'Added' : 'Add Notes to Queue'}</span>
+                <span>{notesAdded ? ui('Added') : ui('Add Notes to Queue')}</span>
               </button>
             </div>
             <div className="space-y-2">
@@ -374,7 +376,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                         subtitle: entry.badge,
                       })
                     }
-                    title="Click to preview full size"
+                    title={ui('Click to preview full size')}
                     className="relative group shrink-0 rounded-lg overflow-hidden border border-slate-200 cursor-zoom-in"
                   >
                     <img
@@ -431,7 +433,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-                Active Work · Tasks
+                {ui('Active Work · Tasks')}
               </span>
               <button
                 type="button"
@@ -443,7 +445,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                 }`}
               >
                 <Kanban className="w-3 h-3" />
-                <span>Open Tasks</span>
+                <span>{ui('Open Tasks')}</span>
               </button>
             </div>
 
@@ -452,20 +454,20 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                 const pill =
                   b.status === 'needs_look'
                     ? {
-                        label: 'Needs Your Look',
+                        label: ui('Needs Your Look'),
                         cls: darkMode
                           ? 'bg-amber-950/70 text-amber-200 border-amber-700'
                           : 'bg-amber-100 text-amber-800 border-amber-200',
                       }
                     : b.status === 'ready'
                     ? {
-                        label: 'Ready',
+                        label: ui('Ready'),
                         cls: darkMode
                           ? 'bg-emerald-950/70 text-emerald-200 border-emerald-700'
                           : 'bg-emerald-100 text-emerald-800 border-emerald-200',
                       }
                     : {
-                        label: 'In Progress',
+                        label: ui('In Progress'),
                         cls: darkMode
                           ? 'bg-blue-950/70 text-blue-200 border-blue-700'
                           : 'bg-blue-100 text-blue-800 border-blue-200',
@@ -508,7 +510,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                   darkMode ? 'text-slate-300' : 'text-slate-600'
                 }`}
               >
-                Pending Items ({items.length})
+                {ui('Pending Items (')}{items.length})
               </h3>
 
               {inGameNotes.length > 0 && (
@@ -522,13 +524,13 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                         : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    {notesExpanded ? 'Hide Notes' : `In-Game Notes (${inGameNotes.length})`}
+                    {notesExpanded ? ui('Hide Notes') : `In-Game Notes (${inGameNotes.length})`}
                   </button>
                   {!notesAdded && (
                     <button
                       type="button"
                       onClick={handleAddInGameNotesToQueue}
-                      title="Add all captured in-game voice & pin notes to Queue"
+                      title={ui('Add all captured in-game voice & pin notes to Queue')}
                       className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10.5px] font-semibold cursor-pointer ${
                         darkMode
                           ? 'bg-white text-slate-900 hover:bg-slate-200'
@@ -536,7 +538,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                       }`}
                     >
                       <Plus className="w-3 h-3" />
-                      <span>Add Notes</span>
+                      <span>{ui('Add Notes')}</span>
                     </button>
                   )}
                 </div>
@@ -548,7 +550,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
               <div
                 className="flex flex-wrap items-center gap-1 relative"
                 role="tablist"
-                aria-label="Filter queue items by category"
+                aria-label={ui('Filter queue items by category')}
               >
                 <Filter className={`w-3 h-3 mr-0.5 shrink-0 ${darkMode ? 'text-slate-400' : 'text-slate-400'}`} />
                 <button
@@ -569,7 +571,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                       : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
                   }`}
                 >
-                  All ({items.length})
+                  {ui('All (')}{items.length})
                 </button>
                 {inlineCategories.map((cat) => {
                   const active = activeCategoryFilter === cat.label;
@@ -610,7 +612,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                           : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                       }`}
                     >
-                      <span>More (+{overflowCategories.length})</span>
+                      <span>{ui('More (+')}{overflowCategories.length})</span>
                       <ChevronDown className="w-2.5 h-2.5" />
                     </button>
                     {moreFiltersOpen && (
@@ -699,7 +701,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                   darkMode ? 'border-slate-700 text-slate-400' : 'border-slate-300 text-slate-500'
                 }`}
               >
-                Your queue is empty. Click any card across Canvas, Assets, Game UI, or Sounds to add a note.
+                {ui('Your queue is empty. Click any card across Canvas, Assets, Game UI, or Sounds to add a note.')}
               </div>
             ) : filteredItems.length === 0 ? (
               <div
@@ -713,7 +715,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                   onClick={() => setActiveCategoryFilter('ALL')}
                   className="text-[11px] font-semibold text-indigo-500 hover:underline cursor-pointer"
                 >
-                  Show all {items.length} items
+                  {ui('Show all')} {items.length} {ui('items')}
                 </button>
               </div>
             ) : (
@@ -746,7 +748,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                         {item.action === 'revert' && (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 flex items-center gap-0.5 shrink-0">
                             <RotateCcw className="w-2.5 h-2.5" />
-                            Revert
+                            {ui('Revert')}
                           </span>
                         )}
                         <span className="text-[12.5px] font-semibold truncate">
@@ -759,7 +761,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                           type="button"
                           onClick={() => onMoveItem(realIdx, -1)}
                           disabled={realIdx <= 0}
-                          title="Move up"
+                          title={ui('Move up')}
                           className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30 cursor-pointer"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
@@ -768,7 +770,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                           type="button"
                           onClick={() => onMoveItem(realIdx, 1)}
                           disabled={realIdx < 0 || realIdx === items.length - 1}
-                          title="Move down"
+                          title={ui('Move down')}
                           className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30 cursor-pointer"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -777,7 +779,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                           <button
                             type="button"
                             onClick={() => onDuplicateItem(item.itemId)}
-                            title="Duplicate note"
+                            title={ui('Duplicate note')}
                             className="p-1 rounded text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 cursor-pointer"
                           >
                             <CopyPlus className="w-3.5 h-3.5" />
@@ -787,7 +789,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                           <button
                             type="button"
                             onClick={() => onSplitItem(item.itemId)}
-                            title="Split into separate notes by sentence"
+                            title={ui('Split into separate notes by sentence')}
                             className="p-1 rounded text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-300 cursor-pointer"
                           >
                             <Scissors className="w-3.5 h-3.5" />
@@ -796,7 +798,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => onRemoveItem(item.itemId)}
-                          title="Remove from queue"
+                          title={ui('Remove from queue')}
                           className="p-1 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -886,10 +888,10 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
 
       {drawerView === 'queue' && (
         <div className="p-3 border-t border-slate-400/30 space-y-2 shrink-0">
-          <p className="text-xs">Local only. Review all notes before sharing. Attachments are excluded.</p>
+          <p className="text-xs">{ui('Local only. Review all notes before sharing. Attachments are excluded.')}</p>
           {preview && items.length > 0 && (
             <textarea
-              aria-label="Review notes for manual copy"
+              aria-label={ui('Review notes for manual copy')}
               readOnly
               rows={6}
               className="w-full p-2 text-xs font-mono bg-transparent rounded-lg border border-slate-400/50"
@@ -908,7 +910,7 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
             className="w-full flex items-center justify-center gap-2 p-2 rounded-xl bg-[#c2255c] hover:bg-[#a61e4d] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
           >
             <Copy className="w-4 h-4" />
-            {preview && items.length ? 'Close preview' : 'Review text for manual copy'}
+            {preview && items.length ? ui('Close preview') : ui('Review text for manual copy')}
           </button>
         </div>
       )}

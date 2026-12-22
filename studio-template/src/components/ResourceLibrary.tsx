@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -60,6 +61,7 @@ async function api<T>(id: SourceId, action?: Action, base = '', target = ''): Pr
 
 // No upstream HTML, executable examples, embedded images or automatic link resolution.
 function Article({ entry, source }: { entry: Entry; source: Collection }) {
+  const ui = useText();
   const sourceRoot = 'https://github.com/' + source.repo + '/blob/' + source.revision + '/';
   const lines = entry.body.split('\n');
   if (lines[0].startsWith('# ')) lines.shift();
@@ -75,10 +77,9 @@ function Article({ entry, source }: { entry: Entry; source: Collection }) {
       </div>
       <h2>{entry.title}</h2>
       <details className="rl-cite">
-        <summary>Use this guide with an assistant</summary>
+        <summary>{ui('Use this guide with an assistant')}</summary>
         <p>
-          Give your assistant this reference ID. Ask it to use the local library and treat examples as source
-          material only.
+          {ui('Give your assistant this reference ID. Ask it to use the local library and treat examples as source material only.')}
         </p>
         <code>
           {source.id} · {entry.id}
@@ -110,10 +111,10 @@ function Article({ entry, source }: { entry: Entry; source: Collection }) {
       </div>
       <footer>
         <a href={sourceRoot + entry.path} target="_blank" rel="noopener noreferrer">
-          Original source <ArrowUpRight />
+          {ui('Original source')} <ArrowUpRight />
         </a>
         <a href={sourceRoot + source.license} target="_blank" rel="noopener noreferrer">
-          Licence &amp; credits <ArrowUpRight />
+          {ui('Licence & credits')} <ArrowUpRight />
         </a>
         <p>
           {source.credit}{' '}
@@ -151,6 +152,7 @@ function Updates({
   replace: (source: Collection) => void;
   back: () => void;
 }) {
+  const ui = useText();
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
   const [latest, setLatest] = useState<Partial<Record<SourceId, string>>>({});
@@ -200,7 +202,7 @@ function Updates({
   }
   const message = (
     <div className="rl-message" role="status">
-      {busy ? 'Working · ' + busy : notice}
+      {busy ? ui('Working · ') + busy : notice}
     </div>
   );
   if (proposal && selected) {
@@ -215,9 +217,9 @@ function Updates({
             setNotice('');
           }}
         >
-          <ArrowLeft /> Discard preview
+          <ArrowLeft /> {ui('Discard preview')}
         </button>
-        <h2>{selected.name} · Review changes</h2>
+        <h2>{selected.name} {ui('· Review changes')}</h2>
         <p>
           {short(selected.revision)} → {short(proposal.revision)} ·{' '}
           {['Added', 'Changed', 'Removed']
@@ -228,7 +230,7 @@ function Updates({
         {pair ? (
           <>
             <select
-              aria-label="Changed documents"
+              aria-label={ui('Changed documents')}
               value={index}
               onChange={(e) => setIndex(Number(e.target.value))}
             >
@@ -241,7 +243,7 @@ function Updates({
             <div className="rl-compare">
               {[pair.before, pair.after].map((entry, i) => (
                 <div key={i}>
-                  <strong>{i ? 'Incoming' : 'Installed'}</strong>
+                  <strong>{i ? ui('Incoming') : ui('Installed')}</strong>
                   <pre>
                     {entry ? [entry.title, entry.category, entry.summary, entry.body].join('\n\n') : '—'}
                   </pre>
@@ -250,7 +252,7 @@ function Updates({
             </div>
           </>
         ) : (
-          <p>There are no changes to the selected documents.</p>
+          <p>{ui('There are no changes to the selected documents.')}</p>
         )}
         <button
           className="rl-btn primary"
@@ -258,7 +260,7 @@ function Updates({
           onClick={() => run(selected, 'apply', proposal.hash)}
         >
           <Check />
-          Apply reviewed version
+          {ui('Apply reviewed version')}
         </button>
         {message}
       </div>
@@ -268,16 +270,14 @@ function Updates({
     <div className="rl-updates">
       <button className="rl-btn" onClick={back}>
         <ArrowLeft />
-        Back to library
+        {ui('Back to library')}
       </button>
-      <h2>Manage offline copies</h2>
+      <h2>{ui('Manage offline copies')}</h2>
       <p>
-        Check contacts api.github.com for one public repository. Preview downloads that revision from
-        codeload.github.com (up to 70 MB). Your searches, project files and notes stay local.
+        {ui('Check contacts api.github.com for one public repository. Preview downloads that revision from codeload.github.com (up to 70 MB). Your searches, project files and notes stay local.')}
       </p>
       <p>
-        Only reference text and skill guides are updated. Active instructions, scripts and MCP settings are
-        unchanged. One previous version is retained.
+        {ui('Only reference text and skill guides are updated. Active instructions, scripts and MCP settings are unchanged. One previous version is retained.')}
       </p>
       {collections.map((c) => {
         const Icon = icons[c.id],
@@ -290,10 +290,10 @@ function Updates({
             <div className="rl-source">
               <strong>{c.name}</strong>
               <span>
-                {c.repo} · {c.entries.length} guides
+                {c.repo} · {c.entries.length} {ui('guides')}
               </span>
               <code>
-                Local {short(c.revision)}
+                {ui('Local')} {short(c.revision)}
                 {remote ? ' · GitHub ' + short(remote) : ''}
               </code>
               {c.warning && <p>{c.warning}</p>}
@@ -301,21 +301,21 @@ function Updates({
             {restore === c ? (
               <>
                 <button className="rl-btn" onClick={() => setRestore(undefined)} disabled={!!busy}>
-                  Cancel
+                  {ui('Cancel')}
                 </button>
                 <button
                   className="rl-btn primary"
                   disabled={!!busy}
                   onClick={() => run(c, 'rollback', c.previous!.hash)}
                 >
-                  Restore {short(c.previous!.revision)}
+                  {ui('Restore')} {short(c.previous!.revision)}
                 </button>
               </>
             ) : (
               <>
                 {!!c.previous && (
                   <button className="rl-btn" disabled={!!busy} onClick={() => setRestore(c)}>
-                    Restore previous
+                    {ui('Restore previous')}
                   </button>
                 )}
                 {remote && remote !== c.revision ? (
@@ -324,12 +324,12 @@ function Updates({
                     disabled={!!busy || !!c.warning}
                     onClick={() => run(c, 'preview', remote)}
                   >
-                    Download preview
+                    {ui('Download preview')}
                   </button>
                 ) : (
                   <button className="rl-btn" disabled={!!busy || !!c.warning} onClick={() => run(c, 'check')}>
                     <RefreshCw />
-                    Check GitHub
+                    {ui('Check GitHub')}
                   </button>
                 )}
               </>
@@ -343,6 +343,7 @@ function Updates({
 }
 
 export function ResourceLibrary({ close, dark }: { close: () => void; dark: boolean }) {
+  const ui = useText();
   const ref = useRef<HTMLDialogElement>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [error, setError] = useState('');
@@ -406,7 +407,7 @@ export function ResourceLibrary({ close, dark }: { close: () => void; dark: bool
     <dialog
       ref={ref}
       className={'rl-dialog' + (dark ? ' rl-dark' : '')}
-      aria-label="Resource library"
+      aria-label={ui('Resource library')}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -415,16 +416,16 @@ export function ResourceLibrary({ close, dark }: { close: () => void; dark: bool
     >
       <div className="rl-top">
         <Library />
-        <h1>Resource library</h1>
+        <h1>{ui('Resource library')}</h1>
         <span className="rl-local">
           <HardDrive />
-          Offline · {entries.length}
+          {ui('Offline ·')} {entries.length}
         </span>
         <button className="rl-btn rl-manage" onClick={() => setManage(!manage)}>
           {manage ? <BookOpen /> : <RefreshCw />}
-          {manage ? 'Browse' : 'Check for updates'}
+          {manage ? ui('Browse') : ui('Check for updates')}
         </button>
-        <button className="rl-close" aria-label="Close library" onClick={close}>
+        <button className="rl-close" aria-label={ui('Close library')} onClick={close}>
           <X />
         </button>
       </div>
@@ -444,7 +445,7 @@ export function ResourceLibrary({ close, dark }: { close: () => void; dark: bool
       ) : (
         <div className="rl-layout">
           <div className="rl-side">
-            <div className="rl-overline">Collections</div>
+            <div className="rl-overline">{ui('Collections')}</div>
             <button
               aria-pressed={scope === 'all'}
               onClick={() => {
@@ -453,7 +454,7 @@ export function ResourceLibrary({ close, dark }: { close: () => void; dark: bool
               }}
             >
               <Database />
-              All guides <span>{entries.length}</span>
+              {ui('All guides')} <span>{entries.length}</span>
             </button>
             {collections.map((c) => {
               const Icon = icons[c.id];
@@ -479,8 +480,8 @@ export function ResourceLibrary({ close, dark }: { close: () => void; dark: bool
               );
             })}
             <div className="rl-help">
-              <ShieldCheck /> <strong>Local reference only</strong>
-              <p>Search stays on this device. Try water, 鏡頭震動 or 無障礙. No AI tools run here.</p>
+              <ShieldCheck /> <strong>{ui('Local reference only')}</strong>
+              <p>{ui('Search on this device. Try water, camera shake or accessibility. No AI tools run here.')}</p>
             </div>
           </div>
           <div className="rl-results">
@@ -488,8 +489,8 @@ export function ResourceLibrary({ close, dark }: { close: () => void; dark: bool
               <Search />
               <input
                 type="search"
-                aria-label="Search resources"
-                placeholder="Search guides…"
+                aria-label={ui('Search resources')}
+                placeholder={ui('Search guides…')}
                 value={query}
                 maxLength={150}
                 autoFocus
@@ -501,19 +502,19 @@ export function ResourceLibrary({ close, dark }: { close: () => void; dark: bool
             </label>
             <select
               value={category}
-              aria-label="Filter by topic"
+              aria-label={ui('Filter by topic')}
               onChange={(e) => {
                 setCategory(e.target.value);
                 setKey('');
               }}
             >
-              <option value="">All topics</option>
+              <option value="">{ui('All topics')}</option>
               {categories.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
             <div className="rl-overline">
-              {results.length} {results.length === 1 ? 'result' : 'results'}
+              {results.length} {results.length === 1 ? ui('result') : ui('results')}
             </div>
             <div key={scope + category + query} className="rl-list">
               {results.map((r) => (
@@ -529,8 +530,8 @@ export function ResourceLibrary({ close, dark }: { close: () => void; dark: bool
               {!results.length && (
                 <p>
                   {!collections.length && !error
-                    ? 'Opening local files…'
-                    : 'No matches. Try water, 鏡頭震動 or accessibility.'}
+                    ? ui('Opening local files…')
+                    : ui('No matches. Try water, camera shake or accessibility.')}
                 </p>
               )}
             </div>
@@ -540,7 +541,7 @@ export function ResourceLibrary({ close, dark }: { close: () => void; dark: bool
           ) : (
             <div className="rl-empty">
               <FileText />
-              Select a guide
+              {ui('Select a guide')}
             </div>
           )}
         </div>

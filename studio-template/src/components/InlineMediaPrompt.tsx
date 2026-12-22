@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useState, useRef, useCallback } from 'react';
 import { X, Image as ImageIcon, Paperclip, Crosshair, Layers } from 'lucide-react';
 import type { InlinePromptSegment } from '../types/studio';
@@ -35,6 +36,7 @@ export const InlineMediaPrompt: React.FC<InlineMediaPromptProps> = ({
   minHeightClass = 'min-h-[120px]',
   maxHeightClass = 'max-h-[210px]',
 }) => {
+  const ui = useText();
   const [dragOver, setDragOver] = useState(false);
   const [tailText, setTailText] = useState('');
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -254,7 +256,7 @@ export const InlineMediaPrompt: React.FC<InlineMediaPromptProps> = ({
               : 'bg-indigo-50/85 border-indigo-400 text-indigo-800'
           }`}
         >
-          Drop to insert at cursor
+          {ui('Drop to insert at cursor')}
         </div>
       )}
 
@@ -449,10 +451,10 @@ export const InlineMediaPrompt: React.FC<InlineMediaPromptProps> = ({
           }`}
         >
           <Paperclip className="w-3 h-3" />
-          <span>Drop images, videos, GIFs, or files here</span>
+          <span>{ui('Drop images, videos, GIFs, or files here')}</span>
         </button>
         <span className="tabular-nums">
-          {mediaCount} {mediaCount === 1 ? 'ref' : 'refs'}
+          {mediaCount} {mediaCount === 1 ? ui('ref') : ui('refs')}
         </span>
       </div>
     </div>

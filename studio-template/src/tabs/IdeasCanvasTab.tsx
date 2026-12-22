@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   PanelLeftClose,
@@ -51,6 +52,7 @@ import { openMediaLightbox } from '../components/MediaLightbox';
 import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
 import { message, uid, upload, type Board } from '../projects/api';
 import { useImageUrls } from '../projects/ui';
+import { BoardLinks } from '../projects/BoardLinks';
 import type { Workspace } from '../projects/workspace';
 
 type CanvasTool =
@@ -105,6 +107,7 @@ interface BoardCamera {
 
 interface CanvasBoard {
   id: string;
+  sections?: string[];
   name: string;
   nodes: BoardNode[];
   edges: BoardEdge[];
@@ -118,6 +121,7 @@ function openBoard(board: Board, urls: Record<string, string>): CanvasBoard {
   return {
     id: board.id,
     name: board.title,
+    sections: board.sections,
     camera: board.camera,
     strokes: board.strokes ?? [],
     edges: board.edges.map((e) => ({ ...e, tone: e.tone ?? 'human', userCreated: true })),
@@ -152,6 +156,7 @@ function saveBoard(b: CanvasBoard): Board {
   return {
     id: b.id,
     title: b.name,
+    sections: b.sections,
     camera: b.camera,
     cards: b.nodes.map((n) => ({
       id: n.id,
@@ -190,7 +195,7 @@ interface IdeasCanvasTabProps {
     action: 'note' | 'revert';
   }) => void;
   onOpenReviewQueue?: () => void;
-  onOpenGameBible?: () => void;
+  onOpenGameBible?: (section?: string, writing?: boolean) => void;
 }
 
 const DRAW_TOOLS = new Set<CanvasTool>(['pencil', 'circle', 'rect', 'arrow', 'pin']);
@@ -792,6 +797,7 @@ const AnimatedSpriteStage: React.FC<{
   darkMode: boolean;
   onDoubleClick: (e: React.MouseEvent) => void;
 }> = ({ config, title, silhouetteMode, crossedOut, darkMode, onDoubleClick }) => {
+  const ui = useText();
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(true);
 
@@ -850,8 +856,8 @@ const AnimatedSpriteStage: React.FC<{
           e.stopPropagation();
           setPlaying((p) => !p);
         }}
-        title={playing ? 'Pause sprite loop' : 'Resume sprite loop'}
-        aria-label={playing ? 'Pause walk cycle animation' : 'Play walk cycle animation'}
+        title={playing ? ui('Pause sprite loop') : ui('Resume sprite loop')}
+        aria-label={playing ? ui('Pause walk cycle animation') : ui('Play walk cycle animation')}
         className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-950/75 hover:bg-slate-950/90 text-white text-[10px] font-medium backdrop-blur-xs cursor-pointer transition-colors"
       >
         <span
@@ -861,7 +867,7 @@ const AnimatedSpriteStage: React.FC<{
         />
         {playing ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}
         <span className="tabular-nums">
-          {playing ? 'PLAYING' : 'PAUSED'} · F{frame + 1}/{config.frames}
+          {playing ? ui('PLAYING') : ui('PAUSED')} · F{frame + 1}/{config.frames}
         </span>
       </button>
     </div>
@@ -876,6 +882,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   onAddToReviewQueue,
   onOpenGameBible,
 }) => {
+  const ui = useText();
   const gameId: GameId = activeProject.id;
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1121,13 +1128,16 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       const vw = vp.clientWidth || 1200;
       const vh = vp.clientHeight || 820;
       setViewportSize({ w: vw, h: vh });
-      const padLeft = 78;
-      const padRight = 176;
-      const padTop = 64;
+      // In split view the minimap folds away. Reserve the actual tool rail,
+      // so the leftmost card stays readable when a reference opens beside it.
+      const narrow = vw < 760;
+      const padLeft = narrow ? 66 : 78;
+      const padRight = narrow ? 14 : 176;
+      const padTop = vw < 480 ? 96 : 64;
       const padBottom = 64;
-      const availW = Math.max(320, vw - padLeft - padRight);
-      const availH = Math.max(260, vh - padTop - padBottom);
-      const s = Math.min(1.0, Math.max(0.5, Math.min(availW / wb.w, availH / wb.h)));
+      const availW = Math.max(160, vw - padLeft - padRight);
+      const availH = Math.max(180, vh - padTop - padBottom);
+      const s = Math.min(1.0, Math.max(0.35, Math.min(availW / wb.w, availH / wb.h)));
       const contentW = wb.w * s;
       const contentH = wb.h * s;
       setScale(Number(s.toFixed(2)));
@@ -2501,7 +2511,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             }`}
           >
             <StickyNote className="w-3.5 h-3.5 shrink-0" />
-            <span>Pink Note</span>
+            <span>{ui('Pink Note')}</span>
           </button>
           <button
             type="button"
@@ -2517,7 +2527,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             }`}
           >
             <ImagePlus className="w-3.5 h-3.5 shrink-0" />
-            <span>Upload Media</span>
+            <span>{ui('Upload Media')}</span>
           </button>
         </div>
       );
@@ -2532,7 +2542,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           title={
             connectingFromId
               ? connectingFromId === node.id
-                ? 'Cancel connection'
+                ? ui('Cancel connection')
                 : `Connect to ${getNodeDisplayName(node)}`
               : `Connect arrow from ${getNodeDisplayName(node)}`
           }
@@ -2547,7 +2557,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             title={
               connectingFromId
                 ? connectingFromId === node.id
-                  ? 'Cancel connection'
+                  ? ui('Cancel connection')
                   : `Connect to ${getNodeDisplayName(node)}`
                 : `Connect arrow from ${getNodeDisplayName(node)}`
             }
@@ -2568,7 +2578,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     : { nodeId: node.id, dir: 'right' }
                 );
               }}
-              title="Add connected note, idea, or AI branch to the right"
+              title={ui('Add connected note, idea, or AI branch to the right')}
               aria-label={`Branch right from ${getNodeDisplayName(node)}`}
               className={`${plusBase} -right-2.5 top-1/2 -translate-y-1/2`}
             >
@@ -2586,7 +2596,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     : { nodeId: node.id, dir: 'bottom' }
                 );
               }}
-              title="Add connected note, idea, or AI branch below"
+              title={ui('Add connected note, idea, or AI branch below')}
               aria-label={`Branch down from ${getNodeDisplayName(node)}`}
               className={`${plusBase} left-1/2 -translate-x-1/2 -bottom-2.5`}
             >
@@ -2614,8 +2624,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       <button
         type="button"
         onClick={() => handleTogglePick(node.id)}
-        title={node.selectedByBoss ? 'Unpick option' : 'Pick option (✓)'}
-        aria-label={node.selectedByBoss ? 'Unpick option' : 'Pick option'}
+        title={node.selectedByBoss ? ui('Unpick option') : ui('Pick option (✓)')}
+        aria-label={node.selectedByBoss ? ui('Unpick option') : ui('Pick option')}
         className={`p-1 rounded-md transition-colors cursor-pointer ${
           node.selectedByBoss
             ? 'bg-[#e11d74] text-white'
@@ -2627,8 +2637,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       <button
         type="button"
         onClick={() => handleToggleCrossOut(node.id)}
-        title={node.crossedOut ? 'Restore option' : 'Cross out option (✕)'}
-        aria-label={node.crossedOut ? 'Restore option' : 'Cross out option'}
+        title={node.crossedOut ? ui('Restore option') : ui('Cross out option (✕)')}
+        aria-label={node.crossedOut ? ui('Restore option') : ui('Cross out option')}
         className={`p-1 rounded-md transition-colors cursor-pointer ${
           node.crossedOut
             ? 'bg-red-600 text-white'
@@ -2640,8 +2650,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       <button
         type="button"
         onClick={() => handleCommentOnTile(node)}
-        title="Add connected pink note beside this tile"
-        aria-label="Comment with pink note"
+        title={ui('Add connected pink note beside this tile')}
+        aria-label={ui('Comment with pink note')}
         className="p-1 rounded-md text-slate-200 hover:bg-[#e11d74]/85 hover:text-white transition-colors cursor-pointer"
       >
         <MessageSquare className="w-3.5 h-3.5" />
@@ -2656,8 +2666,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               subtitle: node.subtitle,
             })
           }
-          title="Zoom in lightbox"
-          aria-label="Zoom image in lightbox"
+          title={ui('Zoom in lightbox')}
+          aria-label={ui('Zoom image in lightbox')}
           className="p-1 rounded-md text-slate-200 hover:bg-white/15 hover:text-white transition-colors cursor-pointer"
         >
           <ZoomIn className="w-3.5 h-3.5" />
@@ -2667,8 +2677,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         <button
           type="button"
           onClick={() => handleDeleteNode(node.id)}
-          title="Remove card"
-          aria-label="Remove card"
+          title={ui('Remove card')}
+          aria-label={ui('Remove card')}
           className="p-1 rounded-md text-slate-300 hover:bg-rose-600 hover:text-white transition-colors cursor-pointer"
         >
           <Trash2 className="w-3 h-3" />
@@ -2683,7 +2693,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        aria-label="加入圖片檔案"
+        aria-label={ui('Add image file')}
         accept={local?'image/png,image/jpeg,image/webp':'image/*,video/*,.gif,.mp4,.webm,.glb,.wav,.mp3,.txt,.md,.json'}
         multiple
         className="hidden"
@@ -2703,7 +2713,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       {sidebarOpen && (
         <>
         <aside
-          aria-label="Canvas boards and folders"
+          aria-label={ui('Canvas boards and folders')}
           style={{ width: sidebarWidth }}
           className={`shrink-0 flex flex-col border-r select-none ${
             darkMode
@@ -2730,8 +2740,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
-              title="Collapse boards sidebar"
-              aria-label="Collapse boards sidebar"
+              title={ui('Collapse boards sidebar')}
+              aria-label={ui('Collapse boards sidebar')}
               className={`p-1 rounded-lg transition-colors cursor-pointer ${
                 darkMode
                   ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
@@ -2760,8 +2770,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 type="text"
                 value={sidebarSearch}
                 onChange={(e) => setSidebarSearch(e.target.value)}
-                placeholder="Search boards & cards..."
-                aria-label="Search boards and cards"
+                placeholder={ui('Search boards & cards...')}
+                aria-label={ui('Search boards and cards')}
                 className={`w-full bg-transparent outline-none text-[12px] ${
                   darkMode
                     ? 'text-slate-100 placeholder:text-slate-400'
@@ -2772,7 +2782,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setSidebarSearch('')}
-                  aria-label="Clear search"
+                  aria-label={ui('Clear search')}
                   className={`p-0.5 rounded cursor-pointer ${
                     darkMode ? 'text-slate-400 hover:text-white' : 'text-stone-400 hover:text-stone-800'
                   }`}
@@ -2790,7 +2800,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 darkMode ? 'text-slate-400' : 'text-stone-500'
               }`}
             >
-              Boards ({gameBoards.length})
+              {ui('Boards (')}{gameBoards.length})
             </div>
 
             {filteredBoards.map(({ board, matchingNodes }) => {
@@ -2870,7 +2880,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   darkMode ? 'text-slate-400' : 'text-stone-500'
                 }`}
               >
-                No matching boards or cards.
+                {ui('No matching boards or cards.')}
               </div>
             )}
 
@@ -2887,7 +2897,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   <input
                     type="text"
                     autoFocus
-                    aria-label="New board name" maxLength={160} value={newBoardName}
+                    aria-label={ui('New board name')} maxLength={160} value={newBoardName}
                     onChange={(e) => setNewBoardName(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleCreateNewBoard();
@@ -2896,7 +2906,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                         setNewBoardName('');
                       }
                     }}
-                    placeholder="Board name (e.g. Boss Arena)..."
+                    placeholder={ui('Board name (e.g. Boss Arena)...')}
                     className={`w-full bg-transparent text-[12px] outline-none ${
                       darkMode
                         ? 'text-white placeholder:text-slate-400'
@@ -2916,14 +2926,14 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                           : 'text-stone-600 hover:bg-stone-100'
                       }`}
                     >
-                      Cancel
+                      {ui('Cancel')}
                     </button>
                     <button
                       type="button"
                       onClick={handleCreateNewBoard}
                       className="px-2 py-0.5 rounded bg-[#5b5fc7] hover:bg-[#4c50b5] text-white text-[11px] font-medium cursor-pointer"
                     >
-                      Create
+                      {ui('Create')}
                     </button>
                   </div>
                 </div>
@@ -2938,7 +2948,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   }`}
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>New Board</span>
+                  <span>{ui('New Board')}</span>
                 </button>
               )}
             </div>
@@ -2959,10 +2969,10 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     darkMode ? 'text-indigo-300' : 'text-[#5b5fc7]'
                   }`}
                 />
-                <span>Got a new idea?</span>
+                <span>{ui('Got a new idea?')}</span>
               </div>
               <p className="opacity-90">
-                Create a board for a character, scene or boss. Drop in references and queue a note to review locally.
+                {ui('Create a board for a character, scene or boss. Drop in references and queue a note to review locally.')}
               </p>
             </div>
           </div>
@@ -2974,7 +2984,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           maxWidth={360}
           onResize={setSidebarWidth}
           darkMode={darkMode}
-          ariaLabel="Resize boards sidebar"
+          ariaLabel={ui('Resize boards sidebar')}
         />
         </>
       )}
@@ -2983,7 +2993,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       <div
         ref={viewportRef}
         tabIndex={0}
-        aria-label="Ideas canvas"
+        aria-label={ui('Ideas canvas')}
         onPaste={(event) => {
           if (event.target !== event.currentTarget || !event.clipboardData.files.length) return;
           event.preventDefault();
@@ -3018,23 +3028,24 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           <div className="absolute inset-3 z-50 rounded-2xl border-2 border-dashed border-[#5b5fc7] bg-[#5b5fc7]/10 backdrop-blur-[1px] flex items-center justify-center pointer-events-none">
             <div className="px-4 py-2 rounded-xl bg-[#111827] text-white text-[13px] font-semibold shadow-lg flex items-center gap-2">
               <ImagePlus className="w-4 h-4 text-indigo-300" />
-              <span>Drop images, videos, GIFs, or files anywhere on the board</span>
+              <span>{ui('Drop images, videos, GIFs, or files anywhere on the board')}</span>
             </div>
           </div>
         )}
 
         {/* Top Canvas Bar: Collapsed Sidebar Toggle + Current Board Pill (left) | ✦ Iterate + Queue + Game Bible + Fit All (right) */}
         <div
-          className="absolute top-3 left-3.5 right-3.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none"
+          data-compact={local && viewportSize.w < 680 ? 'true' : undefined}
+          className="canvas-heading absolute top-3 left-3.5 right-3.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none"
           onMouseDown={(e) => e.stopPropagation()}
         >
-          <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+          <div className="pointer-events-auto flex flex-wrap min-w-0 max-w-full items-center gap-1.5">
             {!sidebarOpen && (
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                title="Open boards sidebar"
-                aria-label="Open boards sidebar"
+                title={ui('Open boards sidebar')}
+                aria-label={ui('Open boards sidebar')}
                 className={`p-1.5 rounded-xl border shadow-xs transition-colors cursor-pointer ${
                   darkMode
                     ? 'bg-slate-900/95 border-slate-700 text-slate-100 hover:bg-slate-800'
@@ -3055,7 +3066,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               {local && renaming ? (
                 <input
                   autoFocus
-                  aria-label="白板名稱"
+                  aria-label={ui('Board name')}
                   className="w-40 outline-none"
                   maxLength={160}
                   value={currentBoard.name}
@@ -3069,23 +3080,23 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 />
               ) : local ? (
                 <button
-                  className="font-semibold cursor-text max-w-[200px] truncate"
-                  title="Rename board"
+                  className="board-rename font-semibold cursor-text max-w-[200px] truncate"
+                  title={ui('Rename board')}
                   onClick={() => rename(true)}
                 >
-                  {currentBoard.name || 'Untitled board'}
+                  {currentBoard.name || ui('Untitled board')}
                 </button>
               ) : (
                 <span className="font-semibold whitespace-nowrap">{currentBoard.name}</span>
               )}
-              <span
+              <span data-card-count
                 className={`text-[11px] tabular-nums whitespace-nowrap ${
                   darkMode ? 'text-slate-400' : 'text-stone-500'
                 }`}
               >
-                · {nodes.length} cards
+                · {nodes.length} {ui('cards')}
               </span>
-              {nodes.some((n) => n.selectedByBoss) && (
+              {(viewportSize.w >= 680 || !local) && nodes.some((n) => n.selectedByBoss) && (
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums leading-none whitespace-nowrap ${
                     darkMode
@@ -3093,11 +3104,11 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       : 'bg-[#fff0f6] text-[#be185d] border border-[#f5bfd6]'
                   }`}
                 >
-                  ✓ {nodes.filter((n) => n.selectedByBoss).length} picked
+                  ✓ {nodes.filter((n) => n.selectedByBoss).length} {ui('picked')}
                 </span>
               )}
-              <span
-                title={local?'Local project · no automatic sharing':'Demo · changes are temporary'}
+              {!local && <span
+                title={ui('Demo · changes are temporary')}
                 className={`inline-flex items-center gap-1 pl-1.5 border-l text-[10.5px] font-medium whitespace-nowrap ${
                   darkMode
                     ? 'border-slate-700 text-emerald-300'
@@ -3105,17 +3116,20 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>{local?'Local':'Demo'}</span>
-              </span>
+                <span>{ui('Demo')}</span>
+              </span>}
             </div>
+            {local && onOpenGameBible && (
+              <BoardLinks key={activeBoardId} local={local} from="board" id={activeBoardId} open={onOpenGameBible}/>
+            )}
           </div>
 
           <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
-            {onOpenGameBible && (
+            {!local && onOpenGameBible && (
               <button
                 type="button"
-                onClick={onOpenGameBible}
-                title="Open visual Game Bible document" style={panelWidth<680?{display:"none"}:undefined}
+                onClick={() => onOpenGameBible()}
+                title={ui('Open visual Game Bible document')} style={panelWidth<680?{display:"none"}:undefined}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xs text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   darkMode
                     ? 'bg-slate-900/95 border-slate-700 text-slate-100 hover:bg-slate-800'
@@ -3123,14 +3137,15 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 }`}
               >
                 <BookOpen className="w-3.5 h-3.5 opacity-80" />
-                <span>Game Bible →</span>
+                <span>{ui('Game Bible →')}</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={fitAll}
-              title="Fit all cards on this board into view"
+              aria-label={ui('Fit All')}
+              title={ui('Fit all cards on this board into view')}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xs text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 darkMode
                   ? 'bg-slate-900/95 border-slate-700 text-slate-100 hover:bg-slate-800'
@@ -3138,14 +3153,14 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               }`}
             >
               <Maximize2 className="w-3.5 h-3.5 opacity-80" />
-              {panelWidth>700&&<span>Fit All</span>}
+              {panelWidth>700&&<span>{ui('Fit All')}</span>}
             </button>
 
             <button
               type="button"
               onClick={() => setShowThariqModal(true)}
-              title="View a local canvas example"
-              aria-label="Canvas example" style={panelWidth<960?{display:"none"}:undefined}
+              title={ui('View a local canvas example')}
+              aria-label={ui('Canvas example')} style={panelWidth<960?{display:"none"}:undefined}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xs text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 darkMode
                   ? 'bg-slate-900/90 border-slate-700/90 text-slate-300 hover:text-white hover:bg-slate-800'
@@ -3153,16 +3168,16 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               }`}
             >
               <HelpCircle className="w-3.5 h-3.5 opacity-80" />
-              <span>Canvas example</span>
+              <span>{ui('Canvas example')}</span>
             </button>
           </div>
         </div>
 
         {local && !nodes.length && !strokes.length && !quickAddMenu && !isDrawingToolActive && (
           <div className="absolute z-20 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
-            <p className="text-[15px] font-semibold text-stone-800 dark:text-slate-100">Start a board</p>
+            <p className="text-[15px] font-semibold text-stone-800 dark:text-slate-100">{ui('Start a board')}</p>
             <p className="mt-1 mb-3 text-[12px] text-stone-500 dark:text-slate-400">
-              點一下空白處，或把參考圖拖到這裏。
+              {ui('Click empty space or drop a reference image here.')}
             </p>
             <div
               className="flex justify-center gap-2 pointer-events-auto"
@@ -3172,19 +3187,19 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 className="cursor-pointer rounded-lg border border-pink-300 bg-pink-50 px-3 py-1.5 text-pink-700 text-xs hover:bg-pink-100"
                 onClick={() => handleSpawnPinkNoteAt()}
               >
-                + Note
+                {ui('+ Note')}
               </button>
               <button
                 className="cursor-pointer rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-amber-800 text-xs hover:bg-amber-100"
                 onClick={() => handleSpawnIdeaCard()}
               >
-                + Idea
+                {ui('+ Idea')}
               </button>
               <button
                 className="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-indigo-700 text-xs hover:bg-indigo-100"
                 onClick={() => fileInputRef.current?.click()}
               >
-                + Image
+                {ui('+ Image')}
               </button>
             </div>
           </div>
@@ -3193,9 +3208,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         {(connectingFromId || activeTool === 'connect' || isDrawingToolActive) && (
           <div className="absolute top-[56px] left-1/2 -translate-x-1/2 z-40 pointer-events-none px-3 py-1 rounded-full bg-[#111827]/95 border border-slate-700 text-white text-[11px] font-medium shadow-md">
             {connectingFromId
-              ? 'Click any card or ● port to finish arrow · Esc to cancel'
+              ? ui('Click any card or ● port to finish arrow · Esc to cancel')
               : activeTool === 'connect'
-              ? 'Connect mode: click card A → card B to link · Esc to exit'
+              ? ui('Connect mode: click card A → card B to link · Esc to exit')
               : `Drawing (${activeTool}) above cards · Ctrl+Z to undo · Esc to select`}
           </div>
         )}
@@ -3292,8 +3307,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                         e.stopPropagation();
                         handleDeleteNode(node.id);
                       }}
-                      title="Delete pink note"
-                      aria-label="Delete pink note"
+                      title={ui('Delete pink note')}
+                      aria-label={ui('Delete pink note')}
                       className={`absolute top-2 right-2 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer ${
                         darkMode
                           ? 'text-rose-300 hover:bg-rose-900/70'
@@ -3319,17 +3334,17 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                           handleAskAiFromPinkNote(node, 'bottom');
                         }
                       }}
-                      maxLength={8192} aria-label="Note" value={node.body || ''}
+                      maxLength={8192} aria-label={ui('Note')} value={node.body || ''}
                       onChange={(e) => handleUpdateNodeField(node.id, { body: e.target.value })}
                       rows={Math.max(3, Math.ceil((node.body || '').length / 32))}
-                      placeholder="Write your idea or feedback — then click Queue note (Ctrl+Enter)..."
+                      placeholder={ui('Write your idea or feedback — then click Queue note (Ctrl+Enter)...')}
                       className={`w-full bg-transparent font-hand italic text-[19px] leading-snug font-semibold outline-none resize-none placeholder:opacity-50 ${
                         darkMode ? 'text-rose-100' : 'text-[#9d174d]'
                       }`}
                     />
                   ) : (
                     <p
-                      title="Click to edit note"
+                      title={ui('Click to edit note')}
                       className={`font-hand italic text-[19px] leading-snug font-semibold whitespace-pre-wrap min-h-[44px] ${
                         darkMode ? 'text-rose-100' : 'text-[#9d174d]'
                       }`}
@@ -3337,7 +3352,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       {node.body?.trim() ? (
                         node.body
                       ) : (
-                        <span className="opacity-50">Click to write note...</span>
+                        <span className="opacity-50">{ui('Click to write note...')}</span>
                       )}
                     </p>
                   )}
@@ -3353,7 +3368,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       e.stopPropagation();
                       handleAskAiFromPinkNote(node, 'bottom');
                     }}
-                    title="Queue this note, picks, cross-outs, marks and connected cards locally (Ctrl+Enter)"
+                    title={ui('Queue this note, picks, cross-outs, marks and connected cards locally (Ctrl+Enter)')}
                     className={`absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold shadow-xs transition-all cursor-pointer ${
                       node.noteQueued
                         ? 'opacity-100 bg-emerald-600 text-white'
@@ -3365,12 +3380,12 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     {node.noteQueued ? (
                       <>
                         <Check className="w-2.5 h-2.5" />
-                        <span>Queued locally</span>
+                        <span>{ui('Queued locally')}</span>
                       </>
                     ) : (
                       <>
                         <Sparkles className="w-2.5 h-2.5" />
-                        <span>Queue note</span>
+                        <span>{ui('Queue note')}</span>
                       </>
                     )}
                   </button>
@@ -3402,7 +3417,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       }`}
                     >
                       <Lightbulb className="w-3 h-3" />
-                      <span>Idea Card</span>
+                      <span>{ui('Idea Card')}</span>
                     </span>
                     <button
                       type="button"
@@ -3411,8 +3426,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                         e.stopPropagation();
                         handleDeleteNode(node.id);
                       }}
-                      title="Delete idea card"
-                      aria-label="Delete idea card"
+                      title={ui('Delete idea card')}
+                      aria-label={ui('Delete idea card')}
                       className={`p-0.5 rounded cursor-pointer ${
                         darkMode
                           ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -3430,9 +3445,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     }}
                     onMouseDown={(e) => e.stopPropagation()}
                     onClick={(e) => e.stopPropagation()}
-                    maxLength={160} aria-label="卡片名稱" value={node.title || ''}
+                    maxLength={160} aria-label={ui('Card name')} value={node.title || ''}
                     onChange={(e) => handleUpdateNodeField(node.id, { title: e.target.value })}
-                    placeholder="Idea title..."
+                    placeholder={ui('Idea title...')}
                     className={`w-full bg-transparent text-[13px] font-semibold outline-none border-b pb-1 mb-1.5 ${
                       darkMode
                         ? 'border-slate-700 text-white placeholder:text-slate-500'
@@ -3442,10 +3457,10 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   <textarea
                     onMouseDown={(e) => e.stopPropagation()}
                     onClick={(e) => e.stopPropagation()}
-                    maxLength={8192} aria-label="內容" value={node.body || ''}
+                    maxLength={8192} aria-label={ui('Content')} value={node.body || ''}
                     onChange={(e) => handleUpdateNodeField(node.id, { body: e.target.value })}
                     rows={3}
-                    placeholder="Describe the mechanic, visual vibe, or direction..."
+                    placeholder={ui('Describe the mechanic, visual vibe, or direction...')}
                     className={`w-full bg-transparent text-[12px] leading-[1.45] outline-none resize-none ${
                       darkMode
                         ? 'text-slate-200 placeholder:text-slate-500'
@@ -3485,8 +3500,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                           e.stopPropagation();
                           handleDeleteNode(node.id);
                         }}
-                        title="Remove card"
-                        aria-label="Remove AI iteration card"
+                        title={ui('Remove card')}
+                        aria-label={ui('Remove AI iteration card')}
                         className={`p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer ${
                           darkMode
                             ? 'text-indigo-300 hover:bg-indigo-900/70'
@@ -3514,7 +3529,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                           : 'bg-white/90 text-[#4548a8] border border-[#d6d9ff]'
                       }`}
                     >
-                      <span>{node.title || '✦ Next Iteration · Queued for AI'}</span>
+                      <span>{node.title || ui('✦ Next Iteration · Queued for AI')}</span>
                     </div>
                   )}
 
@@ -3539,7 +3554,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                           darkMode ? 'text-indigo-300' : 'text-[#5b5fc7]'
                         }`}
                       >
-                        Questions
+                        {ui('Questions')}
                       </div>
                       {node.aiQuestions.map((q, idx) => (
                         <div key={idx} className="flex gap-1.5">
@@ -3627,7 +3642,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                           : 'border-[#e5e2d9] bg-stone-100'
                       }`}
                     >
-                      {local && node.blob && !node.image && <span className="text-xs p-2">{node.image===''?'圖片無法讀取':'載入中…'}</span>}
+                      {local && node.blob && !node.image && <span className="text-xs p-2">{node.image===''?ui('Cannot read image'):ui('Loading…')}</span>}
                       {node.image && (
                         <img
                           src={node.image}
@@ -3806,7 +3821,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   {/* Persistent Magenta ✓ Badge when Picked */}
                   {node.selectedByBoss && (
                     <span
-                      title="Picked option"
+                      title={ui('Picked option')}
                       className="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-[#e11d74] text-white shadow-md flex items-center justify-center group-hover:opacity-0 transition-opacity pointer-events-none"
                     >
                       <Check className="w-3.5 h-3.5 stroke-[2.6]" />
@@ -3820,7 +3835,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   {node.animatedSprite ? (
                     <AnimatedSpriteStage
                       config={node.animatedSprite}
-                      title={node.title || 'Animated sprite'}
+                      title={node.title || ui('Animated sprite')}
                       silhouetteMode={silhouetteMode}
                       crossedOut={node.crossedOut}
                       darkMode={darkMode}
@@ -3845,7 +3860,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       />
                       <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[10px] font-medium">
                         <Film className="w-3 h-3" />
-                        <span>VIDEO</span>
+                        <span>{ui('VIDEO')}</span>
                       </span>
                     </div>
                   ) : isNonVisualFile ? (
@@ -3903,11 +3918,11 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                           : 'bg-stone-200/70'
                       }`}
                     >
-                      {local && node.blob && !node.image && <span className="text-xs p-2">{node.image===''?'圖片無法讀取':'載入中…'}</span>}
+                      {local && node.blob && !node.image && <span className="text-xs p-2">{node.image===''?ui('Cannot read image'):ui('Loading…')}</span>}
                       {node.image && (
                         <img
                           src={node.image}
-                          alt={node.caption || node.title || 'Option artwork'}
+                          alt={node.caption || node.title || ui('Option artwork')}
                           draggable={false}
                           onDoubleClick={(e) => {
                             e.stopPropagation();
@@ -4020,9 +4035,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       }}
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => e.stopPropagation()}
-                      maxLength={160} aria-label="圖片名稱" value={node.caption || ''}
+                      maxLength={160} aria-label={ui('Image title')} value={node.caption || ''}
                       onChange={(e) => handleUpdateNodeField(node.id, { caption: e.target.value })}
-                      placeholder="Add caption..."
+                      placeholder={ui('Add caption...')}
                       className={`w-full bg-transparent text-[11.5px] font-medium outline-none ${
                         darkMode
                           ? 'text-slate-200 placeholder:text-slate-500'
@@ -4047,10 +4062,10 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 </div>
                 {local && node.blob && (
                   <textarea
-                    aria-label="圖片說明"
+                    aria-label={ui('Image caption')}
                     rows={node.body ? 2 : 1}
                     value={node.body || ''}
-                    placeholder="Add a note…"
+                    placeholder={ui('Add a note…')}
                     maxLength={8192}
                     onMouseDown={(e) => e.stopPropagation()}
                     className="text-[11.5px] w-full px-2 leading-5 resize-y outline-none focus:bg-white dark:focus:bg-slate-800 rounded"
@@ -4113,7 +4128,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                         }
                       }}
                       onBlur={() => setEditingEdgeId(null)}
-                      placeholder="Optional label..."
+                      placeholder={ui('Optional label...')}
                       className="w-[120px] bg-transparent text-[10.5px] font-medium outline-none"
                     />
                     <button
@@ -4124,8 +4139,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                         setEdges((prev) => prev.filter((ed) => ed.id !== edge.id));
                         setEditingEdgeId(null);
                       }}
-                      title="Delete arrow"
-                      aria-label="Delete arrow"
+                      title={ui('Delete arrow')}
+                      aria-label={ui('Delete arrow')}
                       className="p-0.5 rounded-full text-rose-500 hover:bg-rose-500/15 cursor-pointer"
                     >
                       <X className="w-3 h-3" />
@@ -4137,7 +4152,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       e.stopPropagation();
                       setEditingEdgeId(edge.id);
                     }}
-                    title="Click to edit custom arrow label"
+                    title={ui('Click to edit custom arrow label')}
                     className={`group/edge inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-medium cursor-text whitespace-nowrap shadow-2xs ${
                       darkMode
                         ? 'bg-slate-900/95 border-indigo-400/50 text-indigo-200'
@@ -4151,8 +4166,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                         e.stopPropagation();
                         setEdges((prev) => prev.filter((ed) => ed.id !== edge.id));
                       }}
-                      title="Delete connection"
-                      aria-label="Delete connection"
+                      title={ui('Delete connection')}
+                      aria-label={ui('Delete connection')}
                       className="opacity-0 group-hover/edge:opacity-100 p-0.5 -mr-1 rounded-full hover:bg-rose-500/20 text-rose-500 cursor-pointer"
                     >
                       <X className="w-2.5 h-2.5" />
@@ -4175,7 +4190,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 ? 'z-30 pointer-events-auto cursor-crosshair'
                 : 'z-20 pointer-events-none'
             }`}
-            aria-label="Canvas drawing annotation layer"
+            aria-label={ui('Canvas drawing annotation layer')}
           >
             <defs>
               <marker
@@ -4304,7 +4319,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 darkMode ? 'text-slate-400' : 'text-stone-400'
               }`}
             >
-              Add here
+              {ui('Add here')}
             </div>
             <button
               type="button"
@@ -4318,7 +4333,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               }`}
             >
               <StickyNote className="w-3.5 h-3.5 shrink-0" />
-              <span>Pink Note</span>
+              <span>{ui('Pink Note')}</span>
             </button>
             <button
               type="button"
@@ -4337,7 +4352,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               }`}
             >
               <ImagePlus className="w-3.5 h-3.5 shrink-0" />
-              <span>Upload Media</span>
+              <span>{ui('Upload Media')}</span>
             </button>
             <button
               type="button"
@@ -4349,7 +4364,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               }`}
             >
               <Lightbulb className="w-3.5 h-3.5 shrink-0" />
-              <span>Idea Card</span>
+              <span>{ui('Idea Card')}</span>
             </button>
           </div>
         )}
@@ -4374,8 +4389,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             type="button"
             onMouseDown={handleDockDragStart}
             onDoubleClick={() => setDockPos(null)}
-            title="Drag toolbar anywhere · Double-click to snap left"
-            aria-label="Drag canvas toolbar"
+            title={ui('Drag toolbar anywhere · Double-click to snap left')}
+            aria-label={ui('Drag canvas toolbar')}
             className={`w-full h-5 flex items-center justify-center rounded-lg cursor-grab active:cursor-grabbing transition-colors ${
               darkMode
                 ? 'text-slate-500 hover:text-slate-200 hover:bg-slate-800'
@@ -4392,12 +4407,12 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             [
               {
                 id: 'select',
-                title: 'Select — drag cards or click empty canvas to add a note',
+                title: ui('Select — drag cards or click empty canvas to add a note'),
                 icon: <MousePointer2 className="w-4 h-4" />,
               },
               {
                 id: 'pan',
-                title: 'Hand (Pan) — infinite 4-quadrant pan',
+                title: ui('Hand (Pan) — infinite 4-quadrant pan'),
                 icon: <Hand className="w-4 h-4" />,
               },
             ] as const
@@ -4435,11 +4450,11 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           {/* Drawing Tools: Pencil · Circle · Rect · Arrow · Pin */}
           {(
             [
-              { id: 'pencil', title: 'Pencil — draw freehand above cards', icon: <Pencil className="w-4 h-4" /> },
-              { id: 'circle', title: 'Circle — circle details on cards', icon: <Circle className="w-4 h-4" /> },
-              { id: 'rect', title: 'Rect — frame region on cards', icon: <Square className="w-4 h-4" /> },
-              { id: 'arrow', title: 'Arrow — draw pointer arrow', icon: <ArrowUpRight className="w-4 h-4" /> },
-              { id: 'pin', title: 'Pin — drop numbered callout pin', icon: <MapPin className="w-4 h-4" /> },
+              { id: 'pencil', title: ui('Pencil — draw freehand above cards'), icon: <Pencil className="w-4 h-4" /> },
+              { id: 'circle', title: ui('Circle — circle details on cards'), icon: <Circle className="w-4 h-4" /> },
+              { id: 'rect', title: ui('Rect — frame region on cards'), icon: <Square className="w-4 h-4" /> },
+              { id: 'arrow', title: ui('Arrow — draw pointer arrow'), icon: <ArrowUpRight className="w-4 h-4" /> },
+              { id: 'pin', title: ui('Pin — drop numbered callout pin'), icon: <MapPin className="w-4 h-4" /> },
             ] as const
           ).map((tool) => {
             const active = activeTool === tool.id;
@@ -4472,8 +4487,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               <button
                 type="button"
                 onClick={() => setStrokes((prev) => prev.slice(0, -1))}
-                title="Undo last drawn mark (Ctrl+Z)"
-                aria-label="Undo last drawn mark"
+                title={ui('Undo last drawn mark (Ctrl+Z)')}
+                aria-label={ui('Undo last drawn mark')}
                 className={`p-2 rounded-xl transition-colors cursor-pointer ${
                   darkMode
                     ? 'text-slate-200 hover:bg-slate-800'
@@ -4485,8 +4500,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               <button
                 type="button"
                 onClick={() => setStrokes([])}
-                title="Clear all drawn marks"
-                aria-label="Clear all drawn marks"
+                title={ui('Clear all drawn marks')}
+                aria-label={ui('Clear all drawn marks')}
                 className={`p-2 rounded-xl transition-colors cursor-pointer ${
                   darkMode
                     ? 'text-rose-300 hover:bg-slate-800'
@@ -4506,8 +4521,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           <button
             type="button"
             onClick={handleSpawnPinkNote}
-            title="Note — spawn editable AI Prompt / Personal note"
-            aria-label="Add Note"
+            title={ui('Note — spawn editable AI Prompt / Personal note')}
+            aria-label={ui('Add Note')}
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
               darkMode
                 ? 'text-rose-300 hover:bg-slate-800'
@@ -4520,8 +4535,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           <button
             type="button"
             onClick={() => handleSpawnIdeaCard()}
-            title="Idea Card — spawn editable title & description card"
-            aria-label="Add Idea Card"
+            title={ui('Idea Card — spawn editable title & description card')}
+            aria-label={ui('Add Idea Card')}
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
               darkMode
                 ? 'text-amber-300 hover:bg-slate-800'
@@ -4537,8 +4552,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               pendingUploadWorldRef.current = null;
               fileInputRef.current?.click();
             }}
-            title={local?"Drop an image · PNG, JPEG, WebP":"Drop Media — upload images, videos, GIFs, or files (or drag-drop / Ctrl+V)"}
-            aria-label={local?'Drop images':'Drop images, videos, GIFs, or files'}
+            title={local?ui('Drop an image · PNG, JPEG, WebP'):ui('Drop Media — upload images, videos, GIFs, or files (or drag-drop / Ctrl+V)')}
+            aria-label={local?ui('Drop images'):ui('Drop images, videos, GIFs, or files')}
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
               darkMode
                 ? 'text-indigo-300 hover:bg-slate-800'
@@ -4554,8 +4569,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               setConnectingFromId(null);
               setActiveTool((cur) => (cur === 'connect' ? 'select' : 'connect'));
             }}
-            title="Connect — link any two cards with a clean indigo arrow"
-            aria-label="Connect cards with arrow"
+            title={ui('Connect — link any two cards with a clean indigo arrow')}
+            aria-label={ui('Connect cards with arrow')}
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
               activeTool === 'connect' || Boolean(connectingFromId)
                 ? 'bg-[#5b5fc7] text-white'
@@ -4570,8 +4585,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           <button
             type="button"
             onClick={() => setSilhouetteMode((v) => !v)}
-            title="Silhouette readability check"
-            aria-label="Toggle silhouette readability check"
+            title={ui('Silhouette readability check')}
+            aria-label={ui('Toggle silhouette readability check')}
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
               silhouetteMode
                 ? darkMode
@@ -4593,7 +4608,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         >
           <div
             onClick={fitAll}
-            title="Dynamic minimap (click to Fit All)"
+            hidden={viewportSize.w < 760}
+            title={ui('Dynamic minimap (click to Fit All)')}
             className={`w-[144px] h-[86px] rounded-xl border shadow-sm p-1.5 cursor-pointer overflow-hidden backdrop-blur-sm ${
               darkMode
                 ? 'bg-slate-900/95 border-slate-700'
@@ -4657,8 +4673,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               className={`p-1 rounded-lg cursor-pointer ${
                 darkMode ? 'hover:bg-slate-800' : 'hover:bg-stone-100'
               }`}
-              title="Zoom out"
-              aria-label="Zoom out"
+              title={ui('Zoom out')}
+              aria-label={ui('Zoom out')}
             >
               <Minus className="w-3 h-3" />
             </button>
@@ -4669,8 +4685,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               className={`p-1 rounded-lg cursor-pointer ${
                 darkMode ? 'hover:bg-slate-800' : 'hover:bg-stone-100'
               }`}
-              title="Zoom in"
-              aria-label="Zoom in"
+              title={ui('Zoom in')}
+              aria-label={ui('Zoom in')}
             >
               <Plus className="w-3 h-3" />
             </button>
@@ -4721,13 +4737,13 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 id="thariq-canvas-modal-title"
                 className="text-[13px] font-semibold text-white whitespace-nowrap"
               >
-                Canvas example
+                {ui('Canvas example')}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowThariqModal(false)}
-                aria-label="Close example"
-                title="Close (Esc)"
+                aria-label={ui('Close example')}
+                title={ui('Close (Esc)')}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
@@ -4737,7 +4753,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             <div className="relative w-full aspect-video bg-black">
               <img
                 src="/assets/thariq/thariq-02-iterate-branches.jpg"
-                alt="Comparing visual options by branching from a canvas note"
+                alt={ui('Comparing visual options by branching from a canvas note')}
                 className="w-full h-full object-contain"
               />
             </div>

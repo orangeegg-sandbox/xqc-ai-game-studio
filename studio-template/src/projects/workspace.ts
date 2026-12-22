@@ -21,8 +21,15 @@ export function useWorkspace(initial: Project) {
         : next,
     );
   }, []);
-  const [board, selectBoard] = useState('');
-  const [chapter, selectChapter] = useState('');
+  const [selectedBoard, selectBoard] = useState(() => {
+    const key = new URLSearchParams(location.search).get('board');
+    return plan.boards.find((b) => b.id === key)?.id ?? plan.boards[0].id;
+  });
+  const board = plan.boards.some((b) => b.id === selectedBoard) ? selectedBoard : plan.boards[0].id;
+  const [chapter, selectChapter] = useState(() => {
+    const key = new URLSearchParams(location.search).get('section');
+    return plan.sections.find((s) => s.id === key)?.id ?? '';
+  });
   const [scene, selectScene] = useState<string | null>(plan.start);
   const [reviewId, selectReview] = useState(() => new URLSearchParams(location.search).get('review') || '');
   const [reviewOpen, review] = useState(() => new URLSearchParams(location.search).get('view') === 'reviews');

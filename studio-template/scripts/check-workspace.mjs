@@ -5,12 +5,12 @@ import { fixture } from './studio-browser.mjs';
 
 await fixture(async ({ page, click, button, root, save, shot }) => {
   const navigation = page.getByRole('navigation', { name: 'Primary workspace views' });
-  const rail = navigation.getByRole('button');
+  const rail = navigation.locator('button[aria-pressed]');
   const go = (label) => navigation.getByRole('button', { name: new RegExp('^' + label) }).click();
   await page.getByLabel('Ideas canvas').waitFor();
   assert.deepEqual(
     await rail.evaluateAll((nodes) => nodes.map((b) => b.innerText.replace(/[0-9]/g, '').trim())),
-    ['Tasks', 'Canvas', 'Game Bible', 'Assets', 'Game UI', 'Story & Rules', 'Animations', 'Sounds'],
+    ['Game Bible', 'Canvas', 'Tasks', 'Assets', 'Game UI', 'Story & Rules', 'Animations', 'Sounds'],
   );
   const checkNav = async () => {
     for (const width of [1920, 1550, 1511, 1440, 1421, 1366, 1301, 1280, 1024]) {
@@ -40,32 +40,32 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   await go('Assets');
   await page.getByText('Mech #21', { exact: true }).first().waitFor();
   await page.setViewportSize({width:1217,height:880});
-  await go('Game Bible');
-  await button('返回目前工作區').waitFor();
+  await click('Open Game Bible alongside');
+  await button('Return to the workspace').waitFor();
   assert.ok(await page.locator('main > [inert]').count());
   await page.keyboard.press('Escape');
-  await button('返回目前工作區').waitFor({state:'hidden'});
+  await button('Return to the workspace').waitFor({state:'hidden'});
   await page.setViewportSize({width:1440,height:900});
   await go('Canvas');
-  await click('我的專案');
-  await click('新增專案');
-  await page.getByLabel('專案名稱').fill('原版工作台 · 隔離檢查');
-  await click('建立專案');
+  await click('My projects');
+  await click('New project');
+  await page.getByLabel('Project name').fill('原版工作台 · 隔離檢查');
+  await click('Create project');
   await button('Overview').waitFor();
   const id = new URL(page.url()).searchParams.get('project');
   const file = join(root, 'projects', id, 'project.json');
   const state = () => JSON.parse(readFileSync(file, 'utf8'));
   await checkNav();
   await click('Add Idea Card');
-  await page.getByLabel('卡片名稱').fill('Local-only compass');
-  await page.getByLabel('卡片名稱').blur();
+  await page.getByLabel('Card name').fill('Local-only compass');
+  await page.getByLabel('Card name').blur();
   await save();
   const before = state();
   assert.equal(before.plan.boards[0].cards[0].title, 'Local-only compass');
   for (const tab of ['Tasks', 'Assets', 'Game UI', 'Animations', 'Sounds']) {
     await go(tab);
     if (tab === 'Assets') {
-      await page.getByRole('heading', { name: '角色精靈', exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Character sprites', exact: true }).waitFor();
       await click('Demo Gallery');
     }
     await page.locator('.studio-demo-notice').waitFor();
@@ -82,8 +82,8 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   await page.keyboard.press('Control+k');
   await page.getByPlaceholder(/Jump to any tab/).fill('Local-only compass');
   await page.keyboard.press('Enter');
-  await page.getByLabel('卡片名稱').waitFor();
-  assert.equal(await page.getByLabel('卡片名稱').inputValue(), 'Local-only compass');
+  await page.getByLabel('Card name').waitFor();
+  assert.equal(await page.getByLabel('Card name').inputValue(), 'Local-only compass');
   await save();
   assert.deepEqual(state(), before);
   await page.getByTitle('Open docked Review Queue beside workspace').click();
@@ -91,8 +91,8 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   await click('Close Review Queue');
   await click('Toggle light or dark mode');
   assert.ok(await page.locator('html').evaluate((el) => el.classList.contains('studio-dark')));
-  await click('我的專案');
-  await click('建立範例並擷取');
+  await click('My projects');
+  await click('Create example and capture');
   await page.locator('.rv-proof summary').waitFor({ timeout: 45000 });
   await go('Story & Rules');
   for (const width of [1024, 1366, 1440]) {
@@ -116,7 +116,7 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
       );
     });
   }
-  await go('Game Bible');
+  await click('Open Game Bible alongside');
   await button('Full Page ↗').waitFor();
   await shot('native-dock');
   await click('Full Page ↗');

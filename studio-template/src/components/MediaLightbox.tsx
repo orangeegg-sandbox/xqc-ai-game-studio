@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useEffect, useState } from 'react';
 import { X, ZoomIn, ZoomOut, Volume2, FileText } from 'lucide-react';
 
@@ -16,6 +17,7 @@ export function openMediaLightbox(payload: MediaLightboxPayload): void {
 }
 
 export const MediaLightbox: React.FC = () => {
+  const ui = useText();
   const [payload, setPayload] = useState<MediaLightboxPayload | null>(null);
   const [zoomed, setZoomed] = useState(false);
 
@@ -78,13 +80,13 @@ export const MediaLightbox: React.FC = () => {
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11.5px] font-medium text-slate-200 cursor-pointer"
               >
                 {zoomed ? <ZoomOut className="w-3.5 h-3.5" /> : <ZoomIn className="w-3.5 h-3.5" />}
-                <span>{zoomed ? 'Fit' : 'Zoom'}</span>
+                <span>{zoomed ? ui('Fit') : ui('Zoom')}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setPayload(null)}
-              aria-label="Close preview"
+              aria-label={ui('Close preview')}
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -116,7 +118,7 @@ export const MediaLightbox: React.FC = () => {
               </div>
               <p className="text-[13px] font-semibold">{payload.title}</p>
               <p className="text-[12px] text-slate-400">
-                {payload.subtitle || 'Attached reference file ready to send with your Review Queue.'}
+                {payload.subtitle || ui('Attached reference file ready to send with your Review Queue.')}
               </p>
             </div>
           )}

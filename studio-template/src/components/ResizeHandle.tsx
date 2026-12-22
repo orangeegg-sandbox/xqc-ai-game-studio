@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useEffect, useRef, useState } from 'react';
 
 // Measure the available workspace, which can shrink without a window
@@ -43,6 +44,7 @@ interface VerticalResizeHandleProps {
 export type ResizeHandleProps = HorizontalResizeHandleProps | VerticalResizeHandleProps;
 
 export const ResizeHandle: React.FC<ResizeHandleProps> = (props) => {
+  const ui = useText();
   const { darkMode = false, ariaLabel = 'Resize panel' } = props;
   const startCoordRef = useRef(0);
   const startValueRef = useRef(0);
@@ -112,7 +114,7 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = (props) => {
         aria-valuemax={maxHeight}
         onMouseDown={handleMouseDown}
         onKeyDown={handleKeyDown}
-        title="Drag up or down to resize panels"
+        title={ui('Drag up or down to resize panels')}
         className={`h-[8px] w-full shrink-0 cursor-row-resize relative group flex items-center justify-center transition-colors select-none z-20 ${
           dragging
             ? darkMode
@@ -203,7 +205,7 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = (props) => {
       aria-valuemax={maxWidth}
       onMouseDown={handleMouseDown}
       onKeyDown={handleKeyDown}
-      title="Drag left or right to resize panel"
+      title={ui('Drag left or right to resize panel')}
       className={`w-[7px] shrink-0 cursor-col-resize relative group flex items-center justify-center transition-colors select-none z-20 ${
         dragging
           ? darkMode

@@ -1,3 +1,4 @@
+import { textNow, useText } from '../language';
 import { useState } from 'react';
 import { ArrowRight, Check, FileImage, LoaderCircle, Sparkles, WandSparkles } from 'lucide-react';
 import { type Plan } from './api';
@@ -8,7 +9,7 @@ export type Character = NonNullable<Plan['sprites']>['characters'][number];
 export type Version = Character['versions'][number];
 export type Slot = Character['slot'];
 export type Tools = { available: boolean; version?: string; ai: boolean };
-export const names = { traveler: '旅人', keeper: '村民' };
+export const names = { traveler: 'Traveler', keeper: 'Keeper' } as const;
 export const defaults = { traveler: '燈旅人 · Akari', keeper: '燈婆婆' };
 export const concept = 'a87b43c8ae8739194f96c01558f216438d6afeabf87bab889b779bcaa6b28069';
 type Inputs = {
@@ -43,11 +44,12 @@ function ColorChoice({
   value: string | null;
   pick: (s: string | null) => void;
 }) {
+  const ui = useText();
   return (
     <div className="sc-choices">
       <span>{label}</span>
       <button type="button" className="sc-original" onClick={() => pick(null)} aria-pressed={!value}>
-        原色
+        {ui('Original')}
       </button>
       {swatches.map((hex) => (
         <button
@@ -62,10 +64,10 @@ function ColorChoice({
           {value === hex && <Check />}
         </button>
       ))}
-      <label className="sc-other" title="自訂顏色">
+      <label className="sc-other" title={ui(' custom color')}>
         <input
           type="color"
-          aria-label={label + '自訂顏色'}
+          aria-label={label + ui(' custom color')}
           value={'#' + (value ?? 'a64d46')}
           onChange={(e) => pick(e.target.value.slice(1))}
         />
@@ -76,8 +78,12 @@ function ColorChoice({
 function draftHint(slot: Slot, photo?: string) {
   if (photo !== concept) return '';
   return slot === 'traveler'
-    ? '以橋左側的藍色高馬尾旅人為主角，保留紅圍巾、短披風、金色包扣和棕色長靴。'
-    : '茶屋門邊的銀髮婆婆。保留紅髮簪、米色和服、交疊的雙手及梅花裙襬。';
+    ? textNow(
+        'Focus on the traveler to the left of the bridge. Keep her high navy ponytail, red scarf, short cape, gold bag clasp and brown boots.',
+      )
+    : textNow(
+        'The silver-haired keeper at the teahouse door. Keep her red hairpin, ivory kimono, folded hands and plum blossoms on the hem.',
+      );
 }
 export function CharacterDraft({
   id,
@@ -91,6 +97,7 @@ export function CharacterDraft({
   build,
   generate,
 }: Props) {
+  const ui = useText();
   const [slot, setSlot] = useState(initial);
   const [name, rename] = useState(character?.name ?? defaults[initial]);
   const options = plan.reviews
@@ -118,15 +125,17 @@ export function CharacterDraft({
   const tracing = mode === 'trace' && !traced;
   const ai = mode === 'ai' && !result;
   const instruction =
-    slot === 'traveler' ? '橫排三個等寬格，依次為右側、正面、背面。' : '一個站立的全身角色。';
+    slot === 'traveler'
+      ? ui('Three equal cells in one row, facing right, front and back.')
+      : ui('One full-length standing character.');
   return (
     <fieldset className="sf-stack" disabled={!!busy}>
       <div className="sc-ident">
         <fieldset disabled={!!character}>
-          <Field label="角色名稱" value={name} update={rename} max={64} />
+          <Field label={ui('Character name')} value={name} update={rename} max={64} />
         </fieldset>
         <label className="sf-field">
-          動畫類型
+          {ui('Animation type')}
           <select
             value={slot}
             disabled={!!character}
@@ -142,21 +151,25 @@ export function CharacterDraft({
               paint(null);
             }}
           >
-            <option value="traveler">旅人 · 四向行走</option>
-            <option value="keeper">村民 · 待機</option>
+            <option value="traveler">{ui('Traveler · Four-way walk')}</option>
+            <option value="keeper">{ui('Keeper · Idle')}</option>
           </select>
         </label>
       </div>
       {base?.origin === 'aseprite' && (
-        <small>重新生成會從立繪開始，手繪修改仍保留在原版本。要繼續手繪，請用「在 Aseprite 編輯」。</small>
+        <small>
+          {ui(
+            'Regenerating starts from the source art. Hand edits stay in the earlier version. To keep drawing, use Edit in Aseprite.',
+          )}
+        </small>
       )}
-      <div className="sc-tabs" aria-label="選擇原稿來源">
+      <div className="sc-tabs" aria-label={ui('Choose source art')}>
         {(
           [
-            ['hotaru', '螢火橋原稿'],
-            ['trace', '概念取樣'],
-            ['custom', '匯入立繪'],
-            ['ai', 'AI 生成原稿'],
+            ['hotaru', ui('Hotaru artwork')],
+            ['trace', ui('Trace concept')],
+            ['custom', ui('Import artwork')],
+            ['ai', ui('AI artwork')],
           ] as const
         ).map(([key, label]) => (
           <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>
@@ -177,10 +190,14 @@ export function CharacterDraft({
         <div className="sc-draft-art">
           <div className="sc-ai-ref">
             <div className="sc-keyart">
-              {photo ? <Picture id={id} blob={photo} alt="AI 角色參考" /> : <FileImage />}
+              {photo ? (
+                <Picture id={id} blob={photo} alt={ui('Character reference for AI')} />
+              ) : (
+                <FileImage />
+              )}
             </div>
             <label className="sf-field">
-              參考圖
+              {ui('Reference')}
               <select
                 value={photo ?? ''}
                 onChange={(e) => {
@@ -188,9 +205,9 @@ export function CharacterDraft({
                   choose(e.target.value || undefined);
                 }}
               >
-                <option value="">只用文字</option>
+                <option value="">{ui('Text prompt only')}</option>
                 {photo && !options.some((o) => o.key === photo) && (
-                  <option value={photo}>上載的參考圖</option>
+                  <option value={photo}>{ui('Uploaded reference')}</option>
                 )}
                 {options.map((v) => (
                   <option value={v.key} key={v.key}>
@@ -201,7 +218,7 @@ export function CharacterDraft({
             </label>
             <ImageInput
               id={id}
-              label="選取其他概念圖"
+              label={ui('Choose another concept')}
               done={(v) => {
                 if (prompt === draftHint(slot, photo)) describe('');
                 choose(v);
@@ -210,20 +227,25 @@ export function CharacterDraft({
           </div>
           <div className="sf-stack">
             <Field
-              label="角色描述"
+              label={ui('Character description')}
               rows={5}
               value={prompt}
-              hint="要畫誰？保留哪些髮型、輪廓、衣飾或配色？"
+              hint={ui('Who should appear? Which features, clothing or colors must stay?')}
               update={describe}
               max={1800}
             />
-            <small>輸出透明背景。{instruction}</small>
+            <small>
+              {ui('Transparent background.')}
+              {instruction}
+            </small>
             <p className="sf-info">
               {!tools
-                ? '正在檢查本機工具…'
+                ? ui('Checking local tools…')
                 : tools.ai
-                  ? '實驗功能。只送出描述和選定的參考圖，使用現有 Codex 額度。部分會話未能交回 PNG，沒有自動重試。'
-                  : '這部電腦沒有可用的 Codex 圖像接駁，可先匯入立繪。'}
+                  ? ui(
+                      'Experimental. Only the description and chosen image are sent. Some sessions may not return a PNG. No automatic retries.',
+                    )
+                  : ui('Codex image generation is unavailable on this device. Import artwork instead.')}
             </p>
           </div>
         </div>
@@ -231,57 +253,68 @@ export function CharacterDraft({
         <>
           <div className="sc-keyart">
             {mode === 'hotaru' ? (
-              <img className={'sc-built-in ' + slot} src="/hotaru-poses.png" alt="螢火橋角色原稿" />
+              <img
+                className={'sc-built-in ' + slot}
+                src="/hotaru-poses.png"
+                alt={ui('Hotaru character art')}
+              />
             ) : art ? (
-              <Picture id={id} blob={art} alt="角色原稿" />
+              <Picture id={id} blob={art} alt={ui('Source art')} />
             ) : (
               <FileImage />
             )}
           </div>
           {mode === 'trace' && traced && (
             <button className="sc-text" type="button" onClick={() => cutout(undefined)}>
-              重新取樣
+              {ui('Trace again')}
             </button>
           )}
           {mode === 'custom' && (
             <div className="sf-line">
-              <ImageInput id={id} label="上載立繪" done={(v) => store(v)} />
-              <small>{instruction}請使用透明或單色背景，角色之間保留空白。</small>
+              <ImageInput id={id} label={ui('Upload artwork')} done={(v) => store(v)} />
+              <small>
+                {instruction}
+                {ui('Use a transparent or solid background. Leave space between the poses.')}
+              </small>
             </div>
           )}
           {result && mode === 'ai' && (
             <div className="sf-line">
               {resultUrl && (
                 <a className="sf-btn" href={resultUrl} download="character-art.png">
-                  下載原稿
+                  {ui('Download artwork')}
                 </a>
               )}
               <button type="button" className="sc-text" onClick={() => generated(undefined)}>
-                返回描述
+                {ui('Back to description')}
               </button>
             </div>
           )}
           <ColorChoice
-            label={mode === 'hotaru' ? (slot === 'traveler' ? '圍巾' : '腰帶') : '紅色部分'}
+            label={mode === 'hotaru' ? (slot === 'traveler' ? ui('Scarf') : ui('Belt')) : ui('Red areas')}
             value={accent}
             pick={dye}
           />
           {slot === 'traveler' && (
-            <ColorChoice label={mode === 'hotaru' ? '外衣' : '深藍部分'} value={cloth} pick={paint} />
+            <ColorChoice
+              label={mode === 'hotaru' ? ui('Coat') : ui('Navy areas')}
+              value={cloth}
+              pick={paint}
+            />
           )}
         </>
       )}
       {tools && !tools.available && !ai && (
         <p role="alert" className="problem">
-          找不到 Aseprite 1.3 或以上版本。請查看 Aseprite 連接設定。
+          {ui('Aseprite 1.3 or newer was not found. Check the Aseprite settings.')}
         </p>
       )}
       {!tracing && (
         <div className="sf-line spread sc-generate">
           <small>
             {ai
-              ? 'Codex · 單張原稿'
-              : 'Aseprite · 64 × 64 · ' + (slot === 'traveler' ? '128' : '8') + ' 格 · 本機生成'}
+              ? ui('Codex · One image')
+              : 'Aseprite · 64 × 64 · ' + (slot === 'traveler' ? '128' : '8') + ui(' frames · Local')}
           </small>
           {ai ? (
             <button
@@ -293,7 +326,8 @@ export function CharacterDraft({
                 if (output) generated(output);
               }}
             >
-              <Sparkles />用 Codex 生成原稿
+              <Sparkles />
+              {ui('Generate with Codex')}
             </button>
           ) : (
             <button
@@ -317,7 +351,8 @@ export function CharacterDraft({
               }
               disabled={!tools?.available || !name.trim() || (mode !== 'hotaru' && !art)}
             >
-              {busy ? <LoaderCircle className="animate-spin" /> : <WandSparkles />}生成動畫
+              {busy ? <LoaderCircle className="animate-spin" /> : <WandSparkles />}
+              {ui('Generate animation')}
               <ArrowRight />
             </button>
           )}

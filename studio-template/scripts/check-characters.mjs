@@ -103,8 +103,8 @@ await fixture(
         .locator('header.studio-top nav')
         .getByRole('button', { name: /^Assets/ })
         .click();
-    await click('我的專案');
-    await click('開啟螢火橋');
+    await click('My projects');
+    await click('Open Hotaru Crossing');
     await page.locator('.rv-proof summary').waitFor();
     const id = new URL(page.url()).searchParams.get('project');
     const project = join(root, 'projects', id);
@@ -113,43 +113,43 @@ await fixture(
     const latest = () => state().plan.reviews[0].versions.at(-1);
     const proof = () => JSON.parse(readFileSync(join(project, 'evidence', latest().captureId + '.json')));
     const first = latest();
-    await click('製作角色');
-    await page.getByRole('dialog', { name: '新增角色' }).waitFor();
+    await click('Create character');
+    await page.getByRole('dialog', { name: 'New character' }).waitFor();
     await page
       .locator('.sc-connector')
       .filter({ hasText: /Aseprite \d/ })
       .waitFor();
     await shot('character-draft');
-    await click('生成動畫');
-    await button('實機試穿').waitFor();
-    await click('暫停動畫');
+    await click('Generate animation');
+    await button('Try in game').waitFor();
+    await click('Pause animation');
     const firstVersion = get().versions[0];
     assert.equal(firstVersion.times.length, 128);
     assert.equal(firstVersion.layers.length, 6);
     assert.equal(firstVersion.atlas, original.actors.traveler);
     assert.equal(calls, 0);
-    await click('待機');
-    await click('第 1 格');
+    await click('Idle');
+    await click('Frame 1');
     await page.locator('.sc-stage .sc-frame').waitFor();
     await shot('character-library');
     await page.locator('.sc-connector').click();
     const pluginFile = page.waitForEvent('download');
-    await click('下載 Aseprite 擴充套件');
+    await click('Download Aseprite extension');
     assert.deepEqual(readFileSync(await (await pluginFile).path()), extension());
-    await click('關閉');
-    await click('提燈');
-    await click('行走');
-    await page.getByLabel('方向').selectOption('2');
-    await click('第 4 格');
+    await click('Close');
+    await click('Lantern');
+    await click('Walk');
+    await page.getByLabel('Direction').selectOption('2');
+    await click('Frame 4');
     assert.equal(await page.locator('.sc-stage').getAttribute('data-current'), '115');
     await shot('character-lantern');
-    await click('在 Aseprite 編輯');
-    await page.getByText(/在 Aseprite 按 Ctrl/).waitFor();
-    await page.getByText(/插件已送回/).waitFor();
+    await click('Edit in Aseprite');
+    await page.getByText(/Save in Aseprite with Ctrl/).waitFor();
+    await page.getByText(/Plugin edits in/).waitFor();
     assert.equal(invoked.length, 1);
     assert.equal(get().versions.length, 1);
-    await click('同步修改');
-    await page.getByText(/已匯入新版本/).waitFor();
+    await click('Sync changes');
+    await page.getByText(/Changes synced/).waitFor();
     assert.equal(get().versions.length, 2);
     const edited = get().versions[1];
     assert.equal(edited.origin, 'aseprite');
@@ -158,19 +158,19 @@ await fixture(
     assert.ok(edited.layers.includes('Golden pin'));
     assert.notEqual(edited.atlas, firstVersion.atlas);
     assert.equal(get().versions[0].native, firstVersion.native);
-    await click('實機試穿');
+    await click('Try in game');
     await page.locator('img.sc-shot').waitFor();
     assert.equal(latest().id, first.id);
     assert.equal(state().plan.sprites.equipped.traveler, null);
-    await click('套用並重拍');
+    await click('Apply and capture');
     await page.locator('.rv-proof').waitFor();
     assert.equal(state().plan.sprites.equipped.traveler, edited.id);
     assert.equal(proof().actors.traveler, edited.atlas);
     assert.notEqual(latest().blob, first.blob);
     assert.equal(original.build, externalScene().build);
     await nav();
-    await click('還原遊戲預設角色');
-    await click('還原並重拍');
+    await click('Restore default character');
+    await click('Restore and capture');
     await page.locator('.rv-proof').waitFor();
     assert.equal(state().plan.sprites.equipped.traveler, null);
     assert.equal(proof().actors.traveler, firstVersion.atlas);
@@ -192,39 +192,39 @@ await fixture(
       { cwd: editDir, windowsHide: true, timeout: 35000 },
     );
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await page.getByText(/偵測到 v1 工作副本/).waitFor();
-    await click('同步修改');
-    await page.getByText(/已匯入新版本/).waitFor();
+    await page.getByText(/Edits detected in v1/).waitFor();
+    await click('Sync changes');
+    await page.getByText(/Changes synced/).waitFor();
     assert.equal(get().versions.length, 3);
     assert.equal(get().versions[2].times[1], 309);
     assert.equal(get().versions[2].native, digest(readFileSync(invoked[0])));
     assert.equal(get().versions[1].native, edited.native);
     assert.equal(get().versions[0].native, firstVersion.native);
     await page.locator('.sc-ready').waitFor({ state: 'detached' });
-    await page.getByLabel('角色版本').selectOption(firstVersion.id);
-    await click('生成新版');
-    await click('圍巾 #027974');
-    await click('生成動畫');
-    await page.getByText(/已儲存新版本/).waitFor();
+    await page.getByLabel('Character version').selectOption(firstVersion.id);
+    await click('New version');
+    await click('Scarf #027974');
+    await click('Generate animation');
+    await page.getByText(/Version saved/).waitFor();
     assert.equal(get().versions.length, 4);
     assert.notEqual(get().versions[3].atlas, firstVersion.atlas);
-    await page.getByLabel('角色版本').selectOption(edited.id);
-    await click('匯出');
+    await page.getByLabel('Character version').selectOption(edited.id);
+    await click('Export');
     const pack = page.waitForEvent('download');
-    await click('下載完整角色包');
+    await click('Download character pack');
     const files = unzipSync(readFileSync(await (await pack).path()));
     assert.equal(digest(files['sprites/traveler.png']), edited.atlas);
     assert.equal(digest(files['design/traveler.aseprite']), edited.native);
     assert.equal(JSON.parse(Buffer.from(files['sprites/traveler.json'])).meta.frameTags.length, 16);
-    await click('關閉');
+    await click('Close');
     await click('燈婆婆');
     await shot('character-keeper-draft');
-    await click('生成動畫');
-    await page.getByText(/已儲存新版本/).waitFor();
+    await click('Generate animation');
+    await page.getByText(/Version saved/).waitFor();
     assert.equal(get(1).versions[0].atlas, original.actors.keeper);
     assert.equal(await page.locator('.sc-start').count(), 0);
-    await click('暫停動畫');
-    await click('第 1 格');
+    await click('Pause animation');
+    await click('Frame 1');
     await shot('character-keeper');
     await page.setViewportSize({ width: 1024, height: 640 });
     await click('Toggle light or dark mode');
@@ -235,24 +235,24 @@ await fixture(
     assert.ok(crop.square <= crop.height + 1);
     assert.ok(await page.locator('.sc-workspace').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
     await page.setViewportSize({ width: 1440, height: 900 });
-    await click('新增角色');
-    await click('AI 生成原稿');
-    await page.getByLabel('角色描述').fill('Test fixture');
+    await click('New character');
+    await click('AI artwork');
+    await page.getByLabel('Character description').fill('Test fixture');
     assert.equal(calls, 0);
-    await click('用 Codex 生成原稿');
-    await button('生成動畫').waitFor();
+    await click('Generate with Codex');
+    await button('Generate animation').waitFor();
     assert.equal(calls, 1);
     const artFile = page.waitForEvent('download');
-    await page.getByRole('link', { name: '下載原稿' }).click();
+    await page.getByRole('link', { name: 'Download artwork' }).click();
     assert.deepEqual(readFileSync(await (await artFile).path()), artwork);
-    await click('生成動畫');
-    await page.getByText(/已儲存新版本/).waitFor();
+    await click('Generate animation');
+    await page.getByText(/Version saved/).waitFor();
     assert.equal(get(2).versions[0].origin, 'codex');
-    await click('新增角色');
-    await page.getByLabel('動畫類型').selectOption('keeper');
-    await page.getByLabel('角色名稱').fill('描圖測試');
-    await click('概念取樣');
-    const trace = page.getByLabel('角色輪廓編輯器');
+    await click('New character');
+    await page.getByLabel('Animation type').selectOption('keeper');
+    await page.getByLabel('Character name').fill('描圖測試');
+    await click('Trace concept');
+    const trace = page.getByLabel('Character outline editor');
     await trace.waitFor();
     const worldPoint = async (x, y) =>
       trace.evaluate(
@@ -270,7 +270,7 @@ await fixture(
     await page.mouse.down();
     await pointer(374, 525);
     await page.mouse.up();
-    await page.getByText(/沿輪廓點選/).waitFor();
+    await page.getByText(/Click or trace/).waitFor();
     for (const [x, y] of [
       [291, 386],
       [326, 386],
@@ -288,30 +288,30 @@ await fixture(
       await page.mouse.up();
     }
     await shot('character-trace');
-    await click('使用立繪');
-    await click('生成動畫');
-    await page.getByText(/已儲存新版本/).waitFor();
+    await click('Use artwork');
+    await click('Generate animation');
+    await page.getByText(/Version saved/).waitFor();
     assert.equal(get(3).versions[0].origin, 'local');
     assert.equal(get(3).versions[0].times.length, 8);
     assert.equal(get(3).versions[0].reference, state().plan.reviews[0].versions[0].blob);
     assert.equal(calls, 1);
     const dl = page.waitForEvent('download');
-    await click('匯出備份');
+    await click('Export backup');
     const backup = readFileSync(await (await dl).path());
     const saved = JSON.parse(backup);
     assert.ok(Object.keys(saved.sources).length >= 5);
     assert.equal(digest(Buffer.from(saved.sources[edited.native], 'base64')), edited.native);
-    await click('我的專案');
+    await click('My projects');
     await page
-      .getByLabel('匯入備份檔案')
+      .getByLabel('Import backup file')
       .setInputFiles({ name: 'actors.json', mimeType: 'application/json', buffer: backup });
     await page.waitForURL((u) => u.searchParams.get('project') !== id && u.searchParams.has('project'));
     await nav();
-    await button('在 Aseprite 編輯').waitFor();
-    await page.getByLabel('角色版本').selectOption(edited.id);
-    await click('匯出');
+    await button('Edit in Aseprite').waitFor();
+    await page.getByLabel('Character version').selectOption(edited.id);
+    await click('Export');
     const layerFile = page.waitForEvent('download');
-    await click('.aseprite 原稿');
+    await click('.aseprite source');
     assert.equal(digest(readFileSync(await (await layerFile).path())), edited.native);
     assert.deepEqual(pngInfo(Buffer.from(saved.images[edited.atlas], 'base64')), {
       width: 512,

@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
@@ -70,6 +71,7 @@ const GlbCardThumbnail: React.FC<{
   onPreviewZoom?: (dataUrl: string) => void;
   darkMode?: boolean;
 }> = ({ glbPath, alt, onOpenOrbit, hideOrbitBtn = false, onPreviewZoom, darkMode = false }) => {
+  const ui = useText();
   const [render, setRender] = useState<GlbRenderResult | undefined>(() =>
     getCachedGlbSnapshot(glbPath)
   );
@@ -117,7 +119,7 @@ const GlbCardThumbnail: React.FC<{
           <Loader2
             className={`w-3.5 h-3.5 animate-spin ${darkMode ? 'text-slate-300' : 'text-[#4b5563]'}`}
           />
-          <span>Loading 3D…</span>
+          <span>{ui('Loading 3D…')}</span>
         </div>
       )}
 
@@ -151,7 +153,7 @@ const GlbCardThumbnail: React.FC<{
             onOpenOrbit();
           }}
           onDoubleClick={(e) => e.stopPropagation()}
-          title="Spin & mark up in 3D"
+          title={ui('Spin & mark up in 3D')}
           className={`absolute bottom-1.5 right-1.5 flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-medium shadow-2xs transition-all cursor-pointer ${
             darkMode
               ? 'bg-slate-900/90 opacity-90 group-hover:opacity-100 hover:bg-white hover:text-slate-900 border-slate-700 text-slate-100'
@@ -159,7 +161,7 @@ const GlbCardThumbnail: React.FC<{
           }`}
         >
           <RotateCw className="w-2.5 h-2.5" />
-          <span>3D Orbit</span>
+          <span>{ui('3D Orbit')}</span>
         </button>
       )}
     </div>
@@ -177,6 +179,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
   onAddToReviewQueue,
   onInspect3DModel,
 }) => {
+  const ui = useText();
   const gameAssets = useMemo(
     () => dataset.galleryAssets.filter((a) => a.gameId === activeGame),
     [dataset.galleryAssets, activeGame]
@@ -553,7 +556,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
           className={`inline-flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap shrink-0 ${dotTextCls}`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-          <span>Needs look</span>
+          <span>{ui('Needs look')}</span>
         </span>
       );
     }
@@ -563,7 +566,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
           className={`inline-flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap shrink-0 ${dotTextCls}`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-          <span>Updating</span>
+          <span>{ui('Updating')}</span>
         </span>
       );
     }
@@ -572,7 +575,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
         className={`inline-flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap shrink-0 ${dotTextCls}`}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-        <span>Up to date</span>
+        <span>{ui('Up to date')}</span>
       </span>
     );
   };
@@ -698,7 +701,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
       {!sidebarCollapsed && (
         <>
           <aside
-            aria-label="Gallery filters and search"
+            aria-label={ui('Gallery filters and search')}
             style={{ width: sidebarWidth }}
             className={`shrink-0 border-r flex flex-col p-3 select-none overflow-y-auto ${
               darkMode
@@ -720,15 +723,15 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                 <input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search assets..."
-                  aria-label="Search assets"
+                  placeholder={ui('Search assets...')}
+                  aria-label={ui('Search assets')}
                   className="w-full min-w-0 text-[12px] bg-transparent outline-none placeholder:text-[#9ca3af]"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    aria-label="Clear search"
+                    aria-label={ui('Clear search')}
                     className="text-[#9ca3af] hover:text-[#374151] dark:hover:text-slate-200 cursor-pointer shrink-0"
                   >
                     <X className="w-3 h-3" />
@@ -738,8 +741,8 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
               <button
                 type="button"
                 onClick={() => setSidebarCollapsed(true)}
-                title="Collapse sidebar"
-                aria-label="Collapse sidebar"
+                title={ui('Collapse sidebar')}
+                aria-label={ui('Collapse sidebar')}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
                   darkMode
                     ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
@@ -752,7 +755,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
 
             {/* 2. Scenes / Places */}
             <div className="space-y-1.5">
-              <div className={`px-2 text-[12px] font-medium ${darkMode ? 'text-slate-300' : 'text-[#6b7280]'}`}>Scenes / Places</div>
+              <div className={`px-2 text-[12px] font-medium ${darkMode ? 'text-slate-300' : 'text-[#6b7280]'}`}>{ui('Scenes / Places')}</div>
 
               {/* Prominent 1-click "In Current Scene" filter */}
               {currentSceneZone && (
@@ -772,7 +775,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[12px] font-medium truncate">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="truncate">In Current Scene</span>
+                      <span className="truncate">{ui('In Current Scene')}</span>
                     </span>
                     <span className={`text-[11px] font-medium tabular-nums ${darkMode ? 'text-slate-300' : 'text-[#6b7280]'}`}>
                       {currentSceneCount}
@@ -791,7 +794,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                   onClick={() => setActiveZoneId('all')}
                   className={railBtnCls(activeZoneId === 'all')}
                 >
-                  <span className="truncate">All scenes</span>
+                  <span className="truncate">{ui('All scenes')}</span>
                   <span className={`text-[11px] tabular-nums ${darkMode ? 'text-slate-300' : 'text-[#6b7280]'}`}>
                     {gameAssets.length}
                   </span>
@@ -824,7 +827,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
 
             {/* 3. Categories (with nested subcategories directly beneath active category) */}
             <div className="space-y-1">
-              <div className={`px-2 text-[12px] font-medium mb-1 ${darkMode ? 'text-slate-300' : 'text-[#6b7280]'}`}>Categories</div>
+              <div className={`px-2 text-[12px] font-medium mb-1 ${darkMode ? 'text-slate-300' : 'text-[#6b7280]'}`}>{ui('Categories')}</div>
 
               <button
                 type="button"
@@ -882,7 +885,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                               ? `Collapse ${cat.label} subcategories`
                               : `Expand ${cat.label} subcategories`
                           }
-                          title={isExpanded ? 'Collapse subcategories' : 'Expand subcategories'}
+                          title={isExpanded ? ui('Collapse subcategories') : ui('Expand subcategories')}
                           className={`p-0.5 rounded transition-colors cursor-pointer shrink-0 ${
                             darkMode
                               ? 'text-slate-400 hover:text-white hover:bg-slate-700/70'
@@ -946,7 +949,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                               : 'text-[#6b7280] hover:bg-white hover:text-[#111827]'
                           }`}
                         >
-                          <span className="truncate">All</span>
+                          <span className="truncate">{ui('All')}</span>
                           <span className="text-[10.5px] tabular-nums text-[#6b7280]">{count}</span>
                         </button>
                         {cat.subcategories.map((sub) => {
@@ -996,7 +999,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
             maxWidth={360}
             onResize={setSidebarWidth}
             darkMode={darkMode}
-            ariaLabel="Resize filters sidebar"
+            ariaLabel={ui('Resize filters sidebar')}
           />
         </>
       )}
@@ -1019,8 +1022,8 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
               <button
                 type="button"
                 onClick={() => setSidebarCollapsed(false)}
-                title="Expand filters & search sidebar"
-                aria-label="Expand filters & search sidebar"
+                title={ui('Expand filters & search sidebar')}
+                aria-label={ui('Expand filters & search sidebar')}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 mr-1 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   darkMode
                     ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white'
@@ -1028,7 +1031,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                 }`}
               >
                 <PanelLeftOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>Filters</span>
+                <span>{ui('Filters')}</span>
                 {hasActiveSidebarFilter && (
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                 )}
@@ -1037,11 +1040,11 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
 
             {(
               [
-                { id: 'all', label: 'All', count: statusCounts.all },
-                { id: 'needs_review', label: 'Needs review', count: statusCounts.needs_review },
-                { id: 'updating', label: 'Updating', count: statusCounts.updating },
-                { id: 'up_to_date', label: 'Up to date', count: statusCounts.up_to_date },
-                { id: 'existing', label: 'Existing', count: statusCounts.existing },
+                { id: 'all', label: ui('All'), count: statusCounts.all },
+                { id: 'needs_review', label: ui('Needs review'), count: statusCounts.needs_review },
+                { id: 'updating', label: ui('Updating'), count: statusCounts.updating },
+                { id: 'up_to_date', label: ui('Up to date'), count: statusCounts.up_to_date },
+                { id: 'existing', label: ui('Existing'), count: statusCounts.existing },
               ] as { id: StatusChipFilter; label: string; count: number }[]
             ).map((chip) => {
               const active = statusFilter === chip.id;
@@ -1072,7 +1075,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
             <button
               type="button"
               onClick={() => setRedesignLookOpen((v) => !v)}
-              title="Try lighting styles before asking Codex to update"
+              title={ui('Try lighting styles before asking Codex to update')}
               className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 redesignLookOpen
                   ? darkMode
@@ -1084,7 +1087,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
               }`}
             >
               <Sliders className="w-3 h-3 shrink-0" />
-              <span>Adjust Look</span>
+              <span>{ui('Adjust Look')}</span>
             </button>
 
             <button
@@ -1097,10 +1100,10 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
               }}
               title={
                 selectedAssets.length < 2
-                  ? 'Select 2–4 items (checkbox or Shift+Click) to compare side by side'
+                  ? ui('Select 2–4 items (checkbox or Shift+Click) to compare side by side')
                   : selectedAssets.length > 4
-                  ? 'Select 2–4 items to compare'
-                  : 'Compare selected items side by side at real scale'
+                  ? ui('Select 2–4 items to compare')
+                  : ui('Compare selected items side by side at real scale')
               }
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums shadow-2xs ${
                 selectedAssets.length < 2 || selectedAssets.length > 4
@@ -1113,7 +1116,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
               }`}
             >
               <Columns2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Compare ({selectedAssets.length})</span>
+              <span>{ui('Compare (')}{selectedAssets.length})</span>
             </button>
           </div>
         </div>
@@ -1137,20 +1140,20 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-[12.5px] font-semibold">
-                      Adjust Look
+                      {ui('Adjust Look')}
                     </span>
                     <span
                       className={`text-[11px] truncate ${
                         darkMode ? 'text-slate-400' : 'text-[#6b7280]'
                       }`}
                     >
-                      Preview lighting styles before asking Codex to update
+                      {ui('Preview lighting styles before asking Codex to update')}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setRedesignLookOpen(false)}
-                    aria-label="Close Adjust Look"
+                    aria-label={ui('Close Adjust Look')}
                     className={`p-1 rounded-md cursor-pointer transition-colors ${
                       darkMode
                         ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -1173,7 +1176,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                           subtitle: activeLookPreview.tradeoff,
                         })
                       }
-                      title="Click to inspect full look preview"
+                      title={ui('Click to inspect full look preview')}
                       className={`group/look relative block w-full aspect-[16/10] rounded-lg overflow-hidden border bg-slate-900 cursor-zoom-in ${
                         darkMode ? 'border-slate-700' : 'border-[#e5e7eb]'
                       }`}
@@ -1208,7 +1211,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                               setLookFirelightOn(false);
                               setLookFilmPassOn(false);
                             }}
-                            title="Reset layers back to Base Painting"
+                            title={ui('Reset layers back to Base Painting')}
                             className={`px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
                               !lookFirelightOn && !lookFilmPassOn
                                 ? darkMode
@@ -1219,7 +1222,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                                 : 'bg-[#f3f4f6] border-[#d1d5db] text-[#111827] hover:bg-[#e5e7eb]'
                             }`}
                           >
-                            Base Painting
+                            {ui('Base Painting')}
                           </button>
                           <button
                             type="button"
@@ -1238,7 +1241,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                                 : 'bg-white border-[#e5e7eb] text-[#4b5563] hover:bg-[#f8f9fb]'
                             }`}
                           >
-                            +Firelight
+                            {ui('+Firelight')}
                           </button>
                           <button
                             type="button"
@@ -1257,7 +1260,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                                 : 'bg-white border-[#e5e7eb] text-[#4b5563] hover:bg-[#f8f9fb]'
                             }`}
                           >
-                            +Film Pass
+                            {ui('+Film Pass')}
                           </button>
                         </>
                       ) : (
@@ -1265,7 +1268,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                           <button
                             type="button"
                             onClick={() => setLookFixesOn(false)}
-                            title="Reset layers back to Base Court"
+                            title={ui('Reset layers back to Base Court')}
                             className={`px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
                               !lookFixesOn
                                 ? darkMode
@@ -1276,7 +1279,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                                 : 'bg-[#f3f4f6] border-[#d1d5db] text-[#111827] hover:bg-[#e5e7eb]'
                             }`}
                           >
-                            Base Court
+                            {ui('Base Court')}
                           </button>
                           <button
                             type="button"
@@ -1291,7 +1294,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                                 : 'bg-white border-[#e5e7eb] text-[#4b5563] hover:bg-[#f8f9fb]'
                             }`}
                           >
-                            +Polish &amp; Fixes
+                            {ui('+Polish & Fixes')}
                           </button>
                         </>
                       )}
@@ -1313,7 +1316,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                           }`}
                         >
                           <span>
-                            {activeGame === 'last-lantern' ? 'Firelight warmth' : 'Court rim glow'}
+                            {activeGame === 'last-lantern' ? ui('Firelight warmth') : ui('Court rim glow')}
                           </span>
                           <span
                             className={`font-medium tabular-nums ${
@@ -1342,7 +1345,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                           }`}
                         >
                           <span>
-                            {activeGame === 'last-lantern' ? 'Shadow depth' : 'Arena contrast'}
+                            {activeGame === 'last-lantern' ? ui('Shadow depth') : ui('Arena contrast')}
                           </span>
                           <span
                             className={`font-medium tabular-nums ${
@@ -1380,12 +1383,12 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                         {lookQueuedFeedback ? (
                           <>
                             <Check className="w-3 h-3" />
-                            <span>Added to Review Queue</span>
+                            <span>{ui('Added to Review Queue')}</span>
                           </>
                         ) : (
                           <>
                             <Plus className="w-3 h-3" />
-                            <span>Add Choice to Queue</span>
+                            <span>{ui('Add Choice to Queue')}</span>
                           </>
                         )}
                       </button>
@@ -1403,7 +1406,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                     : 'border-[#d1d5db] bg-white text-[#4b5563]'
                 }`}
               >
-                <span>No assets match your active filter.</span>
+                <span>{ui('No assets match your active filter.')}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -1417,7 +1420,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                     darkMode ? 'text-white' : 'text-[#111827]'
                   }`}
                 >
-                  Clear filters
+                  {ui('Clear filters')}
                 </button>
               </div>
             ) : (
@@ -1504,7 +1507,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                                   handleInspectAsset(asset);
                                 }}
                                 onDoubleClick={(e) => e.stopPropagation()}
-                                title="Spin & mark up in 3D"
+                                title={ui('Spin & mark up in 3D')}
                                 className={`absolute bottom-1.5 right-1.5 flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-medium shadow-2xs transition-all cursor-pointer ${
                                   darkMode
                                     ? 'bg-slate-900/90 opacity-90 group-hover:opacity-100 hover:bg-white hover:text-slate-900 border-slate-700 text-slate-100'
@@ -1512,7 +1515,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                                 }`}
                               >
                                 <RotateCw className="w-2.5 h-2.5" />
-                                <span>3D Orbit</span>
+                                <span>{ui('3D Orbit')}</span>
                               </button>
                             )}
                           </div>
@@ -1532,8 +1535,8 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                           aria-pressed={isSelected}
                           title={
                             isSelected
-                              ? 'Click to deselect from multi-select'
-                              : 'Click to add to multi-select'
+                              ? ui('Click to deselect from multi-select')
+                              : ui('Click to add to multi-select')
                           }
                           className={`absolute top-2 left-2 w-4.5 h-4.5 rounded-[5px] border flex items-center justify-center transition-colors cursor-pointer ${
                             isSelected
@@ -1587,7 +1590,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                               }`}
                             >
                               <Sparkles className="w-2.5 h-2.5 shrink-0" />
-                              <span>Model · Anim · Audio</span>
+                              <span>{ui('Model · Anim · Audio')}</span>
                             </button>
                           )}
                         </div>
@@ -1618,7 +1621,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                 maxWidth={540}
                 onResize={setDirectionWidth}
                 darkMode={darkMode}
-                ariaLabel="Resize direction panel"
+                ariaLabel={ui('Resize direction panel')}
               />
               <div
                 style={{ width: directionWidth }}
@@ -1669,12 +1672,12 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                         }`}
                       >
                         <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                        <span>Quick tips</span>
+                        <span>{ui('Quick tips')}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setShowQuickTips(false)}
-                        aria-label="Dismiss quick tips"
+                        aria-label={ui('Dismiss quick tips')}
                         className={`p-0.5 rounded cursor-pointer transition-colors ${
                           darkMode
                             ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -1686,8 +1689,8 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                     </div>
                     <p className="text-[11.5px] leading-[1.55]">
                       {activeGame === 'space-hoops'
-                        ? 'Click Model · Anim · Audio or double-click any card to open its all-in-one Dossier · Shift+Click to multi-select'
-                        : 'Click Model · Anim · Audio or Open Dossier & Draw / Circle to inspect animations, sounds & markup · Shift+Click to multi-select'}
+                        ? ui('Click Model · Anim · Audio or double-click any card to open its all-in-one Dossier · Shift+Click to multi-select')
+                        : ui('Click Model · Anim · Audio or Open Dossier & Draw / Circle to inspect animations, sounds & markup · Shift+Click to multi-select')}
                     </p>
                   </div>
                 )}
@@ -1718,16 +1721,16 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
             >
               <div>
                 <h3 className="text-[14px] font-semibold">
-                  Side-by-side scale compare ({selectedAssets.slice(0, 4).length})
+                  {ui('Side-by-side scale compare (')}{selectedAssets.slice(0, 4).length})
                 </h3>
                 <p className="text-[11.5px] text-[#6b7280]">
-                  Check proportions, silhouette readability, and style consistency on one baseline.
+                  {ui('Check proportions, silhouette readability, and style consistency on one baseline.')}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setCompareModalOpen(false)}
-                aria-label="Close scale comparison"
+                aria-label={ui('Close scale comparison')}
                 className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
                   darkMode
                     ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -1851,12 +1854,12 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
                         {asset.glbPath ? (
                           <>
                             <RotateCw className="w-3 h-3" />
-                            <span>Open 3D view</span>
+                            <span>{ui('Open 3D view')}</span>
                           </>
                         ) : (
                           <>
                             <Pencil className="w-3 h-3" />
-                            <span>Open Markup</span>
+                            <span>{ui('Open Markup')}</span>
                           </>
                         )}
                       </button>
@@ -1901,7 +1904,7 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
               <button
                 type="button"
                 onClick={() => setOrbitModalAsset(null)}
-                aria-label="Close 3D viewer"
+                aria-label={ui('Close 3D viewer')}
                 className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
                   darkMode
                     ? 'text-slate-400 hover:text-white hover:bg-slate-800'

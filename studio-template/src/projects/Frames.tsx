@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { ImageOff } from 'lucide-react';
 import { useImage } from './ui';
@@ -56,6 +57,7 @@ export function Frame({
   visible,
   hideMarks,
 }: Props) {
+  const ui = useText();
   const url = useImage(project, version?.blob);
   const parent = useRef<HTMLDivElement>(null);
   const [natural, size] = useState<Size>();
@@ -122,15 +124,15 @@ export function Frame({
       {!version ? (
         <div className="sf-placeholder">
           <ImageOff />
-          等候圖片
+          {ui('Waiting for image')}
         </div>
       ) : failed || url === '' ? (
         <div className="sf-placeholder">
           <ImageOff />
-          找不到圖片，請從備份還原
+          {ui('Missing image. Restore a backup.')}
         </div>
       ) : !url ? (
-        <div className="sf-placeholder">載入中…</div>
+        <div className="sf-placeholder">{ui('Loading…')}</div>
       ) : (
         <div
           className={'sf-plane ' + tool}
@@ -178,7 +180,7 @@ export function Frame({
               <button
                 type="button"
                 key={n.id}
-                aria-label={'記號 ' + n.number}
+                aria-label={ui('Mark ') + n.number}
                 className={'sf-marker ' + n.status + (active === n.id ? ' active' : '')}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => select(n.id)}
@@ -188,7 +190,7 @@ export function Frame({
                 }}
               >
                 {n.number}
-                {n.shape === 'text' && <span>{n.comment || '文字'}</span>}
+                {n.shape === 'text' && <span>{n.comment || ui('Text')}</span>}
               </button>
             ))}
         </div>

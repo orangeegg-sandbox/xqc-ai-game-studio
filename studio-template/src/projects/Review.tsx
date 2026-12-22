@@ -1,3 +1,4 @@
+import { textNow, useLanguage, useText } from '../language';
 import { useState, useRef, useEffect, type ReactNode, type RefObject } from 'react';
 import {
   Columns2,
@@ -45,10 +46,11 @@ type Props = Editing & {
 };
 function newReview(origin: Origin, plan: Plan): Review {
   const scene = plan.scenes.find((s) => s.id === origin.scene);
-  const title = scene?.title || plan.sections.find((a) => a.id === origin.section)?.title || '新審閱';
+  const title =
+    scene?.title || plan.sections.find((a) => a.id === origin.section)?.title || textNow('New review');
   return {
     id: uid(),
-    name: (title + ' · 入場').slice(0, 160),
+    name: (title + textNow(' · Arrival')).slice(0, 160),
     route: 'arrival',
     sections: origin.section ? [origin.section] : [],
     scenes: origin.scene ? [origin.scene] : [],
@@ -73,36 +75,39 @@ function ReviewSetup({
   save: (r: Review) => void;
   close: () => void;
 }) {
+  const ui = useText();
   const [v, set] = useState(() => current ?? newReview(origin, plan));
   function toggle(k: 'sections' | 'scenes', id: string) {
     const values = v[k];
     set({ ...v, [k]: values.includes(id) ? values.filter((a) => a !== id) : [...values, id] });
   }
   return (
-    <Dialog title={current ? '編輯審閱與關聯' : '新增畫面審閱'} close={close}>
+    <Dialog title={current ? ui('Edit review and links') : ui('New visual review')} close={close}>
       <div className="sf-stack">
-        <Field label="審閱名稱" value={v.name} update={(name) => set({ ...v, name })} focus />
+        <Field label={ui('Review name')} value={v.name} update={(name) => set({ ...v, name })} focus />
         <label className="sf-field">
-          實機視角
+          {ui('Game camera')}
           <select
-            aria-label="實機視角"
+            aria-label={ui('Game camera')}
             disabled={!!current?.versions.some((a) => a.source === 'capture')}
             value={v.route}
             onChange={(e) => set({ ...v, route: e.target.value as Review['route'] })}
           >
-            <option value="arrival">入場 · Arrival</option>
-            <option value="return">回望 · Return</option>
+            <option value="arrival">{ui('Arrival')}</option>
+            <option value="return">{ui('Return')}</option>
           </select>
         </label>
-        <p>勾選同一幕的設計要求和故事節點。兩邊都會開啟這份審閱。</p>
+        <p>
+          {ui('Choose the design sections and story nodes for this scene. Both will open the same review.')}
+        </p>
         {(['sections', 'scenes'] as const).map((k) => (
           <div key={k} className="sf-link-list">
-            <h3>{k === 'sections' ? 'Game Bible' : 'Story & Rules'}</h3>
-            {!plan[k].length && <small>尚未新增內容</small>}
+            <h3>{k === 'sections' ? 'Game Bible' : ui('Story & Rules')}</h3>
+            {!plan[k].length && <small>{ui('No entries yet')}</small>}
             {plan[k].map((i) => (
               <label key={i.id}>
                 <input type="checkbox" checked={v[k].includes(i.id)} onChange={() => toggle(k, i.id)} />
-                {i.title || '未命名'}
+                {i.title || ui('Untitled')}
               </label>
             ))}
           </div>
@@ -112,7 +117,7 @@ function ReviewSetup({
           disabled={!v.name.trim() || (!v.scenes.length && !v.sections.length)}
           onClick={() => save(v)}
         >
-          {current ? '儲存關聯' : '建立審閱'}
+          {current ? ui('Save review links') : ui('Create review')}
         </button>
       </div>
     </Dialog>
@@ -120,6 +125,7 @@ function ReviewSetup({
 }
 
 export function ReviewPage(props: Props) {
+  const ui = useText();
   const { plan: p, origin, create, change, reviewId, setReviewId, jump } = props;
   const r = p.reviews.find((a) => a.id === reviewId) ?? p.reviews[0];
   const [editing, setEditing] = useState(false);
@@ -139,16 +145,20 @@ export function ReviewPage(props: Props) {
       ) : (
         <div className="sf-empty">
           <Columns2 />
-          <h2>概念圖和實機，差在哪裏？</h2>
-          <p>選擇設計段落或故事節點，把同一個視角的版本、圈選和修改要求保存在一起。</p>
+          <h2>{ui('What changed between the concept and the game?')}</h2>
+          <p>
+            {ui(
+              'Choose a design section or story node to keep versions, marks and feedback together for one camera.',
+            )}
+          </p>
           {hasSubject ? (
             <button className="sf-btn primary" onClick={() => create({})}>
               <Plus />
-              新增審閱
+              {ui('Add review')}
             </button>
           ) : (
             <button className="sf-btn primary" onClick={() => jump('section', '')}>
-              先寫設計要求
+              {ui('Write a design requirement')}
               <ArrowRight />
             </button>
           )}
@@ -191,6 +201,16 @@ function ReviewDetail({
   captureControls,
   details,
 }: Props & { review: Review; update: (r: Review, key?: string) => void; setup: () => void }) {
+  const { ui, language } = useLanguage();
+  // Generated capture labels are fixed by the service. Do not translate uploaded filenames or project text.
+  function frameLabel(version: Version) {
+    const match = version.source === 'capture' && /^(試玩|實機) (\d+ · [a-f0-9]{7})$/.exec(version.label);
+    if (!match) return version.label;
+    return ui(match[1] === '試玩' ? 'Playtest {version}' : 'Capture {version}').replace(
+      '{version}',
+      match[2],
+    );
+  }
   const [tool, setTool] = useState<Tool>(external ? 'pin' : 'circle'),
     [mode, setMode] = useState<Layout>('pair');
   const [zoom, scale] = useState(1),
@@ -332,7 +352,7 @@ function ReviewDetail({
             <span className="rv-letter">{side}</span>
             {v ? (
               <select
-                aria-label={side + ' 圖片版本'}
+                aria-label={side + ui(' image version')}
                 value={v.id}
                 onChange={(e) => {
                   if (side === 'A' && prior) before(e.target.value);
@@ -341,12 +361,12 @@ function ReviewDetail({
               >
                 {list.map((i) => (
                   <option key={i.id} value={i.id}>
-                    {i.label}
+                    {frameLabel(i)}
                   </option>
                 ))}
               </select>
             ) : (
-              <b>{side === 'A' ? '參考圖' : '遊戲畫面'}</b>
+              <b>{side === 'A' ? ui('Reference') : ui('Game view')}</b>
             )}
           </div>
         )}
@@ -369,14 +389,20 @@ function ReviewDetail({
         {layout === 'pair' && (
           <div className="sf-line rv-legend">
             <small>
-              {!v ? '未設定' : v.source === 'capture' ? '實機擷取' : side === 'A' ? '參考圖' : '手動匯入'}
-              {v && r.approved === v.id ? ' · 已定稿' : ''}
+              {!v
+                ? ui('Not set')
+                : v.source === 'capture'
+                  ? ui('In-game capture')
+                  : side === 'A'
+                    ? ui('Reference')
+                    : ui('Manual import')}
+              {v && r.approved === v.id ? ui(' · Approved') : ''}
               {dim ? ' · ' + dim.width + '×' + dim.height : ''}
             </small>
             {!prior && (
               <ImageInput
                 id={id}
-                label={side === 'A' ? '上載 A' : '上載 B'}
+                label={side === 'A' ? ui('Upload A') : ui('Upload B')}
                 done={(blob, name) => addImage(side === 'A' ? 'A' : 'B', blob, name)}
               />
             )}
@@ -390,7 +416,11 @@ function ReviewDetail({
       <div className="rv-page">
         <div className="sf-line spread rv-heading">
           <div>
-            <select aria-label="選擇審閱" value={r.id} onChange={(e) => setReviewId(e.target.value)}>
+            <select
+              aria-label={ui('Choose review')}
+              value={r.id}
+              onChange={(e) => setReviewId(e.target.value)}
+            >
               {p.reviews.map((q) => (
                 <option key={q.id} value={q.id}>
                   {q.name}
@@ -401,22 +431,28 @@ function ReviewDetail({
           <div className="sf-line rv-buttons">
             <button className="sf-btn" onClick={setup}>
               <Link2 />
-              編輯關聯
+              {ui('Edit links')}
             </button>
             <button className="sf-btn" onClick={() => create({})}>
               <Plus />
-              新增審閱
+              {ui('Add review')}
             </button>
             {character && a && a.side === 'A' && (
-              <button className="sf-btn" title="用這張參考圖設計角色" onClick={() => character(a.blob)}>
-                製作角色
+              <button
+                className="sf-btn"
+                title={ui('Design a character from this reference')}
+                onClick={() => character(a.blob)}
+              >
+                {ui('Create character')}
               </button>
             )}
             {captureControls?.(r)}
           </div>
         </div>
         <details className="rv-links">
-          <summary>關聯 · {r.sections.length + r.scenes.length}</summary>
+          <summary>
+            {ui('Links ·')} {r.sections.length + r.scenes.length}
+          </summary>
           <div className="sf-line rv-tags">
             {r.sections.map((i) => (
               <button key={i} onClick={() => jump('section', i)}>
@@ -428,7 +464,7 @@ function ReviewDetail({
                 ↳ {p.scenes.find((s) => s.id === i)?.title}
               </button>
             ))}
-            {cards.length > 0 && <button onClick={() => pickFrom('A')}>＋ 從白板選參考</button>}
+            {cards.length > 0 && <button onClick={() => pickFrom('A')}>{ui('+ Choose from Canvas')}</button>}
           </div>
         </details>
         <div className="rv-panel rv-stage">
@@ -436,14 +472,18 @@ function ReviewDetail({
             <div className="sf-line rv-modes">
               {(
                 [
-                  ['pair', '並排', Columns2],
-                  ['wipe', '滑動', ScanLine],
-                  ['overlay', '疊圖', Layers],
+                  ['pair', ui('Side by side'), Columns2],
+                  ['wipe', ui('Wipe'), ScanLine],
+                  ['overlay', ui('Overlay'), Layers],
                 ] as const
               ).map(([value, label, Icon]) => (
                 <button
                   key={value}
-                  title={value !== 'pair' && !compatible ? '請先載入相同比例的圖片' : label}
+                  title={
+                    value !== 'pair' && !compatible
+                      ? ui('Load two images with the same aspect ratio first')
+                      : label
+                  }
                   onClick={() => setMode(value)}
                   disabled={value !== 'pair' && !compatible}
                   aria-pressed={layout === value}
@@ -458,23 +498,28 @@ function ReviewDetail({
                 className="sf-btn"
                 onClick={() => before(prior ? '' : actuals.filter((q) => q !== b).at(-1)!.id)}
               >
-                {prior ? '回到參考對照' : '比較兩次實機'}
+                {prior ? ui('Back to reference') : ui('Compare captures')}
               </button>
             )}
             <div className="sf-line">
               <button
                 className="ic"
-                title="縮小"
+                title={ui('Zoom out')}
                 disabled={zoom <= 1}
                 onClick={() => scale(Math.max(1, zoom - 0.25))}
               >
                 <ZoomOut />
               </button>
               <span>{Math.round(zoom * 100)}%</span>
-              <button className="ic" title="放大" disabled={zoom >= 4} onClick={() => scale(zoom + 0.25)}>
+              <button
+                className="ic"
+                title={ui('Zoom in')}
+                disabled={zoom >= 4}
+                onClick={() => scale(zoom + 0.25)}
+              >
                 <ZoomIn />
               </button>
-              <button className="ic" title="重設視角" onClick={resetZoom}>
+              <button className="ic" title={ui('Reset view')} onClick={resetZoom}>
                 <Maximize2 />
               </button>
             </div>
@@ -492,23 +537,27 @@ function ReviewDetail({
                 min="0"
                 max="100"
                 value={slider}
-                aria-label="比較位置"
+                aria-label={ui('Comparison position')}
                 onChange={(e) => slide(Number(e.target.value))}
               />
               <b>B</b>
             </div>
           )}
           {ready && !compatible && (
-            <p className="rv-warning">兩圖比例不同，已完整並排顯示，沒有拉伸或自動對齊。</p>
+            <p className="rv-warning">
+              {ui(
+                'These images have different aspect ratios. Both are shown in full, side by side, at their original proportions.',
+              )}
+            </p>
           )}
           <div className="sf-line spread rv-controls rv-tools">
             <div className="sf-line rv-modes">
               {(
                 [
-                  ['pan', '移動', Hand],
-                  ['circle', '圈選', Circle],
-                  ['pin', '圖釘', Pin],
-                  ['text', '文字', Type],
+                  ['pan', ui('Pan'), Hand],
+                  ['circle', ui('Circle'), Circle],
+                  ['pin', ui('Pin'), Pin],
+                  ['text', ui('Text'), Type],
                 ] as const
               ).map(([k, label, Icon]) => (
                 <button
@@ -537,17 +586,23 @@ function ReviewDetail({
                 }
               >
                 <MessageSquarePlus />
-                {count ? '討論 ' + count + ' 個標記' : '一起比較'}
+                {count
+                  ? ui('Discuss ') + count + (count === 1 ? ui(' mark') : ui(' marks'))
+                  : ui('Compare together')}
               </button>
             )}
             <small>
               {tool === 'pan'
-                ? '放大後拖曳平移'
+                ? ui('Zoom in and drag to pan')
                 : layout === 'overlay'
-                  ? '在 B 上標記'
-                  : '在圖片上標記，再填寫留言'}
+                  ? ui('Annotate B')
+                  : ui('Mark a spot, then add a comment')}
             </small>
-            <button className="ic" title={hidden ? '顯示批註' : '隱藏批註'} onClick={() => hide(!hidden)}>
+            <button
+              className="ic"
+              title={hidden ? ui('Show annotations') : ui('Hide annotations')}
+              onClick={() => hide(!hidden)}
+            >
               {hidden ? <EyeOff /> : <Eye />}
             </button>
           </div>
@@ -557,7 +612,10 @@ function ReviewDetail({
           {pending.map((m) => (
             <div className="rv-pending sf-line spread" key={m.id}>
               <span>
-                <b>#{m.number} 待驗收</b>　{m.comment || '請檢視修改結果'}
+                <b>
+                  #{m.number} {ui('Needs verification')}
+                </b>
+                　{m.comment || ui('Check the change')}
               </span>
               <button
                 className="sf-btn"
@@ -566,7 +624,7 @@ function ReviewDetail({
                   scroll.current?.scrollTo({ top: 0 });
                 }}
               >
-                查看原標記與目前畫面
+                {ui('See the original mark and current frame')}
               </button>
             </div>
           ))}
@@ -574,52 +632,55 @@ function ReviewDetail({
         <div className="rv-notes-grid">
           <section className="rv-panel rv-notes">
             <div className="sf-line spread">
-              <h3>批註 · {noteList.length}</h3>
+              <h3>
+                {ui('Annotations ·')} {noteList.length}
+              </h3>
               <label>
-                <input type="checkbox" checked={all} onChange={() => showAll(!all)} /> 所有版本
+                <input type="checkbox" checked={all} onChange={() => showAll(!all)} /> {ui('All versions')}
               </label>
               <button className="sf-btn" onClick={() => attach({ review: r.id, left: a?.id, right: b?.id })}>
                 <MessageSquarePlus />
-                討論此畫面
+                {ui('Discuss this frame')}
               </button>
             </div>
             {n && (
               <div className="rv-editor" key={n.id}>
                 <div className="sf-line spread">
                   <b>
-                    #{n.number}　{ver(n.version).label}
+                    #{n.number}　{frameLabel(ver(n.version))}
                   </b>
-                  <button className="ic" aria-label="收起留言" onClick={() => choose('')}>
+                  <button className="ic" aria-label={ui('Collapse comment')} onClick={() => choose('')}>
                     <X />
                   </button>
                 </div>
                 <textarea
                   ref={noteInput}
-                  aria-label="批註留言"
+                  aria-label={ui('Annotation comment')}
                   rows={3}
                   maxLength={8192}
                   value={n.comment}
-                  placeholder="問題在哪裏？期望有甚麼改變？甚麼必須保留？"
+                  placeholder={ui('What should change? What should stay?')}
                   onChange={(e) => saveNote({ ...n, comment: e.target.value }, n.id + 'text')}
                 />
                 <div className="sf-line rv-tags">
                   <select
-                    aria-label="配對記號"
+                    aria-label={ui('Pair marks')}
                     value={n.pair || ''}
                     onChange={(e) => pair(n, e.target.value)}
                   >
-                    <option value="">不配對</option>
+                    <option value="">{ui('No pairing')}</option>
                     {r.notes
                       .filter((m) => ver(m.version).side !== ver(n.version).side)
                       .map((m) => (
                         <option key={m.id} value={m.id}>
-                          配對 #{m.number} · {ver(m.version).label}
+                          {ui('Pair with #')}
+                          {m.number} · {frameLabel(ver(m.version))}
                         </option>
                       ))}
                   </select>
                   <button
                     className="ic danger"
-                    aria-label="刪除記號"
+                    aria-label={ui('Delete mark')}
                     onClick={() => {
                       update({
                         ...r,
@@ -637,19 +698,19 @@ function ReviewDetail({
                     onClick={() => saveNote({ ...n, status: n.status === 'resolved' ? 'open' : 'resolved' })}
                   >
                     <Check />
-                    {n.status === 'resolved' ? '重新開啟' : '已解決'}
+                    {n.status === 'resolved' ? ui('Reopen issue') : ui('Resolved')}
                   </button>
                   <button
                     className="sf-btn primary"
                     onClick={() => attach({ review: r.id, mark: n.id, left: a?.id, right: b?.id })}
                   >
                     <MessageSquarePlus />
-                    加入對話
+                    {ui('Add to chat')}
                   </button>
                 </div>
               </div>
             )}
-            {!noteList.length && <p>尚未有批註。點選「圈選」或「圖釘」後，在需要修改的位置畫記號。</p>}
+            {!noteList.length && <p>{ui('Choose Circle or Pin and mark the area you want to change.')}</p>}
             {noteList.map((m) => (
               <button
                 key={m.id}
@@ -663,30 +724,34 @@ function ReviewDetail({
                 <span className={'rv-num ' + m.status}>{m.number}</span>
                 <span>
                   <b>
-                    {ver(m.version).side} · {ver(m.version).label}
+                    {ver(m.version).side} · {frameLabel(ver(m.version))}
                   </b>
-                  <p>{m.comment || '未填寫留言'}</p>
+                  <p>{m.comment || ui('No comment')}</p>
                 </span>
                 <small>
-                  {m.status === 'resolved' ? '已解決' : m.status === 'verify' ? '待驗收' : '未處理'}
+                  {m.status === 'resolved'
+                    ? ui('Resolved')
+                    : m.status === 'verify'
+                      ? ui('Needs verification')
+                      : ui('Open')}
                 </small>
               </button>
             ))}
           </section>
           <section className="rv-panel rv-history">
             <div className="sf-line spread">
-              <h3>版本紀錄</h3>
+              <h3>{ui('Version history')}</h3>
               {a?.side === 'A' && (
                 <button
                   className="sf-btn"
                   onClick={() => update({ ...r, approved: r.approved === a.id ? null : a.id })}
                 >
                   <Flag />
-                  {r.approved === a.id ? '取消定稿' : 'A 定稿'}
+                  {r.approved === a.id ? ui('Unapprove') : ui('Approve A')}
                 </button>
               )}
             </div>
-            {!r.versions.length && <p>上載圖片就會建立第一個版本。</p>}
+            {!r.versions.length && <p>{ui('Upload an image to create the first version.')}</p>}
             {[...r.versions].reverse().map((v) => (
               <button
                 key={v.id}
@@ -694,14 +759,14 @@ function ReviewDetail({
                 aria-pressed={v === a || v === b}
                 onClick={() => selectVersion(v)}
               >
-                <Picture id={id} blob={v.blob} alt={v.label} />
+                <Picture id={id} blob={v.blob} alt={frameLabel(v)} />
                 <span>
                   <b>
-                    {v.side} · {v.label}
+                    {v.side} · {frameLabel(v)}
                   </b>
                   <small>
-                    {r.approved === v.id ? '已定稿 · ' : ''}
-                    {new Date(v.created).toLocaleString('zh-HK', { hour12: false })}
+                    {r.approved === v.id ? ui('Approved · ') : ''}
+                    {new Date(v.created).toLocaleString(language, { hour12: false })}
                   </small>
                 </span>
               </button>
@@ -710,7 +775,7 @@ function ReviewDetail({
         </div>
       </div>
       {pick && (
-        <Dialog title="從白板選取" close={() => pickFrom(undefined)}>
+        <Dialog title={ui('Choose from board')} close={() => pickFrom(undefined)}>
           {cards.map((c) => (
             <button
               className="rv-thumb"

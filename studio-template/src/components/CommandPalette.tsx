@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
@@ -67,6 +68,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenWelcome,
   onNavigate,
 }) => {
+  const ui = useText();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showAllGames, setShowAllGames] = useState(false);
@@ -82,35 +84,35 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const items = useMemo<PaletteItem[]>(() => {
     const out: PaletteItem[] = [
       // Go to (all 8 Studio tabs, matching TopBar left-to-right order)
-      { id: 'tab-kanban', label: 'Tasks (Kanban & Studio Floor)', sublabel: 'Live AI team floor, tasks & before/after review', keywords: 'tasks kanban office bots review', group: 'Go to', tab: 'kanban' },
-      { id: 'tab-canvas', label: 'Canvas (Ideas & Boards)', sublabel: 'Multi-board whiteboard · Sketch ideas, pick & iterate with AI', keywords: 'canvas whiteboard sketch sticky thariq boards', group: 'Go to', tab: 'canvas' },
-      { id: 'tab-bible', label: 'Game Bible', sublabel: 'Linked multi-doc vault · [[WikiLinks]], WYSIWYG & highlight-to-cite', keywords: 'bible doc plan cite markdown obsidian vault wikilinks', group: 'Go to', tab: 'bible' },
-      { id: 'tab-gallery', label: 'Assets & Character Dossier', sublabel: 'Browse 3D models, 2D art, Adjust Look & Compare', keywords: 'assets gallery models characters 3d dossier', group: 'Go to', tab: 'gallery' },
-      { id: 'tab-ui-hud', label: 'Game UI & HUD', sublabel: 'Drag HUD widgets, swipe themes, draw markup', keywords: 'game ui hud menu preview', group: 'Go to', tab: 'ui-hud' },
-      { id: 'tab-systems', label: 'Story & Rules', sublabel: 'Story flow graph, mechanics rules & hit feel', keywords: 'story rules systems mechanics nodes', group: 'Go to', tab: 'systems' },
-      { id: 'tab-mocap', label: 'Animations & Mocap', sublabel: '4-view mocap, multi-range timeline & character moves', keywords: 'animations mocap timeline sprites moves', group: 'Go to', tab: 'anim-mocap' },
-      { id: 'tab-sounds', label: 'Sounds Lab', sublabel: 'Music, SFX, Play over music & Voice Cast', keywords: 'sounds audio music sfx voice', group: 'Go to', tab: 'sounds' },
+      { id: 'tab-kanban', label: ui('Tasks (Kanban & Studio Floor)'), sublabel: ui('Live AI team floor, tasks & before/after review'), keywords: 'tasks kanban office bots review', group: 'Go to', tab: 'kanban' },
+      { id: 'tab-canvas', label: ui('Canvas (Ideas & Boards)'), sublabel: ui('Multi-board whiteboard · Sketch ideas, pick & iterate with AI'), keywords: 'canvas whiteboard sketch sticky thariq boards', group: 'Go to', tab: 'canvas' },
+      { id: 'tab-bible', label: 'Game Bible', sublabel: ui('Linked multi-doc vault · [[WikiLinks]], WYSIWYG & highlight-to-cite'), keywords: 'bible doc plan cite markdown obsidian vault wikilinks', group: 'Go to', tab: 'bible' },
+      { id: 'tab-gallery', label: ui('Assets & Character Dossier'), sublabel: ui('Browse 3D models, 2D art, Adjust Look & Compare'), keywords: 'assets gallery models characters 3d dossier', group: 'Go to', tab: 'gallery' },
+      { id: 'tab-ui-hud', label: ui('Game UI & HUD'), sublabel: ui('Drag HUD widgets, swipe themes, draw markup'), keywords: 'game ui hud menu preview', group: 'Go to', tab: 'ui-hud' },
+      { id: 'tab-systems', label: ui('Story & Rules'), sublabel: ui('Story flow graph, mechanics rules & hit feel'), keywords: 'story rules systems mechanics nodes', group: 'Go to', tab: 'systems' },
+      { id: 'tab-mocap', label: ui('Animations & Mocap'), sublabel: ui('4-view mocap, multi-range timeline & character moves'), keywords: 'animations mocap timeline sprites moves', group: 'Go to', tab: 'anim-mocap' },
+      { id: 'tab-sounds', label: ui('Sounds Lab'), sublabel: ui('Music, SFX, Play over music & Voice Cast'), keywords: 'sounds audio music sfx voice', group: 'Go to', tab: 'sounds' },
       // Actions
       {
         id: 'act-theme',
         label: darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-        sublabel: 'Toggle Studio color theme (saved automatically)',
+        sublabel: ui('Toggle Studio color theme (saved automatically)'),
         keywords: 'dark light theme appearance',
         group: 'Actions',
         action: () => onToggleDarkMode?.(),
       },
       {
         id: 'act-queue',
-        label: 'Open / Toggle Review Queue',
-        sublabel: 'Dock the Review Queue panel on the right',
+        label: ui('Open / Toggle Review Queue'),
+        sublabel: ui('Dock the Review Queue panel on the right'),
         keywords: 'queue drawer review batch send copy',
         group: 'Actions',
         action: () => onToggleQueue?.(),
       },
       {
         id: 'act-welcome',
-        label: 'Open Welcome & Shortcuts',
-        sublabel: 'Overview of all 8 workspaces & keyboard shortcuts',
+        label: ui('Open Welcome & Shortcuts'),
+        sublabel: ui('Overview of all 8 workspaces & keyboard shortcuts'),
         keywords: 'welcome help shortcuts start here',
         group: 'Actions',
         action: () => onOpenWelcome?.(),
@@ -121,15 +123,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       out.push(
         {
           id: 'local-overview',
-          label: 'Project overview',
+          label: ui('Project overview'),
           sublabel: local.plan.name,
           group: 'Actions',
           action: () => local.showOverview(true),
         },
         {
           id: 'local-review',
-          label: 'Visual Review',
-          sublabel: 'Compare · 概念圖與實機',
+          label: ui('Visual Review'),
+          sublabel: ui('Compare · Concept and gameplay'),
           group: 'Go to',
           action: () => local.openReview(),
         }
@@ -138,7 +140,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         out.push({
           id: b.id,
           label: b.title,
-          sublabel: 'Canvas',
+          sublabel: [ui('Canvas'),...local.plan.sections.filter(s=>b.sections?.includes(s.id)).map(s=>s.title)].join(' · '),
           group: 'Canvas Zones',
           action: () => {
             local.selectBoard(b.id);
@@ -160,7 +162,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         out.push({
           id: s.id,
           label: s.title,
-          sublabel: 'Game Bible',
+          sublabel: ['Game Bible',...local.plan.boards.filter(b=>b.sections?.includes(s.id)).map(b=>b.title)].join(' · '),
           keywords: s.text,
           group: 'Game Bible',
           tab: 'bible',
@@ -170,7 +172,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         out.push({
           id: s.id,
           label: s.title,
-          sublabel: 'Story & Rules',
+          sublabel: ui('Story & Rules'),
           keywords: s.action,
           group: 'Go to',
           tab: 'systems',
@@ -180,7 +182,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         out.push({
           id: r.id,
           label: r.name,
-          sublabel: 'Visual Review',
+          sublabel: ui('Visual Review'),
           group: 'Go to',
           action: () => local.openReview(r.id),
         });
@@ -242,7 +244,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       });
     }
     return out;
-  }, [dataset, local, onNavigate, darkMode, onToggleDarkMode, onToggleQueue, onOpenWelcome]);
+  }, [dataset, local, onNavigate, darkMode, onToggleDarkMode, onToggleQueue, onOpenWelcome, ui]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -334,7 +336,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Quick Jump Command Palette"
+        aria-label={ui('Quick Jump Command Palette')}
         className={`w-full max-w-xl rounded-2xl shadow-2xl border overflow-hidden ${
           darkMode
             ? 'bg-slate-900 border-slate-700 text-slate-100'
@@ -353,7 +355,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to any tab, action, 3D model, sound, or task..."
+            placeholder={ui('Jump to any tab, action, 3D model, sound, or task...')}
             className={`w-full text-[13.5px] outline-none bg-transparent ${
               darkMode
                 ? 'text-slate-100 placeholder:text-slate-500'
@@ -370,12 +372,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
             }`}
           >
-            {local?'This project':showAllGames ? 'All games' : activeGame === 'last-lantern' ? 'Last Lantern' : 'Space Hoops'}
+            {local?ui('This project'):showAllGames ? ui('All games') : activeGame === 'last-lantern' ? 'Last Lantern' : 'Space Hoops'}
           </button>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Quick Jump"
+            aria-label={ui('Close Quick Jump')}
             className={`p-1 rounded-md cursor-pointer ${
               darkMode
                 ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -389,7 +391,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div ref={listRef} className="max-h-[390px] overflow-y-auto p-2 space-y-1">
           {filtered.length === 0 ? (
             <div className={`py-8 text-center text-[13px] ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-              No matching tabs, actions, assets, sounds, or tasks.
+              {ui('No matching tabs, actions, assets, sounds, or tasks.')}
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -403,7 +405,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         darkMode ? 'text-slate-400' : 'text-slate-400'
                       }`}
                     >
-                      {item.group}
+                      {ui(item.group)}
                     </div>
                   )}
                   <button
@@ -461,7 +463,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               : 'border-slate-100 bg-slate-50 text-slate-500'
           }`}
         >
-          <span>Use ↑ / ↓ to select · Enter to jump · Esc to close</span>
+          <span>{ui('Use ↑ / ↓ to select · Enter to jump · Esc to close')}</span>
           <span>Ctrl+K</span>
         </div>
       </div>

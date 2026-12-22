@@ -47,7 +47,7 @@ export async function fixture(run, options = {}) {
     const button = (name, node = page) => node.getByRole('button', { name, exact: true });
     const click = (name, node) => button(name, node).click();
     const save = async () => {
-      await page.locator('.sf-save').filter({ hasText: '已儲存' }).waitFor();
+      await page.locator('.sf-save').filter({ hasText: 'Saved' }).waitFor();
     };
     const shot = async (key) => {
       await page.evaluate(() => document.fonts.ready);

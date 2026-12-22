@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -602,7 +603,8 @@ function serializeSegments(segments: InlinePromptSegment[]): string {
 function projectNodes(
   p: Plan,
   urls: Record<string, string>,
-  offset: { x: number; y: number }
+  offset: { x: number; y: number },
+  ui: ReturnType<typeof useText>
 ): StoryNode[] {
   return p.scenes.map((s) => {
     const review = p.reviews.find((r) => r.scenes.includes(s.id));
@@ -610,7 +612,7 @@ function projectNodes(
     return {
       id: s.id,
       title: s.title,
-      kind: types[s.kind],
+      kind: ui(types[s.kind]),
       scene: s.chapter ?? 'Chapter 1',
       image: thumb ? urls[thumb] || '' : '',
       tone: s.kind === 'choice' ? 'amber' : s.kind === 'ending' ? 'emerald' : 'neutral',
@@ -621,16 +623,16 @@ function projectNodes(
     };
   });
 }
-function projectRules(p: Plan): MechanicRule[] {
+function projectRules(p: Plan, ui: ReturnType<typeof useText>): MechanicRule[] {
   return p.rules.map((r) => ({
     ...r,
     scene: r.chapter ?? 'Chapter 1',
     defaultDirection: '',
     pieces: [
-      { id: 'pause', label: 'Hit Pause', kind: 'pause' },
-      { id: 'shake', label: 'Shake', kind: 'shake' },
-      { id: 'vfx', label: 'Burst VFX', kind: 'vfx' },
-      { id: 'sfx', label: 'Impact SFX', kind: 'sfx' },
+      { id: 'pause', label: ui('Hit Pause'), kind: 'pause' },
+      { id: 'shake', label: ui('Shake'), kind: 'shake' },
+      { id: 'vfx', label: ui('Burst VFX'), kind: 'vfx' },
+      { id: 'sfx', label: ui('Impact SFX'), kind: 'sfx' },
     ],
   }));
 }
@@ -651,6 +653,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
   masterMuted,
   onAddToReviewQueue,
 }) => {
+  const ui = useText();
   const [activeView, setActiveView] = useState<ActiveView>('story');
   const [panelRef, width] = usePanelWidth();
   const [sidebarChoice, setSidebarOpen] = useState<boolean>();
@@ -682,10 +685,10 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
       : []
   );
   const nodes = useMemo(
-    () => (plan ? projectNodes(plan, media, offset) : demoNodes),
-    [plan?.scenes, plan?.reviews, media, offset, demoNodes]
+    () => (plan ? projectNodes(plan, media, offset, ui) : demoNodes),
+    [plan?.scenes, plan?.reviews, media, offset, demoNodes, ui]
   );
-  const rules = useMemo(() => (plan ? projectRules(plan) : demoRules), [plan?.rules, demoRules]);
+  const rules = useMemo(() => (plan ? projectRules(plan, ui) : demoRules), [plan?.rules, demoRules, ui]);
   const edges = useMemo<StoryEdge[]>(
     () =>
       plan
@@ -709,7 +712,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
     if (!local) return setDemoNodes(update);
     local.edit(
       (p) => {
-        const before = projectNodes(p, media, offset);
+        const before = projectNodes(p, media, offset, ui);
         const after = update(before);
         return {
           ...p,
@@ -728,7 +731,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
     local.edit(
       (p) => ({
         ...p,
-        rules: update(projectRules(p)).map((r) => ({
+        rules: update(projectRules(p, ui)).map((r) => ({
           id: r.id,
           when: r.when,
           then: r.then,
@@ -1104,9 +1107,9 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
         when: '',
         then: '',
         pieces: [
-          { id: 'p-pause', label: 'Hit Pause', kind: 'pause' },
-          { id: 'p-vfx', label: 'Burst VFX', kind: 'vfx' },
-          { id: 'p-sfx', label: 'Impact SFX', kind: 'sfx' },
+          { id: 'p-pause', label: ui('Hit Pause'), kind: 'pause' },
+          { id: 'p-vfx', label: ui('Burst VFX'), kind: 'vfx' },
+          { id: 'p-sfx', label: ui('Impact SFX'), kind: 'sfx' },
         ],
         defaultDirection: 'Tune the timing and feedback so this hit feels crisp in gameplay.',
       };
@@ -1496,7 +1499,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
       {sidebarOpen && (
         <>
         <aside
-          aria-label="Story and mechanics navigator"
+          aria-label={ui('Story and mechanics navigator')}
           style={{ width: compact?Math.min(196,sidebarWidth):sidebarWidth }}
           className={`shrink-0 border-r flex flex-col p-3 select-none overflow-y-auto ${
             darkMode
@@ -1512,13 +1515,13 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   darkMode ? 'text-slate-200' : 'text-[#111827]'
                 }`}
               >
-                Story &amp; Rules
+                {ui('Story & Rules')}
               </span>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                title="Collapse sidebar"
-                aria-label="Collapse sidebar"
+                title={ui('Collapse sidebar')}
+                aria-label={ui('Collapse sidebar')}
                 className={`p-1 rounded-md transition-colors cursor-pointer ${
                   darkMode
                     ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -1541,8 +1544,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search events & rules..."
-                aria-label="Search events and rules"
+                placeholder={ui('Search events & rules...')}
+                aria-label={ui('Search events and rules')}
                 className={`w-full text-[12px] bg-transparent outline-none ${
                   darkMode ? 'placeholder:text-slate-400' : 'placeholder:text-[#6b7280]'
                 }`}
@@ -1551,7 +1554,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
+                  aria-label={ui('Clear search')}
                   className={`${mutedCls} hover:opacity-100 cursor-pointer`}
                 >
                   <X className="w-3 h-3" />
@@ -1566,7 +1569,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   darkMode ? 'text-slate-400' : 'text-[#6b7280]'
                 }`}
               >
-                Scenes / Chapters
+                {ui('Scenes / Chapters')}
               </div>
               <div className="space-y-0.5">
                 <button
@@ -1576,7 +1579,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <MapPin className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                    <span className="truncate">All scenes</span>
+                    <span className="truncate">{ui('All scenes')}</span>
                   </span>
                   <span className={`text-[11px] tabular-nums shrink-0 ${mutedCls}`}>
                     {nodes.length + rules.length}
@@ -1609,26 +1612,26 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   darkMode ? 'text-slate-400' : 'text-[#6b7280]'
                 }`}
               >
-                Categories
+                {ui('Categories')}
               </div>
               <div className="space-y-0.5">
                 {(
                   [
-                    { id: 'all', label: 'All', count: categoryCounts.all },
-                    { id: 'story_beats', label: 'Story Beats', count: categoryCounts.story_beats },
+                    { id: 'all', label: ui('All'), count: categoryCounts.all },
+                    { id: 'story_beats', label: ui('Story Beats'), count: categoryCounts.story_beats },
                     {
                       id: 'branching_events',
-                      label: 'Branching Events',
+                      label: ui('Branching Events'),
                       count: categoryCounts.branching_events,
                     },
                     {
                       id: 'endings',
-                      label: 'Win / Loss Endings',
+                      label: ui('Win / Loss Endings'),
                       count: categoryCounts.endings,
                     },
                     {
                       id: 'combat_rules',
-                      label: 'Combat / Hit-Juice Rules',
+                      label: ui('Combat / Hit-Juice Rules'),
                       count: categoryCounts.combat_rules,
                     },
                   ] as { id: SystemsCatFilter; label: string; count: number }[]
@@ -1665,7 +1668,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                     : 'border-[#e5e7eb] bg-white text-[#374151] hover:bg-[#f3f4f6] hover:text-[#111827]'
                 }`}
               >
-                Clear filters
+                {ui('Clear filters')}
               </button>
             )}
           </div>
@@ -1677,7 +1680,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
           maxWidth={340}
           onResize={setSidebarWidth}
           darkMode={darkMode}
-          ariaLabel="Resize story and rules sidebar"
+          ariaLabel={ui('Resize story and rules sidebar')}
         />
         </>
       )}
@@ -1693,8 +1696,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              title="Expand story & rules sidebar"
-              aria-label="Expand story & rules sidebar"
+              title={ui('Expand story & rules sidebar')}
+              aria-label={ui('Expand story & rules sidebar')}
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer shrink-0 ${
                 darkMode
                   ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white'
@@ -1702,7 +1705,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
               }`}
             >
               <PanelLeftOpen className="w-3.5 h-3.5 shrink-0" />
-              <span>Filters</span>
+              <span>{ui('Filters')}</span>
             </button>
           )}
           <div className={`flex items-center p-0.5 rounded-lg border ${wellCls}`}>
@@ -1720,7 +1723,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   : mutedCls
               }`}
             >
-              Story &amp; Events
+              {ui('Story & Events')}
             </button>
             <button
               type="button"
@@ -1736,7 +1739,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   : mutedCls
               }`}
             >
-              Mechanics &amp; Hit-Juice
+              {ui('Mechanics & Hit-Juice')}
             </button>
           </div>
         </div>
@@ -1745,23 +1748,23 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
           {activeView === 'story' && (
             <button
               className="studio-mini"
-              title="Fit story to window or view at full size"
-              aria-label="Fit story"
+              title={ui('Fit story to window or view at full size')}
+              aria-label={ui('Fit story')}
               aria-pressed={fit}
               onClick={() => autoFit(!fit)}
             >
-              {fit ? Math.round(boardScale * 100) + '%' : 'Fit All'}
+              {fit ? Math.round(boardScale * 100) + '%' : ui('Fit All')}
             </button>
           )}
           {local && activeView === 'story' && plan?.start && (
             <button
               type="button"
               className="studio-mini"
-              aria-label="試走"
+              aria-label={ui('Walkthrough')}
               onClick={() => handleStartWalkthrough(plan.start!)}
             >
               <Play className="w-3 h-3" />
-              Play story
+              {ui('Play story')}
             </button>
           )}
           {connectingFrom && (
@@ -1772,7 +1775,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   : 'bg-sky-50 border-sky-300 text-sky-900'
               }`}
             >
-              <span>Click any node to connect (Esc to cancel)</span>
+              <span>{ui('Click any node to connect (Esc to cancel)')}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -1780,7 +1783,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   setHoveredTargetNodeId(null);
                 }}
                 className="p-0.5 rounded hover:bg-black/10 cursor-pointer"
-                aria-label="Cancel connection"
+                aria-label={ui('Cancel connection')}
               >
                 <X className="w-3 h-3" />
               </button>
@@ -1803,14 +1806,14 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
             <Mic className="w-3 h-3 shrink-0" />
             <span>
               {dictateActive
-                ? 'Dictation preview · microphone off'
-                : 'Preview dictation (demo)'}
+                ? ui('Dictation preview · microphone off')
+                : ui('Preview dictation (demo)')}
             </span>
           </button>
 
           <button
             type="button"
-            aria-label={local?(activeView==='story'?'新增場景':'新增規則'):'Add'}
+            aria-label={local?(activeView==='story'?ui('Add scene'):ui('Add rule')):ui('Add')}
             onClick={handleAddItem}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
               darkMode
@@ -1819,7 +1822,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
             }`}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add</span>
+            <span>{ui('Add')}</span>
           </button>
         </div>
       </div>
@@ -1842,7 +1845,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
           <button
             type="button"
             onClick={() => setStatusToast(null)}
-            aria-label="Dismiss status message"
+            aria-label={ui('Dismiss status message')}
             className="opacity-70 hover:opacity-100 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
@@ -1870,10 +1873,10 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
               >
                 {local && !nodes.length && (
                   <div className="absolute left-10 top-10 text-sm space-y-3">
-                    <p className={mutedCls}>從第一幕開始，加入玩家的選擇和結果。</p>
+                    <p className={mutedCls}>{ui('Start with the first scene, then add choices and outcomes.')}</p>
                     <button type="button" className="studio-mini" onClick={handleAddItem}>
                       <Plus className="w-3.5 h-3.5" />
-                      Add first event
+                      {ui('Add first event')}
                     </button>
                   </div>
                 )}
@@ -2072,23 +2075,23 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                             node.tone
                           )}`}
                         >
-                          {node.kind}{node.id===plan?.start?' · Start':''}
+                          {node.kind}{node.id===plan?.start?ui(' · Start'):''}
                         </span>
 
                         <div className="absolute top-2 right-2 flex items-center gap-1">
                           {isBookmarked && (
                             <span
-                              title="Bookmarked playtest moment (\)"
+                              title={ui('Bookmarked playtest moment (\\)')}
                               className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/85 border border-amber-400/70 text-amber-300 text-[9.5px] font-semibold shadow-xs"
                             >
                               <Bookmark className="w-2.5 h-2.5 fill-amber-300" />
-                              <span>Marked</span>
+                              <span>{ui('Marked')}</span>
                             </span>
                           )}
                           {isCurrentPlay && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-semibold shadow-xs">
                               <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                              Now playing
+                              {ui('Now playing')}
                             </span>
                           )}
                         </div>
@@ -2105,8 +2108,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         {isEditing ? (
                           <input
                             autoFocus
-                            aria-label="場景名稱" maxLength={160} value={node.title}
-                            placeholder="Name this story event..."
+                            aria-label={ui('Scene name')} maxLength={160} value={node.title}
+                            placeholder={ui('Name this story event...')}
                             onChange={(e) => {
                               const val = e.target.value;
                               setNodes((prev) =>
@@ -2141,10 +2144,10 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                                 e.stopPropagation();
                                 setEditingNodeId(node.id);
                               }}
-                              title="Double-click to rename"
+                              title={ui('Double-click to rename')}
                               className="text-[13px] font-semibold tracking-[-0.01em] truncate"
                             >
-                              {node.title || 'Untitled Event'}
+                              {node.title || ui('Untitled Event')}
                             </h3>
                             <button
                               type="button"
@@ -2154,7 +2157,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                                 setSelectedNodeId(node.id);
                                 setEditingNodeId(node.id);
                               }}
-                              title="Rename event"
+                              title={ui('Rename event')}
                               aria-label={`Rename ${node.title || 'event'}`}
                               className={`p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0 ${
                                 darkMode
@@ -2176,7 +2179,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         type="button"
                         data-port="right"
                         aria-label={`Connect from ${node.title || 'node'} right port`}
-                        title="Drag or click to connect to another node"
+                        title={ui('Drag or click to connect to another node')}
                         onMouseDown={(e) => {
                           e.stopPropagation();
                           const p = getPortPoint(node, 'right');
@@ -2218,7 +2221,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         type="button"
                         data-port="bottom"
                         aria-label={`Connect from ${node.title || 'node'} bottom port`}
-                        title="Drag or click to connect to another node"
+                        title={ui('Drag or click to connect to another node')}
                         onMouseDown={(e) => {
                           e.stopPropagation();
                           const p = getPortPoint(node, 'bottom');
@@ -2270,7 +2273,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                 }`}
               >
                 <span className="tabular-nums">
-                  Highlighting {matchingNodeIds.size} of {nodes.length} nodes
+                  {ui('Highlighting')} {matchingNodeIds.size} {ui('of')} {nodes.length} {ui('nodes')}
                 </span>
                 <button
                   type="button"
@@ -2283,7 +2286,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                     darkMode ? 'text-amber-300 hover:text-amber-200' : 'text-[#111827] hover:opacity-75'
                   }`}
                 >
-                  Clear
+                  {ui('Clear')}
                 </button>
               </div>
             )}
@@ -2292,7 +2295,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
             {playNode && (
               <div
                 role="dialog"
-                aria-label="Interactive story choice preview"
+                data-story-preview aria-label={ui('Interactive story choice preview')}
                 className={`absolute top-3 left-3 z-30 w-[316px] rounded-xl border shadow-xl overflow-hidden ${
                   darkMode
                     ? 'bg-slate-900/96 border-slate-700 text-slate-100'
@@ -2307,14 +2310,14 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Play className="w-3 h-3 fill-emerald-500 text-emerald-500 shrink-0" />
                     <span className="text-[11.5px] font-semibold truncate">
-                      {playNode.title || 'Untitled Event'}
+                      {playNode.title || ui('Untitled Event')}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={handleCloseWalkthrough}
-                    title="Close walkthrough (Esc)"
-                    aria-label="Close walkthrough"
+                    title={ui('Close walkthrough (Esc)')}
+                    aria-label={ui('Close walkthrough')}
                     className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] cursor-pointer transition-colors ${
                       darkMode
                         ? 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -2334,7 +2337,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         {playNode.subtitle}
                       </p>
                       <p className="text-[10.5px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
-                        Step {visitedNodeIds.length} active on path
+                        {ui('Step')} {visitedNodeIds.length} {ui('active on path')}
                       </p>
                     </div>
                   </div>
@@ -2342,12 +2345,12 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   {local && (
                     <div className="space-y-1 text-xs">
                       {stepScene?.outcome && <p>{stepScene.outcome}</p>}
-                      {!!inventory.size && <p>已取得　{Array.from(inventory).join(' · ')}</p>}
+                      {!!inventory.size && <p>{ui('Collected')}　{Array.from(inventory).join(' · ')}</p>}
                       {stepScene?.kind === 'ending' ? (
-                        <p>已到達結局</p>
+                        <p>{ui('Ending reached')}</p>
                       ) : (
                         !walkthroughChoices.some((c) => !c.requires || inventory.has(c.requires)) && (
-                          <p className="text-amber-600">沒有可用出口。檢查連線及解鎖條件。</p>
+                          <p className="text-amber-600">{ui('No route is available. Check the connections and requirements.')}</p>
                         )
                       )}
                       <button
@@ -2356,7 +2359,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         type="button"
                         onClick={backOneStep}
                       >
-                        上一步
+                        {ui('Back one step')}
                       </button>
                     </div>
                   )}
@@ -2386,7 +2389,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                                     : 'border-[#e5e7eb] bg-[#f8f9fb] text-[#111827] hover:bg-[#f3f4f6]'
                           }`}
                         >
-                          <span className="truncate">{choice.label}{choice.requires&&!inventory.has(choice.requires)?'（需要 '+choice.requires+'）':''}</span>
+                          <span className="truncate">{choice.label}{choice.requires&&!inventory.has(choice.requires)?ui(' (requires ')+choice.requires+ui(')'):''}</span>
                           <ArrowRight className="w-3 h-3 shrink-0 opacity-75" />
                         </button>
                       ))}
@@ -2407,7 +2410,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         }`}
                       >
                         <RotateCcw className="w-3 h-3" />
-                        <span>Replay from Intro</span>
+                        <span>{ui('Replay from Intro')}</span>
                       </button>
                       <button
                         type="button"
@@ -2418,7 +2421,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                             : 'bg-[#111827] text-white hover:bg-[#1f2937]'
                         }`}
                       >
-                        Done
+                        {ui('Done')}
                       </button>
                     </div>
                   )}
@@ -2437,7 +2440,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                     : 'bg-white border-[#d1d5db] text-[#525c6b]'
                 }`}
               >
-                <span>No hit-juice rules match your current filter.</span>
+                <span>{ui('No hit-juice rules match your current filter.')}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -2451,7 +2454,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                       : 'border-[#d1d5db] bg-white text-[#111827] hover:bg-[#f3f4f6]'
                   }`}
                 >
-                  Clear filters
+                  {ui('Clear filters')}
                 </button>
               </div>
             ) : (
@@ -2498,13 +2501,13 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                               : 'bg-[#f3f4f6] text-[#111827]'
                           }`}
                         >
-                          When
+                          {ui('When')}
                         </span>
                         {isEditingRule ? (
                           <input
                             autoFocus
-                            aria-label="When · 觸發" maxLength={8192} value={rule.when}
-                            placeholder="When this happens in-game..."
+                            aria-label={ui('When · Trigger')} maxLength={8192} value={rule.when}
+                            placeholder={ui('When this happens in-game...')}
                             onClick={(e) => e.stopPropagation()}
                             onChange={(e) => {
                               const val = e.target.value;
@@ -2524,7 +2527,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         ) : (
                           <div className="flex-1 flex items-start justify-between gap-1.5 min-w-0">
                             <span className="text-[13px] font-semibold leading-snug">
-                              {rule.when || 'Name trigger event...'}
+                              {rule.when || ui('Name trigger event...')}
                             </span>
                             <button
                               type="button"
@@ -2534,7 +2537,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                                 setEditingRuleId(rule.id);
                               }}
                               aria-label={`Edit rule ${rule.when}`}
-                              title="Edit When / Then"
+                              title={ui('Edit When / Then')}
                               className={`p-0.5 rounded opacity-65 hover:opacity-100 cursor-pointer shrink-0 ${
                                 darkMode ? 'text-slate-300 hover:bg-slate-800' : 'text-[#525c6b] hover:bg-[#f3f4f6]'
                               }`}
@@ -2554,13 +2557,13 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                           }`}
                         >
                           <ArrowRight className="w-2.5 h-2.5" />
-                          Then
+                          {ui('Then')}
                         </span>
                         {isEditingRule ? (
                           <div className="flex-1 flex items-center gap-1.5 min-w-0">
                             <input
-                              aria-label="Then · 反應" maxLength={8192} value={rule.then}
-                              placeholder="Then trigger hit-pause, VFX, SFX..."
+                              aria-label={ui('Then · Response')} maxLength={8192} value={rule.then}
+                              placeholder={ui('Then trigger hit-pause, VFX, SFX...')}
                               onClick={(e) => e.stopPropagation()}
                               onChange={(e) => {
                                 const val = e.target.value;
@@ -2596,7 +2599,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                                 );
                                 setEditingRuleId(null);
                               }}
-                              aria-label="Save rule"
+                              aria-label={ui('Save rule')}
                               className={`p-1 rounded cursor-pointer shrink-0 ${
                                 darkMode ? 'bg-white text-slate-900' : 'bg-[#111827] text-white'
                               }`}
@@ -2606,7 +2609,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                           </div>
                         ) : (
                           <span className={`text-[12px] leading-snug ${mutedCls}`}>
-                            {rule.then || 'Describe reaction...'}
+                            {rule.then || ui('Describe reaction...')}
                           </span>
                         )}
                       </div>
@@ -2660,7 +2663,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         }`}
                       >
                         <Play className="w-3 h-3 fill-current" />
-                        <span>Test Full Hit</span>
+                        <span>{ui('Test Full Hit')}</span>
                       </button>
                     </div>
                   </div>
@@ -2681,7 +2684,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
               maxWidth={520}
               onResize={setRightPanelWidth}
               darkMode={darkMode}
-              ariaLabel="Resize direction panel"
+              ariaLabel={ui('Resize direction panel')}
             />
             <div
               style={{ width: compact?Math.min(288,rightPanelWidth):rightPanelWidth }}
@@ -2694,7 +2697,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                     ? 'bg-slate-900 border-slate-700 text-slate-100'
                     : 'bg-white border-[#e2e8f0] text-[#111827]'
                 }`}
-                aria-label="Direction note"
+                aria-label={ui('Direction note')}
               >
                 <div
                   className={`px-3.5 py-2.5 flex items-center justify-between gap-2 border-b ${
@@ -2709,8 +2712,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                     />
                     <span className="text-[12.5px] font-semibold tracking-[-0.01em] truncate">
                       {activeView === 'story' && selectedNode
-                        ? selectedNode.title || 'Untitled Event'
-                        : selectedRule?.when || 'Custom Rule'}
+                        ? selectedNode.title || ui('Untitled Event')
+                        : selectedRule?.when || ui('Custom Rule')}
                     </span>
                   </div>
                   <button
@@ -2719,8 +2722,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                       if (activeView === 'story') setSelectedNodeId(null);
                       else setSelectedRuleId(null);
                     }}
-                    title="Close panel"
-                    aria-label="Close panel"
+                    title={ui('Close panel')}
+                    aria-label={ui('Close panel')}
                     className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                       darkMode
                         ? 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -2743,7 +2746,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                             subtitle: selectedNode.subtitle,
                           })
                         }
-                        disabled={!selectedNode.image} title="Click to inspect image"
+                        disabled={!selectedNode.image} title={ui('Click to inspect image')}
                         className="w-11 h-9 rounded-lg overflow-hidden border border-black/10 shrink-0 cursor-zoom-in"
                       >
                         {sceneArt(selectedNode,"w-full h-full object-cover")}
@@ -2757,7 +2760,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   ) : (
                     selectedRule && (
                       <p className={`text-[11.5px] leading-snug ${mutedCls}`}>
-                        → {selectedRule.then || 'Describe reaction...'}
+                        → {selectedRule.then || ui('Describe reaction...')}
                       </p>
                     )
                   )}
@@ -2771,14 +2774,14 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                           onClick={() => openProperties(true)}
                         >
                           <Pencil className="w-3 h-3" />
-                          Edit scene
+                          {ui('Edit scene')}
                         </button>
                         <button
                           type="button"
                           className="studio-mini"
                           onClick={() => local.compare('scene', scene.id)}
                         >
-                          Compare
+                          {ui('Compare')}
                         </button>
                         {local.plan.reviews
                           .filter((r) => r.scenes.includes(scene.id))
@@ -2806,11 +2809,11 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                   )}
                   {local && activeView === 'mechanics' && selectedRule && (
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className={mutedCls}>Hit-Juice preview · demo</span>
+                      <span className={mutedCls}>{ui('Hit-Juice preview · demo')}</span>
                       <button
                         type="button"
                         className="studio-text-link"
-                        aria-label="刪除規則"
+                        aria-label={ui('Delete rule')}
                         onClick={() => {
                           local.edit((p) => ({
                             ...p,
@@ -2819,7 +2822,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                           setSelectedRuleId(null);
                         }}
                       >
-                        Delete rule
+                        {ui('Delete rule')}
                       </button>
                     </div>
                   )}
@@ -2829,7 +2832,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         darkMode ? 'text-slate-200' : 'text-[#374151]'
                       }`}
                     >
-                      Your direction
+                      {ui('Your direction')}
                     </span>
                     <InlineMediaPrompt
                       key={
@@ -2864,7 +2867,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         >
                           <CornerDownRight className="w-3 h-3 opacity-80 shrink-0" />
                           <span>
-                            {jumpFeedback ? 'Jump target set (\\)' : 'Jump to moment (\\)'}
+                            {jumpFeedback ? ui('Jump target set (\\)') : ui('Jump to moment (\\)')}
                           </span>
                         </button>
 
@@ -2872,7 +2875,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                           type="button"
                           onClick={() => handleToggleMarkMoment(selectedNode)}
                           aria-pressed={bookmarkedNodeIds.includes(selectedNode.id)}
-                          title="Bookmark this moment for quick playtest jump"
+                          title={ui('Bookmark this moment for quick playtest jump')}
                           className={`shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                             bookmarkedNodeIds.includes(selectedNode.id)
                               ? darkMode
@@ -2890,8 +2893,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                           />
                           <span>
                             {bookmarkedNodeIds.includes(selectedNode.id)
-                              ? 'Marked'
-                              : 'Mark moment'}
+                              ? ui('Marked')
+                              : ui('Mark moment')}
                           </span>
                         </button>
                       </div>
@@ -2910,7 +2913,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         }`}
                       >
                         <Play className="w-3 h-3 fill-current shrink-0" />
-                        <span>Play from here</span>
+                        <span>{ui('Play from here')}</span>
                       </button>
                     </div>
                   ) : (
@@ -2925,7 +2928,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         }`}
                       >
                         <Play className="w-3 h-3 fill-current" />
-                        <span>Preview hit</span>
+                        <span>{ui('Preview hit')}</span>
                       </button>
                     )
                   )}
@@ -2944,12 +2947,12 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                     {justQueued ? (
                       <>
                         <Check className="w-3.5 h-3.5 shrink-0" />
-                        <span>Added to Review Queue</span>
+                        <span>{ui('Added to Review Queue')}</span>
                       </>
                     ) : (
                       <>
                         <Plus className="w-3.5 h-3.5 shrink-0" />
-                        <span>Add to Review Queue</span>
+                        <span>{ui('Add to Review Queue')}</span>
                       </>
                     )}
                   </button>
@@ -2972,13 +2975,13 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                       darkMode ? 'text-slate-100' : 'text-[#111827]'
                     }`}
                   >
-                    Quick tips
+                    {ui('Quick tips')}
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowQuickTips(false)}
-                    aria-label="Dismiss quick tips"
-                    title="Dismiss"
+                    aria-label={ui('Dismiss quick tips')}
+                    title={ui('Dismiss')}
                     className={`p-0.5 rounded transition-colors cursor-pointer ${
                       darkMode
                         ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
@@ -2990,9 +2993,9 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                 </div>
 
                 <ul className="space-y-1.5 text-[11.5px] leading-snug list-disc pl-4">
-                  <li>Drag any story node to rearrange (snaps smoothly to grid)</li>
-                  <li>Hover a node and drag from its ● edge port to connect events</li>
-                  <li>Hit Play from here to walk through choices step-by-step</li>
+                  <li>{ui('Drag any story node to rearrange (snaps smoothly to grid)')}</li>
+                  <li>{ui('Hover a node and drag from its ● edge port to connect events')}</li>
+                  <li>{ui('Hit Play from here to walk through choices step-by-step')}</li>
                 </ul>
               </div>
             )}

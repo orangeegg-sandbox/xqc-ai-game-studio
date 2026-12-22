@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DemoReference } from '../components/DemoReference';
@@ -1453,6 +1454,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
   onSelectAsset,
   onAddToReviewQueue,
 }) => {
+  const ui = useText();
   const [activeAsset, setActiveAsset] = useState<GalleryAssetItem>(propAsset);
   const [dossierTab, setDossierTab] = useState<DossierTab>('model');
   const [directionWidth, setDirectionWidth] = useState<number>(400);
@@ -2591,12 +2593,12 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
       const fovRad = THREE.MathUtils.degToRad(camera.fov);
       const dist = Math.max(0.45, (sphere.radius / Math.sin(fovRad / 2)) * 1.18);
       const views: { label: string; az: number; el: number }[] = [
-        { label: '1 · Front', az: 0, el: 0.08 },
-        { label: '2 · 3/4 Right', az: Math.PI * 0.26, el: 0.22 },
-        { label: '3 · Right', az: Math.PI * 0.5, el: 0.08 },
-        { label: '4 · Back', az: Math.PI, el: 0.1 },
-        { label: '5 · Left', az: -Math.PI * 0.5, el: 0.08 },
-        { label: '6 · Top', az: 0, el: Math.PI * 0.44 },
+        { label: ui('1 · Front'), az: 0, el: 0.08 },
+        { label: ui('2 · 3/4 Right'), az: Math.PI * 0.26, el: 0.22 },
+        { label: ui('3 · Right'), az: Math.PI * 0.5, el: 0.08 },
+        { label: ui('4 · Back'), az: Math.PI, el: 0.1 },
+        { label: ui('5 · Left'), az: -Math.PI * 0.5, el: 0.08 },
+        { label: ui('6 · Top'), az: 0, el: Math.PI * 0.44 },
       ];
 
       camera.aspect = cellW / cellH;
@@ -3415,7 +3417,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             const p = hit.point;
             const customPart: Selectable3DPart = {
               id: 'custom-click-spot',
-              label: 'Clicked Spot',
+              label: ui('Clicked Spot'),
               kind: 'custom-point',
               meshName: hitMesh.name || 'SurfaceHit',
               box: new THREE.Box3().setFromCenterAndSize(p, new THREE.Vector3(0.42, 0.42, 0.42)),
@@ -3697,8 +3699,8 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
     );
   }, [detectedParts, partsSearch]);
   const versionOptions: { id: ModelVersion; code: string; label: string; note: string }[] = [
-    { id: 'v2', code: 'v2', label: 'Current', note: 'Active refined build' },
-    { id: 'v1', code: 'v1', label: 'Original', note: 'Saved baseline backup' },
+    { id: 'v2', code: 'v2', label: ui('Current'), note: 'Active refined build' },
+    { id: 'v1', code: 'v1', label: ui('Original'), note: 'Saved baseline backup' },
   ];
   const currentVersionOption =
     versionOptions.find((v) => v.id === activeVersion) ?? versionOptions[0];
@@ -3746,27 +3748,27 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
         >
           <div
             role="tablist"
-            aria-label="Entity dossier sections"
+            aria-label={ui('Entity dossier sections')}
             className={`inline-flex items-center p-0.5 rounded-lg border shrink-0 ${wellCls}`}
           >
             {(
               [
-                { id: 'model', label: '1. Model / Look', icon: is3DAsset ? Box : Layers },
+                { id: 'model', label: ui('1. Model / Look'), icon: is3DAsset ? Box : Layers },
                 {
                   id: 'animations',
-                  label: '2. Animations',
+                  label: ui('2. Animations'),
                   icon: Film,
                   count: entityAnimations.length,
                 },
                 {
                   id: 'sounds',
-                  label: '3. Sounds & Voice',
+                  label: ui('3. Sounds & Voice'),
                   icon: Volume2,
                   count: entitySounds.length,
                 },
                 {
                   id: 'scene',
-                  label: '4. Same Scene',
+                  label: ui('4. Same Scene'),
                   icon: MapPin,
                   count: sameSceneSiblings.total,
                 },
@@ -3830,7 +3832,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                 }`}
               >
                 <ArrowLeft className="w-3 h-3" />
-                <span>Back to {propAsset.name}</span>
+                <span>{ui('Back to')} {propAsset.name}</span>
               </button>
             )}
             <span
@@ -3860,7 +3862,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     onClick={() => setVersionMenuOpen((v) => !v)}
                     aria-haspopup="listbox"
                     aria-expanded={versionMenuOpen}
-                    title="Switch asset version (scales to any number of versions)"
+                    title={ui('Switch asset version (scales to any number of versions)')}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       !compareEnabled
                         ? darkMode
@@ -3880,7 +3882,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   {versionMenuOpen && (
                     <div
                       role="listbox"
-                      aria-label="Model versions"
+                      aria-label={ui('Model versions')}
                       className={`absolute left-0 top-full mt-1.5 w-52 max-h-56 overflow-y-auto rounded-xl border p-1 z-40 ${
                         darkMode
                           ? 'bg-[#0f141e] border-[#253046] shadow-[0_12px_28px_rgba(0,0,0,0.55)]'
@@ -3890,7 +3892,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       <div
                         className={`px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider ${inkMuted}`}
                       >
-                        Saved Versions ({versionOptions.length})
+                        {ui('Saved Versions (')}{versionOptions.length})
                       </div>
                       {versionOptions.map((ver) => {
                         const isSelected = !compareEnabled && activeVersion === ver.id;
@@ -3946,7 +3948,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   }`}
                 >
                   <Columns2 className="w-3.5 h-3.5" />
-                  <span>Compare</span>
+                  <span>{ui('Compare')}</span>
                 </button>
 
                 {/* Compare Sub-modes: Side-by-Side | Wipe | Ghost */}
@@ -3954,9 +3956,9 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   <div className={`flex items-center p-0.5 rounded-lg border ${wellCls}`}>
                     {(
                       [
-                        { id: 'side-by-side', label: 'Side-by-Side' },
-                        { id: 'wipe', label: 'Wipe' },
-                        { id: 'ghost', label: 'Ghost' },
+                        { id: 'side-by-side', label: ui('Side-by-Side') },
+                        { id: 'wipe', label: ui('Wipe') },
+                        { id: 'ghost', label: ui('Ghost') },
                       ] as { id: CompareLayout; label: string }[]
                     ).map((m) => (
                       <button
@@ -3978,7 +3980,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   onPointerUp={() => setHoldingOld(false)}
                   onPointerLeave={() => setHoldingOld(false)}
                   onPointerCancel={() => setHoldingOld(false)}
-                  title="Press and hold (or hold B key) to preview v1 Original"
+                  title={ui('Press and hold (or hold B key) to preview v1 Original')}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap select-none ${
                     holdingOld
                       ? 'bg-amber-50 border-amber-300 text-amber-900'
@@ -3988,7 +3990,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   }`}
                 >
                   <Eye className="w-3 h-3" />
-                  <span>Hold: Old (B)</span>
+                  <span>{ui('Hold: Old (B)')}</span>
                 </button>
 
                 {/* Non-destructive Set as Active when viewing v1 */}
@@ -4005,21 +4007,21 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     }`}
                   >
                     <Check className="w-3 h-3" />
-                    <span>{setActiveFlash ? 'v1 Active (v2 saved)' : 'Set as Active'}</span>
+                    <span>{setActiveFlash ? ui('v1 Active (v2 saved)') : ui('Set as Active')}</span>
                   </button>
                 )}
               </div>
 
               {/* Right: Lighting Preset Pill (Studio | Day | Night) + tooltip */}
               <div
-                title="Alt+Drag to rotate light"
+                title={ui('Alt+Drag to rotate light')}
                 className={`flex items-center p-0.5 rounded-lg border shrink-0 ${wellCls}`}
               >
                 {(
                   [
                     { id: 'studio', label: 'Studio', icon: Lamp },
-                    { id: 'day', label: 'Day', icon: Sun },
-                    { id: 'night', label: 'Night', icon: Moon },
+                    { id: 'day', label: ui('Day'), icon: Sun },
+                    { id: 'night', label: ui('Night'), icon: Moon },
                   ] as {
                     id: LightingPreset;
                     label: string;
@@ -4032,7 +4034,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       key={preset.id}
                       type="button"
                       onClick={() => setLightingPreset(preset.id)}
-                      title="Alt+Drag to rotate light"
+                      title={ui('Alt+Drag to rotate light')}
                       className={`inline-flex items-center gap-1 ${segBtn(lightingPreset === preset.id)}`}
                     >
                       <Icon className="w-3 h-3 opacity-80" />
@@ -4052,10 +4054,10 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-medium ${wellCls} ${inkPrimary}`}
                 >
                   <ImageIcon className="w-3 h-3 opacity-75" />
-                  <span>2D Markup Stage</span>
+                  <span>{ui('2D Markup Stage')}</span>
                 </span>
                 <span className={`text-[11.5px] truncate ${inkMuted}`}>
-                  Draw, circle, or pin callouts directly on {asset.name}
+                  {ui('Draw, circle, or pin callouts directly on')} {asset.name}
                 </span>
               </div>
 
@@ -4073,7 +4075,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   }`}
                 >
                   {zoom2D ? <ZoomOut className="w-3 h-3" /> : <ZoomIn className="w-3 h-3" />}
-                  <span>{zoom2D ? 'Fit' : 'Zoom'}</span>
+                  <span>{zoom2D ? ui('Fit') : ui('Zoom')}</span>
                 </button>
               </div>
             </div>
@@ -4147,7 +4149,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                 <span>{selectedAnim.label}</span>
                 <span className={inkMuted}>·</span>
                 <span className="tabular-nums text-[11px] opacity-80">
-                  Frame {animCurrentFrame}/{selectedAnim.frames}
+                  {ui('Frame')} {animCurrentFrame}/{selectedAnim.frames}
                 </span>
               </div>
               <div
@@ -4158,9 +4160,9 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                 }`}
               >
                 <span>
-                  {animRenderMode === 'clay' ? 'Flat Clay (untextured)' : 'Textured'}
+                  {animRenderMode === 'clay' ? ui('Flat Clay (untextured)') : ui('Textured')}
                 </span>
-                <span className={inkMuted}>· Drag to orbit</span>
+                <span className={inkMuted}>{ui('· Drag to orbit')}</span>
               </div>
             </>
           )}
@@ -4184,7 +4186,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
           {/* Side-by-Side Markup Paused Notice */}
           {dossierTab === 'model' && isSideBySidePaused && (
             <div className="absolute top-3.5 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3 py-1 rounded-full border backdrop-blur-sm text-[11px] font-medium shadow-2xs bg-white/92 border-[#e5e7eb] text-[#374151]">
-              Markup paused in Side-by-Side
+              {ui('Markup paused in Side-by-Side')}
             </div>
           )}
 
@@ -4202,7 +4204,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       : 'border-[#e5e7eb] bg-white/92 text-[#111827]'
                   }`}
                 >
-                  v1 Original
+                  {ui('v1 Original')}
                 </div>
                 <div
                   className={`absolute top-14 left-3/4 -translate-x-1/2 pointer-events-none px-2.5 py-1 rounded-md border text-[11.5px] font-medium shadow-2xs ${
@@ -4211,7 +4213,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       : 'border-[#e5e7eb] bg-white/92 text-[#111827]'
                   }`}
                 >
-                  v2 Current
+                  {ui('v2 Current')}
                 </div>
               </>
             )}
@@ -4224,10 +4226,10 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             !holdingOld && (
               <>
                 <div className="absolute top-14 left-4 pointer-events-none px-2 py-0.5 rounded bg-white/90 border border-[#e5e7eb] text-[11px] font-medium text-[#111827]">
-                  v1 Original
+                  {ui('v1 Original')}
                 </div>
                 <div className="absolute top-14 right-4 pointer-events-none px-2 py-0.5 rounded bg-white/90 border border-[#e5e7eb] text-[11px] font-medium text-[#111827]">
-                  v2 Current
+                  {ui('v2 Current')}
                 </div>
                 <div
                   style={{ left: `${wipePct}%` }}
@@ -4236,7 +4238,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     wipeDraggingRef.current = true;
                   }}
                   className="absolute inset-y-0 -translate-x-1/2 w-5 flex items-center justify-center cursor-ew-resize z-20"
-                  title="Drag to wipe between v1 and v2"
+                  title={ui('Drag to wipe between v1 and v2')}
                 >
                   <div className="w-0.5 h-full bg-[#111827]/70" />
                   <div className="absolute w-7 h-7 rounded-full bg-white border border-[#d1d5db] shadow-sm flex items-center justify-center text-[11px] font-semibold text-[#111827]">
@@ -4254,14 +4256,14 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             !holdingOld && (
               <div className="absolute top-3.5 right-3.5 pointer-events-none flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/92 border border-[#e5e7eb] text-[11px] font-medium text-[#374151] shadow-2xs">
                 <span className="w-2 h-2 rounded-full bg-blue-500/60" />
-                <span>Ghost: v1 over v2</span>
+                <span>{ui('Ghost: v1 over v2')}</span>
               </div>
             )}
 
           {/* Hold-B Active Banner */}
           {dossierTab === 'model' && is3DAsset && holdingOld && (
             <div className="absolute top-3.5 right-3.5 pointer-events-none px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-[11px] font-semibold text-amber-900 shadow-2xs">
-              Previewing v1 Original
+              {ui('Previewing v1 Original')}
             </div>
           )}
 
@@ -4269,7 +4271,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
           {is3DAsset && dossierTab === 'model' && !isSideBySidePaused && (
             showPartsOutliner ? (
               <aside
-                aria-label="3D model parts tree outliner"
+                aria-label={ui('3D model parts tree outliner')}
                 onPointerDown={(e) => e.stopPropagation()}
                 onPointerUp={(e) => e.stopPropagation()}
                 className={`absolute top-3 left-3 bottom-16 w-[216px] z-20 rounded-xl border backdrop-blur-md flex flex-col overflow-hidden ${
@@ -4286,7 +4288,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       className={`w-3.5 h-3.5 shrink-0 ${darkMode ? 'text-orange-400' : 'text-orange-600'}`}
                     />
                     <span className={`text-[12px] font-semibold truncate ${inkPrimary}`}>
-                      Model Parts
+                      {ui('Model Parts')}
                     </span>
                     <span
                       className={`px-1.5 py-0.2 rounded-full text-[10px] font-medium tabular-nums ${
@@ -4299,8 +4301,8 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   <button
                     type="button"
                     onClick={() => setPartsTreeOpen(false)}
-                    title="Collapse Parts Tree"
-                    aria-label="Collapse Parts Tree"
+                    title={ui('Collapse Parts Tree')}
+                    aria-label={ui('Collapse Parts Tree')}
                     className={`p-1 rounded-md transition-colors cursor-pointer ${
                       darkMode
                         ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -4325,8 +4327,8 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       type="text"
                       value={partsSearch}
                       onChange={(e) => setPartsSearch(e.target.value)}
-                      placeholder="Filter parts..."
-                      aria-label="Filter model parts"
+                      placeholder={ui('Filter parts...')}
+                      aria-label={ui('Filter model parts')}
                       className="w-full bg-transparent outline-none text-[11.5px] placeholder:opacity-60"
                     />
                     {partsSearch && (
@@ -4357,7 +4359,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                         ) : (
                           <ChevronRight className="w-3 h-3" />
                         )}
-                        <span>Regions ({filteredZoneParts.length})</span>
+                        <span>{ui('Regions (')}{filteredZoneParts.length})</span>
                       </button>
                       {expandedBranches.zones && (
                         <div
@@ -4425,7 +4427,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                         ) : (
                           <ChevronRight className="w-3 h-3" />
                         )}
-                        <span>GLB Meshes ({filteredMeshParts.length})</span>
+                        <span>{ui('GLB Meshes (')}{filteredMeshParts.length})</span>
                       </button>
                       {expandedBranches.meshes && (
                         <div
@@ -4479,7 +4481,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
 
                   {filteredZoneParts.length === 0 && filteredMeshParts.length === 0 && (
                     <div className={`px-2 py-4 text-center text-[11.5px] ${inkMuted}`}>
-                      No matching parts
+                      {ui('No matching parts')}
                     </div>
                   )}
                 </div>
@@ -4490,7 +4492,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     type="button"
                     onClick={captureSixViewPartSheet}
                     disabled={detectedParts.length === 0}
-                    title="Re-capture 6 close-up views (Front, 3/4, Right, Back, Left, Top) into chat chips"
+                    title={ui('Re-capture 6 close-up views (Front, 3/4, Right, Back, Left, Top) into chat chips')}
                     className={`w-full h-8 px-2.5 rounded-lg text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 ${
                       sixViewFlash
                         ? 'bg-emerald-600 text-white'
@@ -4502,17 +4504,17 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     {sixViewFlash ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>6 Views Updated</span>
+                        <span>{ui('6 Views Updated')}</span>
                       </>
                     ) : (
                       <>
                         <Focus className="w-3.5 h-3.5" />
-                        <span>{selectedPartIds.length > 0 ? 'Refresh 6 Views' : 'Capture 6 Views'}</span>
+                        <span>{selectedPartIds.length > 0 ? ui('Refresh 6 Views') : ui('Capture 6 Views')}</span>
                       </>
                     )}
                   </button>
                   <div className="flex items-center justify-between text-[10.5px] px-0.5">
-                    <span className={inkMuted}>Click part → adds to chat</span>
+                    <span className={inkMuted}>{ui('Click part → adds to chat')}</span>
                     {selectedPartIds.length > 0 && (
                       <button
                         type="button"
@@ -4521,7 +4523,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                           darkMode ? 'text-slate-300' : 'text-[#374151]'
                         }`}
                       >
-                        Clear ({selectedPartIds.length})
+                        {ui('Clear (')}{selectedPartIds.length})
                       </button>
                     )}
                   </div>
@@ -4536,7 +4538,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
                 onPointerUp={(e) => e.stopPropagation()}
-                title="Open 3D Model Parts tree"
+                title={ui('Open 3D Model Parts tree')}
                 className={`absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-medium backdrop-blur-sm transition-colors cursor-pointer ${
                   selectedPartIds.length > 0
                     ? darkMode
@@ -4548,7 +4550,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                 }`}
               >
                 <FolderTree className="w-3.5 h-3.5" />
-                <span>Parts</span>
+                <span>{ui('Parts')}</span>
                 {selectedPartIds.length > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full bg-orange-500 text-white text-[10px] font-semibold tabular-nums">
                     {selectedPartIds.length}
@@ -4571,7 +4573,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     : 'bg-white/85 border-[#e5e7eb] text-[#4b5563]'
                 }`}
               >
-                1.7m human scale
+                {ui('1.7m human scale')}
               </div>
             )}
 
@@ -4590,7 +4592,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                 }`}
               >
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Loading 3D model…</span>
+                <span>{ui('Loading 3D model…')}</span>
               </div>
             </div>
           )}
@@ -4604,7 +4606,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             {showDrawingDock && (
               <div
                 role="toolbar"
-                aria-label="Markup drawing tools"
+                aria-label={ui('Markup drawing tools')}
                 className={`inline-flex flex-wrap items-center justify-center gap-0.5 px-1.5 py-1 rounded-2xl border backdrop-blur-md ${
                   darkMode
                     ? 'bg-[#0f141e]/94 border-[#253046] shadow-[0_6px_18px_rgba(0,0,0,0.45)]'
@@ -4613,11 +4615,11 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
               >
                 {(
                   [
-                    { id: 'draw', label: 'Draw', icon: Pencil },
-                    { id: 'circle', label: 'Circle', icon: Circle },
-                    { id: 'box', label: 'Box', icon: Square },
-                    { id: 'arrow', label: 'Arrow', icon: ArrowUpRight },
-                    { id: 'pin', label: 'Pin', icon: MapPin },
+                    { id: 'draw', label: ui('Draw'), icon: Pencil },
+                    { id: 'circle', label: ui('Circle'), icon: Circle },
+                    { id: 'box', label: ui('Box'), icon: Square },
+                    { id: 'arrow', label: ui('Arrow'), icon: ArrowUpRight },
+                    { id: 'pin', label: ui('Pin'), icon: MapPin },
                   ] as {
                     id: MarkupShape;
                     label: string;
@@ -4660,7 +4662,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   type="button"
                   onClick={handleUndo}
                   disabled={strokes.length === 0}
-                  title="Undo 1-by-1 (Ctrl+Z)"
+                  title={ui('Undo 1-by-1 (Ctrl+Z)')}
                   className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed ${
                     darkMode
                       ? 'text-slate-300 hover:bg-white/10 hover:text-white'
@@ -4668,14 +4670,14 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   }`}
                 >
                   <Undo2 className="w-3 h-3" />
-                  <span>Undo</span>
+                  <span>{ui('Undo')}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleClear}
                   disabled={strokes.length === 0}
-                  title="Clear all"
+                  title={ui('Clear all')}
                   className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed ${
                     darkMode
                       ? 'text-slate-300 hover:bg-white/10 hover:text-white'
@@ -4683,7 +4685,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   }`}
                 >
                   <Eraser className="w-3 h-3" />
-                  <span>Clear</span>
+                  <span>{ui('Clear')}</span>
                 </button>
               </div>
             )}
@@ -4692,7 +4694,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             <div className="max-w-full">
               <div
                 role="toolbar"
-                aria-label={is3DAsset ? '3D viewport and draw-over tools' : '2D markup tools'}
+                aria-label={is3DAsset ? ui('3D viewport and draw-over tools') : ui('2D markup tools')}
                 className={`inline-flex items-center justify-center gap-0.5 px-1.5 py-1.5 rounded-2xl border backdrop-blur-md ${
                   darkMode
                     ? 'bg-[#0f141e]/92 border-[#253046] shadow-[0_6px_20px_rgba(0,0,0,0.45)]'
@@ -4708,7 +4710,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       className={pillBtn(toolMode === 'orbit')}
                     >
                       <Move3D className="w-3.5 h-3.5" />
-                      <span>Orbit</span>
+                      <span>{ui('Orbit')}</span>
                     </button>
 
                     <button
@@ -4718,11 +4720,11 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                         setPartsTreeOpen(true);
                       }}
                       aria-pressed={toolMode === 'select-part'}
-                      title="Click any part of the 3D model or pick from the left Parts tree"
+                      title={ui('Click any part of the 3D model or pick from the left Parts tree')}
                       className={pillBtn(toolMode === 'select-part')}
                     >
                       <Crosshair className="w-3.5 h-3.5" />
-                      <span>Select Part</span>
+                      <span>{ui('Select Part')}</span>
                       {selectedPartIds.length > 0 && (
                         <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-orange-500 text-white text-[10px] font-semibold tabular-nums">
                           {selectedPartIds.length}
@@ -4739,7 +4741,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   className={pillBtn(toolMode === 'pencil')}
                 >
                   <Pencil className="w-3.5 h-3.5" />
-                  <span>Markup</span>
+                  <span>{ui('Markup')}</span>
                 </button>
 
                 <button
@@ -4749,7 +4751,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   className={pillBtn(toolMode === 'silhouette')}
                 >
                   <Spline className="w-3.5 h-3.5" />
-                  <span>Silhouette</span>
+                  <span>{ui('Silhouette')}</span>
                 </button>
 
                 {is3DAsset && (
@@ -4768,10 +4770,10 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       >
                         <span>
                           {mode === 'normal'
-                            ? 'Normal'
+                            ? ui('Normal')
                             : mode === 'wireframe'
-                              ? 'Wireframe'
-                              : 'Clay'}
+                              ? ui('Wireframe')
+                              : ui('Clay')}
                         </span>
                       </button>
                     ))}
@@ -4796,12 +4798,12 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   {captureFlash ? (
                     <>
                       <Check className="w-3.5 h-3.5" />
-                      <span>Captured</span>
+                      <span>{ui('Captured')}</span>
                     </>
                   ) : (
                     <>
                       <Camera className="w-3.5 h-3.5" />
-                      <span>{is3DAsset ? 'Capture angle' : 'Capture markup'}</span>
+                      <span>{is3DAsset ? ui('Capture angle') : ui('Capture markup')}</span>
                     </>
                   )}
                 </button>
@@ -4838,7 +4840,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   <span>{selectedAnim.label}</span>
                   <span className={inkMuted}>·</span>
                   <span className="tabular-nums text-[11px] opacity-80">
-                    Frame {animCurrentFrame}/{selectedAnim.frames}
+                    {ui('Frame')} {animCurrentFrame}/{selectedAnim.frames}
                   </span>
                 </div>
 
@@ -4849,7 +4851,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       : 'bg-white/95 border-[#e5e7eb] text-[#374151]'
                   }`}
                 >
-                  {animRenderMode === 'clay' ? 'Flat Clay (untextured)' : 'Textured'}
+                  {animRenderMode === 'clay' ? ui('Flat Clay (untextured)') : ui('Textured')}
                 </div>
 
                 <div
@@ -4888,12 +4890,12 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     {animPlaying ? (
                       <>
                         <Pause className="w-3.5 h-3.5" />
-                        <span>Pause</span>
+                        <span>{ui('Pause')}</span>
                       </>
                     ) : (
                       <>
                         <Play className="w-3.5 h-3.5" />
-                        <span>Play</span>
+                        <span>{ui('Play')}</span>
                       </>
                     )}
                   </button>
@@ -4901,7 +4903,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   {/* Textured vs Flat Clay (untextured) Toggle */}
                   <div
                     role="group"
-                    aria-label="Animation preview shading"
+                    aria-label={ui('Animation preview shading')}
                     className={`inline-flex items-center p-0.5 rounded-lg border ${wellCls}`}
                   >
                     <button
@@ -4910,7 +4912,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       aria-pressed={animRenderMode === 'textured'}
                       className={segBtn(animRenderMode === 'textured')}
                     >
-                      Textured
+                      {ui('Textured')}
                     </button>
                     <button
                       type="button"
@@ -4918,7 +4920,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                       aria-pressed={animRenderMode === 'clay'}
                       className={segBtn(animRenderMode === 'clay')}
                     >
-                      Flat Clay (untextured)
+                      {ui('Flat Clay (untextured)')}
                     </button>
                   </div>
                 </div>
@@ -4938,12 +4940,12 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                   {queuedAnimId === selectedAnim.id ? (
                     <>
                       <Check className="w-3.5 h-3.5" />
-                      <span>Added to Queue</span>
+                      <span>{ui('Added to Queue')}</span>
                     </>
                   ) : (
                     <>
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Add animation note to Queue</span>
+                      <span>{ui('Add animation note to Queue')}</span>
                     </>
                   )}
                 </button>
@@ -4961,7 +4963,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     setAnimProgress(val);
                     animPhaseRef.current = (val / 100) * Math.PI * 2;
                   }}
-                  aria-label="Animation timeline scrubber"
+                  aria-label={ui('Animation timeline scrubber')}
                   className={`flex-1 cursor-pointer ${
                     darkMode ? 'accent-white' : 'accent-[#111827]'
                   }`}
@@ -5018,10 +5020,10 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className={`text-[15px] font-semibold ${inkPrimary}`}>
-                  {asset.name} — Sounds &amp; Voice
+                  {asset.name} {ui('— Sounds & Voice')}
                 </h2>
                 <p className={`text-[12px] mt-0.5 ${inkMuted}`}>
-                  Entity SFX, voice callouts, and scene audio cues · Play directly or queue a note
+                  {ui('Entity SFX, voice callouts, and scene audio cues · Play directly or queue a note')}
                 </p>
               </div>
               <span
@@ -5031,7 +5033,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     : 'bg-white border-[#e5e7eb] text-[#4b5563]'
                 }`}
               >
-                {entitySounds.length} clips
+                {entitySounds.length} {ui('clips')}
               </span>
             </div>
 
@@ -5134,12 +5136,12 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                         {isQueued ? (
                           <>
                             <Check className="w-3 h-3" />
-                            <span>Queued</span>
+                            <span>{ui('Queued')}</span>
                           </>
                         ) : (
                           <>
                             <Plus className="w-3 h-3" />
-                            <span>Queue audio note</span>
+                            <span>{ui('Queue audio note')}</span>
                           </>
                         )}
                       </button>
@@ -5176,10 +5178,10 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className={`text-[15px] font-semibold ${inkPrimary}`}>
-                  Same Scene — {entityZoneLabels.join(' · ')}
+                  {ui('Same Scene —')} {entityZoneLabels.join(' · ')}
                 </h2>
                 <p className={`text-[12px] mt-0.5 ${inkMuted}`}>
-                  Click any sibling character, prop, or map to inspect it immediately
+                  {ui('Click any sibling character, prop, or map to inspect it immediately')}
                 </p>
               </div>
               <span
@@ -5189,7 +5191,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                     : 'bg-white border-[#e5e7eb] text-[#4b5563]'
                 }`}
               >
-                {sameSceneSiblings.direct.length} in scene
+                {sameSceneSiblings.direct.length} {ui('in scene')}
               </span>
             </div>
 
@@ -5246,7 +5248,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                           <span
                             className={`inline-flex items-center gap-0.5 text-[11px] font-medium shrink-0 ${inkPrimary} group-hover:underline`}
                           >
-                            <span>Inspect</span>
+                            <span>{ui('Inspect')}</span>
                             <ArrowUpRight className="w-3 h-3" />
                           </span>
                         </div>
@@ -5260,7 +5262,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             {sameSceneSiblings.others.length > 0 && (
               <div className="space-y-2.5 pt-2">
                 <div className={`text-[12px] font-medium ${inkMuted}`}>
-                  Other assets in this game ({sameSceneSiblings.others.length})
+                  {ui('Other assets in this game (')}{sameSceneSiblings.others.length})
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {sameSceneSiblings.others.map((sibling) => (
@@ -5307,11 +5309,11 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
         maxWidth={560}
         onResize={setDirectionWidth}
         darkMode={darkMode}
-        ariaLabel="Resize direction panel"
+        ariaLabel={ui('Resize direction panel')}
       />
       <aside
         aria-label={
-          is3DAsset ? '3D model review and direction panel' : '2D asset review and direction panel'
+          is3DAsset ? ui('3D model review and direction panel') : ui('2D asset review and direction panel')
         }
         style={{ width: directionWidth }}
         className={`shrink-0 h-full border-l flex flex-col min-w-0 ${panelBg}`}
@@ -5327,7 +5329,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
             }`}
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Gallery</span>
+            <span>{ui('Back to Gallery')}</span>
           </button>
 
           <h1
@@ -5343,7 +5345,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <label className={`text-[13px] font-medium ${inkPrimary}`}>
-                Tell Codex what to change
+                {ui('Tell Codex what to change')}
               </label>
               <span
                 className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10.5px] font-medium ${
@@ -5353,7 +5355,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>Click any chip to preview</span>
+                <span>{ui('Click any chip to preview')}</span>
               </span>
             </div>
             <InlineMediaPrompt
@@ -5385,10 +5387,10 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
               {queueConfirm === 'note' ? (
                 <span className="inline-flex items-center justify-center gap-1.5">
                   <Check className="w-3.5 h-3.5" />
-                  <span>Added to Review Queue</span>
+                  <span>{ui('Added to Review Queue')}</span>
                 </span>
               ) : (
-                'Add to Review Queue'
+                ui('Add to Review Queue')
               )}
             </button>
 
@@ -5402,7 +5404,7 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
               }`}
             >
               <RotateCcw className="w-3.5 h-3.5 opacity-75" />
-              <span>{queueConfirm === 'revert' ? 'Revert queued' : 'Revert to v1'}</span>
+              <span>{queueConfirm === 'revert' ? ui('Revert queued') : ui('Revert to v1')}</span>
             </button>
           </div>
 
@@ -5410,22 +5412,22 @@ export const Model3DInspectorTab: React.FC<Model3DInspectorTabProps> = ({
           <div className={`pt-2 border-t ${hairline}`}>
             <dl className={`divide-y text-[13px] ${darkMode ? 'divide-[#1f2937]' : 'divide-[#e5e7eb]'}`}>
               <div className="py-2.5 flex items-center justify-between gap-4">
-                <dt className={inkSecondary}>{is3DAsset ? 'Scale' : 'Format'}</dt>
+                <dt className={inkSecondary}>{is3DAsset ? ui('Scale') : ui('Format')}</dt>
                 <dd className={`font-medium tabular-nums text-right ${inkPrimary}`}>
                   {scaleSummary}
                 </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between gap-4">
-                <dt className={inkSecondary}>{is3DAsset ? 'Materials' : 'Asset'}</dt>
+                <dt className={inkSecondary}>{is3DAsset ? ui('Materials') : ui('Asset')}</dt>
                 <dd className={`font-medium text-right inline-flex items-center gap-1.5 ${inkPrimary}`}>
                   <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
-                  <span>{is3DAsset ? 'Textures ready' : 'Artwork ready'}</span>
+                  <span>{is3DAsset ? ui('Textures ready') : ui('Artwork ready')}</span>
                 </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between gap-4">
-                <dt className={inkSecondary}>Backup</dt>
+                <dt className={inkSecondary}>{ui('Backup')}</dt>
                 <dd className={`font-medium text-right ${inkPrimary}`}>
-                  {promotedVersion === 'v1' ? 'v2 saved as backup' : 'Original v1 saved'}
+                  {promotedVersion === 'v1' ? ui('v2 saved as backup') : ui('Original v1 saved')}
                 </dd>
               </div>
             </dl>

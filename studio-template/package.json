@@ -10,6 +10,7 @@
     "check:local": "node scripts/check-local.mjs",
     "check:workspace": "node scripts/check-workspace.mjs",
     "check:studio": "node scripts/check-studio.mjs",
+    "check:bible": "node scripts/check-bible.mjs",
     "check:review": "node scripts/check-review.mjs",
     "check:ferry": "node scripts/check-ferry.mjs",
     "pack:aseprite": "node scripts/pack-aseprite.mjs",

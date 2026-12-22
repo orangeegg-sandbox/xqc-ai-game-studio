@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -59,6 +60,7 @@ export const FloatingPromptBox: React.FC<FloatingPromptBoxProps> = ({
   darkMode = false,
   justQueuedMsg,
 }) => {
+  const ui = useText();
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -149,7 +151,7 @@ export const FloatingPromptBox: React.FC<FloatingPromptBoxProps> = ({
   return (
     <aside
       className={`${containerCls} ${cardSurface} rounded-xl overflow-hidden`}
-      aria-label="Direction note"
+      aria-label={ui('Direction note')}
     >
       {/* Clean Sentence-Case Header */}
       <div
@@ -173,8 +175,8 @@ export const FloatingPromptBox: React.FC<FloatingPromptBoxProps> = ({
         <button
           type="button"
           onClick={onClearSelection}
-          title="Clear selection"
-          aria-label="Clear selection"
+          title={ui('Clear selection')}
+          aria-label={ui('Clear selection')}
           className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
             darkMode
               ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
@@ -194,10 +196,10 @@ export const FloatingPromptBox: React.FC<FloatingPromptBoxProps> = ({
                 darkMode ? 'text-slate-200' : 'text-[#374151]'
               }`}
             >
-              Your direction
+              {ui('Your direction')}
             </span>
             <span className={`text-[11px] ${darkMode ? 'text-slate-400' : 'text-[#6b7280]'}`}>
-              Shift+Click to multi-select
+              {ui('Shift+Click to multi-select')}
             </span>
           </div>
 
@@ -241,7 +243,7 @@ export const FloatingPromptBox: React.FC<FloatingPromptBoxProps> = ({
                   }
                 }}
                 rows={4}
-                placeholder="Describe what to change in plain English — drop images, videos, GIFs, or files directly here..."
+                placeholder={ui('Describe what to change in plain English — drop images, videos, GIFs, or files directly here...')}
                 className={`w-full max-h-[200px] overflow-y-auto bg-transparent text-[13px] leading-[1.6] outline-none resize-y ${
                   darkMode
                     ? 'text-slate-100 placeholder:text-slate-400'
@@ -316,7 +318,7 @@ export const FloatingPromptBox: React.FC<FloatingPromptBoxProps> = ({
               >
                 <span className="inline-flex items-center gap-1">
                   <Paperclip className="w-3 h-3" />
-                  <span>Drop images, videos, GIFs, or files here</span>
+                  <span>{ui('Drop images, videos, GIFs, or files here')}</span>
                 </span>
                 <button
                   type="button"
@@ -327,7 +329,7 @@ export const FloatingPromptBox: React.FC<FloatingPromptBoxProps> = ({
                       : 'text-[#4b5563] hover:text-[#111827]'
                   }`}
                 >
-                  Browse
+                  {ui('Browse')}
                 </button>
               </div>
               <input
@@ -378,7 +380,7 @@ export const FloatingPromptBox: React.FC<FloatingPromptBoxProps> = ({
             ) : (
               <>
                 <Plus className="w-3.5 h-3.5 shrink-0" />
-                <span>Add to Review Queue</span>
+                <span>{ui('Add to Review Queue')}</span>
               </>
             )}
           </button>
@@ -387,7 +389,7 @@ export const FloatingPromptBox: React.FC<FloatingPromptBoxProps> = ({
             <button
               type="button"
               onClick={onRevert}
-              title="Queue a 1-click revert back to the previous saved version"
+              title={ui('Queue a 1-click revert back to the previous saved version')}
               className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 darkMode
                   ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100'

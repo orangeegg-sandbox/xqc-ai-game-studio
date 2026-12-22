@@ -1,3 +1,4 @@
+import { useText } from './language';
 import { lazy, Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import type { GalleryAssetItem, GameId, InlinePromptSegment } from './types/studio';
@@ -20,6 +21,7 @@ import { MediaLightbox } from './components/MediaLightbox';
 import { ResizeHandle, usePanelWidth } from './components/ResizeHandle';
 import { ModuleTour } from './components/ModuleTour';
 import { IdeasCanvasTab } from './tabs/IdeasCanvasTab';
+import { Settings } from './components/Settings';
 import { GameBibleTab } from './tabs/GameBibleTab';
 
 import { SystemsStoryTab } from './tabs/SystemsStoryTab';
@@ -136,6 +138,9 @@ interface UndoToastState {
 }
 
 export default function App({local,startupError}:{local?:Workspace; startupError?:string}) {
+  const ui = useText();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [bibleTarget, setBibleTarget] = useState(() => ({ id: local?.chapter || '' }));
   const [projectsOpen, setProjectsOpen] = useState(
     () => !!startupError || new URLSearchParams(location.search).get('projects') === '1'
   );
@@ -143,7 +148,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const initial = useMemo(() => parseUrlParams(), []);
 
   const [activeGame, setActiveGame] = useState<GameId>(initial.game);
-  const [activeTab, setActiveTab] = useState<StudioTab>(initial.tab);
+  // A Canvas URL may also identify the section being read beside the board.
+  const [activeTab, setActiveTab] = useState<StudioTab>(() =>
+    initial.tab === 'canvas' && local?.chapter && window.innerWidth < 960 ? 'bible' : initial.tab
+  );
   const [inspected3DAssetId, setInspected3DAssetId] = useState<string>(
     initial.assetId || 'sh-mech-v2'
   );
@@ -168,7 +176,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const [askCodexOpen, setAskCodexOpen] = useState<boolean>(false);
   const [queueDrawerOpen, setQueueDrawerOpen] = useState<boolean>(false);
   const [libraryOpen, setLibraryOpen] = useState(() => new URLSearchParams(location.search).get('library') === '1');
-  const [bibleDrawerOpen, setBibleDrawerOpen] = useState<boolean>(false);
+  const [bibleDrawerOpen, setBibleDrawerOpen] = useState(() =>
+    activeTab === 'canvas' && !!local?.chapter && !local.reviewOpen
+  );
   const [chatWidth,setChatWidth]=useState(372);
   const [bibleDrawerWidth, setBibleDrawerWidth] = useState<number>(500);
   const [tourOpenNonce, setTourOpenNonce] = useState<number>(0);
@@ -222,10 +232,19 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     closeDocks();
     setQueueDrawerOpen(!queueDrawerOpen);
   };
-  const toggleBible = () => {
+  function openBibleBeside(section?: string, writing = false) {
     closeDocks();
     local?.review(false);
-    setBibleDrawerOpen(!bibleDrawerOpen);
+    if (writing || (section && mainWidth && mainWidth < 960)) {
+      navigate('bible', section);
+      return;
+    }
+    setBibleTarget({ id: section || local?.chapter || '' });
+    setBibleDrawerOpen(true);
+  }
+  const toggleBible = () => {
+    if (bibleDrawerOpen) setBibleDrawerOpen(false);
+    else openBibleBeside();
   };
   const openChat = (withCurrent=false) => {
     closeDocks();
@@ -235,9 +254,16 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const navigate = (tab: StudioTab, target?: string | null) => {
     if (tab === 'gallery') setSampleGallery(false);
     local?.review(false);
-    if (tab === 'bible') setBibleDrawerOpen(false);
+    if (tab === 'bible') {
+      closeDocks();
+      setBibleTarget({ id: target || local?.chapter || '' });
+    }
     if (local && tab === 'systems' && target) local.selectScene(target);
-    if (local && tab === 'bible' && target) local.selectChapter(target);
+    if (local && tab === 'canvas' && target && local.editor.latest.current.plan.boards.some((b) => b.id === target)) {
+      setBibleDrawerOpen(false);
+      local.selectBoard(target);
+      target = null;
+    }
     setActiveTab(tab);
     setHighlightId(target ?? null);
   };
@@ -315,6 +341,12 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     if (!projectsOpen) url.searchParams.delete('projects');
     if (local) {
       url.searchParams.delete('game');
+      if (activeTab === 'canvas' && local.board) url.searchParams.set('board', local.board);
+      else url.searchParams.delete('board');
+      const showingBible = activeTab === 'bible' || (activeTab === 'canvas' && bibleDrawerOpen);
+      if (!reviewing && showingBible && local.plan.sections.some((s) => s.id === local.chapter))
+        url.searchParams.set('section', local.chapter);
+      else url.searchParams.delete('section');
       url.searchParams.set('view', reviewing ? 'reviews' : activeTab === 'systems' ? 'story' : activeTab);
       if (reviewing && local.reviewId) url.searchParams.set('review', local.reviewId);
       else url.searchParams.delete('review');
@@ -333,7 +365,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       url.searchParams.delete('guide');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [activeGame, activeTab, helpOpen, local?.reviewId, reviewing, projectsOpen]);
+  }, [activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen, reviewing, projectsOpen]);
 
   // Apply Light/Dark class & persist to localStorage
   useEffect(() => {
@@ -700,6 +732,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           prevTabBeforeWelcomeRef.current = tab;
           navigate(tab);
         }}
+        onSettings={() => setSettingsOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenLibrary={() => setLibraryOpen(true)}
         darkMode={darkMode}
@@ -724,6 +757,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         kanbanReviewCount={local ? 0 : kanbanReviewCount}
       />
 
+      {settingsOpen && (
+        <Settings dark={darkMode} toggle={() => setDarkMode(v => !v)} close={() => setSettingsOpen(false)} />
+      )}
       {projectsOpen && (
         <ProjectPicker local={local} close={() => setProjectsOpen(false)} startupError={startupError} />
       )}
@@ -743,12 +779,12 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           {local.engine.panel}
           {demoTab && (
             <div className="studio-demo-notice">
-              <b>Demo · {activeProject.name}</b>
-              <span>示範操作不會儲存</span>
+              <b>{ui('Demo ·')} {activeProject.name}</b>
+              <span>{ui('Demo changes are temporary')}</span>
               {activeTab === 'gallery' ? (
-                <button type="button" onClick={() => setSampleGallery(false)}>角色精靈</button>
+                <button type="button" onClick={() => setSampleGallery(false)}>{ui('Character sprites')}</button>
               ) : (
-                <button type="button" onClick={() => navigate('canvas')}>Back to Canvas</button>
+                <button type="button" onClick={() => navigate('canvas')}>{ui('Back to Canvas')}</button>
               )}
             </div>
           )}
@@ -756,9 +792,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       )}
       {!local && activeTab === 'gallery' && (
         <div className="studio-demo-notice">
-          <b>Assets · Demo</b>
-          <span>角色精靈可在本機專案製作</span>
-          <button type="button" onClick={() => setProjectsOpen(true)}>開啟專案</button>
+          <b>{ui('Assets · Demo')}</b>
+          <span>{ui('Open a local project to create character sprites')}</span>
+          <button type="button" onClick={() => setProjectsOpen(true)}>{ui('Open project')}</button>
         </div>
       )}
       {/* Main Active Studio Workspace + Docked Push-Aside Review Queue */}
@@ -780,7 +816,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             <Suspense
               fallback={
                 <div role="status" data-loading-workspace className="m-auto text-xs text-slate-500">
-                  Opening workspace…
+                  {ui('Opening workspace…')}
                 </div>
               }
             >
@@ -798,7 +834,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                     closeDocks();
                     setQueueDrawerOpen(true);
                   }}
-                  onOpenGameBible={toggleBible}
+                  onOpenGameBible={openBibleBeside}
                 />
               )}
 
@@ -815,7 +851,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                     navigate('canvas', nodeId);
                   }}
                   onAddToReviewQueue={handleAddToReviewQueue}
-                  highlightSectionId={highlightId}
+                  sectionTarget={bibleTarget}
                 />
               )}
 
@@ -905,9 +941,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   onAddToReviewQueue={handleAddToReviewQueue}
                   onTriggerUndoToast={triggerUndoToast}
                   onJumpToResult={(tab, targetId) => {
-                    if (tab === 'bible') setBibleDrawerOpen(false);
-                    setActiveTab(tab);
-                    setHighlightId(targetId ?? null);
+                    navigate(tab, targetId);
                   }}
                 />
               )}
@@ -929,7 +963,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         )}
 
         {focusDrawer && (
-          <button type="button" aria-label="返回目前工作區" title="Esc"
+          <button type="button" aria-label={ui('Return to the workspace')} title="Esc"
             className="flex-1 cursor-pointer bg-slate-950/55" onClick={closeDocks} />
         )}
         {local && (
@@ -942,7 +976,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 maxWidth={520}
                 onResize={setChatWidth}
                 darkMode={darkMode}
-                ariaLabel="Resize Studio chat"
+                ariaLabel={ui('Resize Studio chat')}
               />
             )}
             <div className="workbench project-chat" hidden={!local.chat} style={{ width: chatWidth }}>
@@ -969,7 +1003,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
               maxWidth={760}
               onResize={setBibleDrawerWidth}
               darkMode={darkMode}
-              ariaLabel="Resize Game Bible drawer"
+              ariaLabel={ui('Resize Game Bible drawer')}
             />
             <div
               style={{ width: bibleDrawerWidth }}
@@ -994,7 +1028,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   navigate('canvas', nodeId);
                 }}
                 onAddToReviewQueue={handleAddToReviewQueue}
-                highlightSectionId={highlightId}
+                sectionTarget={bibleTarget}
               />
             </div>
           </div>
@@ -1127,12 +1161,12 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             }`}
           >
             <RotateCcw className="w-3 h-3" />
-            <span>Undo (Ctrl+Z)</span>
+            <span>{ui('Undo (Ctrl+Z)')}</span>
           </button>
           <button
             type="button"
             onClick={handleDismissUndo}
-            aria-label="Dismiss notification"
+            aria-label={ui('Dismiss notification')}
             className={`p-0.5 rounded transition-colors cursor-pointer shrink-0 ${
               darkMode
                 ? 'text-slate-500 hover:text-slate-900'

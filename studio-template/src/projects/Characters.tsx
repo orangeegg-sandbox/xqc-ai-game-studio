@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
@@ -79,32 +80,38 @@ function Concept({
   art: string;
   layout: Version['layout'];
 }) {
+  const ui = useText();
   const [sheet, toggle] = useState(false);
   const focus = !sheet && source === concept && layout === 'hotaru';
   return (
     <div className="sc-figure">
       <div className="sc-figure-top">
-        <span>{sheet || !source ? '角色原稿' : '概念圖'}</span>
+        <span>{sheet || !source ? ui('Source art') : ui('Concept art')}</span>
         {source && (
           <button className="sc-text" type="button" onClick={() => toggle(!sheet)}>
             <ArrowLeftRight />
-            {sheet ? '看概念圖' : '看原稿'}
+            {sheet ? ui('View concept') : ui('View artwork')}
           </button>
         )}
       </div>
       <div className={'sc-concept ' + (focus ? 'closeup ' + slot : '')} data-view="concept">
         {focus ? (
           <div>
-            <Picture id={id} blob={source} alt="概念圖角色" />
+            <Picture id={id} blob={source} alt={ui('Character in concept')} />
           </div>
         ) : (
-          <Picture id={id} blob={sheet || !source ? art : source} alt={sheet ? '原稿視角' : '角色參考'} />
+          <Picture
+            id={id}
+            blob={sheet || !source ? art : source}
+            alt={sheet ? ui('Source poses') : ui('Character reference')}
+          />
         )}
       </div>
     </div>
   );
 }
 function Animation({ id, item, v, source }: { id: string; item: Character; v: Version; source?: string }) {
+  const ui = useText();
   const atlas = useImage(id, v.atlas);
   const [moving, move] = useState(item.slot === 'traveler');
   const [lantern, light] = useState(false);
@@ -129,14 +136,16 @@ function Animation({ id, item, v, source }: { id: string; item: Character; v: Ve
         <Concept id={id} slot={item.slot} source={source} layout={v.layout} art={v.art} />
         <div className="sc-figure">
           <div className="sc-figure-top">
-            <span>動畫預覽</span>
-            <span>64 × 64 · {v.layers.length} 層</span>
+            <span>{ui('Animation preview')}</span>
+            <span>
+              64 × 64 · {v.layers.length} {v.layers.length === 1 ? ui('layer') : ui('layers')}
+            </span>
           </div>
-          <div className="sc-stage sc-checks" aria-label="角色動畫" data-current={index}>
+          <div className="sc-stage sc-checks" aria-label={ui('Character animation')} data-current={index}>
             {atlas ? (
               <Frame src={atlas} index={index} slot={item.slot} />
             ) : (
-              <small>{atlas === '' ? '圖集無法讀取' : '載入中…'}</small>
+              <small>{atlas === '' ? ui('Cannot load sprite sheet') : ui('Loading…')}</small>
             )}
           </div>
         </div>
@@ -144,17 +153,17 @@ function Animation({ id, item, v, source }: { id: string; item: Character; v: Ve
       <div className="sc-anim">
         <div className="sf-line spread sc-toolbar">
           <div className="sf-line">
-            <button className="ic" aria-label="上一格" onClick={() => inspect(cell - 1)}>
+            <button className="ic" aria-label={ui('Previous frame')} onClick={() => inspect(cell - 1)}>
               <ChevronLeft />
             </button>
             <button
               className="sf-btn primary"
               onClick={() => play(!playing)}
-              aria-label={playing ? '暫停動畫' : '播放動畫'}
+              aria-label={playing ? ui('Pause animation') : ui('Play animation')}
             >
               {playing ? <Pause /> : <Play />}
             </button>
-            <button className="ic" aria-label="下一格" onClick={() => inspect(cell + 1)}>
+            <button className="ic" aria-label={ui('Next frame')} onClick={() => inspect(cell + 1)}>
               <ChevronRight />
             </button>
             <span className="sc-counter">
@@ -171,7 +180,7 @@ function Animation({ id, item, v, source }: { id: string; item: Character; v: Ve
                     setCell(0);
                   }}
                 >
-                  待機
+                  {ui('Idle')}
                 </button>
                 <button
                   aria-pressed={moving}
@@ -180,14 +189,14 @@ function Animation({ id, item, v, source }: { id: string; item: Character; v: Ve
                     setCell(0);
                   }}
                 >
-                  行走
+                  {ui('Walk')}
                 </button>
               </div>
               <button className="sf-btn" aria-pressed={lantern} onClick={() => light(!lantern)}>
-                提燈
+                {ui('Lantern')}
               </button>
-              <select aria-label="方向" value={dir} onChange={(e) => face(Number(e.target.value))}>
-                {['向右 →', '正面 ↓', '向左 ←', '背面 ↑'].map((label, i) => (
+              <select aria-label={ui('Direction')} value={dir} onChange={(e) => face(Number(e.target.value))}>
+                {[ui('Right →'), ui('Front ↓'), ui('Left ←'), ui('Back ↑')].map((label, i) => (
                   <option value={i} key={i}>
                     {label}
                   </option>
@@ -196,13 +205,13 @@ function Animation({ id, item, v, source }: { id: string; item: Character; v: Ve
             </div>
           )}
         </div>
-        <div className="sc-strip" aria-label="動畫時間軸">
+        <div className="sc-strip" aria-label={ui('Animation timeline')}>
           {v.times.slice(offset, offset + 8).map((ms, i) => (
             <button
               key={i}
               type="button"
               title={'Frame ' + (i + 1) + ' · ' + ms + ' ms'}
-              aria-label={'第 ' + (i + 1) + ' 格'}
+              aria-label={ui('Frame {n}').replace('{n}', String(i + 1))}
               aria-pressed={i === cell}
               onClick={() => inspect(i)}
             >
@@ -217,6 +226,7 @@ function Animation({ id, item, v, source }: { id: string; item: Character; v: Ve
 }
 
 export default function Characters({ local: w, demo, reference, clearReference }: Props) {
+  const ui = useText();
   const editor = w.editor,
     p = w.plan;
   const chars = p.sprites?.characters ?? [];
@@ -338,8 +348,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
     try {
       return await run(ctrl.signal);
     } catch (e) {
-      if (opened.current)
-        fail(ctrl.signal.aborted ? '已停止。已交給模型的工作可能已使用額度，沒有自動重試。' : message(e));
+      if (opened.current) fail(ctrl.signal.aborted ? ui('Stopped. No automatic retries.') : message(e));
     } finally {
       guard.current = false;
       abort.current = null;
@@ -349,41 +358,51 @@ export default function Characters({ local: w, demo, reference, clearReference }
   async function op(action: string, data: object, signal: AbortSignal) {
     const saved = await editor.flush();
     const result = await request(root + '/' + action, { ...data, revision: saved.revision }, signal);
-    if (signal.aborted) throw Error('已取消');
+    if (signal.aborted) throw Error(ui('Canceled'));
     if (
       action !== 'art' &&
       (current.current.latest.current.revision !== saved.revision || current.current.dirty)
     )
-      throw Error('專案有新修改。請保留草稿並重開，核對伺服器版本。');
+      throw Error(ui('The project changed. Keep your draft and reopen the saved copy to check it.'));
     return result;
   }
   function build(data: object, sync = false) {
-    void perform(sync ? '讀取 Aseprite 工作副本…' : 'Aseprite 正在製作動畫…', async (signal) => {
-      const result: Saved = await (await op(sync ? 'sync' : 'generate', data, signal)).json();
-      editor.replace(result.project);
-      choose(result.character, result.version);
-      display(undefined);
-      clearReference();
-      hint(sync ? '已匯入新版本。原稿仍可切回。' : '已儲存新版本，可逐格查看動畫。');
-    });
+    void perform(
+      sync ? ui('Reading the Aseprite working copy…') : ui('Generating animation in Aseprite…'),
+      async (signal) => {
+        const result: Saved = await (await op(sync ? 'sync' : 'generate', data, signal)).json();
+        editor.replace(result.project);
+        choose(result.character, result.version);
+        display(undefined);
+        clearReference();
+        hint(
+          sync
+            ? ui('Changes synced to a new version. The original is still available.')
+            : ui('Version saved. Select a frame to inspect it.'),
+        );
+      },
+    );
   }
   function generate(slot: Slot, prompt: string, reference?: string) {
-    return perform('Codex 正在生成原稿，完成後可先檢視。', async (signal) => {
-      const result = await (
-        await op('art', { slot, prompt, reference, requestId: uid(), consent: true }, signal)
-      ).json();
-      return result.art as string;
-    });
+    return perform(
+      ui('Codex is generating the artwork. You can review it before using it.'),
+      async (signal) => {
+        const result = await (
+          await op('art', { slot, prompt, reference, requestId: uid(), consent: true }, signal)
+        ).json();
+        return result.art as string;
+      },
+    );
   }
   function openEditor() {
-    void perform('正在開啟 Aseprite…', async (signal) => {
+    void perform(ui('Opening Aseprite…'), async (signal) => {
       await op('edit', { version: v!.id }, signal);
       update((i) => i + 1);
-      hint('在 Aseprite 按 Ctrl+S 儲存，回來按「同步修改」。');
+      hint(ui('Save in Aseprite with Ctrl+S, then choose Sync changes.'));
     });
   }
   async function file(kind: string) {
-    await perform('準備檔案…', async (signal) => {
+    await perform(ui('Preparing files…'), async (signal) => {
       const plugin = kind === 'plugin';
       const response = await request(
         plugin ? 'aseprite-extension' : root + '/' + v!.id + '/' + kind,
@@ -394,13 +413,13 @@ export default function Characters({ local: w, demo, reference, clearReference }
         plugin ? 'Studio-Characters.aseprite-extension' : actor!.slot + '.' + kind,
         await response.blob(),
       );
-      hint('檔案已準備好。');
+      hint(ui('Files ready.'));
     });
   }
   function tryOn(apply = false, reset = false) {
     if (!v || !review) return;
     if (!apply) dialog('preview');
-    void perform('正在以這個版本渲染實機…', async (signal) => {
+    void perform(ui('Rendering this version in the game…'), async (signal) => {
       const result = await op(
         apply ? 'apply' : 'preview',
         { slot: actor.slot, version: reset ? null : v.id, reviewId: review.id },
@@ -422,7 +441,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
           <LoaderCircle className="animate-spin" />
           {busy}
           <button type="button" className="sc-text push" onClick={() => abort.current?.abort()}>
-            取消
+            {ui('Cancel')}
           </button>
         </div>
       )}
@@ -447,26 +466,28 @@ export default function Characters({ local: w, demo, reference, clearReference }
       <header className="sc-head sf-line spread">
         <div className="sf-line">
           <Box />
-          <h2>角色精靈</h2>
+          <h2>{ui('Character sprites')}</h2>
           <button className="sc-text sc-demo" onClick={demo}>
-            Demo Gallery
+            {ui('Demo Gallery')}
           </button>
         </div>
         <div className="sf-line">
-          <button className="sc-connector" onClick={() => dialog('tools')} title="Aseprite 插件">
+          <button className="sc-connector" onClick={() => dialog('tools')} title={ui('Aseprite plugin')}>
             <i className={tools?.available ? 'ok' : ''} />
-            Aseprite {tools?.version ?? (tools ? '未連接' : '檢查中…')}
+            Aseprite {tools?.version ?? (tools ? ui('Not connected') : ui('Checking…'))}
             <ChevronDown />
           </button>
           <button disabled={!!busy} className="sf-btn primary" onClick={() => add('traveler')}>
             <Plus />
-            新增角色
+            {ui('New character')}
           </button>
         </div>
       </header>
       <div className="sc-inner">
         <aside className="sc-rail">
-          <h3>Characters · {chars.length}</h3>
+          <h3>
+            {ui('Characters ·')} {chars.length}
+          </h3>
           {chars.map((c) => (
             <button
               key={c.id}
@@ -479,17 +500,18 @@ export default function Characters({ local: w, demo, reference, clearReference }
               <span>
                 <strong>{c.name}</strong>
                 <small>
-                  {names[c.slot]} · {c.versions.length} 版
+                  {ui(names[c.slot])} · {c.versions.length}{' '}
+                  {c.versions.length === 1 ? ui('version') : ui('versions')}
                 </small>
               </span>
               {p.sprites?.equipped[c.slot] &&
                 c.versions.some((r) => r.id === p.sprites?.equipped[c.slot]) && <Check className="good" />}
             </button>
           ))}
-          {!chars.length && <p>先從範例、立繪或概念圖建立角色。</p>}
+          {!chars.length && <p>{ui('Start with an example, artwork or a concept image.')}</p>}
           {chars.length > 0 && starters.length > 0 && (
             <div className="sc-start">
-              <h3>螢火橋 · Starter art</h3>
+              <h3>{ui('Hotaru · Starter art')}</h3>
               {starters.map((slot) => (
                 <button key={slot} disabled={!!busy} onClick={() => add(slot)}>
                   <Plus />
@@ -507,7 +529,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
                 <div className="sf-line">
                   <h2>{actor.name}</h2>
                   <select
-                    aria-label="角色版本"
+                    aria-label={ui('Character version')}
                     value={v.id}
                     onChange={(e) => choose(actor.id, e.target.value)}
                     disabled={!!busy}
@@ -518,25 +540,25 @@ export default function Characters({ local: w, demo, reference, clearReference }
                         {ver.origin === 'aseprite'
                           ? 'Aseprite'
                           : ver.origin === 'codex'
-                            ? 'AI 原稿'
-                            : '本機生成'}
+                            ? ui('AI art')
+                            : ui('Local')}
                       </option>
                     ))}
                   </select>
                   {active === v.id ? (
-                    <span className="good">試玩中</span>
+                    <span className="good">{ui('In play')}</span>
                   ) : (
-                    bundled && <span className="good">遊戲預設</span>
+                    bundled && <span className="good">{ui('Game default')}</span>
                   )}
                 </div>
                 <div className="sf-line">
                   <button className="sf-btn" onClick={() => dialog('remix')} disabled={!!busy}>
                     <WandSparkles />
-                    生成新版
+                    {ui('New version')}
                   </button>
                   <button className="sf-btn" onClick={() => dialog('pack')} disabled={!!busy}>
                     <Download />
-                    匯出
+                    {ui('Export')}
                   </button>
                 </div>
               </div>
@@ -544,16 +566,17 @@ export default function Characters({ local: w, demo, reference, clearReference }
               <div className="sf-line spread sc-actions">
                 <div className="sf-line">
                   <button className="sf-btn" disabled={!!busy || !tools?.available} onClick={openEditor}>
-                    <ArrowUpRight />在 Aseprite 編輯
+                    <ArrowUpRight />
+                    {ui('Edit in Aseprite')}
                   </button>
                   <button
                     className={'sf-btn' + (work?.edited ? ' changed' : '')}
-                    title="把工作副本的修改另存為新版本"
+                    title={ui('Save the working copy as a new version')}
                     disabled={!!busy || !tools?.available}
                     onClick={() => build({ version: syncIndex >= 0 ? work!.version : v.id }, true)}
                   >
                     <RefreshCw />
-                    同步修改
+                    {ui('Sync changes')}
                   </button>
                 </div>
                 {ready && (
@@ -561,8 +584,8 @@ export default function Characters({ local: w, demo, reference, clearReference }
                     {active && (
                       <button
                         className="ic"
-                        title="還原遊戲預設角色"
-                        aria-label="還原遊戲預設角色"
+                        title={ui('Restore default character')}
+                        aria-label={ui('Restore default character')}
                         onClick={() => dialog('reset')}
                         disabled={!!busy}
                       >
@@ -571,33 +594,33 @@ export default function Characters({ local: w, demo, reference, clearReference }
                     )}
                     <button className="sf-btn primary" disabled={!!busy} onClick={() => void tryOn()}>
                       <Camera />
-                      實機試穿
+                      {ui('Try in game')}
                     </button>
                   </div>
                 )}
               </div>
               {work?.edited && syncIndex >= 0 && (
                 <small className="sc-ready" role="status">
-                  {work.pending ? '插件已送回' : '偵測到'} v{syncIndex + 1}{' '}
-                  工作副本的新修改，按「同步修改」另存新版本。
+                  {work.pending ? ui('Plugin edits in') : ui('Edits detected in')} v{syncIndex + 1}{' '}
+                  {ui(' working copy. Select Sync changes to save a new version.')}
                 </small>
               )}
             </div>
           ) : (
             <div className="sc-blank">
               <div className="sc-blank-art">
-                <img src="/hotaru-poses.png" alt="旅人的三個方向和燈婆婆" />
+                <img src="/hotaru-poses.png" alt={ui('Three views of the traveler and the keeper')} />
               </div>
-              <h2>從原稿做出第一組像素動畫</h2>
-              <p>選取範例或自己的角色。動畫可在 Aseprite 逐格修改。</p>
+              <h2>{ui('Make your first pixel animation')}</h2>
+              <p>{ui('Choose a sample or your own character. Edit every frame in Aseprite.')}</p>
               <div className="sf-line">
                 <button className="sf-btn primary" onClick={() => add('traveler')}>
                   <Sparkles />
-                  建立旅人
+                  {ui('Create traveler')}
                 </button>
                 <button className="sf-btn" onClick={() => add('keeper')}>
                   <ImagePlus />
-                  建立村民
+                  {ui('Create keeper')}
                 </button>
               </div>
             </div>
@@ -608,12 +631,12 @@ export default function Characters({ local: w, demo, reference, clearReference }
         <Dialog
           title={
             {
-              create: '新增角色',
-              remix: '製作候選版本',
-              tools: 'Aseprite 插件',
-              preview: '實機試穿',
-              reset: '還原預設角色？',
-              pack: '匯出角色',
+              create: ui('New character'),
+              remix: ui('Create a new version'),
+              tools: ui('Aseprite plugin'),
+              preview: ui('Try in game'),
+              reset: ui('Restore default character?'),
+              pack: ui('Export character'),
             }[mode]
           }
           wide={mode === 'preview' || mode === 'create' || mode === 'remix'}
@@ -638,30 +661,36 @@ export default function Characters({ local: w, demo, reference, clearReference }
               <>
                 <p>
                   {tools?.available
-                    ? '已連接本機 Aseprite ' + tools.version
-                    : '找不到 Aseprite。可用 STUDIO_ASEPRITE 指定程式的絕對路徑，再重新開啟 Studio。'}
+                    ? ui('Connected to local Aseprite ') + tools.version
+                    : ui(
+                        'Aseprite was not found. Set STUDIO_ASEPRITE to the full application path and restart Studio.',
+                      )}
                 </p>
                 <InfoBlock />
                 <button className="sf-btn" disabled={!!busy} onClick={() => void file('plugin')}>
                   <Download />
-                  下載 Aseprite 擴充套件
+                  {ui('Download Aseprite extension')}
                 </button>
               </>
             )}
             {mode === 'preview' && v && (
               <>
-                {frame && <img className="sc-shot" src={frame} alt="新角色的實機試穿" />}
+                {frame && <img className="sc-shot" src={frame} alt={ui('In-game character preview')} />}
                 <div className="sf-line spread">
                   <b>
                     {actor.name} · v{index + 1}
                   </b>
                   <small>{review?.name}</small>
                 </div>
-                <p>套用後，Studio 會重拍並加入 Compare。只影響這份企劃的試玩，不會改寫外部遊戲。</p>
+                <p>
+                  {ui(
+                    'Applying this version adds a frame to Compare for this project. The external game files stay unchanged.',
+                  )}
+                </p>
                 <div className="sf-line">
                   {p.reviews.length > 1 && (
                     <select
-                      aria-label="試穿場景"
+                      aria-label={ui('Preview scene')}
                       value={review?.id}
                       disabled={!!busy}
                       onChange={(e) => {
@@ -678,7 +707,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
                   )}
                   {!frame ? (
                     <button className="sf-btn push" disabled={!!busy} onClick={() => void tryOn()}>
-                      預覽
+                      {ui('Preview')}
                     </button>
                   ) : (
                     <button
@@ -686,7 +715,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
                       disabled={!!busy}
                       onClick={() => void tryOn(true)}
                     >
-                      套用並重拍
+                      {ui('Apply and capture')}
                     </button>
                   )}
                 </div>
@@ -694,36 +723,45 @@ export default function Characters({ local: w, demo, reference, clearReference }
             )}
             {mode === 'reset' && (
               <>
-                <p>試玩會恢復遊戲隨附的{names[actor.slot]}。所有版本和之前的截圖仍會保留。</p>
+                <p>
+                  {ui('Restore the default ')}
+                  {ui(names[actor.slot])}
+                  {ui('. All versions and screenshots will be kept.')}
+                </p>
                 <button disabled={!!busy} className="sf-btn primary" onClick={() => void tryOn(true, true)}>
-                  還原並重拍
+                  {ui('Restore and capture')}
                 </button>
               </>
             )}
             {mode === 'pack' && v && (
               <>
                 <p>
-                  {actor.name} · v{index + 1}　{v.times.length} 格，{v.layers.length} 圖層
+                  {actor.name} · v{index + 1}　{v.times.length} {ui('frames,')} {v.layers.length}{' '}
+                  {v.layers.length === 1 ? ui('layer') : ui('layers')}
                 </p>
                 <small>{v.layers.join('　/　')}</small>
                 <button disabled={!!busy} className="sf-btn primary" onClick={() => void file('zip')}>
                   <Download />
-                  下載完整角色包
+                  {ui('Download character pack')}
                 </button>
                 <div className="sf-line sc-export">
                   <button className="sf-btn" disabled={!!busy} onClick={() => void file('aseprite')}>
-                    .aseprite 原稿
+                    {ui('.aseprite source')}
                   </button>
                   <button className="sf-btn" disabled={!!busy} onClick={() => void file('png')}>
                     <Grid2X2 />
-                    PNG 圖集
+                    {ui('PNG sprite sheet')}
                   </button>
                   <button className="sf-btn" disabled={!!busy} onClick={() => void file('json')}>
                     <FileImage />
-                    JSON 幀資料
+                    {ui('JSON frame data')}
                   </button>
                 </div>
-                <small>角色包含原始立繪、可編輯圖層、PNG 和動畫標籤。只下載目前選取的版本。</small>
+                <small>
+                  {ui(
+                    'The pack includes artwork, editable layers, the sprite sheet and animation tags for this version.',
+                  )}
+                </small>
               </>
             )}
             {status}
@@ -735,10 +773,12 @@ export default function Characters({ local: w, demo, reference, clearReference }
 }
 
 function InfoBlock() {
+  const ui = useText();
   return (
     <div className="sf-info">
-      Studio 已包括本機轉換工具，無需安裝全域插件。若想在 Aseprite 內使用生成選單，可在偏好設定的 Extensions
-      安裝下載檔。從 Studio 開啟工作副本後，在 Aseprite 儲存，回到這裏按「同步修改」。
+      {ui(
+        'Studio can already open and sync working copies. To add menu commands in Aseprite, install the extension in Preferences → Extensions. Save the working copy in Aseprite, then choose Sync changes here.',
+      )}
     </div>
   );
 }

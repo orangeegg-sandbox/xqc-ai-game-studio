@@ -6,10 +6,10 @@ import { moved } from '../projects/ferry-render.mjs';
 
 await fixture(async ({ context, page, url, root, click, shot, button }) => {
   page.setDefaultTimeout(35000);
-  await click('我的專案');
-  await button('建立範例並擷取').waitFor();
+  await click('My projects');
+  await button('Create example and capture').waitFor();
   await shot('projects');
-  await click('建立範例並擷取');
+  await click('Create example and capture');
   const light = page.locator('.rv-proof summary');
   await light.filter({ hasText: '0/15' }).waitFor();
   await page.locator('.side-B .sf-plane img').waitFor();
@@ -23,7 +23,7 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   assert.equal(first.light.visible, 0);
   assert.equal(first.light.lit, 0);
   assert.ok(first.paths.east.won && first.paths.west.won);
-  await click('擷取實機');
+  await click('Capture game');
   await page.locator('.rv-thumb').nth(2).waitFor();
   const second = proof(items().at(-1));
   assert.equal(first.time, second.time);
@@ -33,7 +33,7 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   assert.deepEqual(first.paths, second.paths);
   assert.deepEqual(first.player, second.player);
   const openGame = page.waitForEvent('popup');
-  await click('試玩');
+  await click('Playtest');
   const gameplay = await openGame;
   await gameplay.waitForURL((u) => u.hostname === '127.0.0.1' && u.origin !== new URL(url).origin);
   assert.equal(await gameplay.evaluate(() => window.opener === null), true);
@@ -47,7 +47,7 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   const scene = join(dir, 'game', 'dock.scene.json');
   const original = readFileSync(scene);
   writeFileSync(scene, moved(original, 6.37));
-  await click('擷取實機');
+  await click('Capture game');
   await light.filter({ hasText: '15/15' }).waitFor();
   const fixed = proof(items().at(-1));
   assert.ok(
@@ -57,45 +57,45 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   assert.deepEqual(first.camera, fixed.camera);
   assert.notEqual(first.build, fixed.build);
   assert.notEqual(first.blob, fixed.blob);
-  await click('比較兩次實機');
+  await click('Compare captures');
   await shot('ferry-fixed');
-  await click('回到參考對照');
-  await click('專案連接');
+  await click('Back to reference');
+  await click('Project connections');
   const download = page.waitForEvent('download');
-  await click('匯出目前場景設定');
+  await click('Export scene settings');
   const sceneData = readFileSync(await (await download).path());
   assert.equal(JSON.parse(sceneData).prop.crate_02.x, 6.37);
-  await click('關閉');
-  await click('新增審閱');
-  await page.getByLabel('審閱名稱').fill('回望');
-  await page.getByRole('combobox', { name: '實機視角' }).selectOption('return');
+  await click('Close');
+  await click('Add review');
+  await page.getByLabel('Review name').fill('回望');
+  await page.getByRole('combobox', { name: 'Game camera' }).selectOption('return');
   await page.getByRole('checkbox', { name: /入場地標/ }).check();
-  await click('建立審閱');
-  await click('擷取實機');
+  await click('Create review');
+  await click('Capture game');
   await light.filter({ hasText: '15/15' }).waitFor();
   assert.equal(proof(state().plan.reviews[1].versions[0]).view, 'return');
   const prior = state().revision;
   writeFileSync(scene, '{}');
-  await click('擷取實機');
+  await click('Capture game');
   await page.getByRole('alert').waitFor();
   assert.equal(state().revision, prior);
-  await click('關閉');
-  await click('專案連接');
-  await click('中斷連接（保留檔案）');
-  await button('連接本機渡輪範例').waitFor();
-  await click('關閉');
-  assert.equal(await button('擷取實機').count(), 0);
+  await click('Close');
+  await click('Project connections');
+  await click('Disconnect and keep files');
+  await button('Connect the local ferry example').waitFor();
+  await click('Close');
+  assert.equal(await button('Capture game').count(), 0);
   assert.equal(readFileSync(scene, 'utf8'), '{}');
-  await click('我的專案');
-  await click('新增專案');
-  await page.getByLabel('專案名稱').fill('Import check');
-  await click('建立專案');
+  await click('My projects');
+  await click('New project');
+  await page.getByLabel('Project name').fill('Import check');
+  await click('Create project');
   await button('Overview').waitFor();
-  await click('專案連接');
+  await click('Project connections');
   await page
     .locator('dialog input[type=file]')
     .setInputFiles({ name: 'dock.scene.json', mimeType: 'application/json', buffer: sceneData });
-  await page.getByText(/木箱 X = 6.37/).waitFor();
+  await page.getByText(/Crate X = 6.37/).waitFor();
   assert.equal(readFileSync(scene, 'utf8'), '{}');
   console.log(
     'Three.js verified twice at arrival, two keyboard routes, second camera, failed capture preserved, disconnect kept the file.',

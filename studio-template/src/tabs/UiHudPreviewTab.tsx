@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -408,6 +409,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
   darkMode,
   onAddToReviewQueue,
 }) => {
+  const ui = useText();
   const screens = activeGame === 'last-lantern' ? LAST_LANTERN_SCREENS : SPACE_HOOPS_SCREENS;
   const backdrops = activeGame === 'last-lantern' ? LAST_LANTERN_BACKDROPS : SPACE_HOOPS_BACKDROPS;
 
@@ -1229,13 +1231,13 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
   const stateOptions: { id: UiStateMode; label: string }[] =
     activeGame === 'last-lantern'
       ? [
-          { id: 'normal', label: 'Normal' },
+          { id: 'normal', label: ui('Normal') },
           { id: 'low', label: 'Low' },
           { id: 'boss', label: 'Boss' },
           { id: 'gamepad', label: 'Pad' },
         ]
       : [
-          { id: 'normal', label: 'Normal' },
+          { id: 'normal', label: ui('Normal') },
           { id: 'low', label: '3s' },
           { id: 'boss', label: 'OT' },
           { id: 'gamepad', label: 'Pad' },
@@ -1272,7 +1274,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
             >
               {renderContent(true)}
               <span className="absolute -top-2.5 left-2 px-1.5 py-0.5 rounded bg-black/75 text-amber-200 text-[9px] font-semibold tracking-wide">
-                Before
+                {ui('Before')}
               </span>
             </div>
 
@@ -2536,7 +2538,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
               ? 'bg-slate-950 border-slate-800 text-slate-200'
               : 'bg-[#f8f9fb] border-[#e5e7eb] text-[#111827]'
           }`}
-          aria-label="Game UI screens and element layers"
+          aria-label={ui('Game UI screens and element layers')}
         >
           <div className="space-y-3">
             {/* Sidebar Switcher (Screens | Layers) + Collapse Toggle */}
@@ -2554,7 +2556,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                   }`}
                 >
                   <LayoutGrid className="w-3 h-3 shrink-0" />
-                  <span>Screens</span>
+                  <span>{ui('Screens')}</span>
                 </button>
                 <button
                   type="button"
@@ -2568,15 +2570,15 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                   }`}
                 >
                   <Layers className="w-3 h-3 shrink-0" />
-                  <span>Layers</span>
+                  <span>{ui('Layers')}</span>
                   <span className="text-[10px] opacity-75 tabular-nums">{uiTree.ordered.length}</span>
                 </button>
               </div>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                title="Collapse sidebar"
-                aria-label="Collapse sidebar"
+                title={ui('Collapse sidebar')}
+                aria-label={ui('Collapse sidebar')}
                 className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                   darkMode
                     ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -2601,8 +2603,8 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                   <input
                     value={screenSearch}
                     onChange={(e) => setScreenSearch(e.target.value)}
-                    placeholder="Search screens..."
-                    aria-label="Search screens"
+                    placeholder={ui('Search screens...')}
+                    aria-label={ui('Search screens')}
                     className={`w-full text-[12px] bg-transparent outline-none ${
                       darkMode ? 'placeholder:text-slate-400' : 'placeholder:text-[#6b7280]'
                     }`}
@@ -2611,7 +2613,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setScreenSearch('')}
-                      aria-label="Clear screen search"
+                      aria-label={ui('Clear screen search')}
                       className={`${mutedTextCls} hover:opacity-100 cursor-pointer`}
                     >
                       <X className="w-3 h-3" />
@@ -2626,7 +2628,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                       darkMode ? 'text-slate-400' : 'text-[#6b7280]'
                     }`}
                   >
-                    Scenes / Flow
+                    {ui('Scenes / Flow')}
                   </div>
 
                   {groupedScreens.length === 0 ? (
@@ -2637,7 +2639,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                           : 'border-[#d1d5db] text-[#6b7280]'
                       }`}
                     >
-                      <p className="text-[11.5px]">No screens match "{screenSearch}"</p>
+                      <p className="text-[11.5px]">{ui('No screens match "')}{screenSearch}"</p>
                       <button
                         type="button"
                         onClick={() => setScreenSearch('')}
@@ -2647,7 +2649,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                             : 'border-[#e5e7eb] bg-white text-[#111827] hover:bg-[#f3f4f6]'
                         }`}
                       >
-                        Clear search
+                        {ui('Clear search')}
                       </button>
                     </div>
                   ) : (
@@ -2731,8 +2733,8 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                   <input
                     value={layerSearch}
                     onChange={(e) => setLayerSearch(e.target.value)}
-                    placeholder="Filter elements..."
-                    aria-label="Filter HUD elements"
+                    placeholder={ui('Filter elements...')}
+                    aria-label={ui('Filter HUD elements')}
                     className={`w-full text-[12px] bg-transparent outline-none ${
                       darkMode ? 'placeholder:text-slate-400' : 'placeholder:text-[#6b7280]'
                     }`}
@@ -2741,7 +2743,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setLayerSearch('')}
-                      aria-label="Clear element filter"
+                      aria-label={ui('Clear element filter')}
                       className={`${mutedTextCls} hover:opacity-100 cursor-pointer`}
                     >
                       <X className="w-3 h-3" />
@@ -2767,7 +2769,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                           darkMode ? 'text-amber-300' : 'text-amber-800'
                         }`}
                       >
-                        Clear ({selectedIds.length})
+                        {ui('Clear (')}{selectedIds.length})
                       </button>
                     )}
                   </div>
@@ -2780,7 +2782,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                           : 'border-[#d1d5db] text-[#6b7280]'
                       }`}
                     >
-                      No elements match "{layerSearch}"
+                      {ui('No elements match "')}{layerSearch}"
                     </div>
                   ) : (
                     <div className="space-y-0.5">{renderLayerTreeNodes(filteredLayerRoots)}</div>
@@ -2791,8 +2793,8 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                       darkMode ? 'text-slate-400' : 'text-[#6b7280]'
                     }`}
                   >
-                    Click to target · <span className="font-medium">+</span> or{' '}
-                    <span className="font-medium">Shift+click</span> to select multiple
+                    {ui('Click to target ·')} <span className="font-medium">+</span> {ui('or')}{' '}
+                    <span className="font-medium">{ui('Shift+click')}</span> {ui('to select multiple')}
                   </p>
                 </div>
               </>
@@ -2806,7 +2808,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
           maxWidth={340}
           onResize={setSidebarWidth}
           darkMode={darkMode}
-          ariaLabel="Resize screens sidebar"
+          ariaLabel={ui('Resize screens sidebar')}
         />
         </>
       )}
@@ -2822,8 +2824,8 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                title="Expand screens sidebar"
-                aria-label="Expand screens sidebar"
+                title={ui('Expand screens sidebar')}
+                aria-label={ui('Expand screens sidebar')}
                 className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   darkMode
                     ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white'
@@ -2831,12 +2833,12 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 }`}
               >
                 <PanelLeftOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>Screens</span>
+                <span>{ui('Screens')}</span>
               </button>
             )}
             {/* Backdrop */}
             <div className="flex items-center gap-1.5">
-              <span className={`text-[11px] font-medium ${mutedTextCls}`}>Backdrop</span>
+              <span className={`text-[11px] font-medium ${mutedTextCls}`}>{ui('Backdrop')}</span>
               <div className={`flex items-center p-0.5 rounded-lg border ${subtleWellCls}`}>
                 {backdrops.map((b) => {
                   const active = b.id === activeBackdrop.id;
@@ -2862,7 +2864,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
 
             {/* State */}
             <div className="flex items-center gap-1.5">
-              <span className={`text-[11px] font-medium ${mutedTextCls}`}>State</span>
+              <span className={`text-[11px] font-medium ${mutedTextCls}`}>{ui('State')}</span>
               <div className={`flex items-center p-0.5 rounded-lg border ${subtleWellCls}`}>
                 {stateOptions.map((st) => {
                   const active = uiState === st.id;
@@ -2888,7 +2890,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
 
             {/* Style + Swipe Compare */}
             <div className="flex items-center gap-1.5">
-              <span className={`text-[11px] font-medium ${mutedTextCls}`}>Style</span>
+              <span className={`text-[11px] font-medium ${mutedTextCls}`}>{ui('Style')}</span>
               <div className={`flex items-center p-0.5 rounded-lg border ${subtleWellCls}`}>
                 <button
                   type="button"
@@ -2904,7 +2906,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                       : mutedTextCls
                   }`}
                 >
-                  Current
+                  {ui('Current')}
                 </button>
                 <button
                   type="button"
@@ -2926,7 +2928,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                   type="button"
                   onClick={() => setSwipeCompare((v) => !v)}
                   aria-pressed={swipeCompare}
-                  title="Swipe to compare styles side by side"
+                  title={ui('Swipe to compare styles side by side')}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
                     swipeCompare
                       ? darkMode
@@ -2936,7 +2938,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                   }`}
                 >
                   <Columns2 className="w-3 h-3" />
-                  <span>Swipe</span>
+                  <span>{ui('Swipe')}</span>
                 </button>
               </div>
             </div>
@@ -2944,13 +2946,13 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
             {/* A- / A+ Compact Text-Size Nudge (100% / 115% / 130%) */}
             <div
               className={`flex items-center p-0.5 rounded-lg border ${subtleWellCls}`}
-              aria-label="HUD text size"
+              aria-label={ui('HUD text size')}
             >
               <button
                 type="button"
                 onClick={() => setTextScaleIdx((i) => Math.max(0, i - 1))}
                 disabled={textScaleIdx === 0}
-                title="Decrease HUD text size"
+                title={ui('Decrease HUD text size')}
                 className={`px-1.5 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                   darkMode ? 'text-slate-100 hover:bg-slate-700' : 'text-[#374151] hover:bg-white'
                 }`}
@@ -2968,7 +2970,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 type="button"
                 onClick={() => setTextScaleIdx((i) => Math.min(TEXT_SCALE_STEPS.length - 1, i + 1))}
                 disabled={textScaleIdx === TEXT_SCALE_STEPS.length - 1}
-                title="Increase HUD text size"
+                title={ui('Increase HUD text size')}
                 className={`px-1.5 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                   darkMode ? 'text-slate-100 hover:bg-slate-700' : 'text-[#374151] hover:bg-white'
                 }`}
@@ -2985,7 +2987,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 type="button"
                 onClick={() => setToolsOpen((v) => !v)}
                 aria-expanded={toolsOpen}
-                title="Live UI inspector tools: Box-Model + WCAG, X-Ray, Color-Vision"
+                title={ui('Live UI inspector tools: Box-Model + WCAG, X-Ray, Color-Vision')}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   toolsOpen || activeToolsCount > 0
                     ? darkMode
@@ -2997,7 +2999,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 }`}
               >
                 <Wrench className="w-3 h-3 shrink-0" />
-                <span>Tools</span>
+                <span>{ui('Tools')}</span>
                 {activeToolsCount > 0 && (
                   <span className="px-1 rounded-full bg-amber-500 text-[#1b120b] text-[9.5px] font-semibold tabular-nums">
                     {activeToolsCount}
@@ -3015,7 +3017,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 >
                   <div className="space-y-1">
                     <span className={`px-1 text-[10.5px] font-semibold uppercase tracking-wider ${mutedTextCls}`}>
-                      Live Inspection
+                      {ui('Live Inspection')}
                     </span>
                     <button
                       type="button"
@@ -3032,7 +3034,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <Ruler className="w-3.5 h-3.5 shrink-0" />
-                        <span>Box-Model + WCAG</span>
+                        <span>{ui('Box-Model + WCAG')}</span>
                       </span>
                       <kbd className="text-[10px] opacity-60">M</kbd>
                     </button>
@@ -3051,7 +3053,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <Grid2x2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>X-Ray Borders</span>
+                        <span>{ui('X-Ray Borders')}</span>
                       </span>
                       <kbd className="text-[10px] opacity-60">X</kbd>
                     </button>
@@ -3062,7 +3064,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                   <div className="space-y-1.5">
                     <span className={`px-1 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider ${mutedTextCls}`}>
                       <Eye className="w-3 h-3" />
-                      <span>Vision Simulator</span>
+                      <span>{ui('Vision Simulator')}</span>
                     </span>
                     <div className="grid grid-cols-2 gap-1">
                       {VISION_SIM_OPTIONS.map((opt) => {
@@ -3182,7 +3184,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
 
                     {/* Crisp Swipe Split Labels + Draggable Divider */}
                     <div className="absolute bottom-3 left-3 pointer-events-none px-2 py-0.5 rounded bg-black/75 text-white text-[10.5px] font-medium z-30">
-                      Current
+                      {ui('Current')}
                     </div>
                     <div className="absolute bottom-3 right-3 pointer-events-none px-2 py-0.5 rounded bg-black/75 text-white text-[10.5px] font-medium z-30">
                       {altStyleLabel}
@@ -3193,7 +3195,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                         e.stopPropagation();
                         swipeDragRef.current = true;
                       }}
-                      title="Drag to compare Current vs alternate style"
+                      title={ui('Drag to compare Current vs alternate style')}
                       className="absolute inset-y-0 -translate-x-1/2 w-6 flex items-center justify-center cursor-ew-resize z-40"
                     >
                       <div className="w-0.5 h-full bg-white/95 shadow-xs" />
@@ -3255,7 +3257,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                             <span>{node?.label ?? hoveredElementId}</span>
                             {hoveredChain.length > 1 && (
                               <span className="text-sky-300/85 text-[9.5px] font-normal">
-                                ↑/↓ parent·child
+                                {ui('↑/↓ parent·child')}
                               </span>
                             )}
                           </div>
@@ -3312,7 +3314,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 className={`absolute inset-0 w-full h-full z-30 ${
                   markupDrawMode ? 'cursor-crosshair pointer-events-auto' : 'pointer-events-none'
                 }`}
-                aria-label="HUD markup annotation layer"
+                aria-label={ui('HUD markup annotation layer')}
               >
                 <defs>
                   <marker
@@ -3346,7 +3348,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                         {...clickDeleteProps}
                         style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.55))' }}
                       >
-                        <title>Click to remove pin</title>
+                        <title>{ui('Click to remove pin')}</title>
                         <circle
                           cx={p.x}
                           cy={p.y}
@@ -3388,7 +3390,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                         style={{ filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.55))' }}
                         {...clickDeleteProps}
                       >
-                        <title>Click to remove circle</title>
+                        <title>{ui('Click to remove circle')}</title>
                       </ellipse>
                     );
                   }
@@ -3413,7 +3415,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                         style={{ filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.55))' }}
                         {...clickDeleteProps}
                       >
-                        <title>Click to remove rectangle</title>
+                        <title>{ui('Click to remove rectangle')}</title>
                       </rect>
                     );
                   }
@@ -3434,7 +3436,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                         style={{ filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.55))' }}
                         {...clickDeleteProps}
                       >
-                        <title>Click to remove arrow</title>
+                        <title>{ui('Click to remove arrow')}</title>
                       </line>
                     );
                   }
@@ -3451,7 +3453,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                       style={{ filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.55))' }}
                       {...clickDeleteProps}
                     >
-                      <title>Click to remove stroke</title>
+                      <title>{ui('Click to remove stroke')}</title>
                     </path>
                   );
                 })}
@@ -3460,7 +3462,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
               {markupDrawMode && (
                 <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none z-40 px-2.5 py-0.5 rounded-full bg-rose-600/95 text-white text-[10.5px] font-medium shadow-sm">
                   {activeDrawTool === 'pin'
-                    ? 'Click anywhere to drop a callout pin · Esc to exit'
+                    ? ui('Click anywhere to drop a callout pin · Esc to exit')
                     : `Drag to draw ${activeDrawTool} markup · Ctrl+Z to undo · Esc to exit`}
                 </div>
               )}
@@ -3482,7 +3484,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                   {inspectedMetrics.width} × {inspectedMetrics.height}px
                 </span>
                 <span className={mutedTextCls}>Pad {inspectedMetrics.padding}</span>
-                <span className={mutedTextCls}>Font {inspectedMetrics.fontSize}</span>
+                <span className={mutedTextCls}>{ui('Font')} {inspectedMetrics.fontSize}</span>
                 {inspectedMetrics.wcagGrade && (
                   <span
                     className={`px-1.5 py-0.5 rounded text-[10.5px] font-semibold leading-none ${
@@ -3500,7 +3502,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 )}
                 {inspectedMetrics.smallTargetWarning && (
                   <span className="text-amber-600 dark:text-amber-300 font-medium">
-                    ⚠ &lt;44px target
+                    {ui('⚠ <44px target')}
                   </span>
                 )}
               </div>
@@ -3509,7 +3511,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
             {/* COMPACT PICK / DRAW FLOATING DOCK DIRECTLY BELOW THE 16:9 STAGE */}
             <div
               role="toolbar"
-              aria-label="HUD element picker and optional markup dock"
+              aria-label={ui('HUD element picker and optional markup dock')}
               className="flex flex-wrap items-center justify-center gap-1 max-w-full px-2 py-1.5 rounded-2xl bg-[#111827] border border-slate-700/90 text-slate-200 shadow-lg shrink-0 select-none"
             >
               {/* Primary Pick Mode + Component / Deep (Ctrl) Toggle */}
@@ -3524,7 +3526,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 }`}
               >
                 <MousePointer2 className="w-3.5 h-3.5" />
-                <span>Pick</span>
+                <span>{ui('Pick')}</span>
               </button>
 
               <div className="flex items-center p-0.5 rounded-full bg-slate-800/90 border border-slate-700/80">
@@ -3534,14 +3536,14 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                     setActiveDrawTool(null);
                     setPickGranularity('component');
                   }}
-                  title="Smart Component-First selection (snaps to whole HUD widget)"
+                  title={ui('Smart Component-First selection (snaps to whole HUD widget)')}
                   className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     !markupDrawMode && effectiveGranularity === 'component'
                       ? 'bg-slate-200 text-slate-950'
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  Component
+                  {ui('Component')}
                 </button>
                 <button
                   type="button"
@@ -3549,14 +3551,14 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                     setActiveDrawTool(null);
                     setPickGranularity('deep');
                   }}
-                  title="Deep Select child elements directly (or hold Ctrl while clicking)"
+                  title={ui('Deep Select child elements directly (or hold Ctrl while clicking)')}
                   className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     !markupDrawMode && effectiveGranularity === 'deep'
                       ? 'bg-sky-400 text-slate-950'
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  Deep <span className="opacity-70 text-[10px]">Ctrl</span>
+                  {ui('Deep')} <span className="opacity-70 text-[10px]">Ctrl</span>
                 </button>
               </div>
 
@@ -3584,7 +3586,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 }`}
               >
                 <PenTool className="w-3.5 h-3.5" />
-                <span>Draw</span>
+                <span>{ui('Draw')}</span>
                 {strokes.length > 0 && (
                   <span className="px-1 rounded-full bg-rose-500/30 text-rose-200 text-[10px] tabular-nums">
                     {strokes.length}
@@ -3596,11 +3598,11 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 <>
                   {(
                     [
-                      { id: 'freehand', label: 'Freehand', icon: <PenTool className="w-3 h-3" /> },
-                      { id: 'circle', label: 'Circle', icon: <Circle className="w-3 h-3" /> },
-                      { id: 'rect', label: 'Rect', icon: <Square className="w-3 h-3" /> },
-                      { id: 'arrow', label: 'Arrow', icon: <ArrowUpRight className="w-3 h-3" /> },
-                      { id: 'pin', label: 'Pin', icon: <MapPin className="w-3 h-3" /> },
+                      { id: 'freehand', label: ui('Freehand'), icon: <PenTool className="w-3 h-3" /> },
+                      { id: 'circle', label: ui('Circle'), icon: <Circle className="w-3 h-3" /> },
+                      { id: 'rect', label: ui('Rect'), icon: <Square className="w-3 h-3" /> },
+                      { id: 'arrow', label: ui('Arrow'), icon: <ArrowUpRight className="w-3 h-3" /> },
+                      { id: 'pin', label: ui('Pin'), icon: <MapPin className="w-3 h-3" /> },
                     ] as const
                   ).map((tool) => {
                     const active = activeDrawTool === tool.id;
@@ -3626,18 +3628,18 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                     type="button"
                     onClick={handleUndoStroke}
                     disabled={strokes.length === 0}
-                    title="Undo last stroke (Ctrl+Z)"
+                    title={ui('Undo last stroke (Ctrl+Z)')}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Undo2 className="w-3 h-3" />
-                    <span>Undo</span>
+                    <span>{ui('Undo')}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => updateCurrentScreenStrokes(() => [])}
                     disabled={strokes.length === 0}
-                    title="Clear all strokes on this screen"
+                    title={ui('Clear all strokes on this screen')}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium text-slate-300 hover:bg-slate-800 hover:text-rose-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -3657,7 +3659,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                 maxWidth={520}
                 onResize={setRightPanelWidth}
                 darkMode={darkMode}
-                ariaLabel="Resize UI direction panel"
+                ariaLabel={ui('Resize UI direction panel')}
               />
               <div
                 style={{ width: rightPanelWidth }}
@@ -3669,7 +3671,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                       ? 'bg-slate-900 border-slate-700 text-slate-100'
                       : 'bg-white border-[#e2e8f0] text-[#111827]'
                   }`}
-                  aria-label="Direction note"
+                  aria-label={ui('Direction note')}
                 >
                   {/* Clean Human Header + Compact ↑ Parent / ↓ Child Stepping */}
                   <div
@@ -3691,7 +3693,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                         type="button"
                         onClick={handleStepParent}
                         disabled={!canStepParent}
-                        title="Select parent container (Arrow Up / [)"
+                        title={ui('Select parent container (Arrow Up / [)')}
                         className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[10.5px] font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                           darkMode
                             ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
@@ -3699,13 +3701,13 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                         }`}
                       >
                         <ArrowUp className="w-3 h-3" />
-                        <span>Parent</span>
+                        <span>{ui('Parent')}</span>
                       </button>
                       <button
                         type="button"
                         onClick={handleStepChild}
                         disabled={!canStepChild}
-                        title="Select child element (Arrow Down / ])"
+                        title={ui('Select child element (Arrow Down / ])')}
                         className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[10.5px] font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                           darkMode
                             ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
@@ -3713,14 +3715,14 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                         }`}
                       >
                         <ArrowDown className="w-3 h-3" />
-                        <span>Child</span>
+                        <span>{ui('Child')}</span>
                       </button>
                       {selectedIds.length > 0 && (
                         <button
                           type="button"
                           onClick={() => syncSelectionAndChips([], null)}
-                          title="Clear selected elements"
-                          aria-label="Clear selected elements"
+                          title={ui('Clear selected elements')}
+                          aria-label={ui('Clear selected elements')}
                           className={`p-1 rounded-md transition-colors cursor-pointer ${
                             darkMode
                               ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
@@ -3767,16 +3769,16 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                             {positionQueuedNotice ? (
                               <>
                                 <Check className="w-3 h-3" />
-                                <span>Position queued</span>
+                                <span>{ui('Position queued')}</span>
                               </>
                             ) : (
-                              <span>Queue new position</span>
+                              <span>{ui('Queue new position')}</span>
                             )}
                           </button>
                           <button
                             type="button"
                             onClick={handleResetSelectedPosition}
-                            title="Reset widget position"
+                            title={ui('Reset widget position')}
                             className={`p-1.5 rounded-md border cursor-pointer transition-colors ${
                               darkMode
                                 ? 'border-slate-700 bg-slate-800 text-slate-200 hover:text-white'
@@ -3797,7 +3799,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                             darkMode ? 'text-slate-200' : 'text-[#374151]'
                           }`}
                         >
-                          Your direction
+                          {ui('Your direction')}
                         </span>
                         <button
                           type="button"
@@ -3810,7 +3812,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                           }`}
                         >
                           <Layers className="w-3 h-3" />
-                          <span>Pick from Layers</span>
+                          <span>{ui('Pick from Layers')}</span>
                         </button>
                       </div>
                       <InlineMediaPrompt
@@ -3823,7 +3825,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                             handlePulseElement(seg.elementId);
                           }
                         }}
-                        placeholder="Click elements on the HUD (Shift+click for multiple) and describe what to change..."
+                        placeholder={ui('Click elements on the HUD (Shift+click for multiple) and describe what to change...')}
                         darkMode={darkMode}
                         minHeightClass="min-h-[120px]"
                       />
@@ -3831,12 +3833,12 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
 
                     {/* Global-Consistent Propagation Scope (Studio v6 default: All matching screens) */}
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`text-[11px] font-medium ${mutedTextCls}`}>Apply to</span>
+                      <span className={`text-[11px] font-medium ${mutedTextCls}`}>{ui('Apply to')}</span>
                       <div className={`flex items-center p-0.5 rounded-lg border ${subtleWellCls}`}>
                         <button
                           type="button"
                           onClick={() => setPropagation('global_consistent')}
-                          title="Apply style/pattern changes consistently across all matching screens & menus"
+                          title={ui('Apply style/pattern changes consistently across all matching screens & menus')}
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] transition-colors cursor-pointer whitespace-nowrap ${
                             propagation === 'global_consistent'
                               ? darkMode
@@ -3846,12 +3848,12 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                           }`}
                         >
                           <Globe className="w-3 h-3 shrink-0" />
-                          <span>All matching</span>
+                          <span>{ui('All matching')}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setPropagation('this_screen_only')}
-                          title="Apply only to this single screen"
+                          title={ui('Apply only to this single screen')}
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] transition-colors cursor-pointer whitespace-nowrap ${
                             propagation === 'this_screen_only'
                               ? darkMode
@@ -3861,7 +3863,7 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                           }`}
                         >
                           <MapPin className="w-3 h-3 shrink-0" />
-                          <span>This screen</span>
+                          <span>{ui('This screen')}</span>
                         </button>
                       </div>
                     </div>
@@ -3880,12 +3882,12 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                       {queuedNotice ? (
                         <>
                           <Check className="w-3.5 h-3.5 shrink-0" />
-                          <span>Added to Review Queue</span>
+                          <span>{ui('Added to Review Queue')}</span>
                         </>
                       ) : (
                         <>
                           <Plus className="w-3.5 h-3.5 shrink-0" />
-                          <span>Add to Review Queue</span>
+                          <span>{ui('Add to Review Queue')}</span>
                         </>
                       )}
                     </button>
@@ -3907,13 +3909,13 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                           darkMode ? 'text-slate-200' : 'text-[#111827]'
                         }`}
                       >
-                        Quick tips
+                        {ui('Quick tips')}
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowQuickTips(false)}
-                        aria-label="Dismiss quick tips"
-                        title="Dismiss"
+                        aria-label={ui('Dismiss quick tips')}
+                        title={ui('Dismiss')}
                         className={`p-0.5 rounded transition-colors cursor-pointer ${
                           darkMode
                             ? 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -3924,9 +3926,8 @@ export const UiHudPreviewTab: React.FC<UiHudPreviewTabProps> = ({
                       </button>
                     </div>
                     <p className="text-[11.5px] leading-relaxed">
-                      Click any component · Hold <strong>Ctrl</strong> or press <strong>↑/↓</strong>{' '}
-                      for parent/child · <strong>Shift+click</strong> to target multiple elements ·
-                      Drag any widget to reposition
+                      {ui('Click any component · Hold')} <strong>Ctrl</strong> {ui('or press')} <strong>↑/↓</strong>{' '}
+                      {ui('for parent/child ·')} <strong>{ui('Shift+click')}</strong> {ui('to target multiple elements · Drag any widget to reposition')}
                     </p>
                   </div>
                 )}

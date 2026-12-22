@@ -27,49 +27,49 @@ await fixture(
   async ({ page, click, save, button, context, url }) => {
     async function create(name) {
       const oldId = new URL(page.url()).searchParams.get('project');
-      await click('新增專案');
-      await page.getByLabel('專案名稱').fill(name);
-      await click('建立專案');
+      await click('New project');
+      await page.getByLabel('Project name').fill(name);
+      await click('Create project');
       await page.waitForURL(
         (url) => url.searchParams.has('project') && url.searchParams.get('project') !== oldId,
       );
       await button('Overview').waitFor();
       return new URL(page.url()).searchParams.get('project');
     }
-    await click('我的專案');
+    await click('My projects');
     const first = await create('First private project');
     await click('Overview');
-    await page.getByLabel('一句話構思').fill('Unique optional pitch');
-    await click('完成');
+    await page.getByLabel('One-line pitch').fill('Unique optional pitch');
+    await click('Done');
     await click('Game Bible');
-    await click('新增段落');
-    await page.getByLabel('設計要求和驗收條件').fill('Selected design');
+    await click('Add section');
+    await page.getByLabel('Design requirements and acceptance criteria').fill('Selected design');
     await click('Compare');
-    await click('建立審閱');
-    await page.getByLabel('上載 A檔案', { exact: true }).setInputFiles('public/harbour-target.png');
+    await click('Create review');
+    await page.getByLabel('Upload A file', { exact: true }).setInputFiles('public/harbour-target.png');
     await page.locator('.sf-plane img').waitFor();
-    await click('圖釘');
+    await click('Pin');
     await page.locator('.sf-plane').click({ position: { x: 70, y: 80 } });
-    await page.getByLabel('批註留言').fill('One mark');
+    await page.getByLabel('Annotation comment').fill('One mark');
     await save();
-    await click('加入對話');
-    await click('連接 Codex');
+    await click('Add to chat');
+    await click('Connect Codex');
     await page.getByRole('alert').filter({ hasText: 'sign in' }).waitFor();
     assert.equal(inputs.length, 0);
     loggedIn = true;
-    await click('連接 Codex');
-    await button('中斷連接').waitFor();
-    const area = page.getByLabel('對話訊息');
-    await click('核對內容');
-    await click('用這則留言起草，送出前可修改');
+    await click('Connect Codex');
+    await button('Disconnect').waitFor();
+    const area = page.getByLabel('Chat message');
+    await click('Review message');
+    await click('Use this comment as the draft');
     assert.equal(await area.inputValue(), 'One mark');
     assert.equal(inputs.length, 0);
     async function submit(text) {
       await area.fill(text);
-      await click('送出 Plan');
+      await click('Send plan');
     }
     await submit('stop');
-    await click('停止處理');
+    await click('Stop');
     await page.locator('.chat-turn[data-status=cancelled]').waitFor();
     assert.equal(inputs[0].images.length, 0);
     assert.equal(inputs[0].context.marks[0].comment, 'One mark');
@@ -80,29 +80,29 @@ await fixture(
     await click('Studio chat');
     await page.locator('.chat-turn[data-status=blocked]').waitFor();
     assert.equal(inputs.length, 2);
-    await click('連接 Codex');
-    await button('中斷連接').waitFor();
-    await click('核對內容');
-    await page.getByLabel('附上設計摘要').check();
+    await click('Connect Codex');
+    await button('Disconnect').waitFor();
+    await click('Review message');
+    await page.getByRole('checkbox', { name:'Include design summary', exact:true }).check();
     await page
       .getByRole('dialog')
       .getByText(/Unique optional pitch/)
       .waitFor();
-    await click('關閉', page.getByRole('dialog'));
+    await click('Close', page.getByRole('dialog'));
     await submit('discuss');
     await page.locator('.chat-turn[data-status=answered]').waitFor();
     assert.equal(inputs[2].context.design.pitch, 'Unique optional pitch');
     assert.equal(inputs[2].context.design.sections.length, 1);
     assert.deepEqual(inputs[2].history, []);
-    await click('引用這次問答');
+    await click('Quote this exchange');
     await submit('again');
     await page.locator('.chat-turn[data-status=answered]').nth(1).waitFor();
     assert.deepEqual(inputs[3].history, [{ user: 'discuss', reply: '測試文字回覆' }]);
-    await click('我的專案');
+    await click('My projects');
     const second = await create('Another private project');
     assert.notEqual(second, first);
     await click('Studio chat');
-    await button('連接 Codex').waitFor();
+    await button('Connect Codex').waitFor();
     assert.equal(await page.locator('.chat-turn').count(), 0);
     assert.equal(inputs.length, 4);
     await page.goto(url + '?project=' + first);

@@ -1,3 +1,4 @@
+import { textNow, useText } from '../language';
 import { useLayoutEffect, useState } from 'react';
 import { Images, X } from 'lucide-react';
 import { comparisonNotes } from '../../projects/selection.mjs';
@@ -58,12 +59,12 @@ async function render(
     const data = await new Promise<string>((resolve, reject) =>
       canvas.toBlob((blob) => {
         if (!blob || blob.size > 8 * 1024 * 1024) {
-          reject(new Error('標註圖過大，請換用較小的圖片。'));
+          reject(new Error(textNow('The annotated image is too large. Choose a smaller image.')));
           return;
         }
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('未能載入標註圖。'));
+        reader.onerror = () => reject(new Error(textNow('Could not load the annotated image.')));
         reader.readAsDataURL(blob);
       }, 'image/png'),
     );
@@ -82,6 +83,7 @@ type Props = {
   textual: boolean;
 };
 export function Attachments({ project, selection, clear, changed, inspect, textual }: Props) {
+  const ui = useText();
   const review = project.plan.reviews.find((r) => r.id === selection.review);
   const marks: Mark[] = comparisonNotes(review, selection);
   const [problem, fail] = useState('');
@@ -123,25 +125,30 @@ export function Attachments({ project, selection, clear, changed, inspect, textu
   }, [project.id, selection, review?.versions, valid, layout, changed, textual]);
   return (
     <div className="compare-chip">
-      <button type="button" className="compare-summary" onClick={inspect} title="檢視這次對照">
+      <button
+        type="button"
+        className="compare-summary"
+        onClick={inspect}
+        title={ui('Review this comparison')}
+      >
         <Images />
         <span>
           {textual
-            ? '只傳文字'
+            ? ui('Text only')
             : sides.length === 2
-              ? 'A + B 對照'
+              ? ui('A + B comparison')
               : sides[0] === 'left'
-                ? '參考圖 A'
-                : '遊戲畫面 B'}
-          {marks.length > 0 && ' · ' + marks.length + ' 個標記'}
+                ? ui('Reference A')
+                : ui('Game frame B')}
+          {marks.length > 0 && ' · ' + marks.length + (marks.length === 1 ? ui(' mark') : ui(' marks'))}
         </span>
       </button>
-      <button type="button" className="ic" aria-label="移除對話附件" onClick={clear}>
+      <button type="button" className="ic" aria-label={ui('Remove attachment')} onClick={clear}>
         <X />
       </button>
       {(!valid || problem) && (
         <p role="alert" className="problem">
-          {problem || '這組對照已變更，請重新選擇。'}
+          {problem || ui('The comparison changed. Select the frames again.')}
         </p>
       )}
     </div>

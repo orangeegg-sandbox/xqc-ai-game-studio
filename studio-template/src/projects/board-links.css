@@ -1,0 +1,119 @@
+.reference-tags {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-weight: 500;
+  vertical-align: middle;
+  white-space: normal;
+  text-align: left;
+}
+.reference-tag,
+.reference-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: var(--accent);
+  min-width: 0;
+  white-space: nowrap;
+}
+.reference-tag {
+  background: var(--pale);
+}
+.reference-tag strong {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 240px;
+  font-weight: 550;
+}
+.reference-tag img {
+  width: 34px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.reference-tag .reference-scope {
+  font-size: 10.5px;
+  color: var(--sub);
+  border-right: 1px solid var(--border-strong);
+  padding-right: 6px;
+}
+.reference-tag:hover strong {
+  text-decoration: underline;
+}
+.reference-edit {
+  color: var(--muted);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.reference-edit:hover {
+  color: var(--accent);
+  background: var(--pale);
+}
+.reference-tags.from-board {
+  box-shadow: var(--lift);
+  min-height: 31px;
+  max-width: min(368px, 85vw);
+}
+.canvas-heading[data-compact] [data-card-count] {
+  display: none;
+}
+.canvas-heading[data-compact] .board-rename {
+  max-width: 126px;
+}
+.canvas-heading[data-compact] .reference-tag .reference-scope {
+  display: none;
+}
+.canvas-heading[data-compact] .reference-tags.from-board {
+  max-width: min(220px, 38vw);
+}
+.reference-tags.from-section {
+  margin-top: 10px;
+}
+.from-section:not(:has(.reference-tag)) {
+  border-color: transparent;
+  background: transparent;
+}
+.from-section:not(:has(.reference-tag)) .reference-edit {
+  padding-left: 0;
+}
+.reference-picker .reference-list {
+  max-height: 40vh;
+  overflow: auto;
+}
+.reference-list > div {
+  border-block-start: 1px solid var(--line);
+  padding: 7px 0;
+}
+.reference-list label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+  cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  min-height: 32px;
+}
+.reference-list small {
+  display: block;
+}
+.studio-settings .sf-btn[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--pale);
+  border-color: var(--accent);
+}
+.studio-settings .sf-field > span {
+  margin-bottom: 5px;
+}
+.studio-settings .sf-line strong {
+  font-size: 12px;
+}

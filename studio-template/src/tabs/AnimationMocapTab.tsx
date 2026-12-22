@@ -1,3 +1,4 @@
+import { useText } from '../language';
 import { workspaceCovered } from '../utils/workspaceFocus';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -742,6 +743,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
   darkMode,
   onAddToReviewQueue,
 }) => {
+  const ui = useText();
   const moves = activeGame === 'space-hoops' ? SPACE_HOOPS_MOVES : LAST_LANTERN_MOVES;
   const initialCuts =
     activeGame === 'space-hoops' ? SPACE_HOOPS_AUTOCUTS : LAST_LANTERN_AUTOCUTS;
@@ -1360,10 +1362,10 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
           <div className={`flex items-center p-0.5 rounded-lg border shrink-0 ${wellCls}`}>
             {(
               [
-                { id: 'video', label: '1. Video + Skeleton' },
-                { id: 'stickman', label: '2. 3D Stickman' },
-                { id: 'mannequin', label: '3. Base Mannequin' },
-                { id: 'game', label: '4. Game Character' },
+                { id: 'video', label: ui('1. Video + Skeleton') },
+                { id: 'stickman', label: ui('2. 3D Stickman') },
+                { id: 'mannequin', label: ui('3. Base Mannequin') },
+                { id: 'game', label: ui('4. Game Character') },
               ] as { id: MocapViewStage; label: string }[]
             ).map((v) => (
               <button
@@ -1406,7 +1408,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                   onClick={() => setCompareMode(mode)}
                   className={segPill(compareMode === mode)}
                 >
-                  {mode === 'new' ? 'New' : mode === 'today' ? 'Today' : 'Both'}
+                  {mode === 'new' ? ui('New') : mode === 'today' ? ui('Today') : ui('Both')}
                 </button>
               ))}
             </div>
@@ -1428,8 +1430,8 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               <button
                 type="button"
                 onClick={() => setRightRailOpen(true)}
-                title="Expand Mocap & Moves rail"
-                aria-label="Expand Mocap & Moves rail"
+                title={ui('Expand Mocap & Moves rail')}
+                aria-label={ui('Expand Mocap & Moves rail')}
                 className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   darkMode
                     ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white'
@@ -1437,7 +1439,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                 }`}
               >
                 <PanelRightOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>Moves &amp; Mocap</span>
+                <span>{ui('Moves & Mocap')}</span>
               </button>
             )}
           </div>
@@ -1450,7 +1452,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
         >
           {/* Floating Viewport Corner Micro-Pills: Camera (top-left) & Overlay (top-right) */}
           <div
-            aria-label="Camera angle presets"
+            aria-label={ui('Camera angle presets')}
             className={`absolute top-2.5 left-2.5 z-20 flex items-center p-0.5 rounded-lg border backdrop-blur-md shadow-xs ${
               darkMode
                 ? 'bg-slate-900/88 border-slate-700/90'
@@ -1462,7 +1464,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                 darkMode ? 'text-slate-400' : 'text-[#6b7280]'
               }`}
             >
-              Cam
+              {ui('Cam')}
             </span>
             {(['Game', 'Side', 'Front', 'Orbit'] as CameraPreset[]).map((cam) => (
               <button
@@ -1477,7 +1479,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
           </div>
 
           <div
-            aria-label="Viewport overlay mode"
+            aria-label={ui('Viewport overlay mode')}
             className={`absolute top-2.5 right-2.5 z-20 flex items-center p-0.5 rounded-lg border backdrop-blur-md shadow-xs ${
               darkMode
                 ? 'bg-slate-900/88 border-slate-700/90'
@@ -1503,7 +1505,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                 <svg
                   viewBox="0 0 400 290"
                   className="w-full h-full"
-                  aria-label="Simulated webcam capture with body and hand tracking skeleton"
+                  aria-label={ui('Simulated webcam capture with body and hand tracking skeleton')}
                 >
                   {/* Room back wall & floor seam */}
                   <rect x="0" y="0" width="400" height="232" fill="#1b2333" />
@@ -1589,7 +1591,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                 {/* Top-left tracking confirmation pill */}
                 <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-xs border border-white/15 text-white text-[11px] font-medium">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span>Body + hands tracked · 30 FPS</span>
+                  <span>{ui('Body + hands tracked · 30 FPS')}</span>
                 </div>
 
                 {/* Top-right frame indicator */}
@@ -1606,7 +1608,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               <svg
                 viewBox="0 0 640 360"
                 className="w-full h-full max-w-[820px]"
-                aria-label="3D Stickman skeleton over perspective grid"
+                aria-label={ui('3D Stickman skeleton over perspective grid')}
               >
                 {/* Perspective floor grid */}
                 <g stroke={darkMode ? '#334155' : '#d1d5db'} strokeWidth="1">
@@ -1725,7 +1727,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                     : 'bg-white/92 border-[#e5e7eb] text-[#111827]'
                 }`}
               >
-                3D Stickman · Instant preview (zero mesh lag)
+                {ui('3D Stickman · Instant preview (zero mesh lag)')}
               </div>
             </div>
           )}
@@ -1754,13 +1756,13 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                         darkMode={darkMode}
                       />
                       <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-[#111827]/80 text-white text-[10px] font-medium pointer-events-none">
-                        New · {selectedModel.label}
+                        {ui('New ·')} {selectedModel.label}
                       </span>
                     </div>
                     <div className="relative h-full min-h-0">
                       <InteractiveGlbStage
                         glbPath={selectedModel.rawGlbPath}
-                        label="Today · Base"
+                        label={ui('Today · Base')}
                         cameraPreset={cameraPreset.toLowerCase() as 'game' | 'side' | 'front' | 'orbit'}
                         mirrorLR={mirrorLR}
                         motionStyle={motionStyle.toLowerCase() as 'natural' | 'snappy' | 'anime'}
@@ -1773,7 +1775,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                         darkMode={darkMode}
                       />
                       <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-700/85 text-white text-[10px] font-medium pointer-events-none">
-                        Today · Base
+                        {ui('Today · Base')}
                       </span>
                     </div>
                   </div>
@@ -1811,7 +1813,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                         : 'bg-white/92 border-[#e5e7eb] text-[#111827]'
                     }`}
                   >
-                    Base Mannequin · Neutral Clay
+                    {ui('Base Mannequin · Neutral Clay')}
                   </div>
                 )}
 
@@ -1872,10 +1874,10 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               >
                 <div className="flex items-center justify-between mb-2 text-[11.5px]">
                   <span className={`font-semibold ${darkMode ? 'text-slate-100' : 'text-[#111827]'}`}>
-                    Base Mannequin · Strawjack {activeMove.label} (Neutral Clay)
+                    {ui('Base Mannequin · Strawjack')} {activeMove.label} {ui('(Neutral Clay)')}
                   </span>
                   <span className={`tabular-nums ${mutedCls}`}>
-                    Cell {walkColIndex + 1} / {SPRITE_COLS}
+                    {ui('Cell')} {walkColIndex + 1} / {SPRITE_COLS}
                   </span>
                 </div>
                 <div
@@ -1936,7 +1938,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               >
                 <div className="flex items-center justify-between text-[11.5px]">
                   <span className={`font-semibold ${darkMode ? 'text-slate-100' : 'text-[#111827]'}`}>
-                    Strawjack · {activeMove.label} contact strip
+                    Strawjack · {activeMove.label} {ui('contact strip')}
                   </span>
                   <span className={`tabular-nums ${mutedCls}`}>
                     {compareMode === 'both'
@@ -1953,10 +1955,10 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                     {compareMode === 'both' && (
                       <div className="flex items-center justify-between text-[10.5px]">
                         <span className="font-semibold text-emerald-700">
-                          New · Current timing ({motionStyle})
+                          {ui('New · Current timing (')}{motionStyle})
                         </span>
                         <span className={`tabular-nums ${mutedCls}`}>
-                          F{currentFrame} · Cell {walkColIndex + 1}/{SPRITE_COLS}
+                          F{currentFrame} {ui('· Cell')} {walkColIndex + 1}/{SPRITE_COLS}
                         </span>
                       </div>
                     )}
@@ -1967,7 +1969,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                     >
                       <img
                         src="/assets/last-lantern/walk-cycle.webp"
-                        alt="Strawjack walk cycle frames"
+                        alt={ui('Strawjack walk cycle frames')}
                         className={`w-full ${
                           compareMode === 'both' ? 'h-[118px]' : 'h-[215px]'
                         } object-contain ${mirrorLR ? '-scale-x-100' : ''}`}
@@ -2016,10 +2018,10 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                     {compareMode === 'both' && (
                       <div className="flex items-center justify-between text-[10.5px]">
                         <span className={`font-semibold ${mutedCls}`}>
-                          Today · Prior baseline (-1 frame timing)
+                          {ui('Today · Prior baseline (-1 frame timing)')}
                         </span>
                         <span className={`tabular-nums ${mutedCls}`}>
-                          Baseline · Cell {todayColIndex + 1}/{SPRITE_COLS}
+                          {ui('Baseline · Cell')} {todayColIndex + 1}/{SPRITE_COLS}
                         </span>
                       </div>
                     )}
@@ -2032,7 +2034,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                     >
                       <img
                         src="/assets/last-lantern/walk-cycle.webp"
-                        alt="Strawjack prior baseline walk cycle frames"
+                        alt={ui('Strawjack prior baseline walk cycle frames')}
                         style={{ filter: 'sepia(0.28) saturate(0.72) contrast(0.95)' }}
                         className={`w-full ${
                           compareMode === 'both' ? 'h-[118px]' : 'h-[215px]'
@@ -2046,7 +2048,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                         className="absolute inset-y-1.5 rounded-lg border-2 border-dashed border-slate-600 bg-sky-500/10 transition-[left] duration-100 pointer-events-none"
                       >
                         <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-700 text-white text-[9.5px] font-semibold tabular-nums">
-                          Today
+                          {ui('Today')}
                         </span>
                       </div>
                     </div>
@@ -2066,8 +2068,8 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
           >
             <Camera className={`w-3 h-3 ${mutedCls}`} />
             <span>
-              {cameraPreset} cam · {activeMove.label} · {speed}
-              {mirrorLR ? ' · Mirrored' : ''}
+              {cameraPreset} {ui('cam ·')} {activeMove.label} · {speed}
+              {mirrorLR ? ui(' · Mirrored') : ''}
             </span>
           </div>
         </div>
@@ -2080,7 +2082,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
           maxHeight={420}
           onResize={setTimelineHeight}
           darkMode={darkMode}
-          ariaLabel="Resize 3D viewport and animation timeline"
+          ariaLabel={ui('Resize 3D viewport and animation timeline')}
         />
 
         <div
@@ -2109,23 +2111,23 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               <span>
                 ✂{' '}
                 {autoTrimActive
-                  ? 'Auto-trimmed 3.2s desk walk'
-                  : 'Unclipped 54f (incl. 3.2s desk walk)'}
+                  ? ui('Auto-trimmed 3.2s desk walk')
+                  : ui('Unclipped 54f (incl. 3.2s desk walk)')}
               </span>
               <span
                 className={`underline underline-offset-2 ${
                   darkMode ? 'text-white' : 'text-[#111827]'
                 }`}
               >
-                {autoTrimActive ? 'Undo' : 'Re-trim'}
+                {autoTrimActive ? ui('Undo') : ui('Re-trim')}
               </span>
             </button>
 
             {/* In-Place, Mirror L<->R, Firm Feet */}
             {[
-              { label: 'In-Place', active: inPlace, toggle: () => setInPlace((v) => !v) },
-              { label: 'Mirror L↔R', active: mirrorLR, toggle: () => setMirrorLR((v) => !v) },
-              { label: 'Firm Feet', active: firmFeet, toggle: () => setFirmFeet((v) => !v) },
+              { label: ui('In-Place'), active: inPlace, toggle: () => setInPlace((v) => !v) },
+              { label: ui('Mirror L↔R'), active: mirrorLR, toggle: () => setMirrorLR((v) => !v) },
+              { label: ui('Firm Feet'), active: firmFeet, toggle: () => setFirmFeet((v) => !v) },
             ].map((chip) => (
               <button
                 key={chip.label}
@@ -2170,7 +2172,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               <button
                 type="button"
                 onClick={() => setCurrentFrame((f) => (f <= 1 ? totalFrames : f - 1))}
-                aria-label="Previous frame"
+                aria-label={ui('Previous frame')}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                   darkMode
                     ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
@@ -2182,8 +2184,8 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               <button
                 type="button"
                 onClick={() => setIsPlaying((v) => !v)}
-                aria-label={isPlaying ? 'Pause animation' : 'Play animation'}
-                title="Play / Pause (Space)"
+                aria-label={isPlaying ? ui('Pause animation') : ui('Play animation')}
+                title={ui('Play / Pause (Space)')}
                 className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
                   darkMode
                     ? 'bg-white text-slate-900 hover:bg-slate-200'
@@ -2195,12 +2197,12 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                 ) : (
                   <Play className="w-3.5 h-3.5 fill-current" />
                 )}
-                <span>{isPlaying ? 'Pause' : 'Play'}</span>
+                <span>{isPlaying ? ui('Pause') : ui('Play')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setCurrentFrame((f) => (f >= totalFrames ? 1 : f + 1))}
-                aria-label="Next frame"
+                aria-label={ui('Next frame')}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                   darkMode
                     ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
@@ -2211,13 +2213,13 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               </button>
 
               <span className="ml-1.5 text-[12px] font-semibold tabular-nums whitespace-nowrap">
-                Frame {currentFrame} / {totalFrames} · 30 FPS
+                {ui('Frame')} {currentFrame} / {totalFrames} · 30 FPS
               </span>
 
               <button
                 type="button"
                 onClick={handleMarkRangeAtPlayhead}
-                title="Mark a 5-frame range around the current playhead and insert it into Your direction"
+                title={ui('Mark a 5-frame range around the current playhead and insert it into Your direction')}
                 className={`ml-1 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   darkMode
                     ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
@@ -2225,7 +2227,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                 }`}
               >
                 <Plus className="w-3 h-3" />
-                <span>Mark range</span>
+                <span>{ui('Mark range')}</span>
               </button>
             </div>
 
@@ -2268,7 +2270,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                       : 'bg-slate-100 text-slate-600 border-slate-300'
                   }`}
                 >
-                  <span className="truncate">3.2s desk walk (f01–f18)</span>
+                  <span className="truncate">{ui('3.2s desk walk (f01–f18)')}</span>
                 </div>
               )}
               {PHASE_BANDS.map((band) => {
@@ -2304,7 +2306,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               ref={trackRef}
               role="slider"
               tabIndex={0}
-              aria-label="Animation frame scrubber and multi-range selector"
+              aria-label={ui('Animation frame scrubber and multi-range selector')}
               aria-valuemin={1}
               aria-valuemax={totalFrames}
               aria-valuenow={currentFrame}
@@ -2338,7 +2340,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                   }`}
                 >
                   <span className="text-[10px] font-medium truncate">
-                    3.2s desk walk (trimmed)
+                    {ui('3.2s desk walk (trimmed)')}
                   </span>
                 </div>
               )}
@@ -2434,8 +2436,8 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                   setShowHandCheckTip((v) => !v);
                 }}
                 style={{ left: `calc(${handCheckPct}% + 3px)` }}
-                title="00:02 · Right hand check"
-                aria-label="00:02 · Right hand check"
+                title={ui('00:02 · Right hand check')}
+                aria-label={ui('00:02 · Right hand check')}
                 className="absolute -bottom-2.5 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900 shadow-xs cursor-pointer hover:scale-125 transition-transform z-30"
               />
               {showHandCheckTip && (
@@ -2443,7 +2445,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                   style={{ left: `${handCheckPct}%` }}
                   className="absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-[10.5px] font-medium whitespace-nowrap shadow-xs z-40"
                 >
-                  00:02 · Right hand check
+                  {ui('00:02 · Right hand check')}
                 </div>
               )}
 
@@ -2487,16 +2489,16 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
           >
             <div className="shrink-0 flex items-center justify-between text-[10.5px] mb-1">
               <span className={`font-medium ${mutedCls}`}>
-                Motion speed curve · drag rail above to mark extra spans
+                {ui('Motion speed curve · drag rail above to mark extra spans')}
               </span>
               <div className="flex items-center gap-3 shrink-0">
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <span className="w-3 h-0.5 bg-[#111827] dark:bg-white rounded-full" />
-                  <span>New</span>
+                  <span>{ui('New')}</span>
                 </span>
                 <span className={`inline-flex items-center gap-1.5 ${mutedCls}`}>
                   <span className="w-3 h-0.5 border-t border-dashed border-[#9ca3af]" />
-                  <span>Today</span>
+                  <span>{ui('Today')}</span>
                 </span>
               </div>
             </div>
@@ -2519,7 +2521,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                 viewBox="0 0 600 54"
                 preserveAspectRatio="none"
                 className="relative w-full h-full"
-                aria-label="New vs Today motion speed curve"
+                aria-label={ui('New vs Today motion speed curve')}
               >
                 <path
                   d="M 0 46 C 65 44, 120 38, 175 26 C 235 16, 290 18, 360 28 C 440 38, 520 42, 600 45"
@@ -2556,12 +2558,12 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
         maxWidth={520}
         onResize={setRightRailWidth}
         darkMode={darkMode}
-        ariaLabel="Resize Mocap & Moves panel"
+        ariaLabel={ui('Resize Mocap & Moves panel')}
       />
       <aside
         style={{ width: rightRailWidth }}
         className={`shrink-0 border-l flex flex-col overflow-hidden ${panelCls}`}
-        aria-label="Zero-Suit Mocap and Auto-Cut"
+        aria-label={ui('Zero-Suit Mocap and Auto-Cut')}
       >
         {/* Right Rail Header + Collapse Toggle */}
         <div
@@ -2570,13 +2572,13 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
           }`}
         >
           <span className="text-[12px] font-semibold tracking-[-0.01em] truncate">
-            Mocap &amp; Moves
+            {ui('Mocap & Moves')}
           </span>
           <button
             type="button"
             onClick={() => setRightRailOpen(false)}
-            title="Collapse Mocap rail for full-width stage"
-            aria-label="Collapse Mocap rail"
+            title={ui('Collapse Mocap rail for full-width stage')}
+            aria-label={ui('Collapse Mocap rail')}
             className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
               darkMode
                 ? 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -2596,16 +2598,16 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
           >
             <div
               role="tablist"
-              aria-label="Capture source mode"
+              aria-label={ui('Capture source mode')}
               className={`grid grid-cols-3 gap-0.5 p-1 border-b ${
                 darkMode ? 'border-slate-800 bg-slate-900/80' : 'border-[#e5e7eb] bg-[#f1f3f7]'
               }`}
             >
               {(
                 [
-                  { id: 'body', label: 'Body' },
-                  { id: 'face-gnm', label: 'Face (GNM)' },
-                  { id: 'video-rig', label: 'Video → 3D' },
+                  { id: 'body', label: ui('Body') },
+                  { id: 'face-gnm', label: ui('Face (GNM)') },
+                  { id: 'video-rig', label: ui('Video → 3D') },
                 ] as const
               ).map((src) => (
                 <button
@@ -2639,7 +2641,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                   <div className="flex items-center gap-2 min-w-0">
                     <Video className="w-3.5 h-3.5 shrink-0 text-[#4b5563] dark:text-slate-300" />
                     <span className="text-[12px] font-semibold truncate">
-                      No suit or stickers needed
+                      {ui('No suit or stickers needed')}
                     </span>
                   </div>
                   {preflightOpen ? (
@@ -2652,7 +2654,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                 {preflightOpen && (
                   <div className="px-2.5 pb-2.5 space-y-2">
                     <p className={`text-[11px] leading-snug ${mutedCls}`}>
-                      Normal clothes · clean webcam · 2s A-pose
+                      {ui('Normal clothes · clean webcam · 2s A-pose')}
                     </p>
 
                     {recordState !== 'idle' && (
@@ -2668,7 +2670,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                           <span className="font-medium">
                             {recordState === 'countdown'
                               ? `Step back · A-pose in ${countdownVal}s`
-                              : 'Recording from webcam'}
+                              : ui('Recording from webcam')}
                           </span>
                         </div>
                         <span className="tabular-nums font-semibold text-rose-600">
@@ -2693,12 +2695,12 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                       {recordState !== 'idle' ? (
                         <>
                           <Square className="w-3 h-3 fill-current" />
-                          <span>Stop Mocap Take</span>
+                          <span>{ui('Stop Mocap Take')}</span>
                         </>
                       ) : (
                         <>
                           <Video className="w-3.5 h-3.5" />
-                          <span>Record Mocap Take</span>
+                          <span>{ui('Record Mocap Take')}</span>
                         </>
                       )}
                     </button>
@@ -2725,7 +2727,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               <div className="p-2.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12px] font-semibold truncate">
-                    Face · Google GNM (68 shapes)
+                    {ui('Face · Google GNM (68 shapes)')}
                   </span>
                   <span
                     className={`px-1.5 py-0.5 rounded border text-[9.5px] font-semibold shrink-0 ${
@@ -2734,13 +2736,11 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                         : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                     }`}
                   >
-                    Free · Local
+                    {ui('Free · Local')}
                   </span>
                 </div>
                 <p className={`text-[11px] leading-snug ${mutedCls}`}>
-                  Record 5 seconds of your face on webcam — Google GNM turns it into 68 facial
-                  expressions (eyebrows, eyes, jaw, lips, tongue) for any 3D character head, even
-                  stylized or cartoon rigs.
+                  {ui('Record 5 seconds of your face on webcam — Google GNM turns it into 68 facial expressions (eyebrows, eyes, jaw, lips, tongue) for any 3D character head, even stylized or cartoon rigs.')}
                 </p>
                 <button
                   type="button"
@@ -2762,7 +2762,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                   }`}
                 >
                   <Camera className="w-3.5 h-3.5" />
-                  <span>Queue GNM Face Capture</span>
+                  <span>{ui('Queue GNM Face Capture')}</span>
                 </button>
               </div>
             )}
@@ -2771,7 +2771,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               <div className="p-2.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12px] font-semibold truncate">
-                    AI Video → 3D Rig (Kling 4.5)
+                    {ui('AI Video → 3D Rig (Kling 4.5)')}
                   </span>
                   <span
                     className={`px-1.5 py-0.5 rounded border text-[9.5px] font-semibold shrink-0 ${
@@ -2780,13 +2780,11 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                         : 'bg-sky-50 border-sky-200 text-sky-800'
                     }`}
                   >
-                    2-Angle Fit
+                    {ui('2-Angle Fit')}
                   </span>
                 </div>
                 <p className={`text-[11px] leading-snug ${mutedCls}`}>
-                  For creatures, dragons, spiders, or wild stunts you cannot film at your desk:
-                  render 2 camera angles side-by-side, animate in Kling 4.5, and fit the motion
-                  straight to your 3D rig (90% silhouette match).
+                  {ui('For creatures, dragons, spiders, or wild stunts you cannot film at your desk: render 2 camera angles side-by-side, animate in Kling 4.5, and fit the motion straight to your 3D rig (90% silhouette match).')}
                 </p>
                 <button
                   type="button"
@@ -2808,7 +2806,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                   }`}
                 >
                   <Video className="w-3.5 h-3.5" />
-                  <span>Queue Video-to-Rig Motion</span>
+                  <span>{ui('Queue Video-to-Rig Motion')}</span>
                 </button>
               </div>
             )}
@@ -2818,7 +2816,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h3 className="text-[11.5px] font-semibold">Move checklist</h3>
+                <h3 className="text-[11.5px] font-semibold">{ui('Move checklist')}</h3>
                 <span className={`text-[10.5px] tabular-nums ${mutedCls}`}>
                   {filteredMoves.length}/{moves.length}
                 </span>
@@ -2840,7 +2838,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                       : mutedCls
                   }`}
                 >
-                  By Character
+                  {ui('By Character')}
                 </button>
                 <button
                   type="button"
@@ -2856,7 +2854,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                       : mutedCls
                   }`}
                 >
-                  By Scene
+                  {ui('By Scene')}
                 </button>
               </div>
             </div>
@@ -2873,8 +2871,8 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
               <input
                 value={moveSearch}
                 onChange={(e) => setMoveSearch(e.target.value)}
-                placeholder="Search moves..."
-                aria-label="Search moves"
+                placeholder={ui('Search moves...')}
+                aria-label={ui('Search moves')}
                 className={`w-full text-[11.5px] bg-transparent outline-none ${
                   darkMode ? 'placeholder:text-slate-400' : 'placeholder:text-[#6b7280]'
                 }`}
@@ -2883,7 +2881,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setMoveSearch('')}
-                  aria-label="Clear move search"
+                  aria-label={ui('Clear move search')}
                   className={`${mutedCls} hover:opacity-100 cursor-pointer`}
                 >
                   <X className="w-3 h-3" />
@@ -2906,7 +2904,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                       : 'bg-white border-[#e5e7eb] text-[#4b5563] hover:bg-[#f8f9fb]'
                 }`}
               >
-                All ({moves.length})
+                {ui('All (')}{moves.length})
               </button>
               {moveGroupOptions.map((opt) => {
                 const active = moveGroupFilter === opt.label;
@@ -2940,7 +2938,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                       : 'border-[#d1d5db] text-[#6b7280]'
                   }`}
                 >
-                  <p className="text-[11px]">No moves match this filter.</p>
+                  <p className="text-[11px]">{ui('No moves match this filter.')}</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -2953,7 +2951,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                         : 'border-[#e5e7eb] bg-white text-[#111827] hover:bg-[#f3f4f6]'
                     }`}
                   >
-                    Reset filter
+                    {ui('Reset filter')}
                   </button>
                 </div>
               ) : (
@@ -2999,7 +2997,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
             <div className="flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5 shrink-0 text-[#4b5563] dark:text-slate-300" />
               <span className="text-[11.5px] font-semibold tracking-[-0.01em] truncate">
-                How to film · {activeMove.label}
+                {ui('How to film ·')} {activeMove.label}
               </span>
             </div>
             <p className={`text-[11px] leading-[1.45] ${mutedCls}`}>
@@ -3011,7 +3009,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
           <div className="space-y-1">
             <div className="flex items-center gap-1.5">
               <Scissors className="w-3.5 h-3.5 text-[#6b7280]" />
-              <h3 className="text-[11.5px] font-semibold">One-take auto-cut</h3>
+              <h3 className="text-[11.5px] font-semibold">{ui('One-take auto-cut')}</h3>
             </div>
 
             <div className="space-y-1">
@@ -3086,11 +3084,11 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                   darkMode ? 'text-slate-300' : 'text-[#374151]'
                 }`}
               >
-                Your direction
+                {ui('Your direction')}
               </span>
               <span className={`text-[10.5px] tabular-nums ${mutedCls}`}>
                 {markedRanges.length}{' '}
-                {markedRanges.length === 1 ? 'range marked' : 'ranges marked'}
+                {markedRanges.length === 1 ? ui('range marked') : ui('ranges marked')}
               </span>
             </div>
 
@@ -3111,7 +3109,7 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
                       setEmptyDraft(val);
                       setDirectionSegments([{ type: 'text', id: 'txt-fresh', text: val }]);
                     }}
-                    placeholder="Describe what to adjust — mark ranges on the timeline to insert chips..."
+                    placeholder={ui('Describe what to adjust — mark ranges on the timeline to insert chips...')}
                     className="w-full bg-transparent outline-none text-[12px] placeholder:text-slate-400"
                   />
                 ) : (
@@ -3183,12 +3181,12 @@ export const AnimationMocapTab: React.FC<AnimationMocapTabProps> = ({
             {queuedNotice ? (
               <>
                 <Check className="w-3.5 h-3.5 shrink-0" />
-                <span>Added to Review Queue</span>
+                <span>{ui('Added to Review Queue')}</span>
               </>
             ) : (
               <>
                 <Plus className="w-3.5 h-3.5 shrink-0" />
-                <span>Add to Review Queue</span>
+                <span>{ui('Add to Review Queue')}</span>
               </>
             )}
           </button>

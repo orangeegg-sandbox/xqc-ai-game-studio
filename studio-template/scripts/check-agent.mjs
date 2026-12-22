@@ -27,8 +27,8 @@ const fake = {
 await fixture(
   async ({ page, click, button, save, root, shot }) => {
     page.setDefaultTimeout(28000);
-    await click('我的專案');
-    await click('建立範例並擷取');
+    await click('My projects');
+    await click('Create example and capture');
     await page.locator('.rv-proof summary').filter({ hasText: '0/15' }).waitFor();
     const project = new URL(page.url()).searchParams.get('project');
     const dir = join(root, 'projects', project);
@@ -59,34 +59,34 @@ await fixture(
       await page.mouse.down();
       await page.mouse.move(x + w * 0.774, y + h * 0.617, { steps: 12 });
       await page.mouse.up();
-      await page.getByLabel('批註留言').fill('木箱遮住引路燈，保留相機和通道。');
+      await page.getByLabel('Annotation comment').fill('木箱遮住引路燈，保留相機和通道。');
       await save();
     };
     async function attach() {
-      await click('加入對話');
+      await click('Add to chat');
       await page.locator('.compare-chip').waitFor();
       assert.equal(await page.locator('.chat-compose input[type=checkbox]').count(), 0);
     }
     async function submit(mode) {
       await click(mode);
       await page
-        .getByLabel('對話訊息')
+        .getByLabel('Chat message')
         .fill(
           '請將右側圈選的裝飾木箱向右移到 X=6.37 米，令整盞引路燈可見，保留角色起點、鏡頭和碰撞設定。回覆先簡短說明你從兩張圖看到的差異。',
         );
-      await click('核對內容');
+      await click('Review message');
       await page.locator('.compare-previews img').nth(1).waitFor();
-      await page.getByLabel(/此要求可改動/).check();
-      await click('完成');
+      await page.getByRole('checkbox', { name:'Allow moving the ferry crate', exact:true }).check();
+      await click('Done');
       await page
-        .getByRole('button', { name: new RegExp(mode === 'Plan' ? '送出 Plan' : '執行 Auto') })
+        .getByRole('button', { name: new RegExp(mode === 'Plan' ? 'Send plan' : 'Run Auto') })
         .click();
     }
-    await click('圖釘');
+    await click('Pin');
     const img = page.locator('.side-B .sf-plane');
     await img.click({ position: { x: 110, y: 105 } });
-    await page.getByLabel('批註留言').fill('留待下一輪討論色溫。');
-    await click('圈選');
+    await page.getByLabel('Annotation comment').fill('留待下一輪討論色溫。');
+    await click('Circle');
     await markCrate();
     await attach();
     if (!live) {
@@ -98,14 +98,14 @@ await fixture(
         await page.setViewportSize({ width, height });
         const frame = await page.locator('.side-B .sf-frame').boundingBox();
         const chat = await page.locator('.sf-chat').boundingBox();
-        const submit = await button('送出 Plan').boundingBox();
+        const submit = await button('Send plan').boundingBox();
         const permission = await page.locator('.compare-chip').boundingBox();
         assert.ok(frame.x + frame.width <= chat.x, 'Chat must not obscure the reviewed image');
         assert.ok(submit.y + submit.height <= height && permission.y >= 0);
       }
     }
-    await click('連接 Codex');
-    await button('中斷連接').waitFor();
+    await click('Connect Codex');
+    await button('Disconnect').waitFor();
     await shot(tag + '-draft');
     await submit('Plan');
     await status(0, 'waiting');
@@ -123,7 +123,7 @@ await fixture(
       assert.equal(sent[0].context.marks.length, 2);
       assert.match(JSON.stringify(sent[0].context.marks), /色溫/);
     }
-    await click('另寫訊息');
+    await click('New message');
     await click('Auto');
     assert.deepEqual(bytes(), original);
     await click('Game Bible');
@@ -134,7 +134,7 @@ await fixture(
     await status(0, 'waiting');
     assert.deepEqual(bytes(), original);
     if (!live) assert.equal(sent.length, 1);
-    await click('批准此計劃');
+    await click('Approve plan');
     await status(0, 'applied');
     await page.locator('.rv-proof summary').filter({ hasText: '15/15' }).waitFor();
     const changed = bytes();
@@ -143,28 +143,28 @@ await fixture(
     assert.equal(getReview().notes[1].status, 'verify');
     assert.equal(getReview().versions.length, 3);
     await shot(tag + '-applied');
-    await click('還原此次改動');
-    await click('確認還原');
+    await click('Undo this change');
+    await click('Confirm restore');
     await status(0, 'restored');
     await page.locator('.rv-proof summary').filter({ hasText: '0/15' }).waitFor();
     assert.deepEqual(bytes(), original);
     assert.equal(getReview().versions.length, 4);
     await markCrate();
     await attach();
-    await click('連接 Codex');
-    await button('中斷連接').waitFor();
+    await click('Connect Codex');
+    await button('Disconnect').waitFor();
     await submit('Auto');
     await status(1, 'applied');
     await page.locator('.rv-proof summary').filter({ hasText: '15/15' }).waitFor();
     assert.deepEqual(bytes(), changed);
-    assert.equal(await button('批准此計劃').count(), 0);
+    assert.equal(await button('Approve plan').count(), 0);
     assert.equal(getReview().versions.length, 5);
-    await click('比較兩次實機');
+    await click('Compare captures');
     await shot(tag + '-comparison');
     await page.locator('.rv-history').scrollIntoViewIfNeeded();
-    await page.getByRole('checkbox', { name: '所有版本' }).check();
+    await page.getByRole('checkbox', { name: 'All versions' }).check();
     await page.locator('.rv-comment').last().click();
-    await click('已解決');
+    await click('Resolved');
     await save();
     assert.equal(getReview().notes.at(-1).status, 'resolved');
     assert.equal(getReview().notes[0].status, 'open');

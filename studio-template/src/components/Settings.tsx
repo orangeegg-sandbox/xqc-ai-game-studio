@@ -1,0 +1,70 @@
+import { Globe2, Moon, Sun } from 'lucide-react';
+import { useLanguage } from '../language';
+import { Dialog } from '../projects/ui';
+
+export function Settings({ close, dark, toggle }: { close: () => void; dark: boolean; toggle: () => void }) {
+  const { language, setLanguage, saved, ui } = useLanguage();
+  return (
+    <Dialog title={ui('Studio settings')} close={close}>
+      <div className="sf-stack studio-settings">
+        <label className="sf-field">
+          <span className="sf-line">
+            <Globe2 />
+            {ui('Interface language')}
+          </span>
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value === 'zh-Hant' ? 'zh-Hant' : 'en')}
+          >
+            <option lang="en" value="en">
+              English
+            </option>
+            <option lang="zh-Hant" value="zh-Hant">
+              繁體中文
+            </option>
+          </select>
+        </label>
+        <div className="sf-line spread" role="group" aria-label={ui('Appearance')}>
+          <strong>{ui('Appearance')}</strong>
+          <div className="sf-line">
+            <button
+              type="button"
+              className="sf-btn"
+              aria-pressed={!dark}
+              onClick={() => {
+                if (dark) toggle();
+              }}
+            >
+              <Sun />
+              {ui('Light')}
+            </button>
+            <button
+              type="button"
+              className="sf-btn"
+              aria-pressed={dark}
+              onClick={() => {
+                if (!dark) toggle();
+              }}
+            >
+              <Moon />
+              {ui('Dark')}
+            </button>
+          </div>
+        </div>
+        <small>
+          {ui('Changes apply to Studio on this browser. Project content stays in its original language.')}
+        </small>
+        {!saved && (
+          <small role="alert">
+            {ui('Language will reset when you close this page. Browser storage is unavailable.')}
+          </small>
+        )}
+        <div className="sf-line">
+          <button type="button" className="sf-btn primary push" onClick={close}>
+            {ui('Done')}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
