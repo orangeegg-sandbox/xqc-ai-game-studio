@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Studio · Story playtest</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <img id="art" hidden alt="" />
+      <div id="world"></div>
+      <header>
+        <span>STUDIO　/　STORY PLAYTEST</span><b id="count"></b
+        ><button id="sound" aria-pressed="false" hidden>Sound</button>
+      </header>
+      <aside aria-live="polite">
+        <span id="chapter"></span>
+        <h1 id="title">Opening…</h1>
+        <p id="action"></p>
+        <p id="result"></p>
+        <nav id="routes"></nav>
+      </aside>
+      <footer>
+        <button id="back">← Back</button>
+        <div id="inventory"></div>
+        <button id="restart">Restart ↻</button>
+      </footer>
+      <p role="alert" id="error" hidden></p>
+    </main>
+    <script type="module" src="main.mjs"></script>
+  </body>
+</html>

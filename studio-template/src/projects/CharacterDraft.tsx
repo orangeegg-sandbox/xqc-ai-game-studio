@@ -1,7 +1,7 @@
 import { textNow, useText } from '../language';
 import { useState } from 'react';
 import { ArrowRight, Check, FileImage, LoaderCircle, Sparkles, WandSparkles } from 'lucide-react';
-import { type Plan } from './api';
+import { assetChoices, type Plan } from './api';
 import { TraceCharacter } from './TraceCharacter';
 import { Field, ImageInput, Picture, useImage } from './ui';
 
@@ -100,9 +100,11 @@ export function CharacterDraft({
   const ui = useText();
   const [slot, setSlot] = useState(initial);
   const [name, rename] = useState(character?.name ?? defaults[initial]);
+  const library = assetChoices(plan, 'png');
   const options = plan.reviews
     .flatMap((r) => r.versions.filter((v) => v.side === 'A').map((v) => ({ key: v.blob, name: v.label })))
     .concat(
+      library,
       plan.boards.flatMap((b) =>
         b.cards.flatMap((c) => (c.image ? [{ key: c.image, name: c.title || b.title }] : [])),
       ),
@@ -269,6 +271,23 @@ export function CharacterDraft({
               {ui('Trace again')}
             </button>
           )}
+          {mode === 'custom' && library.length > 0 && (
+            <label className="sf-field">
+              {ui('Asset library')}
+              <select
+                aria-label={ui('Library artwork')}
+                value={custom && library.some((a) => a.key === custom) ? custom : ''}
+                onChange={(e) => store(e.target.value || undefined)}
+              >
+                <option value="">{ui('Choose artwork')}</option>
+                {library.map((v, i) => (
+                  <option key={v.key + i} value={v.key}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {mode === 'custom' && (
             <div className="sf-line">
               <ImageInput id={id} label={ui('Upload artwork')} done={(v) => store(v)} />
@@ -346,7 +365,9 @@ export function CharacterDraft({
                       ? traced?.reference
                       : mode === 'custom' && art === base?.art
                         ? base?.reference
-                        : undefined,
+                        : mode === 'custom'
+                          ? library.find((v) => v.key === art)?.reference
+                          : undefined,
                 })
               }
               disabled={!tools?.available || !name.trim() || (mode !== 'hotaru' && !art)}

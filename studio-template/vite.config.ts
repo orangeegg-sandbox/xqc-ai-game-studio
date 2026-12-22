@@ -19,6 +19,9 @@ const local = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), libraryPlugin(), demoPreviews(), studioPlugin()],
+  // A late ZIP dependency discovery can invalidate the first request when
+  // live reload is intentionally disabled. Prebundle it at startup.
+  optimizeDeps: { include: ['fflate'] },
   build: { assetsInlineLimit: 0 }, // Fonts must be same-origin resources under the offline CSP.
   // The browser never needs credentials or the host's project environment.
   envDir: false,

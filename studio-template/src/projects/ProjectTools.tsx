@@ -350,6 +350,16 @@ export function Overview({
           <Redo2 />
         </button>
         <small>{w.editor.error || w.notice || (w.editor.dirty ? ui('Saving…') : ui('Saved'))}</small>
+        <button
+          className="sf-btn"
+          type="button"
+          onClick={() => {
+            close();
+            w.deliveryPanel(true);
+          }}
+        >
+          {ui('Engine files')}
+        </button>
         <button className="sf-btn primary push" onClick={close}>
           {ui('Done')}
         </button>

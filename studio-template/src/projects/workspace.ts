@@ -30,12 +30,12 @@ export function useWorkspace(initial: Project) {
   const [notice, notify] = useState('');
   const [chat, showChat] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
+  const [deliveryOpen, deliveryPanel] = useState(false);
   const [asset, selectAsset] = useState(() => new URLSearchParams(location.search).get('asset') ?? '');
   const [brief, openBrief] = useState<import('./Brief').BriefStart>();
   const [staged, stageBrief] = useState<string>();
-  const [assetLibrary, showAssetLibrary] = useState(
-    () => !!new URLSearchParams(location.search).get('asset'),
-  );
+  const [libraryChoice, showAssetLibrary] = useState<boolean | undefined>(() => (asset ? true : undefined));
+  const assetLibrary = libraryChoice ?? !!plan.assets?.length;
   const [task, selectTask] = useState(() => new URLSearchParams(location.search).get('task') ?? '');
   const [taskIntent, startTask] = useState<TaskIntent>();
   const [sound, selectSound] = useState<SoundEvent>('talk');
@@ -77,6 +77,7 @@ export function useWorkspace(initial: Project) {
       openReview(review);
     },
     notify,
+    () => deliveryPanel(true),
   );
   // Several original tab actions (e.g. add card + wire it) dispatch multiple
   // updates in one event. Compose those changes against the newest plan.
@@ -127,6 +128,8 @@ export function useWorkspace(initial: Project) {
     agentBusy,
     setAgentBusy,
     actorView,
+    deliveryOpen,
+    deliveryPanel,
     asset,
     selectAsset,
     brief,

@@ -110,7 +110,15 @@ export async function request(
         headers: {
           ...baseHeaders,
           'X-Studio-Session': token,
-          ...(method === 'POST' ? { 'Content-Type': binary ? 'image/png' : 'application/json' } : {}),
+          ...(method === 'POST'
+            ? {
+                'Content-Type': binary
+                  ? body.type === 'model/gltf-binary'
+                    ? body.type
+                    : 'image/png'
+                  : 'application/json',
+              }
+            : {}),
         },
         body: data,
       });
@@ -164,3 +172,13 @@ export async function upload(project: string, file: File) {
 }
 export const message = (error: unknown) =>
   error instanceof Error ? error.message : textNow('The operation failed. Try again.');
+
+export function assetChoices(plan: Plan, format: AssetVersion['format']) {
+  return (plan.assets ?? []).flatMap((a) =>
+    a.versions.flatMap((v, index) =>
+      v.format === format
+        ? [{ key: v.blob, name: (a.name || v.name) + ' · v' + (index + 1), reference: v.reference }]
+        : [],
+    ),
+  );
+}

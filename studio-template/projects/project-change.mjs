@@ -65,27 +65,31 @@ export function prepareProject(store, games, r, ops) {
   }
   r.proposal.next = fingerprint(result.plan);
   r.proposal.changes = result.changes;
+  r.proposal.playable = !!result.plan.start && result.changes.some((c) => c.kind === 'scene');
   requireThat(Buffer.byteLength(JSON.stringify(r)) < 350000, 'Shorten the proposal and try again.', 413);
+}
+export function replayProposal(store, games, r) {
+  const { item, hud } = baseline(store, games, r);
+  let i = 0;
+  const plan = proposeProject(
+    item.plan,
+    r.context.project,
+    r.proposal.ops,
+    () => r.proposal.ids[i++],
+    hud,
+  ).plan;
+  requireThat(
+    i === r.proposal.ids.length && fingerprint(plan) === r.proposal.next,
+    'The proposal changed. Review it again.',
+    409,
+  );
+  return { item, plan };
 }
 export function updateProject(store, games, r, control, undo) {
   const file = join(control.dir, 'project-before.json');
   let plan, item;
   if (!undo) {
-    const source = baseline(store, games, r);
-    item = source.item;
-    let i = 0;
-    plan = proposeProject(
-      item.plan,
-      r.context.project,
-      r.proposal.ops,
-      () => r.proposal.ids[i++],
-      source.hud,
-    ).plan;
-    requireThat(
-      i === r.proposal.ids.length && fingerprint(plan) === r.proposal.next,
-      'The proposal changed. Review it again.',
-      409,
-    );
+    ({ item, plan } = replayProposal(store, games, r));
     const journal = fields
       .filter((key) => JSON.stringify(plan[key]) !== JSON.stringify(item.plan[key]))
       .map((key) => ({ key, prior: item.plan[key], after: fingerprint(plan[key] ?? null) }));

@@ -36,6 +36,7 @@ type AddToReviewQueueFn = (entry: {
   action: 'note' | 'revert';
 }) => void;
 
+import {useSceneArt}from '../projects/useSceneArt';
 import { SceneProperties, types } from '../projects/SceneProperties';
 import { uid, type Plan, type Scene } from '../projects/api';
 import { useImageUrls } from '../projects/ui';
@@ -602,6 +603,7 @@ function serializeSegments(segments: InlinePromptSegment[]): string {
 
 function projectNodes(
   p: Plan,
+  previews:Record<string,string>,
   urls: Record<string, string>,
   offset: { x: number; y: number },
   ui: ReturnType<typeof useText>
@@ -614,7 +616,7 @@ function projectNodes(
       title: s.title,
       kind: ui(types[s.kind]),
       scene: s.chapter ?? 'Chapter 1',
-      image: thumb ? urls[thumb] || '' : '',
+      image: (s.image&&urls[s.image])||previews[s.id]||(thumb?urls[thumb]||'':''),
       tone: s.kind === 'choice' ? 'amber' : s.kind === 'ending' ? 'emerald' : 'neutral',
       x: s.x + offset.x,
       y: s.y + offset.y,
@@ -638,7 +640,7 @@ function projectRules(p: Plan, ui: ReturnType<typeof useText>): MechanicRule[] {
 }
 function sceneArt(node: StoryNode, cls: string) {
   return node.image ? (
-    <img src={node.image} alt={node.title || 'Story event'} draggable={false} className={cls} />
+    <img src={node.image} alt={node.title || 'Story event'} draggable={false} className={cls} style={node.image.startsWith('data:image/png')?{objectFit:'contain',background:'var(--wash,#f5f6fa)'}:undefined} />
   ) : (
     <div className={cls + ' scene-no-image'}>
       <MapPin className="w-5 h-5" />
@@ -686,9 +688,10 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
         ]
       : []
   );
+  const previews=useSceneArt(local?.id,plan);
   const nodes = useMemo(
-    () => (plan ? projectNodes(plan, media, offset, ui) : demoNodes),
-    [plan?.scenes, plan?.reviews, media, offset, demoNodes, ui]
+    () => (plan ? projectNodes(plan,previews, media, offset, ui) : demoNodes),
+    [plan?.scenes, plan?.reviews,previews, media, offset, demoNodes, ui]
   );
   const rules = useMemo(() => (plan ? projectRules(plan, ui) : demoRules), [plan?.rules, demoRules, ui]);
   const edges = useMemo<StoryEdge[]>(
@@ -714,7 +717,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
     if (!local) return setDemoNodes(update);
     local.edit(
       (p) => {
-        const before = projectNodes(p, media, offset, ui);
+        const before = projectNodes(p, previews, media, offset, ui);
         const after = update(before);
         return {
           ...p,

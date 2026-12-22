@@ -465,6 +465,10 @@ export default function Characters({ local: w, demo, reference, clearReference }
         <div className="sf-line">
           <Box />
           <h2>{ui('Character sprites')}</h2>
+          <button className="sc-text" onClick={() => w.showAssetLibrary(true)}>
+            {ui('Asset library')}
+            {p.assets?.length ? ' · ' + p.assets.length : ''}
+          </button>
           <button className="sc-text sc-demo" onClick={demo}>
             {ui('Demo Gallery')}
           </button>

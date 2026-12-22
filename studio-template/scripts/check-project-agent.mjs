@@ -35,6 +35,15 @@ await fixture(
     await button('Approve plan').waitFor();
     await page.locator('.cp-diff').waitFor();
     await shot('project-planner');
+    const popup = page.waitForEvent('popup');
+    await click('Rehearse before approval');
+    const walk = await popup;
+    await walk.locator('html[data-scene]').waitFor();
+    for (let i = 0; i < 3; i++) await walk.keyboard.press('1');
+    assert.equal(await walk.locator('#title').textContent(), 'Inside the temple');
+    await walk.close();
+    await page.bringToFront();
+    assert.deepEqual(read(), original, 'A dry run cannot update the plan');
     assert.equal(read().revision, original.revision);
     await click('Approve plan');
     await page.locator('[data-status=updated]').waitFor();

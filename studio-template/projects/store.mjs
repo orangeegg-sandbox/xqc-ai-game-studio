@@ -1,6 +1,8 @@
 import { existsSync, lstatSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { assetBlobs } from './design.mjs';
+import { inspectModel, loadModel, saveModel, modelLimit } from './models.mjs';
 import { samplesOf } from './sounds.mjs';
 import { saveSample, loadSample, readClips } from './audio-files.mjs';
 import { checkWave } from './hotaru-audio.mjs';
@@ -43,6 +45,7 @@ const archive = z.strictObject({
   images: z.record(hash, z.string()),
   sources: z.record(hash, z.string()).optional(),
   samples: z.record(hash, z.string()).optional(),
+  models: z.record(hash, z.string()).optional(),
 });
 function json(path) {
   return JSON.parse(readFile(path, planLimit).toString('utf8'));
@@ -56,6 +59,7 @@ function encode(project) {
   );
   return data;
 }
+const soundKeys = (plan) => new Set([...samplesOf(plan.sounds), ...assetBlobs(plan, 'wav')]);
 function verifyImages(plan, read) {
   let total = 0;
   const images = imagesOf(plan);
@@ -94,7 +98,7 @@ export function createStore(storageRoot) {
     requireThat(digest(bytes) === key, 'Image is damaged.', 422);
     return bytes;
   }
-  function make(plan, images = new Map(), sources = new Map(), clips = new Map()) {
+  function make(plan, images = new Map(), sources = new Map(), clips = new Map(), models = new Map()) {
     const newId = randomUUID();
     const item = {
       format,
@@ -106,7 +110,15 @@ export function createStore(storageRoot) {
     const data = encode(item);
     let size = verifyImages(item.plan, (k) => images.get(k));
     requireThat(images.size === imagesOf(item.plan).size, 'Unexpected set of images.');
-    const samples = samplesOf(item.plan.sounds);
+    const expectedModels = assetBlobs(item.plan, 'glb');
+    requireThat(expectedModels.size === models.size, 'Unexpected model files.', 422);
+    for (const key of expectedModels) {
+      const data = models.get(key);
+      inspectModel(data);
+      requireThat(digest(data) === key, 'The model does not match its version.', 422);
+      size += data.length;
+    }
+    const samples = soundKeys(item.plan);
     requireThat(samples.size === clips.size, 'Unexpected set of audio clips.', 422);
     for (const key of samples) {
       const bytes = clips.get(key);
@@ -128,6 +140,7 @@ export function createStore(storageRoot) {
     mkdirSync(dir, { mode: 0o700 });
     for (const bytes of images.values()) putImage(newId, bytes);
     for (const bytes of clips.values()) saveSample(dir, bytes);
+    for (const bytes of models.values()) saveModel(dir, bytes);
     for (const [key, slot] of expected) putSource(dir, slot, sources.get(key));
     writeAtomic(join(dir, 'project.json'), data);
     return item;
@@ -202,7 +215,20 @@ export function createStore(storageRoot) {
         );
         total += stat.size;
       }
-      for (const key of samplesOf(next.plan.sounds)) total += loadSample(dir, key).length;
+      const seenModels = assetBlobs(prior.plan, 'glb');
+      for (const key of assetBlobs(next.plan, 'glb')) {
+        if (!seenModels.has(key)) total += loadModel(dir, key).length;
+        else {
+          const stat = lstatSync(join(directory(join(dir, 'models')), key + '.glb'));
+          requireThat(
+            stat.isFile() && !stat.isSymbolicLink() && stat.size <= modelLimit,
+            'Invalid stored model.',
+            422,
+          );
+          total += stat.size;
+        }
+      }
+      for (const key of soundKeys(next.plan)) total += loadSample(dir, key).length;
       for (const [key] of sourcesOf(next.plan)) {
         const stat = lstatSync(nativeFile(dir, key));
         requireThat(
@@ -232,11 +258,18 @@ export function createStore(storageRoot) {
       return bytes;
     });
     const samples = {};
-    for (const key of samplesOf(valid.sounds)) {
+    const models = {};
+    for (const key of assetBlobs(valid, 'glb')) {
+      const data = loadModel(folder(projectId), key);
+      models[key] = data.toString('base64');
+      total += data.length;
+    }
+    for (const key of soundKeys(valid)) {
       const bytes = loadSample(folder(projectId), key);
       samples[key] = bytes.toString('base64');
       total += bytes.length;
     }
+    requireThat(total <= 60 * 1024 * 1024, 'Project media limit exceeded.', 413);
     const sources = {};
     for (const [key, slot] of sourcesOf(valid)) {
       const bytes = nativeBytes(folder(projectId), slot, key);
@@ -250,11 +283,22 @@ export function createStore(storageRoot) {
       images,
       ...(Object.keys(sources).length ? { sources } : {}),
       ...(Object.keys(samples).length ? { samples } : {}),
+      ...(Object.keys(models).length ? { models } : {}),
     };
   }
   function copy(input) {
-    const { plan, images, sources = {}, samples = {} } = archive.parse(input);
-    const clips = readClips(plan.sounds, samples);
+    const { plan, images, sources = {}, samples = {}, models = {} } = archive.parse(input);
+    const clips = readClips(plan.sounds, samples, assetBlobs(plan, 'wav'));
+    const meshes = new Map();
+    const requiredModels = assetBlobs(plan, 'glb');
+    requireThat(Object.keys(models).length === requiredModels.size, 'Unexpected model files.', 422);
+    for (const key of requiredModels) {
+      const data = models[key];
+      requireThat(data && data.length <= 4 * Math.ceil(modelLimit / 3), 'Invalid model data.', 422);
+      const bytes = Buffer.from(data, 'base64');
+      requireThat(bytes.toString('base64') === data, 'Invalid model data.', 422);
+      meshes.set(key, bytes);
+    }
     const files = new Map();
     const expected = sourcesOf(plan);
     requireThat(Object.keys(sources).length === expected.size, 'Unexpected set of sprite sources.');
@@ -283,7 +327,7 @@ export function createStore(storageRoot) {
         }
         v.captureId = null;
       }
-    return make(plan, blobs, files, clips);
+    return make(plan, blobs, files, clips, meshes);
   }
   function recover(projectId) {
     const { plan } = get(projectId, true);

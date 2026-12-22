@@ -37,6 +37,10 @@ export const areas = /** @type {const} */ ({
   task: 'Tasks',
   review: 'Compare',
 });
+// Screen names and sound keys are separate domains (both have "wish").
+// Keep the native key on the screen, but use one unambiguous source ID in
+// the brief picker, related records and planner context.
+const screenId = (screen) => 'hud:' + screen;
 // Text only. Each source has its own selection. Related sources are links,
 // not an instruction to silently include their contents.
 export function sources(plan, hud) {
@@ -109,13 +113,15 @@ export function sources(plan, hud) {
       const keys = [...new Set(info.layers.flatMap((id) => contentKeys(screen, id)))];
       add(
         'hud',
-        screen,
+        screenId(screen),
         info.name,
         block(
           layout.theme + ' / ' + layout.accent,
           ...keys.map((key) => key + ' — ' + layout.copy[key]),
           ...layout.labels.filter((l) => l.screen === screen).map((l) => l.text),
         ),
+        [],
+        { screen },
       );
     }
   for (const key of events) {
@@ -131,7 +137,7 @@ export function sources(plan, hud) {
     );
   }
   for (const t of plan.tasks ?? [])
-    add('task', t.id, t.title, block(t.status, t.note, t.criteria), [t.target?.id ?? t.target?.screen], {
+    add('task', t.id, t.title, block(t.status, t.note, t.criteria), focusedIds(t.target), {
       status: t.status,
     });
   for (const r of plan.reviews)
@@ -144,7 +150,7 @@ export function sources(plan, hud) {
           .filter((n) => n.status !== 'resolved' && [r.active, r.target].includes(n.version))
           .map((n) => '#' + n.number + ' ' + n.comment),
       ),
-      [...r.scenes, ...r.sections, r.hudScreen],
+      [...r.scenes, ...r.sections, r.hudScreen && screenId(r.hudScreen)],
     );
   const byId = new Map(rows.map((r) => [r.id, r]));
   for (const link of plan.storyboard ?? []) {
@@ -161,7 +167,11 @@ export function sources(plan, hud) {
 export function focusedIds(target, review) {
   if (review) return [review.id];
   if (!target) return [];
-  return target.kind === 'cards' ? target.cards : target.kind === 'hud' ? [target.screen] : [target.id];
+  return target.kind === 'cards'
+    ? target.cards
+    : target.kind === 'hud'
+      ? [screenId(target.screen)]
+      : [target.id];
 }
 
 const words = (s) => s.toLowerCase().match(/[a-z0-9]{3,}|[\p{Script=Han}]{2,}/gu) ?? [];
@@ -208,16 +218,40 @@ export function projectContext(plan, prompt, target, review) {
     if (
       score < 30 &&
       (counts[r.kind] ?? 0) >=
-        ({ scene: 16, board: 6, card: 8, section: 8, asset: 6, rule: 6, task: 6, animation: 2 }[r.kind] ?? 1)
+        ({
+          scene: 16,
+          board: 6,
+          card: 8,
+          section: 8,
+          asset: 6,
+          rule: 6,
+          task: 6,
+          animation: 2,
+          sound: 7,
+          hud: 9,
+        }[r.kind] ?? 1)
     )
       continue;
     const { id, kind, title, body, state, status, type, board } = r;
-    const summary = score >= 30 || kind === 'scene' ? shorten(body, score >= 30 ? 680 : 240) : '';
-    rows.push({ id, kind, title: shorten(title, 160), summary, state, status, type, board });
+    const summary =
+      score >= 30 || kind === 'scene' || kind === 'sound' ? shorten(body, score >= 30 ? 680 : 240) : '';
+    rows.push({
+      id,
+      kind,
+      title: shorten(title, 160),
+      summary,
+      screen: r.screen,
+      state,
+      status,
+      type,
+      board,
+      related: r.related,
+    });
     counts[kind] = (counts[kind] ?? 0) + 1;
     included.add(id);
     budget -= title.length + summary.length + 80;
   }
+  for (const r of rows) r.related = [...new Set(r.related.filter((k) => included.has(k)))].slice(0, 8);
   const links = plan.links
     .filter((l) => included.has(l.from) && included.has(l.to))
     .slice(0, 48)
@@ -236,7 +270,20 @@ export function projectContext(plan, prompt, target, review) {
   };
 }
 export function defaultProjectScope(target, reference, prompt) {
+  if (
+    /\b(add|insert|create|extend|draft)\b.{0,45}\b(scene|branch|story|task|storyboard|route|asset brief)\b|(?:新增|加一|建立).{0,12}(?:場景|場戲|分支|故事|任務|素材)/i.test(
+      prompt,
+    )
+  )
+    return true;
   if (reference) return false;
+  if (
+    ['animation', 'sound', 'character'].includes(target?.kind) &&
+    /\b(change|adjust|set|retime|slow|speed|louder|quieter|volume|pitch|delay|frames?|clip)\b|修改|音量|聲音|動畫|毫秒|調整|放慢/i.test(
+      prompt,
+    )
+  )
+    return true;
   if (!target || !['hud', 'sound', 'animation', 'character'].includes(target.kind))
     return /\b(add|insert|edit|create|change|remove|delete|draft|design|connect|update|extend|plan|scene|branch|story|route|bible|canvas|storyboard|asset|project|task|battle|implement)\b|新增|加一|建立|設計|更改|修改|連結|場景|更新|刪除|任務|企劃|白板/i.test(
       prompt,

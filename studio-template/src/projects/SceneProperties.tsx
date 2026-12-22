@@ -45,6 +45,39 @@ export function SceneProperties({
   return (
     <Dialog title={ui('Scene & routes')} close={close} wide>
       <div className="sf-stack">
+        <div className="sf-line">
+          <button
+            type="button"
+            className="chat-link"
+            onClick={() => {
+              close();
+              w.openBrief({ ids: [s.id] });
+            }}
+          >
+            {ui('Export brief')}
+          </button>
+          {p.storyboard
+            ?.filter((row) => row.scene === s.id)
+            .map((row) => (
+              <button
+                className="chat-link"
+                key={row.scene}
+                onClick={() => {
+                  close();
+                  w.openBrief({
+                    ids: [
+                      s.id,
+                      row.section,
+                      row.card,
+                      ...(p.assets?.filter((a) => a.scenes.includes(s.id)).map((a) => a.id) ?? []),
+                    ],
+                  });
+                }}
+              >
+                {ui('Scene with design and assets')}
+              </button>
+            ))}
+        </div>
         <div className="sf-fields">
           <Field label={ui('Scene name')} value={s.title} update={(v) => update({ title: v })} />
           <label className="sf-field">

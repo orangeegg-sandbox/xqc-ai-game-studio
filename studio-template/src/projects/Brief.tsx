@@ -1,13 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Check, ClipboardCopy, Download, FileText, Link2, MessageCircle, Search } from 'lucide-react';
 import { areas, sources } from '../../projects/project-context.mjs';
-import { purposes, briefText } from '../../projects/brief.mjs';
+import { purposes, briefText, implementationRows } from '../../projects/brief.mjs';
 import { useLanguage } from '../language';
 import { Dialog, Field } from './ui';
 import { download, type Plan, type GameLayout } from './api';
 import './brief.css';
 
-export type BriefStart = { ids: string[]; passage?: string; purpose?: keyof typeof purposes; goal?: string };
+export type BriefStart = {
+  ids: string[];
+  passage?: string;
+  purpose?: keyof typeof purposes;
+  goal?: string;
+  criteria?: string;
+};
 type Source = { kind: keyof typeof areas; id: string; title: string; body: string; related: string[] };
 type Props = {
   plan: Plan;
@@ -20,7 +26,7 @@ export default function Brief({ plan, hud, initial, close, stage }: Props) {
   const { ui, language } = useLanguage();
   const [query, search] = useState(''),
     [goal, write] = useState(initial.goal ?? ''),
-    [criteria, verify] = useState('');
+    [criteria, verify] = useState(initial.criteria ?? '');
   const [passage, quote] = useState(initial.passage ?? '');
   const [selected, select] = useState(new Set(initial.passage ? [] : initial.ids));
   const [purpose, choose] = useState<keyof typeof purposes>(initial.purpose ?? 'implementation');
@@ -34,7 +40,15 @@ export default function Brief({ plan, hud, initial, close, stage }: Props) {
   const related = new Set(
     chosen.flatMap((r) => r.related).filter((id) => !selected.has(id) && items.some((r) => r.id === id)),
   );
-  const rows = chosen.map((r) => ({ ...r, body: overrides[r.id] ?? r.body }));
+  const excerpts = chosen.map((row) => ({
+    ...row,
+    area: ui(areas[row.kind]),
+    body: overrides[row.id] ?? row.body,
+  }));
+  const rows =
+    purpose === 'implementation'
+      ? implementationRows(plan, excerpts, includeEngine ? plan.delivery : undefined, language)
+      : excerpts;
   const generated = briefText({
     purpose,
     language,
@@ -44,7 +58,7 @@ export default function Brief({ plan, hud, initial, close, stage }: Props) {
     selected: rows,
     passage,
   });
-  const [manual, revise] = useState<{ base: string; text: string }>();
+  const [manual, revise] = useState<{ text: string }>();
   const custom = !!manual;
   const final = manual?.text ?? generated;
   const available = !!final.trim() && (custom || !!(passage.trim() || chosen.length || goal.trim()));
@@ -187,7 +201,7 @@ export default function Brief({ plan, hud, initial, close, stage }: Props) {
           <textarea
             aria-label={ui('Prompt preview')}
             value={final}
-            onChange={(e) => revise({ base: generated, text: e.target.value })}
+            onChange={(e) => revise({ text: e.target.value })}
           />
           {custom && (
             <button className="chat-link" onClick={() => revise(undefined)}>

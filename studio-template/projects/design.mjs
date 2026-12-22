@@ -24,6 +24,7 @@ export const assetSchema = z
     id,
     name: z.string().max(160),
     kind: assetKind,
+    fileStem: z.string().max(160).optional(),
     brief: text,
     scenes: z.array(id).max(500),
     sections: z.array(id).max(200),
@@ -136,4 +137,26 @@ export function retainLinks(plan) {
       })),
     };
   return next;
+}
+
+export function slug(name) {
+  return (
+    name
+      .normalize('NFKC')
+      .replace(/[^\p{L}\p{N}_-]+/gu, '-')
+      .replace(/^[-_]+|[-_]+$/g, '')
+      .slice(0, 48)
+      .replace(/[\uD800-\uDBFF]$/u, '') || 'asset'
+  );
+}
+export const fileBase = (id, name) => 'studio-' + slug(name) + '-' + id.slice(0, 8);
+
+export function gameAssetPath(asset, engine) {
+  const choice = candidateFor(asset);
+  if (!choice || !engine) return;
+  const extension =
+    choice.format === 'glb' && ['unity', 'unreal'].includes(engine.kind) ? 'fbx' : choice.format;
+  return (
+    engine.folders[asset.kind] + '/' + fileBase(asset.id, asset.fileStem || asset.name) + '.' + extension
+  );
 }

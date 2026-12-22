@@ -11,6 +11,11 @@ import type { Workspace } from './workspace';
 type Choice = { blob: string; name: string };
 export function projectImages(plan: Plan) {
   const items: Choice[] = [
+    ...(plan.assets ?? []).flatMap((a) =>
+      a.versions.flatMap((v, i) =>
+        v.format === 'png' ? [{ blob: v.blob, name: a.name + ' · v' + (i + 1) }] : [],
+      ),
+    ),
     ...plan.reviews.flatMap((r) =>
       r.versions.filter((v) => v.side === 'A').map((v) => ({ blob: v.blob, name: v.label })),
     ),

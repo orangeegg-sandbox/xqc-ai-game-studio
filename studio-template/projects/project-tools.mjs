@@ -186,7 +186,14 @@ export function proposeProject(original, scope, requested, makeId = () => crypto
     return row;
   }
   const change = (kind, id, title, detail, action = 'add') =>
-    changes.push({ tab: tabFor[kind], kind, id, title, detail, action });
+    changes.push({
+      tab: tabFor[kind],
+      kind,
+      id,
+      title,
+      detail: detail.length > 3300 ? detail.slice(0, 3299) + '…' : detail,
+      action,
+    });
   function section(title, body, doc) {
     const s = { id: makeId(), title, text: body, ...(doc ? { document: doc } : {}) };
     plan.sections.push(s);
@@ -296,11 +303,13 @@ export function proposeProject(original, scope, requested, makeId = () => crypto
       scene.title,
       [scene.kind, scene.action, scene.outcome].filter(Boolean).join(' · '),
     );
+    let priorScene;
     if (first || (before && plan.start === anchor.id)) plan.start = scene.id;
     if (anchor) {
       const prior = !branch && outgoing[0];
       if (prior) {
         const other = plan.scenes.find((s) => s.id === (before ? prior.from : prior.to));
+        priorScene = other;
         if (before) prior.to = scene.id;
         else prior.from = scene.id;
         change(
@@ -340,6 +349,28 @@ export function proposeProject(original, scope, requested, makeId = () => crypto
       if (origin) join(board, origin, source, '');
     }
     const card = addCard(board, scene.title, op.action || op.intent, source);
+    if (source && priorScene) {
+      const peer = plan.storyboard?.find((l) => l.scene === priorScene.id);
+      const existing =
+        peer &&
+        board.edges.find(
+          (e) =>
+            e.tone === 'ai' &&
+            e.from === (before ? peer.card : source.id) &&
+            e.to === (before ? source.id : peer.card),
+        );
+      if (existing) {
+        if (before) existing.to = card.id;
+        else existing.from = card.id;
+        change(
+          'board',
+          board.id,
+          board.title,
+          before ? priorScene.title + ' → ' + scene.title : scene.title + ' → ' + priorScene.title,
+          'reroute',
+        );
+      }
+    }
     if (source) join(board, before ? card : source, before ? source : card, op.transition);
     board.sections = [...new Set([...(board.sections ?? []), chapter.id])];
     (plan.storyboard ??= []).push({ scene: scene.id, section: chapter.id, card: card.id });
@@ -360,6 +391,7 @@ export function proposeProject(original, scope, requested, makeId = () => crypto
       plan.start === id ||
       row.media?.length ||
       row.versions?.length ||
+      row.reference ||
       row.image;
     requireEdit(
       kind !== 'board' && !protectedItem,
@@ -446,6 +478,14 @@ export function proposeProject(original, scope, requested, makeId = () => crypto
         const field = type === 'asset' && op.field === 'title' ? 'name' : op.field;
         requireEdit(op.value, 'A text edit cannot be empty.');
         const rich = type === 'section' && field === 'text' && item.rich;
+        if (!op.append && field !== 'name' && field !== 'title' && op.subject !== '@new') {
+          const row = scope.rows.find((v) => v.id === item.id);
+          const oldText = rich ? sectionText(item) : item[field];
+          requireEdit(
+            !oldText || row?.summary.includes(oldText),
+            'Only complete, reviewed text can be replaced. Append a note instead.',
+          );
+        }
         const old = rich ? sectionText(item) : item[field];
         if (rich && !op.append)
           requireEdit(!item.bullets && !item.table, 'Append to this formatted section or edit it manually.');
@@ -464,6 +504,7 @@ export function proposeProject(original, scope, requested, makeId = () => crypto
         remove(op);
         break;
       case 'sound': {
+        requireEdit(allowed.get(op.event) === 'sound', 'Choose a sound in the project context.');
         const sound = (plan.sounds ??= { draft: structuredClone(starterMix), takes: [], favorites: [] });
         Object.assign(sound.draft.events[op.event], { gain: op.gain, pitch: op.pitch, delay: op.delay });
         change(

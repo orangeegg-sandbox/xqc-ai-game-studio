@@ -12,6 +12,7 @@ import {
 import {chatTarget, type Workspace } from './projects/workspace';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
 import Brief from './projects/Brief';
+import EngineDelivery from './projects/EngineDelivery';
 import {focusedIds} from '../projects/project-context.mjs';
 import { Chat } from './projects/Chat';
 import Tasks,{NewTask,queueTasks,taskLink} from './projects/Tasks';
@@ -36,6 +37,7 @@ import type { AttachedMedia } from './components/FloatingPromptBox';
 
 const Sounds = lazy(()=>import('./projects/Sounds'));
 const Animations = lazy(()=>import('./projects/Animations'));
+const AssetLibrary=lazy(()=>import('./projects/AssetLibrary'));
 const Characters = lazy(() => import('./projects/Characters'));
 const GalleryTab = lazy(() =>
   import('./tabs/GalleryTab').then(({ GalleryTab }) => ({ default: GalleryTab }))
@@ -404,6 +406,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     if (!projectsOpen) url.searchParams.delete('projects');
     if (local) {
       url.searchParams.delete('game');
+      if(spritesOpen&&!reviewing&&local.assetLibrary)url.searchParams.set('asset',local.asset||local.plan.assets?.[0]?.id||'library');
+      else url.searchParams.delete('asset');
       if(tasksOpen&&!reviewing&&local.plan.tasks?.some(t=>t.id===local.task))url.searchParams.set('task',local.task);
       else url.searchParams.delete('task');
       if(uiOpen&&!reviewing)url.searchParams.set('screen',local.hudScreen);
@@ -434,7 +438,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       url.searchParams.delete('guide');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen, reviewing, projectsOpen, uiOpen, local?.hudScreen, local?.hudLayer, tasksOpen, local?.task]);
+  }, [activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen, reviewing, projectsOpen, uiOpen, local?.hudScreen, local?.hudLayer, tasksOpen, local?.task,spritesOpen,local?.asset,local?.assetLibrary]);
 
   // Apply Light/Dark class & persist to localStorage
   useEffect(() => {
@@ -851,6 +855,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       {local && (
         <>
           <SaveIssue local={local} />
+          <EngineDelivery w={local}/>
           {local.brief&&<Brief plan={local.plan} hud={local.project.connection?.hud} initial={local.brief}
             close={()=>local.openBrief(undefined)} stage={text=>{local.openBrief(undefined);local.attach(undefined);local.stageBrief(text);openChat()}}/>}
           {local.taskIntent&&<NewTask w={local} intent={local.taskIntent} show={id=>navigate('kanban',id)}/>}
@@ -915,6 +920,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             jump={(type, key) => navigate(type === 'section' ? 'bible' : 'systems', key)}
             character={(blob) => {
               closeDocks();
+              local.showAssetLibrary(false);
               setReferenceArt(blob);
               navigate('gallery');
             }}
@@ -964,7 +970,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {local && spritesOpen && (
+              {local && spritesOpen && local.assetLibrary && <AssetLibrary w={local} darkMode={darkMode} demo={()=>setSampleGallery(true)}/>}
+              {local && spritesOpen && !local.assetLibrary && (
                 <Characters
                   local={local}
                   demo={() => setSampleGallery(true)}
@@ -1033,7 +1040,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {motionOpen && local&&<Animations local={local} darkMode={darkMode} assets={()=>navigate('gallery')} demo={()=>setSampleMotion(true)}/>}
+              {motionOpen && local&&<Animations local={local} darkMode={darkMode} assets={()=>{local.showAssetLibrary(false);navigate('gallery')}} demo={()=>setSampleMotion(true)}/>}
               {activeTab === 'anim-mocap' && !motionOpen && (
                 <AnimationMocapTab
                   activeGame={activeGame}
@@ -1098,7 +1105,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
               <Chat
                 staged={local.staged}
                 stage={local.stageBrief}
-                brief={()=>local.openBrief({ids:focusedIds(chatTarget(local,activeTab),local.reviewOpen?local.plan.reviews.find(r=>r.id===local.reviewId):undefined)})}
+                brief={(reply,checks)=>local.openBrief(reply?{ids:[],passage:reply,criteria:checks?.join('\n')}:{ids:focusedIds(chatTarget(local,activeTab),local.reviewOpen?local.plan.reviews.find(r=>r.id===local.reviewId):undefined)})}
                 editor={local.editor}
                 open={local.chat}
                 close={() => local.showChat(false)}

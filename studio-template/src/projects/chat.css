@@ -515,3 +515,29 @@
 .cp-scope button:hover {
   text-decoration: underline;
 }
+
+.cp-index {
+  display: grid;
+  max-height: 32vh;
+  gap: 10px;
+  overflow: auto;
+  padding: 8px 0;
+}
+.cp-index > div {
+  padding: 7px 9px;
+  background: var(--wash);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.cp-index small {
+  color: var(--accent);
+  font-size: 10px;
+  text-transform: uppercase;
+  margin-right: 4px;
+}
+.cp-index p {
+  white-space: pre-line;
+  margin: 5px 0;
+  color: var(--sub);
+  line-height: 1.5;
+}

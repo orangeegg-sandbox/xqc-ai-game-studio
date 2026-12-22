@@ -34,8 +34,8 @@ export function decodeSample(encoded) {
   requireThat(checkWave(bytes) && bytes.toString('base64') === encoded, 'Invalid WAV data.', 422);
   return bytes;
 }
-export function readClips(workspace, samples) {
-  const expected = samplesOf(workspace);
+export function readClips(workspace, samples, other = []) {
+  const expected = new Set([...samplesOf(workspace), ...other]);
   requireThat(Object.keys(samples).length === expected.size, 'Unexpected set of audio clips.', 422);
   const data = new Map();
   for (const id of expected) {

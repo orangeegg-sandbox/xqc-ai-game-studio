@@ -8,7 +8,7 @@ import { hudAnswer, proposalFor } from './hud-proposal.mjs';
 import { parseRequest } from './requests.mjs';
 import { digest, directory, locked, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
 import { engineRevision } from './ferry-render.mjs';
-import { prepareProject, updateProject } from './project-change.mjs';
+import { prepareProject, updateProject, replayProposal } from './project-change.mjs';
 import { projectAnswer } from './project-tools.mjs';
 import { localPlan } from './local-planner.mjs';
 import { executeChange } from './changes.mjs';
@@ -246,10 +246,14 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     });
     return r;
   }
-  async function artwork(project, requestId, input, signal) {
+  async function artwork(project, requestId, input, signal, provider = agent) {
     signal.throwIfAborted();
     requireThat(!active.has(project), '請先等候進行中的操作完成。', 409);
-    requireThat(agent.artwork && agent.available(), '未有可用的 Codex 圖像會話。', 409);
+    requireThat(
+      provider.artwork && provider.available(),
+      provider === agent ? '未有可用的 Codex 圖像會話。' : 'This provider is unavailable.',
+      409,
+    );
     // A transport retry, including one after the service restarts, cannot
     // spend allowance twice. A failed turn still consumes this request ID.
     const dir = directory(join(store.folder(project), 'character-art'));
@@ -266,7 +270,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     active.set(project, { id: requestId, controller });
     try {
       const combined = AbortSignal.any([controller.signal, signal]);
-      const bytes = await agent.artwork(input, combined);
+      const bytes = await provider.artwork(input, combined);
       combined.throwIfAborted();
       return bytes;
     } finally {
@@ -362,6 +366,19 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     control,
     watch,
     projectJobs,
+    preview(project, key, revision, hash) {
+      const job = read(project, key);
+      requireThat(
+        job.status === 'waiting' &&
+          job.proposal?.playable &&
+          job.revision === revision &&
+          job.planHash === hash &&
+          planDigest(job) === hash,
+        'This proposal is no longer current.',
+        409,
+      );
+      return replayProposal(store, ferry, job).plan;
+    },
     active,
     dispose() {
       for (const run of active.values()) run.controller.abort();

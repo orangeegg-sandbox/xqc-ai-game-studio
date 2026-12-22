@@ -29,6 +29,7 @@ import { useText } from '../language';
 import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
 import { Dialog, Field } from './ui';
 import { HudStage } from './HudStage';
+import { assetChoices } from './api';
 import { importAudio, useAudition, useCues } from './sound-preview';
 import {
   uid,
@@ -138,6 +139,7 @@ export default function Sounds({ local: w, demo, darkMode }: Props) {
     bank = w.plan.sounds ?? initial;
   const mix = bank.draft,
     applied = bank.applied ?? starterMix;
+  const clips = assetChoices(w.plan, 'wav');
   const recipe = mix.events[key],
     data = soundInfo[key];
   const changed = JSON.stringify(mix) !== JSON.stringify(applied);
@@ -484,6 +486,19 @@ export default function Sounds({ local: w, demo, darkMode }: Props) {
                   <select
                     value={recipe.instrument}
                     onChange={(e) => {
+                      const clip = clips.find((c) => c.key === e.target.value);
+                      if (clip) {
+                        patch({
+                          instrument: 'sample',
+                          name: clip.name.slice(0, 120),
+                          sample: clip.key,
+                          gain: recipe.gain,
+                          tempo: 100,
+                          pitch: 0,
+                          delay: recipe.delay,
+                        });
+                        return;
+                      }
                       const chosen = e.target.value as (typeof instruments)[number];
                       patch({
                         instrument: chosen,
@@ -495,6 +510,15 @@ export default function Sounds({ local: w, demo, darkMode }: Props) {
                     }}
                   >
                     {recipe.instrument === 'sample' && <option value="sample">{recipe.name}</option>}
+                    {clips.length > 0 && (
+                      <optgroup label={ui('Asset library')}>
+                        {clips.map((v, i) => (
+                          <option key={v.key + i} value={v.key}>
+                            {v.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                     {instruments.map((value) => (
                       <option key={value} value={value}>
                         {ui(names[value])}

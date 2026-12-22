@@ -1,4 +1,5 @@
 import { defaultProjectScope, projectContext } from '../../projects/project-context.mjs';
+import { playerWindow, verifiedPlayer } from './Engine';
 import { ProjectPreview, type Proposal, type ProjectChange } from './ProjectPreview';
 import { useEffect, useRef, useState, useMemo } from 'react';
 import { DraftPreview, ScopeName, type Scope, type ScreenLink } from './ChatScope';
@@ -69,7 +70,7 @@ type Capability = { version: string; name: string; images: boolean; transport: s
 type Props = {
   staged?: string;
   stage: (text?: string) => void;
-  brief: () => void;
+  brief: (reply?: string, checks?: string[]) => void;
   editor: ReturnType<typeof usePlan>;
   open: boolean;
   close: () => void;
@@ -501,6 +502,25 @@ export function Chat({
       expand(false);
     });
   }
+  function rehearse(job: Job) {
+    const tab = playerWindow();
+    if (!tab) {
+      fail(ui('Allow pop-ups to open the story preview.'));
+      return;
+    }
+    void operate(async () => {
+      try {
+        const data = await api<{ url: string }>(base + '/' + job.id + '/preview', {
+          revision: job.revision,
+          planHash: job.planHash,
+        });
+        tab.location.replace(verifiedPlayer(data.url).href);
+      } catch (e) {
+        tab.close();
+        throw e;
+      }
+    });
+  }
   function command(job: Job, action: 'approve' | 'decline' | 'cancel' | 'restore', revise = false) {
     void operate(async () => {
       const revision = action === 'cancel' || action === 'decline' ? null : (await flush()).revision;
@@ -638,6 +658,11 @@ export function Chat({
                     ? ui('Try “#1 too dark, #2 move right” or send just the numbered frames for comparison.')
                     : ui('Ask a question or add frames from Compare.')}
             </p>
+            {!local && !capability && !selection && !draftingUI && (
+              <button type="button" className="chat-link" onClick={() => setProvider('local')}>
+                {ui('Try the offline planner')}
+              </button>
+            )}
             {local && (
               <button
                 type="button"
@@ -710,6 +735,15 @@ export function Chat({
             ) : null}
             {job.proposal && (
               <ProjectPreview proposal={job.proposal} updated={job.status === 'updated'} jump={jump} />
+            )}
+            {job.status === 'waiting' && job.proposal?.playable && (
+              <button
+                className="sf-btn"
+                disabled={!!running || posting || editor.dirty || project.revision !== job.revision}
+                onClick={() => rehearse(job)}
+              >
+                {ui('Rehearse before approval')}
+              </button>
             )}
             <PlanPreview project={project} job={job} />
             {job.edits && <DraftPreview project={project} job={job} openScreen={openScreen} />}
@@ -792,6 +826,11 @@ export function Chat({
                 }
               >
                 {ui('Create task')}
+              </button>
+            )}
+            {job.reply && !ongoing(job) && (
+              <button type="button" className="chat-link" onClick={() => brief(job.reply, job.checks)}>
+                {ui('Use reply as brief')}
               </button>
             )}
             {!isolated && job.reply && !ongoing(job) && (
@@ -884,7 +923,7 @@ export function Chat({
                   </button>
                 )}
                 {!isolated && (
-                  <button type="button" className="chat-link" onClick={brief}>
+                  <button type="button" className="chat-link" onClick={() => brief()}>
                     {ui('Export brief')}
                   </button>
                 )}
@@ -1005,7 +1044,18 @@ export function Chat({
                 <summary>
                   {ui('Project context')} · {index.rows.length}
                 </summary>
-                <pre>{JSON.stringify(index, null, 2)}</pre>
+                <div className="cp-index">
+                  {index.rows.map((row) => (
+                    <div key={row.id}>
+                      <small>{row.kind}</small> <b>{row.title}</b>
+                      {row.summary && <p>{row.summary}</p>}
+                    </div>
+                  ))}
+                </div>
+                <details>
+                  <summary>{ui('Exact context')}</summary>
+                  <pre>{JSON.stringify(index, null, 2)}</pre>
+                </details>
               </details>
             )}
             {tied && <h3>{tied.name}</h3>}

@@ -20,7 +20,14 @@ export async function serveBundle(assets, receiveFrame, editorPort) {
       res.writeHead(404);
       return res.end();
     }
-    const name = path.slice(prefix.length) || 'index.html';
+    let name;
+    try {
+      name = decodeURIComponent(path.slice(prefix.length)) || 'index.html';
+    } catch {
+      res.writeHead(400);
+      res.end();
+      return;
+    }
     if (
       req.method === 'POST' &&
       name === 'frame' &&
@@ -53,9 +60,13 @@ export async function serveBundle(assets, receiveFrame, editorPort) {
           ? 'image/png'
           : name.endsWith('.css')
             ? 'text/css'
-            : name.endsWith('.json')
-              ? 'application/json'
-              : 'text/javascript';
+            : name.endsWith('.glb')
+              ? 'model/gltf-binary'
+              : name.endsWith('.wav')
+                ? 'audio/wav'
+                : name.endsWith('.json')
+                  ? 'application/json'
+                  : 'text/javascript';
     res.writeHead(200, {
       'Content-Type': type + '; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -63,7 +74,7 @@ export async function serveBundle(assets, receiveFrame, editorPort) {
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), clipboard-read=()',
-      'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors ${parent}; form-action 'none'`,
+      'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'${assets.has('studio-game.json') ? " blob:; media-src 'self'; connect-src 'self' blob:" : "; connect-src 'self'"}; base-uri 'none'; frame-ancestors ${parent}; form-action 'none'`,
     });
     res.end(body);
   });

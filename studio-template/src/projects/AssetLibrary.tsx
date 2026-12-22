@@ -1,0 +1,919 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  Box,
+  Check,
+  ChevronRight,
+  Download,
+  FileOutput,
+  Image as ImageIcon,
+  Import,
+  Layers,
+  LoaderCircle,
+  Music,
+  PackageOpen,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { useText } from '../language';
+import { gameAssetPath } from '../../projects/design.mjs';
+import { briefText } from '../../projects/brief.mjs';
+import { useLanguage } from '../language';
+import {
+  uid,
+  api,
+  request,
+  projectPath,
+  download,
+  message,
+  upload,
+  type DesignAsset,
+  type AssetVersion,
+} from './api';
+import { importAudio } from './sound-preview';
+import { Dialog, Field, ImageInput, Picture } from './ui';
+import { projectImages } from './HudReference';
+import type { Workspace } from './workspace';
+import './assets.css';
+const Model = lazy(() =>
+  import('../components/InteractiveGlbStage').then((m) => ({ default: m.InteractiveGlbStage })),
+);
+const kinds = { image: 'Image', model: '3D model', sprite: 'Sprite', audio: 'Audio' } as const;
+const icons = { image: ImageIcon, model: Box, sprite: Layers, audio: Music };
+type Kind = DesignAsset['kind'];
+type Tools = { agy: boolean; codex: boolean; blender: boolean; gemini: string | null };
+type Result = {
+  blob: string;
+  triangles?: number;
+  source?: AssetVersion['source'];
+  prompt?: string;
+  reference?: string;
+};
+type Ticket = { ticket: string; folder: string };
+type Props = { w: Workspace; darkMode: boolean; demo: () => void };
+
+function NewAsset({ w, close }: { w: Workspace; close: () => void }) {
+  const ui = useText();
+  const [kind, choose] = useState<Kind>('image'),
+    [name, rename] = useState(''),
+    [brief, write] = useState(''),
+    [scene, link] = useState('');
+  return (
+    <Dialog title={ui('New asset')} close={close}>
+      <form
+        className="sf-stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!name.trim()) return;
+          const id = uid();
+          const section = w.plan.storyboard?.find((r) => r.scene === scene)?.section;
+          const asset: DesignAsset = {
+            id,
+            kind,
+            name: name.trim(),
+            brief,
+            versions: [],
+            selected: null,
+            scenes: scene ? [scene] : [],
+            sections: section ? [section] : [],
+          };
+          w.edit((plan) => ({ ...plan, assets: [asset, ...(plan.assets ?? [])] }));
+          w.selectAsset(id);
+          close();
+        }}
+      >
+        <div className="as-types">
+          {(Object.keys(kinds) as Kind[]).map((k) => {
+            const Icon = icons[k];
+            return (
+              <button key={k} type="button" aria-pressed={kind === k} onClick={() => choose(k)}>
+                <Icon />
+                {ui(kinds[k])}
+              </button>
+            );
+          })}
+        </div>
+        <Field focus label={ui('Asset name')} value={name} update={rename} />
+        <Field label={ui('Design brief')} value={brief} rows={4} update={write} />
+        <label className="sf-field">
+          {ui('Scene')}
+          <select aria-label={ui('Scene')} value={scene} onChange={(e) => link(e.target.value)}>
+            <option value="">{ui('No link')}</option>
+            {w.plan.scenes.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="sf-btn primary" disabled={!name.trim()}>
+          <Plus />
+          {ui('Create asset')}
+        </button>
+      </form>
+    </Dialog>
+  );
+}
+export default function AssetLibrary({ w, darkMode, demo }: Props) {
+  const ui = useText();
+  const [adding, add] = useState(false),
+    [query, filter] = useState('');
+  const [tools, available] = useState<Tools>();
+  const list = w.plan.assets ?? [];
+  const current = list.find((a) => a.id === w.asset) ?? list[0];
+  useEffect(() => {
+    let live = true;
+    api<Tools>(projectPath(w.id) + '/assets')
+      .then((v) => {
+        if (live) available(v);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [w.id]);
+  return (
+    <div className="workbench as-root">
+      <header className="sf-line">
+        <Box />
+        <h2>{ui('Asset library')}</h2>
+        <button className="chat-link" onClick={() => w.showAssetLibrary(false)}>
+          {ui('Character sprites')}
+        </button>
+        <button className="chat-link" onClick={demo}>
+          {ui('Demo Gallery')}
+        </button>
+        <button className="sf-btn push" onClick={() => w.deliveryPanel(true)}>
+          <PackageOpen />
+          {ui('Engine files')}
+        </button>
+        <button className="sf-btn primary" disabled={list.length >= 300} onClick={() => add(true)}>
+          <Plus />
+          {ui('New asset')}
+        </button>
+      </header>
+      <div className="as-content">
+        <aside className="as-browser">
+          <label className="sf-line">
+            <Search />
+            <input
+              type="search"
+              placeholder={ui('Search assets…')}
+              aria-label={ui('Search assets')}
+              value={query}
+              onChange={(e) => filter(e.target.value)}
+            />
+          </label>
+          {(Object.keys(kinds) as Kind[]).map((k) => {
+            const sub = list.filter(
+              (a) =>
+                a.kind === k && (a.name + ' ' + a.brief).toLowerCase().includes(query.trim().toLowerCase()),
+            );
+            const Icon = icons[k];
+            return sub.length ? (
+              <div key={k}>
+                <h4>
+                  {ui(kinds[k])} · {sub.length}
+                </h4>
+                {sub.map((a) => (
+                  <button key={a.id} aria-pressed={a === current} onClick={() => w.selectAsset(a.id)}>
+                    <Icon />
+                    <span>
+                      <b>{a.name || ui('Untitled')}</b>
+                      <small>
+                        {a.selected
+                          ? ui('Selected for export')
+                          : a.versions.length
+                            ? ui('In review')
+                            : ui('Brief only')}
+                      </small>
+                    </span>
+                    {a === current && <ChevronRight />}
+                  </button>
+                ))}
+              </div>
+            ) : null;
+          })}
+        </aside>
+        {current ? (
+          <AssetEditor w={w} asset={current} darkMode={darkMode} key={current.id} tools={tools} />
+        ) : (
+          <div className="as-blank">
+            <Box />
+            <b>{ui('Start with an asset brief')}</b>
+            <small>{ui('Describe an asset now and choose its game file later.')}</small>
+            <button className="sf-btn" onClick={() => add(true)}>
+              <Plus />
+              {ui('New asset')}
+            </button>
+          </div>
+        )}
+      </div>
+      {adding && (
+        <NewAsset
+          w={w}
+          close={() => {
+            filter('');
+            add(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+const urlOf = (project: string, v: AssetVersion) =>
+  projectPath(project) + '/' + { png: 'images', glb: 'models', wav: 'samples' }[v.format] + '/' + v.blob;
+function FilePreview({
+  project,
+  version,
+  darkMode,
+}: {
+  project: string;
+  version: AssetVersion;
+  darkMode: boolean;
+}) {
+  const [url, show] = useState(''),
+    [problem, fail] = useState('');
+  const ui = useText();
+  useEffect(() => {
+    if (version.format === 'png') return;
+    const ctrl = new AbortController();
+    let link = '';
+    request(urlOf(project, version), undefined, ctrl.signal)
+      .then((r) => r.blob())
+      .then((blob) => {
+        if (!ctrl.signal.aborted) {
+          link = URL.createObjectURL(blob);
+          show(link);
+        }
+      })
+      .catch((e) => {
+        if (!ctrl.signal.aborted) fail(message(e));
+      });
+    return () => {
+      ctrl.abort();
+      if (link) URL.revokeObjectURL(link);
+    };
+  }, [project, version]);
+  if (version.format === 'png') return <Picture id={project} blob={version.blob} alt={version.name} />;
+  if (problem) return <p className="problem">{problem}</p>;
+  if (!url) return <small>{ui('Loading…')}</small>;
+  if (version.format === 'wav') return <audio controls preload="metadata" src={url} />;
+  return (
+    <Suspense fallback={<LoaderCircle className="animate-spin" />}>
+      <Model glbPath={url} darkMode={darkMode} />
+    </Suspense>
+  );
+}
+function AssetEditor({
+  w,
+  asset: a,
+  tools,
+  darkMode,
+}: {
+  w: Workspace;
+  asset: DesignAsset;
+  tools?: Tools;
+  darkMode: boolean;
+}) {
+  const { ui, language } = useLanguage();
+  const models = a.kind === 'model',
+    audio = a.kind === 'audio',
+    image = !models && !audio;
+  const [picked, select] = useState(a.versions.at(-1)?.id ?? '');
+  const version = a.versions.find((v) => v.id === picked) ?? a.versions.at(-1);
+  const [panel, open] = useState<'build' | 'handoff' | 'remove' | 'reference' | 'source' | 'compare'>();
+  const [busy, wait] = useState(false),
+    [issue, fail] = useState(''),
+    [status, tell] = useState('');
+  const input = useRef<HTMLInputElement>(null),
+    work = useRef<AbortController | null>(null);
+  const [shape, setShape] = useState('lantern'),
+    [palette, setPalette] = useState('cedar'),
+    [height, size] = useState(1.7);
+  const [provider, choose] = useState<'manual' | 'codex' | 'gemini' | 'agy'>('manual');
+  const [prompt, write] = useState(''),
+    [include, attach] = useState(false);
+  const key = 'studio-asset-session:' + w.id + ':' + a.id;
+  const [ticket, session] = useState<Ticket | undefined>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? undefined;
+    } catch {
+      return undefined;
+    }
+  });
+  const path = projectPath(w.id);
+  const format = models ? 'glb' : audio ? 'wav' : 'png';
+  const linked = w.plan.scenes.filter((s) => a.scenes.includes(s.id));
+  const full = a.versions.length >= 48;
+  function edit(patch: Partial<DesignAsset>, batch = '') {
+    w.edit(
+      (plan) => ({
+        ...plan,
+        assets: plan.assets?.map((row) => (row.id === a.id ? { ...row, ...patch } : row)),
+      }),
+      batch ? 'asset:' + a.id + batch : '',
+    );
+  }
+  function change(panel?: Parameters<typeof open>[0]) {
+    if (work.current) return;
+    fail('');
+    tell('');
+    open(panel);
+    if (panel === 'handoff') {
+      const text = briefText({
+        purpose: models ? 'model' : audio ? 'notes' : 'image',
+        language,
+        goal: '',
+        criteria: '',
+        engine: w.plan.delivery,
+        selected: [{ title: a.name, body: a.brief, kind: 'asset' }],
+        passage: '',
+      });
+      write(text.slice(0, 8192));
+      attach(!!a.reference);
+      choose('manual');
+    }
+  }
+  function candidate(
+    result: Result,
+    origin: AssetVersion['source'],
+    name: string,
+    instructions = '',
+    reference?: string,
+  ) {
+    const current = w.editor.latest.current.plan.assets?.find((row) => row.id === a.id);
+    if (!current || current.versions.length >= 48) throw Error(ui('Choose an available asset.'));
+    const duplicate = current.versions.find((v) => v.blob === result.blob);
+    if (duplicate) {
+      select(duplicate.id);
+      tell(ui('Existing version selected.'));
+      open(undefined);
+      return;
+    }
+    const v: AssetVersion = {
+      id: uid(),
+      blob: result.blob,
+      created: Date.now(),
+      source: result.source ?? origin,
+      format,
+      name: name.slice(0, 160),
+      prompt: result.prompt ?? instructions,
+      reference: result.reference ?? reference,
+      credit: '',
+    };
+    edit({ versions: [...current.versions, v] });
+    select(v.id);
+    open(undefined);
+    tell(ui('Candidate saved.'));
+  }
+  async function perform(fn: (signal: AbortSignal) => Promise<void>) {
+    if (work.current) return;
+    const task = new AbortController();
+    work.current = task;
+    wait(true);
+    tell('');
+    fail('');
+    try {
+      await fn(task.signal);
+    } catch (e) {
+      if (!task.signal.aborted) fail(message(e));
+    } finally {
+      work.current = null;
+      wait(false);
+    }
+  }
+  useEffect(() => () => work.current?.abort(), []);
+  async function service(action: string, payload: object, signal: AbortSignal) {
+    const saved = await w.editor.flush();
+    if (saved.plan !== w.plan) throw Error(ui('Reopen the saved project before applying changes.'));
+    return request(path + '/assets/' + action, { ...payload, asset: a.id, revision: saved.revision }, signal);
+  }
+  function importFile(file?: File) {
+    if (!file) return;
+    void perform(async (signal) => {
+      let blob;
+      if (models) {
+        if (file.size > 16 * 1024 * 1024) throw Error(ui('Select a GLB up to 16 MB.'));
+        const data = await request(path + '/models', new Blob([file], { type: 'model/gltf-binary' }), signal);
+        blob = (await data.json()).blob;
+      } else if (audio) blob = (await importAudio(w.id, file)).sample;
+      else blob = (await upload(w.id, file)).blob;
+      signal.throwIfAborted();
+      candidate(
+        { blob },
+        'manual',
+        file.name,
+        panel === 'handoff' ? prompt : '',
+        panel === 'handoff' && include ? a.reference : undefined,
+      );
+    });
+  }
+  function operate(action: 'build' | 'generate' | 'edit' | 'collect' | 'handoff') {
+    void perform(async (signal) => {
+      const brief = { prompt, includeImage: include && !!a.reference };
+      const payload = {
+        build: { model: { shape, palette, height } },
+        generate: { ...brief, provider, consent: true, requestId: uid() },
+        handoff: brief,
+        edit: { version: version?.id },
+        collect: { ticket: ticket?.ticket },
+      }[action];
+      const response = await service(action, payload, signal);
+      if (action === 'handoff') {
+        download(a.name + '-brief.zip', await response.blob());
+        return;
+      }
+      const result = await response.json();
+      signal.throwIfAborted();
+      if (result.encoded) {
+        const bytes = Uint8Array.from(atob(result.encoded), (c) => c.charCodeAt(0));
+        const file = new File([bytes], 'generated', { type: result.media });
+        result.blob = (await upload(w.id, file)).blob;
+        signal.throwIfAborted();
+      }
+      if (result.ticket) {
+        session(result);
+        open(undefined);
+        try {
+          sessionStorage.setItem(key, JSON.stringify(result));
+        } catch {}
+        return;
+      }
+      const origin = action === 'build' || action === 'edit' ? 'blender' : provider;
+      candidate(
+        result,
+        origin,
+        action === 'build' ? shape + ' · ' + height + ' m' : a.name,
+        action === 'build' ? JSON.stringify({ shape, palette, height }) : prompt,
+        include ? a.reference : undefined,
+      );
+    });
+  }
+  function storyArt() {
+    if (!version || version.format !== 'png') return;
+    const links = w.plan.storyboard?.filter((l) => a.scenes.includes(l.scene)) ?? [];
+    w.edit((p) => ({
+      ...p,
+      scenes: p.scenes.map((s) => (a.scenes.includes(s.id) ? { ...s, image: version.blob } : s)),
+      boards: p.boards.map((b) => ({
+        ...b,
+        cards: b.cards.map((c) =>
+          links.some((l) => l.card === c.id) ? { ...c, image: version.blob, kind: 'image_ref' as const } : c,
+        ),
+      })),
+    }));
+    tell(ui('Artwork linked. Undo to restore the previous images.'));
+  }
+  const validHeight = Number.isFinite(height) && height >= 0.25 && height <= 16;
+  const unavailable =
+    provider === 'gemini'
+      ? !tools?.gemini
+      : provider === 'codex'
+        ? !tools?.codex
+        : provider === 'agy'
+          ? !tools?.agy
+          : false;
+  const warning = issue && (
+    <p className="problem" role="alert">
+      {issue}
+    </p>
+  );
+  const messages = (
+    <>
+      {busy && (
+        <div className="sf-line">
+          <LoaderCircle className="animate-spin" />
+          {ui('Working…')}
+          <button
+            className="chat-link push"
+            onClick={() => {
+              work.current?.abort();
+              open(undefined);
+            }}
+          >
+            {ui('Cancel')}
+          </button>
+        </div>
+      )}
+      {warning}
+      {status && <small role="status">{status}</small>}
+    </>
+  );
+  const Icon = icons[a.kind];
+  return (
+    <>
+      <div className="as-center">
+        <div className="sf-line">
+          <b>{a.name}</b>
+          {version && (
+            <select
+              className="push"
+              aria-label={ui('Candidate version')}
+              value={version.id}
+              onChange={(e) => select(e.target.value)}
+            >
+              {a.versions.map((v, i) => (
+                <option key={v.id} value={v.id}>
+                  v{i + 1} · {v.source} {v.id === a.selected ? '✓' : ''}
+                </option>
+              ))}
+            </select>
+          )}
+          {image && a.reference && version && (
+            <button className="sf-btn" onClick={() => change('compare')}>
+              {ui('Compare')}
+            </button>
+          )}
+        </div>
+        <div className="as-preview">
+          {version ? (
+            <FilePreview project={w.id} version={version} key={version.id} darkMode={darkMode} />
+          ) : (
+            <div className="as-blank">
+              <Icon />
+              <b>{ui('No candidates yet')}</b>
+              <span>{ui('Add a file or prepare a generation prompt.')}</span>
+            </div>
+          )}
+        </div>
+        <div className="sf-line as-actions">
+          <input
+            type="file"
+            hidden
+            ref={input}
+            aria-label={ui('Candidate file')}
+            accept={models ? '.glb' : audio ? 'audio/*' : 'image/png,image/jpeg,image/webp'}
+            onChange={(e) => {
+              importFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <button className="sf-btn" disabled={busy || full} onClick={() => input.current?.click()}>
+            <Import />
+            {ui('Import')} {models ? 'GLB' : audio ? ui('Audio') : ui('Image')}
+          </button>
+          <button className="sf-btn" disabled={busy} onClick={() => change('handoff')}>
+            <FileOutput />
+            {ui('Prompt & handoff')}
+          </button>
+          {models && (
+            <button
+              className="sf-btn"
+              disabled={busy || !tools?.blender || full}
+              onClick={() => change('build')}
+            >
+              <Box />
+              {ui('Build in Blender')}
+            </button>
+          )}
+          {version && models && (
+            <button className="sf-btn" disabled={!tools?.blender || busy} onClick={() => operate('edit')}>
+              {ui('Edit in Blender')}
+            </button>
+          )}
+          {version && (
+            <button
+              className="sf-btn push"
+              onClick={() =>
+                void perform(async (signal) =>
+                  download(
+                    a.name + '.' + format,
+                    await (await request(urlOf(w.id, version), undefined, signal)).blob(),
+                  ),
+                )
+              }
+            >
+              <Download />
+              {format.toUpperCase()}
+            </button>
+          )}
+        </div>
+        {ticket && (
+          <div className="as-ticket">
+            <small>{ticket.folder}</small>
+            <button className="sf-btn" disabled={busy || full} onClick={() => operate('collect')}>
+              {models ? ui('Collect GLB') : ui('Collect PNG')}
+            </button>
+          </div>
+        )}
+        {!panel && messages}
+      </div>
+      <aside className="as-detail">
+        <div className="sf-line">
+          <Icon />
+          <b>{ui(kinds[a.kind])}</b>
+          <button
+            className="ic push"
+            aria-label={ui('Undo')}
+            disabled={!w.editor.canUndo || busy}
+            onClick={() => w.editor.step(true)}
+          >
+            <RotateCcw />
+          </button>
+          <button
+            className="ic"
+            aria-label={ui('Delete asset')}
+            disabled={busy}
+            onClick={() => change('remove')}
+          >
+            <Trash2 />
+          </button>
+        </div>
+        <Field label={ui('Asset name')} value={a.name} update={(name) => edit({ name }, 'name')} />
+        <Field
+          label={ui('Design brief')}
+          value={a.brief}
+          rows={4}
+          update={(brief) => edit({ brief }, 'brief')}
+        />
+        <button className="as-reference" onClick={() => change('reference')}>
+          {a.reference ? <Picture id={w.id} blob={a.reference} alt="" /> : <ImageIcon />}
+          {a.reference ? ui('Change reference') : ui('Add reference')}
+        </button>
+        <details>
+          <summary>
+            {ui('Linked to')} · {a.scenes.length + a.sections.length}
+          </summary>
+          {(['scenes', 'sections'] as const).map((k) => (
+            <div key={k}>
+              <h4>{k === 'scenes' ? ui('Story & Rules') : ui('Game Bible')}</h4>
+              {w.plan[k].map((row) => (
+                <label className="sf-line" key={row.id}>
+                  <input
+                    type="checkbox"
+                    checked={a[k].includes(row.id)}
+                    onChange={(e) =>
+                      edit({ [k]: e.target.checked ? [...a[k], row.id] : a[k].filter((id) => id !== row.id) })
+                    }
+                  />
+                  {row.title}
+                </label>
+              ))}
+            </div>
+          ))}
+        </details>
+        {version && (
+          <>
+            <small>
+              {version.name} · {version.blob.slice(0, 9)}
+            </small>
+            <Field
+              label={ui('Source and licence')}
+              max={500}
+              value={version.credit}
+              update={(credit) =>
+                edit(
+                  { versions: a.versions.map((v) => (v === version ? { ...v, credit } : v)) },
+                  'credit:' + version.id,
+                )
+              }
+            />
+            {!!version.prompt && (
+              <details>
+                <summary>{ui('Saved prompt')}</summary>
+                <p>{version.prompt}</p>
+              </details>
+            )}
+            <button
+              className={'sf-btn ' + (a.selected === version.id ? '' : 'primary')}
+              disabled={busy}
+              aria-pressed={version.id === a.selected}
+              onClick={() =>
+                edit({
+                  selected: version.id === a.selected ? null : version.id,
+                  fileStem: a.fileStem || a.name || 'asset',
+                })
+              }
+            >
+              <Check />
+              {a.selected === version.id ? ui('Selected for export') : ui('Select for export')}
+            </button>
+            {version.id === a.selected && (
+              <button type="button" className="as-export-path" onClick={() => w.deliveryPanel(true)}>
+                <small>{ui('Target game file')}</small>
+                <code>{gameAssetPath(a, w.plan.delivery) ?? ui('Choose a target engine')}</code>
+              </button>
+            )}
+            {image && linked.length > 0 && (
+              <button className="sf-btn" onClick={storyArt}>
+                {ui('Use in storyboard')} · {linked.length}
+              </button>
+            )}
+          </>
+        )}
+        <button
+          className="chat-link"
+          onClick={() => w.startTask({ title: a.name, note: a.brief, target: { kind: 'asset', id: a.id } })}
+        >
+          <Plus />
+          {ui('Create task')}
+        </button>
+        <button
+          className="chat-link"
+          onClick={() => w.openBrief({ ids: [a.id], purpose: models ? 'model' : image ? 'image' : 'notes' })}
+        >
+          {ui('Export brief')}
+        </button>
+      </aside>
+      {panel === 'remove' && (
+        <Dialog title={ui('Delete asset')} close={() => change()}>
+          <div className="sf-stack">
+            <p>
+              {a.name} · {a.versions.length} {ui('versions')}
+            </p>
+            <p>{ui('Exported game files will remain in place.')}</p>
+            <button
+              className="sf-btn danger"
+              onClick={() => w.edit((p) => ({ ...p, assets: p.assets?.filter((row) => row.id !== a.id) }))}
+            >
+              {ui('Delete asset')}
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {panel === 'reference' && (
+        <Dialog title={ui('Reference')} close={() => change()}>
+          <div className="sf-stack">
+            <div className="sf-line">
+              <ImageInput
+                id={w.id}
+                label={ui('Upload image')}
+                done={(reference) => {
+                  edit({ reference });
+                  change();
+                }}
+              />
+              {a.reference && (
+                <button
+                  className="chat-link"
+                  onClick={() => {
+                    edit({ reference: undefined });
+                    change();
+                  }}
+                >
+                  {ui('Unlink reference')}
+                </button>
+              )}
+            </div>
+            <div className="gu-icon-choices">
+              {projectImages(w.plan).map((r) => (
+                <button
+                  key={r.blob}
+                  onClick={() => {
+                    edit({ reference: r.blob });
+                    change();
+                  }}
+                >
+                  <Picture id={w.id} blob={r.blob} alt="" />
+                  <span>{r.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {panel === 'compare' && version && a.reference && (
+        <Dialog title={ui('Compare')} close={() => change()} wide>
+          <div className="compare-previews">
+            <Picture id={w.id} blob={a.reference} alt={ui('Reference')} />
+            <Picture id={w.id} blob={version.blob} alt={version.name} />
+          </div>
+        </Dialog>
+      )}
+      {panel === 'build' && (
+        <Dialog title={ui('Build in Blender')} close={() => change()}>
+          <div className="sf-stack">
+            <label className="sf-field">
+              {ui('Model template')}
+              <select
+                aria-label={ui('Model template')}
+                value={shape}
+                onChange={(e) => {
+                  setShape(e.target.value);
+                  size(['gate', 'altar'].includes(e.target.value) ? 4 : e.target.value === 'chest' ? 1 : 1.7);
+                }}
+              >
+                <option value="lantern">{ui('Stone lantern')}</option>
+                <option value="gate">{ui('Shrine gate')}</option>
+                <option value="altar">{ui('Temple altar')}</option>
+                <option value="chest">{ui('Treasure chest')}</option>
+              </select>
+            </label>
+            <label className="sf-field">
+              {ui('Material palette')}
+              <select
+                aria-label={ui('Material palette')}
+                value={palette}
+                onChange={(e) => setPalette(e.target.value)}
+              >
+                <option value="cedar">{ui('Cedar')}</option>
+                <option value="indigo">{ui('Indigo')}</option>
+                <option value="vermilion">{ui('Vermilion')}</option>
+              </select>
+            </label>
+            <label className="sf-field">
+              {ui('Height in metres')}
+              <input
+                type="number"
+                value={height || ''}
+                min={0.25}
+                step={0.05}
+                max={16}
+                onChange={(e) => size(Number(e.target.value))}
+              />
+            </label>
+            <button
+              className="sf-btn primary"
+              disabled={busy || !validHeight}
+              onClick={() => operate('build')}
+            >
+              {ui('Create GLB locally')}
+            </button>
+            {messages}
+          </div>
+        </Dialog>
+      )}
+      {panel === 'handoff' && (
+        <Dialog title={ui('Prompt & handoff')} close={() => change()} wide>
+          <div className="sf-stack">
+            {image && (
+              <label className="sf-field">
+                {ui('Provider')}
+                <select
+                  aria-label={ui('Provider')}
+                  value={provider}
+                  onChange={(e) => choose(e.target.value as typeof provider)}
+                >
+                  <option value="manual">{ui('Copy or use web chat')}</option>
+                  <option value="agy">AGY · Gemini / Nano Banana</option>
+                  <option value="gemini">Gemini API · {tools?.gemini ?? 'Nano Banana'}</option>
+                  <option value="codex">Codex</option>
+                </select>
+              </label>
+            )}
+            <Field label={ui('Generation prompt')} rows={7} max={8192} value={prompt} update={write} />
+            {a.reference && (
+              <label className="sf-line">
+                <input type="checkbox" checked={include} onChange={(e) => attach(e.target.checked)} />
+                {ui('Include reference image')}
+              </label>
+            )}
+            {provider === 'agy' && (
+              <p>
+                {ui(
+                  'Open a separate AGY session with the brief and selected image. Ask it to save candidate.png, then collect the result here.',
+                )}
+              </p>
+            )}
+            {unavailable && (
+              <small>
+                {ui('This provider is unavailable. You can still copy the prompt or download the handoff.')}
+              </small>
+            )}
+            <div className="sf-line wrap">
+              <button
+                className="sf-btn"
+                disabled={!prompt.trim() || busy}
+                onClick={() =>
+                  void perform(async () => {
+                    await navigator.clipboard.writeText(prompt);
+                    tell(ui('Copied'));
+                  })
+                }
+              >
+                <FileOutput />
+                {ui('Copy prompt')}
+              </button>
+              <button className="sf-btn" disabled={busy || full} onClick={() => input.current?.click()}>
+                <Import />
+                {ui('Import result')}
+              </button>
+              <button className="sf-btn" disabled={!prompt.trim() || busy} onClick={() => operate('handoff')}>
+                <Download />
+                {ui('Handoff ZIP')}
+              </button>
+              {provider !== 'manual' && (
+                <button
+                  className="sf-btn primary push"
+                  disabled={busy || full || unavailable || !prompt.trim()}
+                  onClick={() => operate('generate')}
+                >
+                  <Sparkles />
+                  {provider === 'agy'
+                    ? ui('Open in AGY')
+                    : provider === 'gemini'
+                      ? ui('Generate with Gemini')
+                      : ui('Generate with Codex')}
+                </button>
+              )}
+            </div>
+            {messages}
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}

@@ -1,4 +1,4 @@
-import { engineNames } from './design.mjs';
+import { engineNames, gameAssetPath } from './design.mjs';
 import { areas } from './project-context.mjs';
 
 export const purposes = /** @type {const} */ ({
@@ -29,11 +29,47 @@ const chinese = {
   review: '只審查所選設計，指出矛盾和有待決定的事項，提出一次簡短試玩及可量度的驗收條件。',
   notes: '',
 };
+// Include routes only when both endpoints were explicitly selected. Never
+// infer links from titles or include another asset's source prompt.
+export function implementationRows(plan, selected, engine, language = 'en') {
+  const rows = selected.map((row) => ({ ...row })),
+    byId = new Map(rows.map((row) => [row.id, row]));
+  if (engine)
+    for (const row of rows) {
+      if (row.kind !== 'asset') continue;
+      const path = gameAssetPath(
+        plan.assets?.find((a) => a.id === row.id),
+        engine,
+      );
+      if (path)
+        row.body += '\n' + (language === 'zh-Hant' ? '遊戲檔案位置' : 'Target game file') + ' — ' + path;
+    }
+  for (const edge of plan.links) {
+    const a = byId.get(edge.from),
+      b = byId.get(edge.to);
+    if (a && b)
+      a.body +=
+        '\n' +
+        (edge.both ? '↔ ' : '→ ') +
+        b.title +
+        ' · ' +
+        edge.label +
+        (edge.requires ? ' [' + edge.requires + ']' : '');
+  }
+  return rows;
+}
 export function briefText({ purpose, language, goal, criteria, engine, selected, passage }) {
   const zh = language === 'zh-Hant';
   const context = [
     passage?.trim(),
-    ...selected.map((r) => [r.title || areas[r.kind], r.body].filter(Boolean).join('\n')),
+    ...selected.map((r) => {
+      const heading = r.title || areas[r.kind];
+      if (purpose === 'notes') return [heading, r.body].filter(Boolean).join('\n');
+      const source = r.area ?? areas[r.kind];
+      return ['### ' + (source && source !== heading ? source + ' · ' : '') + heading, r.body]
+        .filter(Boolean)
+        .join('\n');
+    }),
   ]
     .filter(Boolean)
     .join('\n\n');

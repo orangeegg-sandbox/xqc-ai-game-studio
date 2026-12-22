@@ -432,9 +432,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               className="px-2 py-1 flex items-center gap-1.5 cursor-pointer"
-              title={local.engine.enabled ? ui('Play Three.js') : ui('Project connections')}
+              title={local.engine.enabled ? ui('Play Three.js') : local.plan.start?ui('Play story preview'):ui('Project connections')}
               onClick={() =>
-                local.engine.play(
+                !local.engine.enabled&&local.plan.start?local.deliveryPanel(true):local.engine.play(
                   local.reviewOpen ? local.plan.reviews.find((r) => r.id === local.reviewId) : undefined
                 )
               }
@@ -442,7 +442,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <span
                 className={`w-1.5 h-1.5 rounded-full ${local.engine.enabled ? 'bg-emerald-500' : 'bg-slate-400'}`}
               />
-              {local.engine.enabled ? ui('Play') : ui('Connect')}
+              {local.engine.enabled ? ui('Play') : local.plan.start?ui('Preview'):ui('Connect')}
             </button>
             <button
               type="button"

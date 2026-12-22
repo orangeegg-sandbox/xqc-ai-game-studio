@@ -255,7 +255,12 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
     });
     controlsRef.current = controls;
 
-    const loader = new GLTFLoader();
+    const manager=new THREE.LoadingManager();
+    if(glbPath.startsWith('blob:'))manager.setURLModifier(url=>{
+      if(url!==glbPath&&!url.startsWith('blob:'))throw Error('This model must contain its own resources.');
+      return url;
+    });
+    const loader = new GLTFLoader(manager);
     loader.setMeshoptDecoder(MeshoptDecoder);
     let loadedRoot: THREE.Object3D | null = null;
     const origMats = origMatsRef.current;
@@ -555,7 +560,7 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
         </div>
       )}
 
-      {error && <DemoReference path={glbPath}/>}
+      {error && (glbPath.startsWith('blob:')?<div role="alert" className="absolute inset-0 grid place-items-center">{ui('Could not display this model.')}</div>:<DemoReference path={glbPath}/>)}
     </div>
   );
 };

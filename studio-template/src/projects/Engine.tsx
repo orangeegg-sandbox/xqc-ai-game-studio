@@ -48,7 +48,7 @@ export const openHotaru = () => api<Project>('projects', { example: 'hotaru' });
 
 // Reserve a window in the click handler, before waiting for the local service.
 // The game uses a separate loopback origin and never receives the Studio session.
-function playerWindow() {
+export function playerWindow() {
   const tab = window.open('about:blank', '_blank');
   if (tab) {
     tab.opener = null;
@@ -59,21 +59,26 @@ function playerWindow() {
   }
   return tab;
 }
-async function launch(item: Project, r?: Review) {
-  const result = await api<Launch>(projectPath(item.id) + '/play', {
-    route: r?.route ?? 'arrival',
-    reviewId: r?.id,
-  });
-  const url = new URL(result.url);
+export function verifiedPlayer(address: string) {
+  const url = new URL(address);
   if (
     url.protocol !== 'http:' ||
     url.hostname !== '127.0.0.1' ||
+    !url.port ||
     url.origin === location.origin ||
     url.username ||
     url.password ||
     !/^\/[0-9a-f]{36}\/$/.test(url.pathname)
   )
     throw Error('Unexpected preview origin.');
+  return url;
+}
+async function launch(item: Project, r?: Review) {
+  const result = await api<Launch>(projectPath(item.id) + '/play', {
+    route: r?.route ?? 'arrival',
+    reviewId: r?.id,
+  });
+  verifiedPlayer(result.url);
   const info =
     result.ticket && result.reviewId
       ? { ticket: result.ticket, reviewId: result.reviewId, until: Date.now() + 30 * 60 * 1000 }
@@ -102,6 +107,7 @@ export function useEngine(
   editor: Editor,
   reviewFrame: (review: string) => void,
   notify: (text: string) => void,
+  openDelivery: () => void,
 ) {
   const { ui, language } = useLanguage();
   const [modal, show] = useState<'connection' | 'capture' | 'play' | null>(null);
@@ -264,6 +270,15 @@ export function useEngine(
       <div className="sf-stack">
         {modal === 'connection' && (
           <>
+            <button
+              className="sf-btn"
+              onClick={() => {
+                close();
+                openDelivery();
+              }}
+            >
+              {ui('Engine files')} · {ui('Play story preview')}
+            </button>
             <div className="sf-line spread">
               <h3>{connection?.external ? ui('Hotaru Crossing · Three.js') : ui('Three.js · Ferry Gate')}</h3>
               <b className={enabled ? 'good' : ''}>

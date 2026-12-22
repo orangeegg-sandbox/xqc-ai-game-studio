@@ -52,6 +52,7 @@ import { openMediaLightbox } from '../components/MediaLightbox';
 import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
 import { message, uid, upload, type Board } from '../projects/api';
 import { useImageUrls } from '../projects/ui';
+import {useSceneArt}from '../projects/useSceneArt';
 import { BoardLinks } from '../projects/BoardLinks';
 import type { Workspace } from '../projects/workspace';
 
@@ -893,6 +894,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     'last-lantern': 'll-world',
     'space-hoops': 'sh-court',
   });
+  const previews=useSceneArt(local?.id,local?.plan);
   const localBoards = local?.plan.boards;
   const urls = useImageUrls(local?.id, localBoards?.flatMap((b) => b.cards.map((c) => c.image)) ?? []);
   const gameBoards = useMemo(
@@ -3397,6 +3399,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
             // 2. USER EDITABLE IDEA CARD
             if (node.customKind === 'idea_card') {
+              const linkedArt=previews[node.id];
               return (
                 <div
                   key={node.id}
@@ -3456,7 +3459,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                         : 'border-stone-200 text-stone-900 placeholder:text-stone-400'
                     }`}
                   />
+                  {linkedArt&&<img src={linkedArt} draggable={false} alt={ui('Linked asset')} style={{float:'right',objectFit:'contain',width:'36%',height:69}}/>}
                   <textarea
+                    style={linkedArt?{width:'61%'}:undefined}
                     onMouseDown={(e) => e.stopPropagation()}
                     onClick={(e) => e.stopPropagation()}
                     maxLength={8192} aria-label={ui('Content')} value={node.body || ''}

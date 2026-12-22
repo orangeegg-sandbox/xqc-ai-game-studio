@@ -3,6 +3,10 @@ import { resolve } from 'node:path';
 import { ZodError } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { serveBundle } from './preview-host.mjs';
+import { packageProject } from './delivery.mjs';
+import { assetService } from './asset-service.mjs';
+import { loadModel, saveModel, modelLimit } from './models.mjs';
 import { starterMix } from './sounds.mjs';
 import { loadSample, saveSample, decodeSample, encodeMix, importMix, soundLimit } from './audio-files.mjs';
 import { planSchema } from './model.mjs';
@@ -14,7 +18,8 @@ import { imageLimit, requireThat, StudioError } from './files.mjs';
 
 async function readBody(req, limit, raw = false) {
   requireThat(
-    req.headers['content-type']?.split(';')[0] === (raw ? 'image/png' : 'application/json'),
+    req.headers['content-type']?.split(';')[0] ===
+      (typeof raw === 'string' ? raw : raw ? 'image/png' : 'application/json'),
     'Unexpected request type.',
     415,
   );
@@ -42,9 +47,20 @@ export function studioHandler(storageRoot, options = {}) {
   const store = createStore(storageRoot);
   const games = createGames(store, options);
   const jobs = createJobs(store, games, options);
+  const assets = assetService(store, jobs, options);
   const characters = characterService(store, games, jobs, options);
   const authorised = new Map();
   const sessions = new Map();
+  const stories = new Map(),
+    preparing = new Set();
+  function closeStory(id) {
+    const s = stories.get(id);
+    if (s) {
+      clearTimeout(s.timer);
+      s.host.close();
+      stories.delete(id);
+    }
+  }
   async function handle(req, res, next) {
     const url = req.url || '';
     if (!url.startsWith('/api/studio/')) return next();
@@ -124,6 +140,9 @@ export function studioHandler(storageRoot, options = {}) {
         const [, id, action] = project;
         if (req.method === 'GET') {
           if (!action) return send(games.describe(store.get(id)));
+          if (action === 'assets') return send(assets.status(id));
+          if (/^models\/[a-f0-9]{64}$/.test(action))
+            return download('asset.glb', loadModel(store.folder(id), action.slice(7)));
           if (action === 'characters') return send(await characters.status());
           const asset = /^characters\/([a-f0-9-]{36})\/(png|json|aseprite|zip|status)$/.exec(action ?? '');
           if (asset) {
@@ -146,6 +165,61 @@ export function studioHandler(storageRoot, options = {}) {
           if (/^images\/[a-f0-9]{64}$/.test(action)) return send(store.image(id, action.slice(7)), 200, true);
         }
         if (req.method === 'POST') {
+          const rehearsal = /^agent\/([a-f0-9-]{36})\/preview$/.exec(action ?? '');
+          if (action === 'delivery' || action === 'delivery/play' || rehearsal) {
+            const controller = new AbortController();
+            res.once('close', () => controller.abort());
+            const playing = action === 'delivery/play' || !!rehearsal;
+            let data = await readBody(req, 32000),
+              proposal;
+            if (rehearsal) {
+              const { revision, planHash } = z
+                .strictObject({ revision: z.uuid(), planHash: z.string().regex(/^[a-f0-9]{64}$/) })
+                .parse(data);
+              proposal = jobs.preview(id, rehearsal[1], revision, planHash);
+              data = {
+                revision,
+                target: 'three',
+                assets: proposal.assets?.filter((a) => a.selected).map((a) => a.id) ?? [],
+                characters: [],
+                story: true,
+                mix: false,
+                hud: false,
+              };
+            }
+            requireThat(!preparing.has(id) && preparing.size < 2, 'Another export is running.', 409);
+            preparing.add(id);
+            try {
+              const result = await packageProject(store, id, data, controller.signal, playing, proposal);
+              if (!playing) return download('studio-game.zip', result);
+              requireThat(stories.has(id) || stories.size < 6, 'Close other story previews first.', 409);
+              const host = await serveBundle(result);
+              if (res.destroyed) {
+                host.close();
+                return;
+              }
+              closeStory(id);
+              const timer = setTimeout(() => closeStory(id), 30 * 60 * 1000);
+              timer.unref();
+              stories.set(id, { host, timer });
+              return send({ url: host.url });
+            } finally {
+              preparing.delete(id);
+            }
+          }
+          if (action === 'models')
+            return send(
+              saveModel(store.folder(id), await readBody(req, modelLimit, 'model/gltf-binary')),
+              201,
+            );
+          const assetOperation = /^assets\/(build|edit|generate|collect|handoff)$/.exec(action ?? '');
+          if (assetOperation) {
+            const data = await readBody(req, 64000);
+            const controller = new AbortController();
+            res.once('close', () => controller.abort());
+            const result = await assets.run(id, assetOperation[1], data, controller.signal);
+            return assetOperation[1] === 'handoff' ? download('studio-handoff.zip', result) : send(result);
+          }
           if (action === 'sounds/clip') {
             const data = z.strictObject({ wav: z.string() }).parse(await readBody(req, 1400000));
             return send({ sample: saveSample(store.folder(id), decodeSample(data.wav)) }, 201);
@@ -289,6 +363,7 @@ export function studioHandler(storageRoot, options = {}) {
   handle.dispose = () => {
     jobs.dispose();
     games.dispose();
+    for (const id of stories.keys()) closeStory(id);
   };
   return handle;
 }

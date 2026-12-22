@@ -139,6 +139,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           action: () => local.openReview(),
         }
       );
+      out.push({id:'engine-files',label:ui('Engine files'),sublabel:ui('Prepare files'),group:'Actions',action:()=>local.deliveryPanel(true)});
+      out.push({id:'export-brief',label:ui('Export brief'),sublabel:ui('Selected text'),group:'Actions',action:()=>local.openBrief({ids:[]})});
       for (const b of local.plan.boards) {
         out.push({
           id: b.id,
@@ -187,6 +189,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         const catalog=local.plan.hud?.catalogs?.find(c=>c.screens.includes(key));
         out.push({id:'hud-'+key,label:ui(screenInfo[key].name),sublabel:[ui('Game UI'),catalog?.name??ui(screenInfo[key].area)].join(' · '),keywords:key+' '+(catalog?.name??''),group:'Go to',tab:'ui-hud',targetId:key});
       }
+      for(const asset of local.plan.assets??[])out.push({id:asset.id,label:asset.name,sublabel:ui('Asset library'),keywords:asset.brief,group:'3D & Assets',tab:'gallery',targetId:asset.id});
       for(const actor of local.plan.sprites?.characters??[]){
         out.push({id:actor.id,label:actor.name,sublabel:ui('Assets'),group:'3D & Assets',tab:'gallery',targetId:actor.id});
         out.push({id:'motion-'+actor.id,label:actor.name,sublabel:ui('Animations'),group:'3D & Assets',tab:'anim-mocap',targetId:actor.id});

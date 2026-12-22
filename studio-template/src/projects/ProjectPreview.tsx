@@ -10,7 +10,7 @@ export type ProjectChange = {
   title: string;
   detail: string;
 };
-export type Proposal = { changes: ProjectChange[] };
+export type Proposal = { changes: ProjectChange[]; playable?: boolean };
 export function ProjectPreview({
   proposal,
   updated,

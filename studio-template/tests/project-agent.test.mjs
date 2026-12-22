@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID as uid } from 'node:crypto';
@@ -8,11 +8,40 @@ import { setImmediate } from 'node:timers/promises';
 import { createStore } from '../projects/store.mjs';
 import { createJobs } from '../projects/jobs.mjs';
 import { emptyPlan, planSchema } from '../projects/model.mjs';
-import { projectContext } from '../projects/project-context.mjs';
+import { focusedIds, sources, projectContext } from '../projects/project-context.mjs';
 import { selectedText, selectionContext } from '../projects/selection.mjs';
 import { projectAnswer, proposeProject } from '../projects/project-tools.mjs';
 import { localPlan } from '../projects/local-planner.mjs';
+import { implementationRows, briefText } from '../projects/brief.mjs';
+import { defaultEngine } from '../projects/design.mjs';
 import { projectOutputSchema } from '../projects/codex.mjs';
+
+test('a highlighted HUD screen cannot pull the sound with the same key into a brief or vice versa', () => {
+  const p = emptyPlan('Separate sources');
+  p.hud = { draft: JSON.parse(readFileSync(new URL('../../examples/hotaru-ui/ui.json', import.meta.url))) };
+  const hud = { kind: 'hud', screen: 'wish', layer: 'objective' };
+  const sound = { kind: 'sound', id: 'wish' };
+  p.tasks = [hud, sound].map((target) => ({
+    id: uid(),
+    title: target.kind,
+    target,
+    status: 'queued',
+    note: '',
+    criteria: '',
+  }));
+  const items = sources(p);
+  assert.equal(new Set(items.map((r) => r.id)).size, items.length);
+  for (const target of [hud, sound]) {
+    const selected = focusedIds(target);
+    const matches = items.filter((r) => selected.includes(r.id));
+    assert.deepEqual(
+      matches.map((r) => r.kind),
+      [target.kind],
+    );
+    assert.deepEqual(matches[0].related, [p.tasks.find((t) => t.target === target).id]);
+    assert.deepEqual(projectContext(p, 'wish', target).selected, selected);
+  }
+});
 
 const prompt = 'I want to add a new scene after the player walks into the temple.';
 function scene(title, kind, x) {
@@ -201,6 +230,87 @@ test('insert before an ending preserves gates and no choice is silently stolen',
   assert.deepEqual(branch.links.slice(0, 2), p.links);
   assert.equal(branch.links.length, 3);
 });
+test('implementation handoff contains only explicitly selected routes, conditions and game file locations', () => {
+  const p = seed();
+  const asset = uid(),
+    version = uid();
+  p.assets = [
+    {
+      id: asset,
+      name: 'Shield',
+      kind: 'model',
+      brief: 'A light shield',
+      scenes: [p.start],
+      sections: [],
+      versions: [{ id: version, format: 'glb', prompt: 'Unpublished sketch prompt' }],
+      selected: version,
+    },
+  ];
+  const rows = sources(p);
+  const engine = defaultEngine('unity');
+  const draft = (ids, engine) =>
+    briefText({
+      purpose: 'implementation',
+      language: 'en',
+      goal: 'Implement guard',
+      criteria: 'Can block once',
+      passage: '',
+      engine,
+      selected: implementationRows(
+        p,
+        rows.filter((r) => ids.includes(r.id)),
+        engine,
+      ),
+    });
+  const single = draft([p.start, asset]);
+  assert.doesNotMatch(
+    single,
+    /Light the lantern|鳥居許願|Target game file|Unpublished sketch prompt|Only for later/,
+  );
+  const connected = draft([p.start, p.scenes[1].id, asset], engine);
+  assert.match(connected, /→ 鳥居許願 · Light the lantern \[火\]/);
+  assert.ok(connected.includes('Assets/Models/studio-Shield-' + asset.slice(0, 8) + '.fbx'));
+  assert.doesNotMatch(connected, /Only for later|Unpublished sketch prompt/);
+  assert.equal(draft([p.start, asset]), single);
+});
+
+test('removal requires Plan approval in Auto and protects reference art without candidates', async (t) => {
+  const p = seed();
+  const subject = uid();
+  p.assets = [
+    {
+      id: subject,
+      name: 'Study',
+      kind: 'image',
+      brief: 'Concept',
+      reference: '1'.repeat(64),
+      scenes: [],
+      sections: [],
+      versions: [],
+      selected: null,
+    },
+  ];
+  assert.throws(() => proposeProject(p, projectContext(p, 'Study'), [{ tool: 'remove', subject }]), /media/);
+  const s = setup(t, ({ context }) => ({
+    decision: 'project',
+    reply: 'Remove the empty section',
+    checks: [],
+    operations: [{ tool: 'remove', subject: context.project.rows.find((r) => r.kind === 'section').id }],
+  }));
+  s.body.mode = 'Auto';
+  s.start();
+  const review = await s.latest();
+  assert.equal(review.status, 'waiting');
+  assert.deepEqual(s.get(), s.item);
+  s.act('approve', { planHash: review.planHash });
+  const result = await s.latest();
+  assert.equal(result.status, 'updated');
+  assert.equal(s.get().plan.sections.length, 0);
+  s.act('restore', { applied: result.applied });
+  assert.equal((await s.latest()).status, 'restored');
+  assert.deepEqual(s.get().plan, s.item.plan);
+});
+
 test('structured tools update plain fields and drafts, leaving prior rich text and playing settings alone', () => {
   const p = seed();
   p.sections[0].rich = true;
@@ -221,10 +331,48 @@ test('structured tools update plain fields and drafts, leaving prior rich text a
     planSchema.parse({ ...next, storyboard: [{ section: uid(), card: uid(), scene: uid() }] }),
   );
 });
+test('local commands distinguish the requested item, quoted names, and questions in both languages', () => {
+  const p = seed();
+  const ask = (prompt) => localPlan({ prompt, context: { project: projectContext(p, prompt) } });
+  for (const q of [
+    'Add a task to review the temple scene.',
+    'Add a task “Review the temple scene”',
+    '新增任務「檢查神殿場景」',
+  ]) {
+    const { operations } = ask(q);
+    assert.deepEqual(
+      operations.map((o) => o.tool),
+      ['task'],
+    );
+  }
+  assert.equal(ask('Add a task to review the temple scene.').operations[0].subject, p.scenes[1].id);
+  assert.equal(ask('Create a 3D model “Inner gate” for the temple scene').operations[0].tool, 'asset');
+  assert.equal(ask('Create a Game Bible section “Scene planning”').operations[0].tool, 'section');
+  for (const [q, label, position] of [
+    ['Add a scene after “鳥居許願” called “Inner garden”', 'Inner garden', 'after'],
+    ['在「鳥居許願」前新增「內庭」場景', '內庭', 'before'],
+    ['Add a scene named Bridge Garden before the temple', 'Bridge Garden', 'before'],
+    ['Add a scene “Bridge crossing” after “鳥居許願”', 'Bridge crossing', 'after'],
+  ]) {
+    const op = ask(q).operations[0];
+    assert.equal(op.anchor, p.scenes[1].id);
+    assert.equal(op.title, label);
+    assert.equal(op.position, position);
+  }
+  for (const q of [
+    'Can I add a new scene after the temple?',
+    'Do not add a scene after the temple.',
+    '能新增場景嗎？',
+    'I like the new scene.',
+  ])
+    assert.equal(ask(q).decision, 'clarify');
+});
+
 test('offline input does not guess at ambiguously named temples and recognises the Traditional Chinese example', () => {
   const p = seed();
   const ask = (prompt) => localPlan({ prompt, context: { project: projectContext(p, prompt) } });
   assert.equal(ask('在玩家走進神殿後加入一個新場景。').decision, 'project');
+  assert.equal(ask('在神殿後加一幕').decision, 'project');
   p.scenes.push(scene('Second temple', 'explore', 500));
   assert.equal(ask(prompt).decision, 'clarify');
   assert.equal(ask('List scripts').decision, 'clarify');
