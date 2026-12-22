@@ -2,7 +2,21 @@
 
 [產品方向與審閱示意](README.md) · [第一輪工作單](persistent.zh-Hant.md)
 
-**第一輪實作**　React 工作台由本機 Node 服務管理專案、權限和工作。內置[遊戲連接管理](../../studio-template/projects/games.mjs)和[Codex 接駁](../../studio-template/projects/codex.mjs)已可使用。渡輪使用指定格式的私人副本，螢火橋使用已核對的外部遊戲目錄。下圖含後續構想。等 Godot 接入後，才把兩個引擎真正共用的操作固定成公開插件介面。[使用指南](guide.zh-Hant.md) · [驗收紀錄](progress.md)
+**第一輪實作**　React 工作台由本機 Node 服務管理專案、權限和工作。內置[遊戲連接管理](../../studio-template/projects/games.mjs)和[Codex 接駁](../../studio-template/projects/codex.mjs)已可使用。渡輪使用指定格式的私人副本，螢火橋使用已核對的外部遊戲目錄。下圖含後續構想。Godot 及 Unity 現可讀取獨立試走專案。跨引擎重拍、修改和回傳證據的公開插件介面仍在規劃中。[使用指南](guide.zh-Hant.md) · [驗收紀錄](progress.md)
+
+## 跨分頁操作及素材交付
+
+[神殿範例使用指南](project-agent.zh-Hant.md)說明如何試走、交接提示和匯出。以下是目前程式實際負責的範圍。
+
+| 邊界 | 實作及檢查 |
+| --- | --- |
+| 選取內容 | [企劃節錄](../../studio-template/projects/project-context.mjs)把場景、段落、卡片、素材和工作項目按選取及關係排序。前後端依同一版本重算，送出前比較。企劃節錄與[匯出文字](../../studio-template/projects/brief.mjs)分開，手動交接不會自動加入相鄰段落。 |
+| 對話 | [離線規劃器](../../studio-template/projects/local-planner.mjs)和 Codex 都只能提出[已定義的操作](../../studio-template/projects/project-tools.mjs)。Studio 分配識別碼及位置，整理路線並核對資料。一次至多 12 項操作，不能透過回覆指定執行檔或寫入位置。 |
+| 審批和復原 | [企劃儲存](../../studio-template/projects/project-change.mjs)在預覽和批准前重播操作，核對企劃版本及結果。批准後只儲存一次。還原先檢查受影響的每組資料，遇到後續修改就停止。未涉及的資料會保留。移除操作即使在 Auto 也須批准。 |
+| 素材 | [素材格式](../../studio-template/projects/design.mjs)把需求、候選版本和選定識別碼分開。[素材服務](../../studio-template/projects/asset-service.mjs)使用已儲存的來源，限制候選類型及跨企劃收取。圖片工具有[AGY、Gemini](../../studio-template/projects/generators.mjs)、Codex 和手動交接。Blender 使用[固定腳本](../../studio-template/blender/studio_bridge.py)。 |
+| 交付 | [打包程式](../../studio-template/projects/delivery.mjs)產生素材、版本、雜湊、路線和相對檔名。[資料夾寫入](../../studio-template/projects/folder-sync.mjs)由瀏覽器取得權限，核對舊清單與檔案內容，遇到衝突停止。一般匯出只帶資料，獨立試走專案和 Unreal 匯入套件另行下載。 |
+
+獨立試走程式可參閱 [Three.js](../../studio-template/engines/three/main.mjs)、[Godot](../../studio-template/engines/godot/main.gd) 及 [Unity](../../studio-template/engines/unity/StudioStory.cs)。[Unreal 匯入輔助程式](../../studio-template/engines/unreal/import_studio.py)可用一般 Python 先核對來源，在 Editor 內才會請求確認及建立素材。各專案需要自己的程式來實作完整遊戲行為。
 
 ## 已實作的外部範例
 
@@ -26,6 +40,8 @@
 - **原稿生成**　預設可在本機完成。有人按「用 Codex 生成原稿」時，接駁只送出描述、角色排版要求及選定的單張圖片。每個請求有獨立識別碼。即使服務重開，也不能重送同一請求。只接受本次會話目錄內唯一一張新 PNG，沒有合適檔案時停止。詳見[限制及替代流程](characters.zh-Hant.md)。
 
 ## 一個動作如何走完整個流程
+
+以下是長期插件設計。現時從 **Engine files** 選取的是相對資料夾和輸出格式。任意專案的啟動指令、原生重拍和自動識別引擎能力仍在規劃中。
 
 ```mermaid
 flowchart LR
@@ -87,22 +103,24 @@ flowchart LR
 
 ## 引擎與工具的接入次序
 
+下表把已完成的資料交接與後續實機驗收分開。
+
 | 次序 | 插件 | 第一個有用的證據 | 技術限制 |
 | --- | --- | --- | --- |
 | 1 | Three.js | 在獨立的本機遊戲來源啟動受控範例，Playwright 進場、等待畫面就緒、截圖，試改後重播相同輸入。 | Three.js 是函式庫，沒有統一的場景或啟動約定。每個遊戲需要選定起動方式、路線和就緒條件。 |
-| 2 | Godot | 指定版本和專案，先做無畫面載入檢查，再用有渲染的實際版本或網頁匯出重拍相同場景。 | 無畫面測試通過不代表鏡頭正確。記錄渲染器、來源專案或 PCK、出生點與匯出版本。 |
-| 3 | Unity | 讀取已選專案的版本，先驗證編譯或測試，再用核准的 Play Mode 或建置版本回傳圖像。 | Editor 鎖定、授權和建置目標需分開處理。不能假設已有 WebGL 或可直接加裝套件。 |
-| 4 | Unreal Engine | 對應 `.uproject` 與引擎版本，先驗證 Blueprint 或 C++，再用專案支援的自動化場景取得原生畫面。 | 不假設有瀏覽器輸出、Editor MCP 或可在外部直接改寫 `.uasset`。 |
+| 2 | Godot | 已在 Godot 4.7.2 無畫面試走四幕。後續以指定的實際遊戲或網頁匯出重拍。 | 無畫面測試通過不代表鏡頭正確。記錄渲染器、來源專案或 PCK、出生點與匯出版本。 |
+| 3 | Unity | 已在 Unity 6 批次匯入 FBX、PNG，建立模型實例。後續以 Play Mode 或建置版本回傳圖像。 | Editor 鎖定、授權和建置目標需分開處理。不能假設已有 WebGL 或可直接加裝套件。 |
+| 4 | Unreal Engine | 已有來源檔及可選的 Python 匯入工具，已離線核對檔案。仍需在 Editor 實測原生匯入和擷取。 | 不假設有瀏覽器輸出、Editor MCP 或可在外部直接改寫 `.uasset`。 |
 | 自訂 | 手動匯入 → 專案提供的測試入口 → 專用插件 | 開始時只要回傳一張圖、場景識別、鏡頭和版本即可加入審閱。 | 沒有提供的能力標示不可用，不開放一個「任意命令」欄位去假裝支援所有引擎。 |
 | 美術 | Aseprite | 已支援分層原稿、PNG、JSON、工作副本同步和試穿。 | 只使用明確指定的動畫格式，手繪改動另存為新版本。 |
-| 美術 | Blender | 用已選 `.blend` 匯出候選 GLB，再用已選引擎核對尺寸、材質、骨架和動畫。 | 不執行素材內嵌腳本。需要自動化時使用審閱過的固定匯出流程。 |
+| 美術 | Blender | 已支援四種本機模型、GLB 工作副本、收取新候選及 FBX 轉檔。骨架和動畫仍需另行處理。 | 不執行素材內嵌腳本。需要自動化時使用審閱過的固定匯出流程。 |
 | 生成 | 圖像、模型、音訊供應商 | 預覽要求和成本，產生新候選，連回輸入版本與授權，核准後才進遊戲流程。 | 外部傳送、付費額度和自動重試需分別控制。沒有生成服務仍能進行全部核心審閱。 |
 
 在 Three.js 首次試驗，只需為一個已知範例定義 `場景 ID、鏡頭 ID、就緒條件、固定時間／隨機種子、輸入序列、擷取尺寸`。網頁來源與 Studio 分開，遊戲頁無權讀 Studio 的檔案或操作端點。一般專案可先用手動導航和擷取，再由作者選擇是否加入更精準的重播入口。
 
 ### 自訂引擎怎樣加入
 
-假設日後你做了一個只能輸出 PNG 的引擎。先登記「讀取指定截圖」能力，點選對應場景和鏡頭，就能使用 Game Bible 的比較頁。當引擎開始支援重播時，再增加「按指定狀態執行及擷取」能力。Studio 按已提供的操作顯示按鈕，不需要為每個引擎再做一套審閱介面。
+自訂引擎現時可從 `studio-game-1` 清單讀取選定的素材和故事路線。假設日後你做了一個只能輸出 PNG 的引擎。先登記「讀取指定截圖」能力，點選對應場景和鏡頭，就能使用 Game Bible 的比較頁。當引擎開始支援重播時，再增加「按指定狀態執行及擷取」能力。Studio 按已提供的操作顯示按鈕，不需要為每個引擎再做一套審閱介面。
 
 | 同一個「重拍」操作 | 渡輪閘口範例 |
 | --- | --- |

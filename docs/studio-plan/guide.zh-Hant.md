@@ -1,6 +1,6 @@
 # Studio 使用指南
 
-[開啟本機 Studio](http://127.0.0.1:5173/) · [角色動畫與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [實測紀錄](progress.md) · [產品方向](README.md)
+[開啟本機 Studio](http://127.0.0.1:5173/) · [跨分頁企劃、素材及引擎](project-agent.zh-Hant.md) · [角色動畫與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [實測紀錄](progress.md) · [產品方向](README.md)
 
 Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.png)，在 **Interface language** 選 **繁體中文**，即可切換介面。同一面板也可選淺色或深色。偏好保存在目前瀏覽器，企劃、遊戲內文字、歷史對話和 Windows 設定保持原樣。下文保留常用的英文按鈕名稱，方便對照。
 
@@ -9,7 +9,8 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 - 想開始自己的遊戲，在左上角按 **Studio ▾ → New project（新增專案）**，或從[專案選單](http://127.0.0.1:5173/?projects=1)開啟上次的工作。毋須先選引擎、登入或使用 AI。
 - 直接按頂欄 **Play · Hotaru Crossing（螢火橋）** 進入外部 RPG。要先看概念圖，按 **Studio ▾ → 螢火橋**。想試驗可復原的 AI 改動，則選 **建立範例並擷取** 建立渡輪副本。
 - 進入私人企劃後，頂欄顯示專案名稱和儲存狀態。點名稱編輯 **Project overview**。**Ctrl+K** 可搜尋自己專案的卡片、文件、場景和審閱。
-- 原版八個分頁都可點擊。本機專案的 **Assets** 已可製作角色。新版《螢火橋》的 **Game UI** 可編輯實際遊戲介面。**Tasks**、**Animations** 和 **Sounds** 現在也會儲存企劃資料。見[製作及驗收工作流程](creative.zh-Hant.md)。其他遊戲的 Game UI、Demo Gallery、動作捕捉、像素辦公室、聲音示範及 3D 檢視器仍使用示範內容，畫面上方有 **Demo** 標記。缺少原素材時會顯示 repo 內的示意縮圖。私人圖片和實機擷取不使用此替代來源。
+- 想先看一條完整流程，可匯入 **Hotaru · Temple study**，在 **Preview** 試走，再用 **Chat → Local planner → Plan** 加入場景。用 **Export brief** 選取一段設計，交給另一個 Agent。見[四幕範例與交接步驟](project-agent.zh-Hant.md)。
+- 原版八個分頁都可點擊。本機企劃的 **Assets** 可管理圖片、角色、GLB 和音訊，從 **Engine files** 匯出指定版本。新版《螢火橋》的 **Game UI** 可編輯實際遊戲介面。**Tasks**、**Animations** 和 **Sounds** 現在也會儲存企劃資料。見[製作及驗收工作流程](creative.zh-Hant.md)。其他遊戲的 Game UI、Demo Gallery、動作捕捉、像素辦公室、聲音示範及舊版 3D 檢視器仍使用示範內容，畫面上方有 **Demo** 標記。缺少原素材時會顯示 repo 內的示意縮圖。私人圖片和實機擷取不使用此替代來源。
 
 [Canvas](evidence/workbench-canvas.png) · [螢火橋對照](evidence/hotaru-review.png) · [專注工作版面](evidence/tasks-focus.png)
 
@@ -86,6 +87,8 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 
 ## 在 Studio chat 交給 Codex
 
+**企劃改動**　選 **Project** 可讓 Codex 提出相連的場景、規則、白板、設計段落、素材要求和任務，或調整動畫和音效草稿。想先離線練習，可改選 **Local planner**。要只傳一小段文字，可用 **Export brief → To chat**。詳細操作見[企劃對話](project-agent.zh-Hant.md#在-chat-加一幕)。下文介紹圖像審閱和渡輪的實機修改。
+
 私人專案可在 **Chat** 使用 Codex。**Game UI → Generate with Codex** 會送出所選畫面的現用遊戲截圖及設計要求。**Assets** 另有獨立的實驗功能「用 Codex 生成原稿」，只在按該按鈕時才會送出角色要求及選定的參考圖。原版 **Draft**、**Your direction**、**AI Direction** 及 **Queue** 是本機手動交接工具。加入佇列不會向模型送出任何內容，需要保留的文字可在離開前按 **Copy notes to Tasks**。
 
 1. 按 **Chat** 或 **討論 N 個標記**。輸入框只顯示一個對照摘要。預設附上兩張完整標註圖、編號、相對位置和留言。換版本會按當前畫面重新整理。舊圖、已解決的留言及其他企劃不會夾帶。缺少其中一張圖時只附已有的一張。只支援文字的連接會自動使用編號和位置說明。
@@ -115,10 +118,10 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 ## 儲存、搬移及復原資料
 
 - 本機資料在專案根目錄下的 `.studio/projects/<專案 ID>/`。每個專案有獨立的企劃、圖片、場景、擷取證據及工作紀錄。此資料夾已排除於 Git，沒有加密或多使用者隔離。只在可信任的電腦使用。
-- 頂欄 **匯出備份** 下載 `.studio.json`，包含企劃、引用圖片、審閱、留言、介面草稿、現用和上一版介面、任務、時間軸草稿、混音、匯入音訊，以及已同步的角色版本與分層原稿。未同步的 Aseprite 工作副本須另存。**Studio ▾ → 匯入備份** 永遠建立新副本。原本的實機圖會標為手動圖片。對話、場景檔、工作紀錄、連接和授權不隨備份轉移。
+- 頂欄 **匯出備份** 下載 `.studio.json`，包含企劃、分鏡連結、素材候選版本、引擎相對路徑、引用圖片、審閱、留言、介面草稿、現用和上一版介面、任務、時間軸草稿、混音、匯入音訊，以及已同步的角色版本與分層原稿。未同步的 Blender、AGY 或 Aseprite 工作副本須另存。**Studio ▾ → 匯入備份** 永遠建立新副本。原本的實機圖會標為手動圖片。對話、場景檔、工作紀錄、連接和授權不隨備份轉移。
 - 要帶走木箱設定，在 **Play** 旁按下拉箭嘴，選 **匯出目前場景設定**。在沒有既有場景的新專案透過 **Connect** 選取相容的 `dock.scene.json`。Studio 建立私人副本，保留原始檔。重新擷取後才可授權修正。要完整保留本機工作紀錄，請先停止服務，再另存整個 `.studio/projects/`。
-- 原始圖片格式可用 PNG、JPEG 或 WebP，每張上載檔案最多 16 MB。匯入時以最長邊 1920 像素為上限，轉為 PNG 後每張最多 8 MB。每個企劃最多引用 350 張不同圖片，連同已儲存的 Aseprite 原稿和音訊合計最多 60 MB。請另外保存美術原稿。
+- 原始圖片格式可用 PNG、JPEG 或 WebP，每張上載檔案最多 16 MB。匯入時以最長邊 1920 像素為上限，轉為 PNG 後每張最多 8 MB。每個企劃最多引用 350 張不同圖片，連同已儲存的 GLB、Aseprite 原稿和音訊合計最多 60 MB。請另外保存美術原稿。
 - 若顯示 **未儲存**，先用 **匯出草稿** 保留當前修改。本機服務恢復後可 **重試儲存**。若另一個分頁已儲存新版，請重開新版，將草稿匯入為另一份副本比對。專案選單出現「需要修復」時，如有可讀的上一版，可把它恢復為副本，原本的檔案會保留。
 - 若程式在套用時意外關閉，請先核對「工作紀錄」、場景版本和最新實機圖。Studio 不會自動重送。狀態不明時，先停止服務並保存整個專案資料夾。工作目錄 `work/<工作 ID>/` 內的 `before.json`、`apply.json` 或 `restore.json` 可供核對，日誌本身不能證明套用成功。
 
-Godot、Unity、Unreal、自訂引擎和 Blender 接駁留待後續。現時可以先用它們匯出的圖片建立審閱。
+要把設計變成獨立的 Three.js、Godot 或 Unity 試走專案，或匯出 Unreal 和自訂引擎素材，請看[選定版本與遊戲資料夾](project-agent.zh-Hant.md#把選定版本交給遊戲)。
