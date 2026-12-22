@@ -2,6 +2,8 @@
 
 [Studio 操作指南](guide.zh-Hant.md) · [Aseprite 擴充套件](../../studio-template/aseprite/Studio-Characters.aseprite-extension) · [驗收紀錄](progress.md)
 
+此頁示範使用繁體中文介面。預設英文版可從右上角 **Settings → Interface language** 切換。英文操作依次為 **Assets → New version → Generate animation → Try in game → Apply and capture**。
+
 先看旅人跑過朱橋時能否認出她。這次保留了高馬尾、往後揚的紅圍巾、金扣斜揹袋和長靴。燈婆婆的辨識點是銀色髮髻、紅髮簪、交疊的手和梅花裙襬。下圖左邊是概念圖，右邊是遊戲重新渲染的入場畫面。實機有場景燈光，顏色和陰影會隨環境改變。
 
 ![Compare 在相同倍率顯示概念圖和新實機角色](evidence/character-match.png)

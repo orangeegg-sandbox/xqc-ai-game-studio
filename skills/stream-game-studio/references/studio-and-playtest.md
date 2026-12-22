@@ -68,9 +68,9 @@ at a time. No integration is implied.
 
 ### Shared layout and navigation
 
-Keep the top bar in this order.
+The primary navigation starts with the design document and its visual boards.
 
-**Tasks → Canvas → Game Bible → Assets → Game UI → Story & Rules → Animations → Sounds**
+**Game Bible → Canvas → Tasks → Assets → Game UI → Story & Rules → Animations → Sounds**
 
 - Show the project and version in the header. Make sample data obvious.
   Include a light and dark theme, a dismissible tour and visible controls
@@ -127,6 +127,12 @@ buildable space and goals using both colour and symbols. Trace the approach,
 a wrong turn, the return route and the final encounter.
 
 ### Game Bible
+
+In a saved project, open Game Bible to write directly in the full editor.
+Use the separate panel icon to keep it next to another workspace. **Link
+to Game Bible** on a board and **Link a board** on a section manage the same
+references. Follow a link to review the design in context. A link does not
+copy a draft into the other view or grant the agent permission to act.
 
 Keep an outline, cross-references and a way back to the previous section.
 A docked drawer helps compare a decision with a scene. A card map can show
