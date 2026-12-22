@@ -796,3 +796,18 @@ dialog::backdrop {
 #game[data-posing] > :not(#world) {
   visibility: hidden;
 }
+
+.custom-label canvas.label-art {
+  position: static;
+  display: block;
+}
+#game .custom-label.icon-only {
+  padding: 0.48em;
+}
+#game .custom-label.icon-only.plain {
+  padding: 0;
+}
+.icon-only .label-art {
+  width: 3.6em;
+  height: 3.6em;
+}

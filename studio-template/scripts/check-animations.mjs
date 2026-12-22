@@ -27,19 +27,13 @@ await fixture(
     await page.locator('.rv-proof summary').waitFor();
     const project = new URL(page.url()).searchParams.get('project');
     const state = () => JSON.parse(readFileSync(join(root, 'projects', project, 'project.json'))).plan;
-    await click('Create character');
-    await page
-      .locator('.sc-connector')
-      .filter({ hasText: /Aseprite [0-9]/ })
-      .waitFor();
-    await click('Generate animation');
-    await button('Try in game').waitFor();
-    const first = state().sprites.characters[0];
-    await click('燈婆婆');
-    await click('Generate animation');
-    await page.getByText(/Version saved/).waitFor();
-    const keeper = state().sprites.characters[1];
     await click('Animations');
+    await click('Load game sprites');
+    await page.locator('.an-strip').waitFor();
+    const [first, keeper] = state().sprites.characters;
+    assert.equal(first.versions[0].atlas, original.actors.traveler);
+    assert.equal(keeper.versions[0].atlas, original.actors.keeper);
+    await page.getByLabel('Character', { exact: true }).selectOption(keeper.id);
     const label = (name) => page.getByLabel(name, { exact: true });
     const cells = page.locator('.an-strip button');
     assert.equal(

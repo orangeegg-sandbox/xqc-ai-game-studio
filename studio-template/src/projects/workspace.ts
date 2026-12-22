@@ -9,7 +9,7 @@ import {
 } from './api';
 import { usePlan } from './usePlan';
 import { useEngine } from './Engine';
-import { layerIds } from '../../projects/hud-screens.mjs';
+import { layerIds, hudReview } from '../../projects/hud-screens.mjs';
 import { screens } from './hud-layout';
 import type { AttachmentSelection, Origin } from './Review';
 
@@ -44,6 +44,9 @@ export function useWorkspace(initial: Project) {
         : next,
     );
   }, []);
+  const [selectedCards, setSelectedCards] = useState<string[]>([]);
+  const [rule, setRule] = useState<string | null>(null);
+  const [storyMode, setStoryMode] = useState<'mechanics' | 'story'>('story');
   const [selectedBoard, selectBoard] = useState(() => {
     const key = new URLSearchParams(location.search).get('board');
     return plan.boards.find((b) => b.id === key)?.id ?? plan.boards[0].id;
@@ -82,6 +85,15 @@ export function useWorkspace(initial: Project) {
     if (key) selectReview(key);
     createReview(undefined);
     review(true);
+  }
+  function openHudReview() {
+    let current = plan.reviews.find((r) => r.hudScreen === hudScreen);
+    if (!current) {
+      const next = hudReview(hudScreen, 1280) as Plan['reviews'][number];
+      edit((p) => ({ ...p, reviews: [...p.reviews, next] }));
+      current = next;
+    }
+    openReview(current.id);
   }
   function compare(type: 'scene' | 'section', key: string, rid?: string) {
     const matches = plan.reviews.filter((r) =>
@@ -130,6 +142,13 @@ export function useWorkspace(initial: Project) {
     attach,
     board,
     selectBoard,
+    selectedCards,
+    setSelectedCards,
+    rule,
+    setRule,
+    storyMode,
+    setStoryMode,
+    openHudReview,
     chapter,
     selectChapter,
     scene,
@@ -164,7 +183,16 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
     return { kind: 'hud', screen, view, layer, build: conn.build };
   }
   if (tab === 'bible' && w.chapter) return { kind: 'section', id: w.chapter };
-  if (tab === 'canvas') return { kind: 'board', id: w.board };
+  if (tab === 'canvas') {
+    const b = w.plan.boards.find((b) => b.id === w.board);
+    const picked = b?.cards
+      .filter((c) => w.selectedCards.includes(c.id))
+      .slice(0, 12)
+      .map((c) => c.id);
+    return picked?.length ? { kind: 'cards', id: w.board, cards: picked } : { kind: 'board', id: w.board };
+  }
+  if (tab === 'systems' && w.storyMode === 'mechanics')
+    return w.rule ? { kind: 'rule', id: w.rule } : undefined;
   if (tab === 'systems' && w.scene) return { kind: 'scene', id: w.scene };
   if (tab === 'kanban' && w.task) return { kind: 'task', id: w.task };
   if (tab === 'sounds') return { kind: 'sound', id: w.sound };

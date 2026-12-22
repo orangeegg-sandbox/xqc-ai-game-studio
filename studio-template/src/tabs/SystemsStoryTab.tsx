@@ -654,7 +654,9 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
   onAddToReviewQueue,
 }) => {
   const ui = useText();
-  const [activeView, setActiveView] = useState<ActiveView>('story');
+  const [demoView, setDemoView] = useState<ActiveView>('story');
+  const activeView = local?.storyMode ?? demoView;
+  const setActiveView = local?.setStoryMode ?? setDemoView;
   const [panelRef, width] = usePanelWidth();
   const [sidebarChoice, setSidebarOpen] = useState<boolean>();
   const compact = width < 1180;
@@ -741,7 +743,9 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
       'rule:' + selectedRuleId
     );
   };
-  const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
+  const [demoRule,setDemoRule]=useState<string|null>(null);
+  const selectedRuleId=local?local.rule:demoRule;
+  const setSelectedRuleId=local?local.setRule:setDemoRule;
   const [showQuickTips, setShowQuickTips] = useState<boolean>(true);
 
   // Inline editing for newly added (or renamed) nodes & mechanics rules

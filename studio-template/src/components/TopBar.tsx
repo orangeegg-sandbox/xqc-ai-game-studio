@@ -266,7 +266,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               title={ui('Visual Review · Compare the concept with gameplay')}
               aria-label={ui('Visual Review')}
               aria-pressed={local.reviewOpen}
-              onClick={() => (local.reviewOpen ? local.review(false) : local.openReview())}
+              onClick={() => local.reviewOpen ? local.review(false) : activeTab==='ui-hud' && local.project.connection?.hud ? local.openHudReview() : local.openReview()}
               className={`flex items-center gap-1 border rounded-lg py-1 px-1.5 text-[10.5px] font-medium cursor-pointer ${local.reviewOpen ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200' : utilBtnCls}`}
             >
               <Columns2 className="w-3.5 h-3.5" />

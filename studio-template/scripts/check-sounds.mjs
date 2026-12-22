@@ -121,15 +121,15 @@ await fixture(
     const sounds = await world.evaluate(() => window.started);
     assert.deepEqual(
       sounds.map((x) => x.loop),
-      [true, true, false],
+      [true, true],
     );
-    assert.equal(sounds[2].size, (clip.length - 44) / 2);
     await world.press('d');
     await game.locator('#action').click();
     await game.locator('#action').filter({ hasText: '交談' }).waitFor();
     await game.locator('#action').click();
     await game.locator('#message').waitFor();
-    assert.ok((await world.evaluate(() => window.started.length)) > 4);
+    assert.ok((await world.evaluate(() => window.started.length)) >= 4);
+    assert.equal(await world.evaluate(() => window.started.at(-1).size), (clip.length - 44) / 2);
     await game.locator('#sound').click();
     await game.locator('#sound[aria-pressed=false]').waitFor();
     await click('Close', dialog);
@@ -171,7 +171,7 @@ await fixture(
     );
     await live.keyboard.press('m');
     await live.locator('#sound[aria-pressed=true]').waitFor();
-    assert.equal(await live.evaluate(() => window.started[2].size), sounds[2].size);
+    assert.equal(await live.evaluate(() => window.started.length), 2, 'Unmute must not play dialogue');
     await live.keyboard.press('e');
     for (const [action, key] of [
       ['交談', 'talk'],

@@ -995,7 +995,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   );
 
   const [activeTool, setActiveTool] = useState<CanvasTool>('select');
-  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [demoNodeIds,selectDemoNodes] = useState<string[]>([]);
+  const selectedNodeIds=local?.selectedCards??demoNodeIds;
+  const setSelectedNodeIds=local?.setSelectedCards??selectDemoNodes;
   const [showPromptBox, setShowPromptBox] = useState<boolean>(false);
   const [showGameplayOverlay, setShowGameplayOverlay] = useState<boolean>(false);
   const [silhouetteMode, setSilhouetteMode] = useState<boolean>(false);

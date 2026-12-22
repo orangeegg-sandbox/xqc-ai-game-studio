@@ -23,6 +23,7 @@ const styles = { plain: 'Plain', plate: 'Framed', seal: 'Stamp' } as const;
 type Props = {
   design: GameLayout;
   assets: boolean;
+  local: import('./workspace').Workspace;
   defaults: GameLayout;
   screen: HudScreen;
   selected: string;
@@ -61,7 +62,16 @@ function Slider({
   );
 }
 
-export function HudInspector({ design, defaults, screen, selected: id, change, select, assets }: Props) {
+export function HudInspector({
+  design,
+  defaults,
+  screen,
+  selected: id,
+  change,
+  select,
+  assets,
+  local,
+}: Props) {
   const ui = useText();
   const p = positionOf(design, id, screen)!;
   const label = design.labels.find((c) => c.id === id);
@@ -157,9 +167,9 @@ export function HudInspector({ design, defaults, screen, selected: id, change, s
                 hint={ui('Optional')}
                 update={(name) => updateLabel({ name }, 'name:' + id)}
               />
-              {assets && <LabelIcon icon={label.icon} change={(icon) => updateLabel({ icon })} />}
+              {assets && <LabelIcon key={label.id} local={local} art={label} change={updateLabel} />}
               <TextField
-                label={ui('Text')}
+                label={label.iconOnly ? ui('Alt text') : ui('Text')}
                 value={label.text}
                 update={(text) => updateLabel({ text }, 'label:' + id)}
                 max={72}

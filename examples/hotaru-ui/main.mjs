@@ -72,7 +72,6 @@ async function sound() {
     if (ctx !== audio) return;
     mix = startMix(ctx, soundtrack);
     $('sound').setAttribute('aria-pressed', 'true');
-    chime('talk');
   } catch {
     silence();
     hint('無法播放音效，請檢查 sounds.json。');

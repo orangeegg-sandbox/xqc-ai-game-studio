@@ -4,6 +4,7 @@ import { screenInfo, screens } from './hud-screens.mjs';
 // A placement is a percentage of the space remaining after the widget is
 // measured. At either extreme it stays within the game's safe margins.
 export const hudScreen = z.enum(screens);
+export const layoutLimit = 384 * 1024;
 export const hudWidths = [1024, 1280, 1600, 1920];
 export const hudWidth = z
   .number()
@@ -53,15 +54,30 @@ const text = (limit) =>
     .string()
     .max(limit)
     .regex(/^[^\u0000-\u0008\u000b-\u001f\u007f]*$/u);
-const custom = placement.extend({
-  id: z.uuid(),
-  screen: hudScreen,
-  text: text(72),
-  name: text(60).optional(),
-  icon: z.enum(['traveler', 'keeper', 'lantern']).optional(),
-  hidden: z.boolean().optional(),
-  style: z.enum(['plate', 'plain', 'seal']),
-});
+const custom = placement
+  .extend({
+    id: z.uuid(),
+    screen: hudScreen,
+    text: text(72),
+    name: text(60).optional(),
+    // One fixed 48 × 48 RGBA cell. An export is self-contained and cannot
+    // request a network resource or refer to a filesystem path.
+    icon: z
+      .union([
+        z.enum(['traveler', 'keeper', 'lantern']),
+        z.strictObject({
+          rgba: z
+            .string()
+            .length(12288)
+            .regex(/^[A-Za-z0-9+/]+$/),
+        }),
+      ])
+      .optional(),
+    iconOnly: z.boolean().optional(),
+    hidden: z.boolean().optional(),
+    style: z.enum(['plate', 'plain', 'seal']),
+  })
+  .refine((c) => !c.iconOnly || !!c.icon, 'Missing icon');
 export const hudDesign = z.strictObject({
   format: z.literal('hotaru-ui-1'),
   theme: z.enum(['indigo', 'cedar', 'paper']),

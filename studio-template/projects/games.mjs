@@ -4,7 +4,15 @@ import { z } from 'zod';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID as uid } from 'node:crypto';
-import { hotaruId, hotaruRoot, hotaruPlan, externalScene, captureHotaru, playHotaru } from './hotaru.mjs';
+import {
+  bundledClips,
+  hotaruId,
+  hotaruRoot,
+  hotaruPlan,
+  externalScene,
+  captureHotaru,
+  playHotaru,
+} from './hotaru.mjs';
 import { hudRenderRequest, filled } from './hud.mjs';
 import { hudReview, referenceOf, screenInfo } from './hud-screens.mjs';
 import { serveBundle } from './preview-host.mjs';
@@ -617,6 +625,10 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
   }
   return {
     scenePath,
+    bundled(project) {
+      requireThat(hotaru(project), 'Connect Hotaru Crossing first.', 409);
+      return bundledClips(externalRoot);
+    },
     base,
     status,
     example,

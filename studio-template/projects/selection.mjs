@@ -23,7 +23,14 @@ export function selectionContext(plan, target, connection) {
         y,
         scale,
         hidden: !!base.hidden,
-        ...(custom ? { text: custom.text, style: custom.style, icon: custom.icon } : {}),
+        ...(custom
+          ? {
+              text: custom.text,
+              style: custom.style,
+              icon: typeof custom.icon === 'object' ? 'project icon' : custom.icon,
+              iconOnly: !!custom.iconOnly,
+            }
+          : {}),
         copy: Object.fromEntries(contentKeys(screen, id).map((k) => [k, layout.copy[k]])),
       };
     });
@@ -53,6 +60,23 @@ export function selectionContext(plan, target, connection) {
         note: t.note.slice(0, 2400),
         criteria: t.criteria.slice(0, 1200),
       };
+  }
+  if (kind === 'rule') {
+    const r = plan.rules.find((r) => r.id === id);
+    if (r)
+      return { kind, title: r.when.slice(0, 160), when: r.when.slice(0, 900), then: r.then.slice(0, 900) };
+  }
+  if (kind === 'cards') {
+    const board = plan.boards.find((b) => b.id === id);
+    const cards = board?.cards.filter((c) => target.cards.includes(c.id));
+    if (!cards?.length || cards.length !== target.cards.length) return;
+    const first = cards[0].title || cards[0].text.slice(0, 80);
+    return {
+      kind,
+      title: board.title,
+      detail: first + (cards.length > 1 ? ' +' + (cards.length - 1) : ''),
+      cards: cards.map((c) => ({ title: c.title, text: c.text.slice(0, 800) })),
+    };
   }
   if (kind === 'scene') {
     const s = plan.scenes.find((s) => s.id === id);

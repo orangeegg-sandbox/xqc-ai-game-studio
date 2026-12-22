@@ -191,7 +191,9 @@ export function studioHandler(storageRoot, options = {}) {
             const result = await games.renderHud(id, body, action.slice(4), controller.signal);
             return send(result, 200, action === 'hud/png');
           }
-          const sprite = /^characters\/(art|generate|preview|apply|edit|sync|timing)$/.exec(action ?? '');
+          const sprite = /^characters\/(art|generate|preview|apply|edit|sync|timing|bundle)$/.exec(
+            action ?? '',
+          );
           if (sprite) {
             const data = await readBody(req, 16000);
             const controller = new AbortController();

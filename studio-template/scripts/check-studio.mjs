@@ -24,6 +24,9 @@ await fixture(async ({ page, context, button, click, save, start, shot }) => {
   await click('Add Idea Card');
   await page.getByLabel('Card name').fill('入口');
   await page.getByLabel('Content', { exact: true }).fill('先點燈');
+  await click('Studio chat');
+  await page.locator('[data-chat-scope=cards]').filter({hasText:'入口'}).waitFor();
+  await click('Close chat');
   await page.getByLabel('Add image file').setInputFiles('public/assets/studio-office.jpg');
   const image = page.locator('[aria-label="Ideas canvas"] img[src^="blob:"]');
   await image.waitFor();
@@ -101,6 +104,9 @@ await fixture(async ({ page, context, button, click, save, start, shot }) => {
   await page.getByLabel('When · Trigger').fill('舉盾');
   await page.getByLabel('Then · Response').fill('引導玩家繞到側面');
   await click('Save rule');
+  await click('Studio chat');
+  await page.locator('[data-chat-scope=rule]').filter({hasText:'舉盾'}).waitFor();
+  await click('Close chat');
   await save();
   const dl = page.waitForEvent('download');
   await click('Export backup');

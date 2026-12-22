@@ -1917,4 +1917,15 @@ export const traditional = {
   'Tasks, linked reviews and acceptance criteria': '任務、對照連結及驗收條件',
   'Sprite clips, timing and game preview': '精靈片段、時序及遊戲預覽',
   'Mix, audition and export game sounds': '混音、試聽及匯出遊戲聲音',
+  Change: '更改',
+  'Alt text': '替代文字',
+  'Project image…': '企劃圖片…',
+  'Icon only': '只顯示圖示',
+  'Choose an icon': '選取圖示',
+  'Saved as a 48 × 48 icon in ui.json.': '以 48 × 48 圖示存入 ui.json。',
+  'Choose an image with visible pixels.': '請選擇包含可見像素的圖片。',
+  'Start from a comparison': '從畫面對照建立任務',
+  'Load game sprites': '載入遊戲角色',
+  'Load the two game characters and all 17 clips, or create your own in Assets.':
+    '載入遊戲內的兩個角色及全部 17 段動畫，或在素材中建立自己的角色。',
 } as const;

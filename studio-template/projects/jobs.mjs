@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { answerSchema, codex } from './codex.mjs';
 import { id } from './model.mjs';
+import { layoutLimit } from './hud.mjs';
 import { hudAnswer, proposalFor } from './hud-proposal.mjs';
 import { parseRequest } from './requests.mjs';
 import { digest, directory, locked, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
@@ -143,7 +144,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
         'The draft or game has changed. Later edits were kept.',
         409,
       );
-      draft = JSON.parse(readFile(backup, 64000));
+      draft = JSON.parse(readFile(backup, layoutLimit));
     } else {
       draft = checkDraft(r, item);
       writeAtomic(backup, JSON.stringify(plan.hud?.draft ?? ferry.status(r.project, plan).hud));

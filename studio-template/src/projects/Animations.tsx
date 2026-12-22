@@ -68,6 +68,46 @@ function Duration({ time, update }: { time: number; update: (ms: number) => void
   );
 }
 const noop = () => {};
+function GameSprites({ w }: { w: Workspace }) {
+  const ui = useText();
+  const [busy, wait] = useState(false),
+    [problem, fail] = useState('');
+  if (
+    !w.project.connection?.actors?.traveler ||
+    ['traveler', 'keeper'].every((slot) => w.plan.sprites?.characters.some((c) => c.slot === slot))
+  )
+    return null;
+  async function install() {
+    wait(true);
+    fail('');
+    try {
+      const saved = await w.editor.flush();
+      if (saved.plan !== w.plan) throw Error(ui('Reopen the saved project before applying changes.'));
+      const response = await request(projectPath(w.id) + '/characters/bundle', { revision: saved.revision });
+      const next = await response.json();
+      if (saved !== w.editor.latest.current)
+        throw Error(ui('The project changed. Keep your draft and reopen the saved copy to check it.'));
+      w.editor.replace(next);
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div>
+      <button type="button" className="sf-btn" disabled={busy} onClick={() => void install()}>
+        <Film />
+        {busy ? ui('Working…') : ui('Load game sprites')}
+      </button>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
 export default function Animations(props: Props) {
   const { actor, version } = currentActor(props.local);
   const ui = useText();
@@ -76,8 +116,13 @@ export default function Animations(props: Props) {
       <div className="workbench gu-empty">
         <Film />
         <h2>{ui('Sprite animation')}</h2>
-        <p>{ui('Choose a character in Assets to edit its clips here.')}</p>
+        <p>
+          {props.local.project.connection?.actors?.traveler
+            ? ui('Load the two game characters and all 17 clips, or create your own in Assets.')
+            : ui('Choose a character in Assets to edit its clips here.')}
+        </p>
         <div className="sf-line">
+          <GameSprites w={props.local} />
           <button className="sf-btn primary" onClick={props.assets}>
             {ui('Open Assets')}
           </button>
@@ -437,6 +482,7 @@ function Timeline({
             </button>
           </div>
           <div className="an-list">
+            <GameSprites w={w} />
             <div className="sf-line">
               <select
                 aria-label={ui('Character')}

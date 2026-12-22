@@ -217,7 +217,9 @@ function ReviewDetail({
           ? ui('Before')
           : project?.proofs?.[version.id]?.hudDraft
             ? ui('Draft')
-            : ui('After')) +
+            : r.versions.find((v) => v.id === r.target)?.source === 'reference'
+              ? ui('In game')
+              : ui('After')) +
         ' · ' +
         match[2]
       );

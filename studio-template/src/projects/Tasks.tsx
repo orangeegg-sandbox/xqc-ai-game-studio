@@ -36,6 +36,7 @@ const order = Object.keys(columns) as Task['status'][];
 const sourceNames = {
   board: 'Canvas',
   scene: 'Story & Rules',
+  rule: 'Story & Rules',
   section: 'Game Bible',
   character: 'Assets',
   sound: 'Sounds',
@@ -55,6 +56,7 @@ type Props = {
 };
 export function taskLink(target?: ChatTarget): TaskTarget | undefined {
   if (target?.kind === 'hud') return { kind: 'hud', screen: target.screen, layer: target.layer };
+  if (target?.kind === 'cards') return { kind: 'board', id: target.id };
   if (target?.kind !== 'task') return target;
 }
 export function queueTasks(items: DrawerQueueItem[], plan: Plan): Task[] {
@@ -67,7 +69,9 @@ export function queueTasks(items: DrawerQueueItem[], plan: Plan): Task[] {
         ? { kind: 'section', id }
         : id && plan.scenes.some((s) => s.id === id)
           ? { kind: 'scene', id }
-          : undefined;
+          : id && plan.rules.some((r) => r.id === id)
+            ? { kind: 'rule', id }
+            : undefined;
     const name = (item.action === 'note' ? '' : '↩ ') + item.targetName;
     return { id: uid(), title: name.slice(0, 160), note: item.note, criteria: '', status: 'queued', target };
   });
@@ -75,6 +79,8 @@ export function queueTasks(items: DrawerQueueItem[], plan: Plan): Task[] {
 function taskName(link: TaskTarget, w: Workspace, ui: ReturnType<typeof useText>) {
   const plan = w.plan;
   switch (link.kind) {
+    case 'rule':
+      return plan.rules.find((r) => r.id === link.id)?.when.slice(0, 80);
     case 'hud':
       return ui(screenInfo[link.screen].name);
     case 'sound':
@@ -114,6 +120,7 @@ function LinkField({
     targets.push({ kind: 'review', id: r.id, left: r.target ?? undefined, right: r.active ?? undefined });
   for (const s of w.plan.sections) targets.push({ kind: 'section', id: s.id });
   for (const b of w.plan.boards) targets.push({ kind: 'board', id: b.id });
+  for (const r of w.plan.rules) targets.push({ kind: 'rule', id: r.id });
   for (const s of w.plan.scenes) targets.push({ kind: 'scene', id: s.id });
   if (w.plan.hud || w.project.connection?.hud)
     for (const screen of screens) targets.push({ kind: 'hud', screen, layer: screenInfo[screen].layers[0] });
@@ -204,6 +211,7 @@ function Linked({ link, w, go }: { link: TaskTarget; w: Workspace; go: Nav }) {
         return go('bible', link.id);
       case 'board':
         return go('canvas', link.id);
+      case 'rule':
       case 'scene':
         return go('systems', link.id);
       case 'review':
@@ -346,7 +354,7 @@ export default function Tasks({ w, darkMode, demo, dock, closeDocks, navigate, d
                   <button
                     draggable
                     key={t.id}
-                    aria-pressed={visible && t === current}
+                    aria-pressed={t === current}
                     className="tk-card"
                     onClick={() => select(t.id)}
                     onDragStart={(e) => {
@@ -371,6 +379,46 @@ export default function Tasks({ w, darkMode, demo, dock, closeDocks, navigate, d
             );
           })}
         </div>
+        {!tasks.length && !pending.length && !!w.plan.reviews.length && (
+          <section className="tk-seeds">
+            <h3>{ui('Start from a comparison')}</h3>
+            <div>
+              {w.plan.reviews
+                .slice(-6)
+                .reverse()
+                .map((r) => {
+                  const image = r.versions.find((v) => v.id === (r.active ?? r.target));
+                  return (
+                    <button
+                      key={r.id}
+                      onClick={() => {
+                        closeDocks();
+                        w.startTask({
+                          title: r.name,
+                          note: '',
+                          target: {
+                            kind: 'review',
+                            id: r.id,
+                            left: r.target ?? undefined,
+                            right: r.active ?? undefined,
+                          },
+                        });
+                      }}
+                    >
+                      {image && <Picture id={w.id} blob={image.blob} alt="" />}
+                      <span>
+                        <b>{r.name}</b>
+                        <small>
+                          <ListPlus />
+                          {ui('Create task')}
+                        </small>
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+          </section>
+        )}
         {!!pending.length && (
           <section className="tk-inbox">
             <h3>

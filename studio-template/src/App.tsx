@@ -308,7 +308,15 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       closeDocks();
       setBibleTarget({ id: target || local?.chapter || '' });
     }
-    if (local && tab === 'systems' && target) local.selectScene(target);
+    if (local && tab === 'systems' && target) {
+      if(local.plan.rules.some(rule=>rule.id===target)){
+        local.setStoryMode('mechanics');
+        local.setRule(target);
+      }else {
+        local.setStoryMode('story');
+        local.selectScene(target);
+      }
+    }
     if (local && tab === 'canvas' && target && local.editor.latest.current.plan.boards.some((b) => b.id === target)) {
       setBibleDrawerOpen(false);
       local.selectBoard(target);
@@ -577,6 +585,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     if(rows.length+(local.plan.tasks?.length??0)>500){local.notify(ui('This many notes would exceed 500 tasks.'));return;}
     if(rows.some(t=>t.note.length>12000)){local.notify(ui('Shorten notes to 12,000 characters before saving.'));return;}
     local.edit(p=>({...p,tasks:[...rows,...(p.tasks??[])]}));
+    setUndoToast(null);
     navigate('kanban',rows[0].id);
   };
 

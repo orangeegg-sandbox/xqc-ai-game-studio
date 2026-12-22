@@ -103,6 +103,47 @@ export function characterService(store, games, jobs, { spriteTool = aseprite } =
     working.add(project);
     try {
       signal.throwIfAborted();
+      if (action === 'bundle') {
+        const { revision } = z.strictObject({ revision: id }).parse(body);
+        const item = get(project, revision);
+        const sprites = (item.plan.sprites ??= {
+          characters: [],
+          equipped: { traveler: null, keeper: null },
+        });
+        const missing = games
+          .bundled(project)
+          .filter((v) => !sprites.characters.some((c) => c.slot === v.slot));
+        requireThat(
+          missing.length && sprites.characters.length + missing.length <= 80,
+          'The bundled characters are already available.',
+          409,
+        );
+        const art = store.putImage(project, reference).blob;
+        for (const { slot, sheet, source, times, layers } of missing) {
+          sprites.characters.push({
+            id: randomUUID(),
+            name: slot === 'traveler' ? '燈旅人 · Akari' : '燈婆婆',
+            slot,
+            versions: [
+              {
+                id: randomUUID(),
+                created: Date.now(),
+                art,
+                atlas: store.putImage(project, sheet).blob,
+                native: putSource(store.folder(project), slot, source),
+                times,
+                layers,
+                origin: 'local',
+                layout: 'hotaru',
+                accent: null,
+                cloth: null,
+              },
+            ],
+          });
+        }
+        signal.throwIfAborted();
+        return games.describe(store.save(project, revision, item.plan));
+      }
       if (action === 'art') return await generateArt(project, body, signal);
       if (action === 'apply' || action === 'preview') {
         const { revision, reviewId, slot, version } = equip.parse(body);

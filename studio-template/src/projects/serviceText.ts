@@ -155,6 +155,28 @@ const english = new Map<string, string>(
 );
 const chinese = new Map<string, string>(
   Object.entries({
+    'UI draft restored': '已還原介面草稿',
+    'UI draft updated. Play is unchanged.': '已更新介面草稿。試玩仍使用現用版本。',
+    'Draft already matches this proposal.': '草稿已符合建議。',
+    'Review the UI draft before applying.': '套用前請先檢查介面草稿。',
+    'The draft or game has changed. Later edits were kept.': '草稿或遊戲已更改，後續修改已保留。',
+    'The screen changed. Review it again before editing the draft.': '畫面已更改，修改草稿前請再核對。',
+    'The proposed UI changes do not fit this screen. Your draft was kept.':
+      '介面建議不適用於這個畫面，已保留草稿。',
+    'This selection changed. Reopen it before sending.': '所選內容已變更，請重新選擇後再發送。',
+    'Choose the matching UI screen.': '請選擇相符的遊戲介面。',
+    'The game sprites differ from the bundled artwork. Use Assets instead.':
+      '遊戲原稿與隨附版本不符，請從素材匯入。',
+    'Choose a reference for this screen.': '請為這個畫面選取參考圖。',
+    'The game or project changed. No layout was applied.': '遊戲或企劃已變更，未套用版面。',
+    'This version of the game does not support sprite labels.': '這個遊戲版本不支援角色圖示。',
+    'The game or project changed. No mix was applied.': '遊戲或企劃已變更，未套用混音。',
+    'The game already uses this mix.': '遊戲已使用這份混音。',
+    'This audio clip is missing or damaged.': '這段音訊遺失或損壞。',
+    'Invalid WAV data.': 'WAV 資料無效。',
+    'Audio clip does not match this version.': '音訊與此版本不符。',
+    'Unexpected set of audio clips.': '音訊與企劃紀錄不符。',
+    'Change the clip timing first.': '請先更改片段時序。',
     'Another save is in progress. Retry after it finishes.': '另一個儲存正在進行。完成後請重試。',
     'Project is too large. Split it into smaller chapters.': '企劃過大。請分拆成較小的章節。',
     'Too many images in this project.': '此企劃的圖片數量已達上限。',

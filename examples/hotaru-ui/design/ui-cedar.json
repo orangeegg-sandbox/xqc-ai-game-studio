@@ -1,0 +1,121 @@
+{
+  "format": "hotaru-ui-1",
+  "theme": "cedar",
+  "accent": "amber",
+  "textScale": 105,
+  "showTitle": true,
+  "waypoints": true,
+  "widgets": {
+    "title": {
+      "x": 9,
+      "y": 29,
+      "scale": 100
+    },
+    "start": {
+      "x": 13,
+      "y": 75,
+      "scale": 100
+    },
+    "objective": {
+      "x": 1,
+      "y": 1,
+      "scale": 100
+    },
+    "tools": {
+      "x": 99,
+      "y": 1,
+      "scale": 100
+    },
+    "hint": {
+      "x": 1,
+      "y": 99,
+      "scale": 100
+    },
+    "action": {
+      "x": 50,
+      "y": 97,
+      "scale": 100
+    },
+    "dialogue": {
+      "x": 50,
+      "y": 98,
+      "scale": 100
+    },
+    "pause": {
+      "x": 50,
+      "y": 50,
+      "scale": 100
+    },
+    "ending": {
+      "x": 50,
+      "y": 50,
+      "scale": 100
+    }
+  },
+  "copy": {
+    "moveHint": "移動",
+    "useHint": "互動",
+    "resetHint": "重來",
+    "audioHint": "音效",
+    "helpHint": "操作說明",
+    "captureHint": "截圖比較",
+    "title": "螢火橋",
+    "subtitle": "HOTARU CROSSING",
+    "begin": "踏上旅途",
+    "arrival": "到茶屋找燈婆婆",
+    "crossing": "過橋，點亮石燈",
+    "shrine": "走到鳥居下許願",
+    "complete": "心願已隨螢火送達",
+    "approach": "前往目標",
+    "talk": "交談",
+    "ignite": "點亮石燈",
+    "pray": "許願",
+    "next": "繼續",
+    "keeperName": "燈婆婆",
+    "keeperLine": "小旅人，把這盞螢火帶過橋吧。\n石燈一亮，迷路的心願就找得到歸途。",
+    "lightLine": "石燈亮起。金色的螢火沿石階飛向鳥居，像在等你跟上。",
+    "shrineName": "螢森神社",
+    "wishLine": "願每個走遠的人，都記得回家的路。",
+    "pauseTitle": "旅途小憩",
+    "help": "在入夜前，替對岸的石燈點火。",
+    "resume": "回到遊戲",
+    "endTitle": "心願已送達",
+    "endLine": "螢火越過朱橋，山驛的燈為你而亮。",
+    "restart": "再走一次",
+    "roam": "留在山驛"
+  },
+  "placements": [
+    {
+      "x": 50,
+      "y": 98,
+      "scale": 110,
+      "screen": "keeper",
+      "widget": "dialogue"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "scale": 105,
+      "screen": "arrival",
+      "widget": "objective"
+    },
+    {
+      "x": 50,
+      "y": 97,
+      "scale": 105,
+      "screen": "arrival",
+      "widget": "action"
+    }
+  ],
+  "labels": [
+    {
+      "x": 0,
+      "y": 0,
+      "scale": 100,
+      "id": "2d828924-3871-445c-ad05-c0e346bf6a79",
+      "screen": "keeper",
+      "text": "山驛茶屋",
+      "style": "seal"
+    }
+  ]
+}

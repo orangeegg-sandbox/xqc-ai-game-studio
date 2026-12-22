@@ -90,6 +90,26 @@ await fixture(
     }
     await save();
     await shot('gu-layer');
+    if (hasIcons) {
+      await page.getByLabel('Game asset', { exact: true }).selectOption('custom');
+      await dialog.locator('.gu-icon-choices button').first().click();
+      await frame.locator('.custom-label canvas.label-art').waitFor();
+      await page.getByLabel('Icon only').check();
+      await frame.locator('[role=img][aria-label="A pot of tea"]').waitFor();
+      await save();
+      const icon = read().hud.draft.labels.at(-1).icon;
+      assert.equal(Buffer.from(icon.rgba, 'base64').length, 48 * 48 * 4);
+      const cells = await frame
+        .locator('.custom-label canvas')
+        .evaluate((c) => Array.from(c.getContext('2d').getImageData(0, 0, 48, 48).data));
+      assert.deepEqual(Buffer.from(cells), Buffer.from(icon.rgba, 'base64'));
+      await click('More UI actions');
+      const file = page.waitForEvent('download');
+      await click('Download ui.json');
+      const design = JSON.parse(readFileSync(await (await file).path()));
+      assert.deepEqual(design.labels.at(-1).icon, icon);
+      assert.equal(design.labels.at(-1).iconOnly, true);
+    }
     await click('Delete label');
     await click('Screens');
     await click('Studio chat');
@@ -232,6 +252,9 @@ await fixture(
     await save();
     await click('Close', page.getByRole('dialog', { name: 'Manage screens' }));
     await shot('gu-small');
+    await click('Visual Review');
+    await page.locator('.rv-proof').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('review'), review().id);
     assert.equal(read().hud.catalogs[0].name, 'Small');
     console.log(
       'Verified reference art, marked comparisons, contextual chat, Plan preview, draft-only Auto, restore, catalogs, layers, apply and reload. Sprite labels:',

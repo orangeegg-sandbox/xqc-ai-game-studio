@@ -30,6 +30,8 @@ const names = {
   animation: 'Animations',
   sound: 'Sounds',
   task: 'Tasks',
+  cards: 'Canvas',
+  rule: 'Story & Rules',
 } as const;
 export function ScopeName({ scope }: { scope: Scope }) {
   const ui = useText();

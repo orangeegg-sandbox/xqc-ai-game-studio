@@ -1004,3 +1004,52 @@
 .gu-rail-head {
   padding-inline: 8px 5px;
 }
+
+.gu-icon-source .sf-field {
+  flex: 1;
+  min-width: 0;
+}
+.gu-icon-source select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.gu-icon-sample {
+  image-rendering: pixelated;
+  width: 42px;
+  height: 42px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.gu-icon-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+}
+.gu-icon-choices button {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  font-size: 11px;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+}
+.gu-icon-choices button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.gu-icon-choices img {
+  width: 100%;
+  height: 76px;
+  object-fit: contain;
+  background: var(--wash);
+}
+.gu-icon-choices span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

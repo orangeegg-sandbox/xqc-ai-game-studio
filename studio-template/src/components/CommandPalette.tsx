@@ -181,6 +181,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           tab: 'systems',
           targetId: s.id,
         });
+      for(const rule of local.plan.rules)out.push({id:rule.id,label:rule.when||ui('Custom Rule'),sublabel:ui('Story & Rules'),keywords:rule.then,group:'Go to',tab:'systems',targetId:rule.id});
       for(const task of local.plan.tasks??[])out.push({id:task.id,label:task.title||ui('Untitled task'),sublabel:ui('Tasks'),keywords:task.note+' '+task.criteria,group:'Kanban Tasks',tab:'kanban',targetId:task.id});
       if(local.project.connection?.hud||local.plan.hud)for(const key of screens){
         const catalog=local.plan.hud?.catalogs?.find(c=>c.screens.includes(key));

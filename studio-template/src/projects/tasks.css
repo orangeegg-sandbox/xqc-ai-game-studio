@@ -254,3 +254,59 @@
     box-shadow: -5px 0 18px #0002;
   }
 }
+
+.tk-seeds {
+  flex: none;
+  margin-top: 15px;
+}
+.tk-seeds h3 {
+  font-size: 12px;
+  margin-bottom: 9px;
+}
+.tk-seeds > div {
+  display: flex;
+  gap: 10px;
+  overflow: auto;
+  padding-bottom: 4px;
+}
+.tk-seeds button {
+  min-width: 260px;
+  flex: 1;
+  max-width: 390px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.tk-seeds button:hover {
+  border-color: var(--accent);
+}
+.tk-seeds img {
+  width: 36%;
+  height: auto;
+  max-height: 89px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.tk-seeds span {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+  font-size: 12px;
+  min-width: 0;
+}
+.tk-seeds b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tk-seeds small {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--accent);
+  font-size: 11px;
+}

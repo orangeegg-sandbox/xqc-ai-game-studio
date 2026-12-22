@@ -18,10 +18,11 @@ const library = [
       to: z.int().min(0).max(7),
     })
     .refine((v) => v.from <= v.to),
-  z.strictObject({ kind: z.enum(['section', 'scene', 'board', 'character']), id }),
+  z.strictObject({ kind: z.enum(['section', 'scene', 'board', 'character', 'rule']), id }),
 ];
 export const selectionSchema = z.union([
   ...library,
+  z.strictObject({ kind: z.literal('cards'), id, cards: z.array(id).min(1).max(12) }),
   screen.extend({ view: z.enum(['draft', 'game']), build: z.string().regex(/^[a-f0-9]{64}$/) }),
   z.strictObject({ kind: z.literal('task'), id }),
 ]);

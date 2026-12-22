@@ -9,7 +9,7 @@ import { Dialog, Field, Picture, ImageInput } from './ui';
 import type { Workspace } from './workspace';
 
 type Choice = { blob: string; name: string };
-function library(plan: Plan) {
+export function projectImages(plan: Plan) {
   const items: Choice[] = [
     ...plan.reviews.flatMap((r) =>
       r.versions.filter((v) => v.side === 'A').map((v) => ({ blob: v.blob, name: v.label })),
@@ -71,7 +71,7 @@ function SourcePicker({
 }: Pick<Props, 'w' | 'review' | 'width' | 'study'> & { close: () => void }) {
   const ui = useText();
   const screen = w.hudScreen;
-  const choices = library(w.plan).filter((c) => screen !== 'arrival' || c.blob !== studyHash);
+  const choices = projectImages(w.plan).filter((c) => screen !== 'arrival' || c.blob !== studyHash);
   const initial = referenceOf(review);
   const [mode, tab] = useState<'library' | 'ai'>('library');
   const [selection, select] = useState<Choice | undefined>(() =>

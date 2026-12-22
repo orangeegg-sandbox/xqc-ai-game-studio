@@ -236,7 +236,9 @@ export function Chat({
       ? [activeTarget.kind, activeTarget.view, activeTarget.screen, activeTarget.layer].join('/')
       : activeTarget?.kind === 'animation'
         ? ['animation', activeTarget.id, activeTarget.clip, activeTarget.from, activeTarget.to].join('/')
-        : activeTarget?.id || '';
+        : activeTarget?.kind === 'cards'
+          ? [activeTarget.id, ...activeTarget.cards].join('/')
+          : activeTarget?.id || '';
   const candidate = selectionContext(project.plan, activeTarget, project.connection) as Scope | undefined;
   const target = candidate && detached !== targetKey ? activeTarget : undefined;
   const scope = target ? candidate : undefined;
@@ -491,6 +493,19 @@ export function Chat({
             </button>
           </div>
         )}
+        {tied && !scope && (
+          <button
+            type="button"
+            className="chat-scope sf-line"
+            data-chat-scope="review"
+            onClick={() => previewContext(true)}
+          >
+            <span className="chat-location">
+              <small>{ui('Compare')}</small>
+              <b>{tied.name}</b>
+            </span>
+          </button>
+        )}
         {candidate && !scope && (
           <button className="chat-link" onClick={() => detach('')}>
             {ui('Use current selection')}
@@ -532,7 +547,15 @@ export function Chat({
                     ? '· #' + job.context.mark.number
                     : ''}
               </small>
-              {job.context.selection && <ScopeName scope={job.context.selection} />}
+              {job.context.selection ? (
+                <ScopeName scope={job.context.selection} />
+              ) : (
+                job.context.review && (
+                  <div className="chat-location">
+                    <b>{job.context.review.title}</b>
+                  </div>
+                )
+              )}
               <p>{job.prompt}</p>
               <button className="chat-link" onClick={() => inspect(job)}>
                 {ui('View sent content')}

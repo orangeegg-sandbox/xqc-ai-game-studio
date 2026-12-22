@@ -27,7 +27,7 @@ import {
   Type,
   Undo2,
 } from 'lucide-react';
-import { filled, hudDesign, hudWidths } from '../../projects/hud.mjs';
+import { layoutLimit, filled, hudDesign, hudWidths } from '../../projects/hud.mjs';
 import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
 import { useText } from '../language';
 import {
@@ -212,8 +212,9 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
     if (!file) return;
     const snapshot = w.editor.latest.current.plan;
     try {
-      if (file.size > 64000) throw Error();
+      if (file.size > layoutLimit) throw Error();
       const incoming = hudDesign.parse(JSON.parse(await file.text()));
+      if (!conn?.hudIcons && incoming.labels.some((l) => l.hidden || l.icon)) throw Error();
       if (w.editor.latest.current.plan !== snapshot) throw Error();
       load(incoming);
     } catch {
@@ -696,6 +697,7 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
                 <fieldset disabled={!editable}>
                   <HudInspector
                     design={layout}
+                    local={w}
                     assets={!!conn.hudIcons}
                     defaults={source}
                     screen={view}
@@ -721,7 +723,7 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
         }}
       />
       {modal === 'new' && (
-        <NewLayer assets={!!conn.hudIcons} add={addLabel} close={() => manage(undefined)} />
+        <NewLayer local={w} assets={!!conn.hudIcons} add={addLabel} close={() => manage(undefined)} />
       )}
       {modal === 'catalogs' && (
         <Dialog title={ui('Manage screens')} close={() => manage(undefined)}>

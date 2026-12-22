@@ -46,9 +46,12 @@ export function styleHud(design) {
     el.dataset.on = label.screen;
     el.className =
       'custom-label ' + (label.style === 'plate' ? 'plate' : label.style === 'seal' ? 'seal' : 'plain');
-    el.textContent = label.text;
-    // Only assets already loaded for this game can appear here. No URLs
-    // or markup cross from the editor into the preview.
+    if (label.iconOnly) {
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', label.text);
+      el.classList.add('icon-only');
+    } else el.textContent = label.text;
+    // A known sprite or a fixed RGBA cell. No external URLs or markup.
     if (label.icon === 'traveler' || label.icon === 'keeper' || label.icon === 'lantern') {
       const icon =
         label.icon === 'lantern'
@@ -57,6 +60,16 @@ export function styleHud(design) {
       icon.classList.add('label-art', label.icon);
       icon.setAttribute('aria-hidden', 'true');
       el.prepend(icon);
+    } else if (label.icon?.rgba) {
+      if (label.icon.rgba.length !== 12288) throw Error('Invalid UI image');
+      const bytes = Uint8ClampedArray.from(atob(label.icon.rgba), (c) => c.charCodeAt(0));
+      if (bytes.length !== 48 * 48 * 4) throw Error('Invalid UI image');
+      const image = document.createElement('canvas');
+      image.width = image.height = 48;
+      image.className = 'label-art';
+      image.setAttribute('aria-hidden', 'true');
+      image.getContext('2d').putImageData(new ImageData(bytes, 48, 48), 0, 0);
+      el.prepend(image);
     }
     position(el, label);
     (label.screen === 'pause' ? menu : game).append(el);

@@ -164,3 +164,58 @@ test('Auto changes the editable draft only and restores without touching other f
   assert.deepEqual(plan.hud.draft, hud);
   assert.equal(s.input.length, 1);
 });
+
+test('project icons export as one fixed RGBA cell and never enter chat as encoded pixels', () => {
+  const draft = structuredClone(hud);
+  const label = {
+    id: uid(),
+    screen: 'arrival',
+    text: 'Teapot',
+    icon: { rgba: 'a'.repeat(12288) },
+    iconOnly: true,
+    style: 'plain',
+    x: 62,
+    y: 1,
+    scale: 100,
+  };
+  draft.labels.push(label);
+  assert.deepEqual(hudDesign.parse(draft), draft);
+  const selected = selectionContext({ hud: { draft } }, { ...target, layer: label.id }, status);
+  assert.equal(selected.layers.at(-1).icon, 'project icon');
+  assert.equal(selected.layers.at(-1).iconOnly, true);
+  assert.equal(JSON.stringify(selected).includes(label.icon.rgba), false);
+  for (const bad of [
+    null,
+    undefined,
+    { rgba: 'x' },
+    { rgba: label.icon.rgba, url: 'art.png' },
+    { rgba: '%'.repeat(12288) },
+  ]) {
+    assert.throws(() => hudDesign.parse({ ...draft, labels: [{ ...label, icon: bad }] }));
+  }
+});
+
+test('a card selection includes only the chosen card and rejects stale or cross-board keys', () => {
+  const id = uid(),
+    card = uid(),
+    other = uid();
+  const plan = {
+    boards: [
+      {
+        id,
+        title: 'Journey',
+        cards: [
+          { id: card, title: 'Teahouse', text: 'UI' },
+          { id: other, title: 'Draft', text: 'Unselected note' },
+        ],
+      },
+    ],
+  };
+  const key = { kind: 'cards', id, cards: [card] };
+  const context = selectionContext(plan, key);
+  assert.equal(context.detail, 'Teahouse');
+  assert.equal(context.cards.length, 1);
+  assert.equal(JSON.stringify(context).includes('Unselected note'), false);
+  assert.equal(selectionContext(plan, { ...key, id: uid() }), undefined);
+  assert.equal(selectionContext(plan, { ...key, cards: [card, uid()] }), undefined);
+});

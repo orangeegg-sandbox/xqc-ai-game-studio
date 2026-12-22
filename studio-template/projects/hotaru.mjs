@@ -6,11 +6,11 @@ import { chromium } from 'playwright';
 import { z } from 'zod';
 import { digest, imageLimit, pngInfo, readFile, requireThat, StudioError } from './files.mjs';
 import { emptyPlan } from './model.mjs';
-import { checkAtlas, checkMeta } from './sprite-files.mjs';
+import { checkAtlas, checkMeta, sourceLimit, verifySource } from './sprite-files.mjs';
 import { serveBundle } from './preview-host.mjs';
 import { starterMix } from './sounds.mjs';
 import { encodeMix } from './audio-files.mjs';
-import { filled, hudDesign, hudScreen, hudWidths } from './hud.mjs';
+import { layoutLimit, filled, hudDesign, hudScreen, hudWidths } from './hud.mjs';
 
 export const hotaruRoot = fileURLToPath(new URL('../../../HotaruCrossing/', import.meta.url));
 export const hotaruId = 'three-hotaru';
@@ -29,7 +29,7 @@ const scripts = [
 const legacy = 'fcef7e5a37f3232092d58b773fc894af4d4f8bd39b9d6b786d9731167d3d3de6';
 const reviewed = 'fdaec40573814d491d36c630b26fdc36b9b9509bc5352ba773bd7185e3d408b7';
 const withHud = 'edc560f4f1446f39838dea00c046f549e5a524838c179c69a6c52c4a863048e5';
-const creative = '599e86bf856689117649db8493a4e25b84a837e0d3194dc6e39950a729e72082';
+const creative = '0fcd25528a7078229cea32a657723f7d69ad1f40289d0defa53c7ba8dcdd69f7';
 const levelSchema = z.strictObject({
   title: z.literal('螢火橋'),
   scene: z.literal('hotaru-crossing'),
@@ -117,7 +117,7 @@ export function externalScene(root = hotaruRoot, overrides = {}, applied, soundt
     let defaults, layout;
     const hudIcons = engineRevision === creative;
     if (engineRevision === withHud || hudIcons) {
-      defaults = hudDesign.parse(JSON.parse(readFile(join(root, 'ui.json'), 64000)));
+      defaults = hudDesign.parse(JSON.parse(readFile(join(root, 'ui.json'), layoutLimit)));
       layout = applied ? hudDesign.parse(applied) : defaults;
       requireThat(
         hudIcons || layout.labels.every((l) => !l.hidden && !l.icon),
@@ -150,6 +150,30 @@ export function externalScene(root = hotaruRoot, overrides = {}, applied, soundt
     if (err instanceof StudioError) throw err;
     throw new StudioError('無法讀取螢火橋。請確認 HotaruCrossing 在 Studio 旁邊，並核對 scene.json。', 409);
   }
+}
+
+// These are the two reviewed source/atlas/manifest triples supplied with
+// Hotaru. A custom or mismatched document must go through normal asset import.
+const originals = {
+  traveler: 'd9f9eadc256f0129ac4c2db8c6ef4aafbb6c3e286d7967054db4cc0ff0fed469',
+  keeper: '3dc3f71baa5d42f03d41d68bf7c0cd46bd1e3cbecd8e98f9002d4a08a1875243',
+};
+export function bundledClips(root) {
+  const { files } = externalScene(root);
+  folder(join(root, 'design'));
+  folder(join(root, 'design', 'source'));
+  return Object.entries(originals).map(([slot, expected]) => {
+    const sheet = files.get('sprites/' + slot + '.png');
+    const meta = files.get('sprites/' + slot + '.json');
+    const source = readFile(join(root, 'design', 'source', slot + '.aseprite'), sourceLimit);
+    requireThat(
+      sheet && meta && digest(Buffer.concat([sheet, meta, source])) === expected,
+      'The game sprites differ from the bundled artwork. Use Assets instead.',
+      409,
+    );
+    verifySource(source, slot);
+    return { slot, sheet, source, ...checkMeta(JSON.parse(meta), slot) };
+  });
 }
 
 export function hotaruPlan(root = hotaruRoot) {

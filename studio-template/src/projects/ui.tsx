@@ -41,7 +41,7 @@ export function Dialog({
     >
       <div className="sf-line spread">
         <h2>{title}</h2>
-        <button className="ic" aria-label={ui('Close')} onClick={close}>
+        <button type="button" className="ic" aria-label={ui('Close')} onClick={close}>
           <X />
         </button>
       </div>

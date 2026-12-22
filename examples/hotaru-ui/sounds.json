@@ -1,0 +1,56 @@
+{
+  "format": "hotaru-sounds-1",
+  "master": 78,
+  "events": {
+    "music": {
+      "instrument": "koto",
+      "gain": 35,
+      "pitch": 0,
+      "tempo": 100,
+      "delay": 0
+    },
+    "river": {
+      "instrument": "water",
+      "gain": 24,
+      "pitch": 0,
+      "tempo": 100,
+      "delay": 0
+    },
+    "step": {
+      "instrument": "wood",
+      "gain": 42,
+      "pitch": 0,
+      "tempo": 100,
+      "delay": 0
+    },
+    "talk": {
+      "instrument": "chime",
+      "gain": 63,
+      "pitch": 0,
+      "tempo": 100,
+      "delay": 0
+    },
+    "light": {
+      "instrument": "bell",
+      "gain": 70,
+      "pitch": 0,
+      "tempo": 100,
+      "delay": 30
+    },
+    "wish": {
+      "instrument": "koto",
+      "gain": 72,
+      "pitch": 0,
+      "tempo": 100,
+      "delay": 80
+    },
+    "close": {
+      "instrument": "wood",
+      "gain": 39,
+      "pitch": 7,
+      "tempo": 100,
+      "delay": 0
+    }
+  },
+  "samples": {}
+}
