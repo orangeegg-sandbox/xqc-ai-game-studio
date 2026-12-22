@@ -1,3 +1,4 @@
+import { boardPath } from '../../projects/board-data.mjs';
 import { objectInfo, sectionText, resolvedFeature } from '../../projects/objects.mjs';
 import {screens,screenInfo} from '../../projects/hud-screens.mjs';
 import {events} from '../../projects/hotaru-audio.mjs';
@@ -194,7 +195,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         out.push({
           id: b.id,
           label: b.title,
-          sublabel: [ui('Canvas'),...local.plan.sections.filter(s=>b.sections?.includes(s.id)).map(s=>s.title)].join(' · '),
+          sublabel: [
+            boardPath(local.plan.boards, b.id),
+            ...local.plan.sections.filter((s) => b.sections?.includes(s.id)).map((s) => s.title),
+          ].join(' · '),
           group: 'Canvas Zones',
           action: () => {
             local.selectBoard(b.id);
@@ -209,7 +213,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               c.title ||
               c.text.slice(0, 80) ||
               'Card',
-            sublabel: b.title,
+            sublabel: boardPath(local.plan.boards, b.id),
             keywords: c.text,
             group: 'Canvas Zones',
             tab: 'canvas',

@@ -33,6 +33,10 @@ export function ProjectPreview({
   const groups = Array.from(new Set(proposal.changes.map(group)));
   const actions = {
     edit: 'Edit',
+    feedback: 'Status and comments',
+    comment: 'Post comment',
+    status: 'Implementation status',
+    nest: 'Parent board',
     add: 'Add',
     remove: 'Remove',
     connect: 'Connect',

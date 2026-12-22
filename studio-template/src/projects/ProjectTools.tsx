@@ -7,6 +7,7 @@ import {
   Columns2,
   Flag,
   Map,
+  House,
   FileUp,
   Folder,
   FolderOpen,
@@ -260,6 +261,24 @@ export function ProjectPicker({
               <span>
                 <strong>Harbour Sprint</strong>
                 <small>{ui('Time trial · Shared objects and seven boards · New copy')}</small>
+              </span>
+              <ChevronRight className="push" />
+            </button>
+            <button
+              className="sf-ferry-row"
+              disabled={busy}
+              aria-label={ui('Create village example')}
+              onClick={() =>
+                run(async () => {
+                  const { createVillage } = await import('./village');
+                  return projectUrl(await createVillage(language === 'zh-Hant'));
+                })
+              }
+            >
+              <House />
+              <span>
+                <strong>{ui('Willowbank Village')}</strong>
+                <small>{ui('Nested boards, sketches and comments · New copy')}</small>
               </span>
               <ChevronRight className="push" />
             </button>

@@ -33,7 +33,10 @@ export function useWorkspace(initial: Project) {
   const [boardFrame, frameBoard] = useState(0);
   const [imageRequest, requestImage] = useState(0);
   const [author, editObject] = useState<import('./Objects').ObjectAction>();
-  const [newBoard, boardDialog] = useState(false);
+  const [newBoard, boardDialog] = useState<boolean | string>(false);
+  const [boardPanelState, boardPanel] = useState<import('./CardActivity').PanelState>();
+  const [canvasRequest, requestCanvasChat] = useState<import('./CardActivity').CanvasRequest>();
+  const [cardAction, startCard] = useState<{ kind: 'idea' | 'note' | 'image'; seq: number }>();
   const [deliveryOpen, deliveryPanel] = useState(false);
   const [asset, selectAsset] = useState(() => new URLSearchParams(location.search).get('asset') ?? '');
   const [brief, openBrief] = useState<import('./Brief').BriefStart>();
@@ -150,6 +153,12 @@ export function useWorkspace(initial: Project) {
     editObject,
     newBoard,
     boardDialog,
+    boardPanelState,
+    boardPanel,
+    canvasRequest,
+    requestCanvasChat,
+    cardAction,
+    startCard,
     boardFrame,
     frameBoard,
     imageRequest,

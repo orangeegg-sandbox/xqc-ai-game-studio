@@ -1,3 +1,5 @@
+import { canvasImages, maxCanvasImages, maxComments } from '../../projects/board-data.mjs';
+import { changeNode, type CanvasRequest } from './CardActivity';
 import { defaultProjectScope } from '../../projects/project-context.mjs';
 import { playerWindow, verifiedPlayer } from './Engine';
 import { ProjectPreview, type Proposal, type ProjectChange } from './ProjectPreview';
@@ -74,7 +76,11 @@ type Job = {
   saveFrom?: string;
 };
 type Capability = { version: string; name: string; images: boolean; transport: string };
+type Visual = { card: string; media: string; blob: string; title: string; sketch: boolean };
+const visualKey = (v: Visual) => [v.card, v.media, v.blob].join('/');
 type Props = {
+  canvasRequest?: CanvasRequest;
+  clearCanvasRequest: () => void;
   staged?: string;
   stage: (text?: string) => void;
   brief: (reply?: string, checks?: string[]) => void;
@@ -229,6 +235,8 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
 }
 
 export function Chat({
+  canvasRequest,
+  clearCanvasRequest,
   staged,
   stage,
   brief,
@@ -249,6 +257,7 @@ export function Chat({
   const base = projectPath(project.id) + '/agent';
   const [provider, setProvider] = useState<'codex' | 'local'>('codex');
   const [scopeMode, setScopeMode] = useState<'smart' | 'project' | 'selection'>('smart');
+  const [heldBrief, holdBrief] = useState<string>();
   const isolated = staged !== undefined;
   const selection = isolated ? undefined : incoming;
   const local = !isolated && provider === 'local';
@@ -310,7 +319,19 @@ export function Chat({
     project.connection?.connected &&
     !project.connection.error;
   const marks: Mark[] = comparisonNotes(tied, selection);
-  const textual = local || (!selection?.left && !selection?.right) || capability?.images === false;
+  // Null means the user excluded this item. A new version is eligible only
+  // after an explicit Ask agent or a new choice in this message.
+  const [picks, setPicks] = useState<Record<string, Record<string, string | null>>>({});
+  const offered: Visual[] =
+    open && !isolated && !selection && target?.kind === 'cards' ? canvasImages(project.plan, target) : [];
+  const textConnection = local || capability?.images === false;
+  const chosen = textConnection ? [] : offered.filter((v) => picks[draftKey]?.[v.media] === v.blob);
+  const setChosen = (refs: Visual[]) =>
+    setPicks((old) => ({
+      ...old,
+      [draftKey]: Object.fromEntries(offered.map((v) => [v.media, refs.includes(v) ? v.blob : null])),
+    }));
+  const textual = textConnection || (!selection?.left && !selection?.right && !chosen.length);
   const study = !!(draftingUI && selection?.left && !selection?.right && !textual);
   const suggested = study
     ? ui(
@@ -365,6 +386,36 @@ export function Chat({
   useEffect(() => {
     busy(!!running || posting);
   }, [running, posting, busy]);
+
+  // Ask agent stages a draft on exactly the requested selection. Changing
+  // boards or switching to a brief must not carry picture permissions along.
+  useEffect(() => {
+    if (!open || !canvasRequest || selection) return;
+    if (isolated) {
+      holdBrief(staged);
+      stage(undefined);
+      return;
+    }
+    const { board, cards } = canvasRequest;
+    if (
+      !activeTarget ||
+      !['board', 'cards'].includes(activeTarget.kind) ||
+      !('id' in activeTarget) ||
+      activeTarget.id !== board
+    )
+      return;
+    const selected = activeTarget.kind === 'cards' ? activeTarget.cards : [];
+    if (cards.length !== selected.length || cards.some((id) => !selected.includes(id))) return;
+    if (detached) {
+      detach('');
+      return;
+    }
+    if (cards.length === 1 && !draft.trim()) compose(ui('Develop this idea'));
+    setChosen(offered.filter((v) => picks[draftKey]?.[v.media] !== null).slice(0, maxCanvasImages));
+    link('');
+    expand(true);
+    clearCanvasRequest();
+  }, [open, canvasRequest?.token, targetKey, detached, isolated, selection]);
 
   // The stream contains only this Studio project's jobs. A dropped connection
   // reconnects to a local log and never repeats the original model request.
@@ -491,17 +542,27 @@ export function Chat({
             previous,
             scope,
             projectScope ? { prompt: intent, target } : undefined,
+            chosen,
           ),
         ),
         edit: !local && !!canEdit && edit,
         textOnly: textual,
         reference: selection,
         follow: isolated ? undefined : follow || undefined,
-        images: textual ? [] : images?.map(({ kind, version, data }) => ({ kind, version, data })),
+        images:
+          textual || !selection ? [] : images?.map(({ kind, version, data }) => ({ kind, version, data })),
+        canvasImages: chosen.map(({ card, media, blob }) => ({ card, media, blob })),
       };
       await api<Job>(base + '/tasks', payload);
       if (isolated) stage(undefined);
-      else compose('');
+      else {
+        compose('');
+        setPicks((old) => {
+          const next = { ...old };
+          delete next[draftKey];
+          return next;
+        });
+      }
       setDesign(false);
       setSelection();
       link('');
@@ -509,6 +570,44 @@ export function Chat({
       prepare(null);
       expand(false);
     });
+  }
+  function commentAction(job: Job) {
+    const dest = job.target,
+      text = job.reply?.trim();
+    if (
+      job.status !== 'answered' ||
+      !text ||
+      text.length > 2000 ||
+      !(dest?.kind === 'board' || (dest?.kind === 'cards' && dest.cards.length === 1))
+    )
+      return null;
+    const board = project.plan.boards.find((b) => b.id === dest.id);
+    const card = dest.kind === 'cards' ? dest.cards[0] : undefined;
+    const item = card ? board?.cards.find((c) => c.id === card) : board;
+    if (!item || (item.comments?.length ?? 0) >= maxComments) return null;
+    const author = job.agent === 'local' ? ('local' as const) : ('codex' as const);
+    const saved = item.comments?.some((c) => c.author === author && c.text === text);
+    return (
+      <button
+        type="button"
+        className="chat-link"
+        disabled={saved || posting || !!running}
+        title={job.context.selection?.detail || job.context.selection?.title}
+        onClick={() =>
+          editor.change(
+            changeNode(editor.latest.current.plan, dest.id, card, (n) => ({
+              ...n,
+              comments: [
+                ...(n.comments ?? []),
+                { id: uid(), author, text, created: Date.now(), resolved: false },
+              ],
+            })),
+          )
+        }
+      >
+        {ui(saved ? 'Saved as comment' : 'Save reply as comment')}
+      </button>
+    );
   }
   function rehearse(job: Job) {
     const tab = playerWindow();
@@ -558,7 +657,7 @@ export function Chat({
     !offline &&
     !!intent &&
     (!selection || (!!tied && (!selection.mark || !!mark))) &&
-    (textual || hasImages);
+    (textual || hasImages || !!chosen.length);
   const waiting =
     last?.status === 'waiting' &&
     !selection &&
@@ -639,7 +738,7 @@ export function Chat({
             {ui('Use current selection')}
           </button>
         )}
-        {!local && capability?.images === false && (
+        {!local && selection && capability?.images === false && (
           <small>{ui('This text-only connection receives mark numbers and relative positions.')}</small>
         )}
       </div>
@@ -656,15 +755,21 @@ export function Chat({
                     : ui('What would you like to discuss?')}
             </h3>
             <p>
-              {local
-                ? ui('Add a scene, a named asset, a task or a design section. This planner runs locally.')
-                : draftingUI && !selection
-                  ? ui(
-                      'Describe a change to the selected layer, or add a new label. Plan shows a preview first.',
-                    )
-                  : selection
-                    ? ui('Try “#1 too dark, #2 move right” or send just the numbered frames for comparison.')
-                    : ui('Ask a question or add frames from Compare.')}
+              {target?.kind === 'cards' || target?.kind === 'board'
+                ? local
+                  ? ui('Try “Comment: Check the entrance” or “Mark this as in progress”.')
+                  : ui('Ask about the layout, propose connected ideas or leave a comment on this selection.')
+                : local
+                  ? ui('Add a scene, a named asset, a task or a design section. This planner runs locally.')
+                  : draftingUI && !selection
+                    ? ui(
+                        'Describe a change to the selected layer, or add a new label. Plan shows a preview first.',
+                      )
+                    : selection
+                      ? ui(
+                          'Try “#1 too dark, #2 move right” or send just the numbered frames for comparison.',
+                        )
+                      : ui('Ask a question or add frames from Compare.')}
             </p>
             {local && (
               <div className="sf-line wrap">
@@ -687,14 +792,21 @@ export function Chat({
                 {ui('Try the offline planner')}
               </button>
             )}
-            {local && (
-              <button
-                type="button"
-                className="chat-link"
-                onClick={() => compose(ui('Add a new scene after the player walks into the temple.'))}
-              >
-                {ui('Try the temple example')}
+            {local && target?.kind === 'cards' && target.cards.length === 1 ? (
+              <button type="button" className="chat-link" onClick={() => compose(ui('Develop this idea'))}>
+                {ui('Develop this idea')}
               </button>
+            ) : (
+              local &&
+              target?.kind !== 'board' && (
+                <button
+                  type="button"
+                  className="chat-link"
+                  onClick={() => compose(ui('Add a new scene after the player walks into the temple.'))}
+                >
+                  {ui('Try the temple example')}
+                </button>
+              )
             )}
           </div>
         )}
@@ -872,6 +984,7 @@ export function Chat({
                 {ui('Create task')}
               </button>
             )}
+            {commentAction(job)}
             {job.reply && !ongoing(job) && (
               <button type="button" className="chat-link" onClick={() => brief(job.reply, job.checks)}>
                 {ui('Use reply as brief')}
@@ -930,6 +1043,42 @@ export function Chat({
                   }}
                 />
               )}
+              {!!offered.length &&
+                (textConnection ? (
+                  <small className="ca-text-only">{ui('Text only · Images stay on the card')}</small>
+                ) : (
+                  <div className="ca-chips" role="group" aria-label={ui('Card references')}>
+                    <button
+                      type="button"
+                      className="chat-link"
+                      onClick={() => previewContext(true)}
+                      title={ui('Review message')}
+                    >
+                      {ui('References')} · {chosen.length}/{maxCanvasImages}
+                    </button>
+                    {offered.map((pic) => {
+                      const checked = chosen.includes(pic);
+                      const label =
+                        ui(checked ? 'Remove from message' : 'Attach to message') + ' · ' + pic.title;
+                      return (
+                        <button
+                          type="button"
+                          key={visualKey(pic)}
+                          title={label}
+                          aria-label={label}
+                          aria-pressed={checked}
+                          disabled={!checked && chosen.length >= maxCanvasImages}
+                          onClick={() =>
+                            setChosen(checked ? chosen.filter((v) => v !== pic) : [...chosen, pic])
+                          }
+                        >
+                          <Picture id={project.id} blob={pic.blob} alt={pic.title} />
+                          <span>{checked ? '✓' : '+'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
               {follow && (
                 <div className="sf-line sf-quoted">
                   <span className="truncate">
@@ -966,10 +1115,23 @@ export function Chat({
                     {index ? ' · ' + index.rows.length : ''}
                   </button>
                 )}
-                {!isolated && (
-                  <button type="button" className="chat-link" onClick={() => brief()}>
-                    {ui('Export brief')}
+                {!isolated && heldBrief !== undefined ? (
+                  <button
+                    type="button"
+                    className="chat-link"
+                    onClick={() => {
+                      stage(heldBrief);
+                      holdBrief(undefined);
+                    }}
+                  >
+                    {ui('Resume brief')}
                   </button>
+                ) : (
+                  !isolated && (
+                    <button type="button" className="chat-link" onClick={() => brief()}>
+                      {ui('Export brief')}
+                    </button>
+                  )
                 )}
                 {!isolated && !local && !edit && (
                   <select
@@ -1037,7 +1199,7 @@ export function Chat({
                       ? ui('Local planner')
                       : !capability
                         ? ui('Connect Codex first')
-                        : textual
+                        : textual || chosen.length
                           ? ui('Send to Codex')
                           : hasImages
                             ? ui('Send the comparison and all open marks to Codex')
@@ -1104,7 +1266,17 @@ export function Chat({
               </details>
             )}
             {tied && <h3>{tied.name}</h3>}
-            {!textual && (
+            {!!chosen.length && (
+              <div className="compare-previews ca-preview">
+                {chosen.map((v) => (
+                  <figure key={visualKey(v)}>
+                    <Picture id={project.id} blob={v.blob} alt={v.title} />
+                    <figcaption>{v.title}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+            {!textual && selection && (
               <div className="compare-previews">
                 {images?.map((i) => (
                   <figure key={i.kind}>

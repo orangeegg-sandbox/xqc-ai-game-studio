@@ -35,6 +35,7 @@ export function Dialog({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         close();
       }}
       onKeyDown={(e) => e.stopPropagation()}

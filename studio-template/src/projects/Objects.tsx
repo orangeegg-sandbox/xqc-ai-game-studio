@@ -9,7 +9,8 @@ import {
   promoteCard,
   sectionText,
 } from '../../projects/objects.mjs';
-import { candidateFor } from '../../projects/design.mjs';
+import { linkedImage } from '../../projects/board-data.mjs';
+export { linkedImage };
 import { areas, sources } from '../../projects/project-context.mjs';
 import { useText } from '../language';
 import { type Section, type ObjectDetails, type Plan, type Card, message } from './api';
@@ -28,15 +29,6 @@ type Info = NonNullable<ReturnType<typeof objectInfo>>;
 
 export function sourceName(info: Info) {
   return info.object ? objectKinds[info.object.kind as Category] : areas[info.kind as keyof typeof areas];
-}
-export function linkedImage(plan: Plan, id: string) {
-  const source = objectInfo(plan, id);
-  const asset = plan.assets?.find((a) => a.id === source?.asset);
-  const selected = candidateFor(asset);
-  return selected?.format === 'png'
-    ? selected.blob
-    : (plan.sections.find((s) => s.id === id)?.media?.[0]?.blob ??
-        (source?.kind === 'scene' ? plan.scenes.find((s) => s.id === id)?.image : undefined));
 }
 export function usesOf(p: Plan, id: string) {
   return [

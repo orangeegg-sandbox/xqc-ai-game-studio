@@ -42,6 +42,16 @@ export function ScopeName({ scope }: { scope: Scope }) {
   const layer =
     key && Object.hasOwn(widgetNames, key) ? ui(widgetNames[key as keyof typeof widgetNames]) : scope.detail;
   const title = scope.screen ? ui(screenInfo[scope.screen].name) : scope.title;
+  if (scope.kind === 'cards' && scope.detail) {
+    return (
+      <span className="chat-location" title={title + ' › ' + scope.detail}>
+        <small className="cx-cut">
+          {ui('Canvas')} · {title}
+        </small>
+        <b>{scope.detail}</b>
+      </span>
+    );
+  }
   return (
     <span className="chat-location">
       <small>

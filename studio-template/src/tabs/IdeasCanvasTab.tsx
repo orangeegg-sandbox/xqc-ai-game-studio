@@ -51,6 +51,8 @@ import { FloatingPromptBox, type AttachedMedia } from '../components/FloatingPro
 import { openMediaLightbox } from '../components/MediaLightbox';
 import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
 import {objectInfo} from '../../projects/objects.mjs';
+import { ActivityBadge, CardPictures, CreationChoices, type CreationChoice } from '../projects/CardActivity';
+import { boardChain } from '../../projects/board-data.mjs';
 import {ObjectCard} from '../projects/ObjectCard';
 import { message, uid, upload, type Board } from '../projects/api';
 import { useImageUrls } from '../projects/ui';
@@ -77,6 +79,7 @@ interface AnimatedSpriteConfig {
 }
 
 interface BoardNode extends CanvasNodeData {
+  localCard?: Board['cards'][number];
   referenceName?:string; referenceHeight?:number;
   reference?:string;
   timing?:Board['cards'][number]['timing'];
@@ -113,6 +116,7 @@ interface BoardCamera {
 }
 
 interface CanvasBoard {
+  localBoard?: Board;
   id: string;
   template?:Board['kind'];lanes?:string[];
   sections?: string[];
@@ -127,6 +131,7 @@ interface CanvasBoard {
 // existing interactive board. Media URLs live only as long as this tab.
 function openBoard(board: Board, urls: Record<string, string>): CanvasBoard {
   return {
+    localBoard: board,
     id: board.id,
     name: board.title,template:board.kind,lanes:board.lanes,
     sections: board.sections,
@@ -138,7 +143,10 @@ function openBoard(board: Board, urls: Record<string, string>): CanvasBoard {
         ? 'image_ref'
         : (c.kind ?? (c.color === 'rose' ? 'sticky_note' : 'idea_card'));
       return {
-        id: c.id,reference:c.reference,timing:c.timing,
+        id: c.id,
+        localCard: c,
+        reference: c.reference,
+        timing: c.timing,
         x: c.x,
         y: c.y,
         w: c.width ?? 288,
@@ -162,11 +170,13 @@ function openBoard(board: Board, urls: Record<string, string>): CanvasBoard {
 function saveBoard(b: CanvasBoard): Board {
   const keys = new Set(b.nodes.map((n) => n.id));
   return {
+    ...b.localBoard,
     id: b.id,
     title: b.name,kind:b.template,lanes:b.lanes,
     sections: b.sections,
     camera: b.camera,
     cards: b.nodes.map((n) => ({
+      ...n.localCard,
       id: n.id,reference:n.reference,timing:n.timing,
       x: n.x,
       y: n.y,
@@ -727,6 +737,11 @@ function buildInitialBoards(): Record<GameId, CanvasBoard[]> {
 }
 
 function estimateNodeHeight(node: BoardNode): number {
+  const count = node.localCard?.attachments?.length ?? 0;
+  const media = count === 1 ? 154 : count ? 104 : 0;
+  return cardHeight(node) + media;
+}
+function cardHeight(node: BoardNode): number {
   if(node.reference)return node.referenceHeight??230;
   if (node.customKind === 'sticky_note') return 148;
   if (node.customKind === 'idea_card') return 154;
@@ -950,6 +965,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     [gameBoards, activeBoardId]
   );
 
+  const ancestry = local && currentBoard.localBoard?.parent ? boardChain(local.plan.boards, currentBoard.id) : [];
   const nodes = currentBoard.nodes;
   const edges = currentBoard.edges;
   const strokes = currentBoard.strokes;
@@ -1089,7 +1105,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     clientY: number;
     hadSelection: boolean;
   } | null>(null);
-  const pendingUploadWorldRef = useRef<{ x: number; y: number } | null>(null);
+  const pendingUploadWorldRef = useRef<{ x: number; y: number; from?: string } | null>(null);
   const spawnCounterRef = useRef<number>(0);
   const skipNextAutoFitRef = useRef<boolean>(false);
   const mediaObjectUrlsRef = useRef<string[]>([]);
@@ -1191,7 +1207,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   },[local?.boardFrame,fitAll]);
   useEffect(()=>{
     if(lastImage.current!==local?.imageRequest){
-     lastImage.current=local?.imageRequest;fileInputRef.current?.click();
+     lastImage.current = local?.imageRequest;
+     pendingUploadWorldRef.current = null;
+     fileInputRef.current?.click();
     }
   },[local?.imageRequest]);
 
@@ -1479,12 +1497,17 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
   // Spawn helper: Media / Image / Video / Audio / GLB / File cards from File(s)
   const spawnMediaCardsFromFiles = useCallback(
-    (files: File[], dropWorldPt?: { x: number; y: number }) => {
+    (files: File[], dropWorldPt?: { x: number; y: number; from?: string }) => {
       if (files.length === 0) return;
       const basePt = dropWorldPt ?? getViewportCenterWorld();
 
       if (local) {
         const target = activeBoardId;
+        const from = dropWorldPt?.from;
+        if (nodes.length + files.length > 500) {
+          local.notify(ui('This board is full.'));
+          return;
+        }
         void Promise.all(
           files.map(async (file, i) => {
             const { blob } = await upload(local.id, file);
@@ -1503,9 +1526,17 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           })
         )
           .then((cards) => {
+            const current = local.editor.latest.current.plan.boards.find((b) => b.id === target);
+            if (!current || (from && !current.cards.some((c) => c.id === from))) {
+              throw Error(ui('This item is no longer available.'));
+            }
+            if (current.cards.length + cards.length > 500) throw Error(ui('This board is full.'));
+            const edges = from
+              ? [...current.edges, ...cards.map((c) => ({ id: uid(), from, to: c.id, tone: 'human' as const }))]
+              : current.edges;
             local.edit((p) => ({
               ...p,
-              boards: p.boards.map((b) => (b.id === target ? { ...b, cards: [...b.cards, ...cards] } : b)),
+              boards: p.boards.map((b) => (b.id === target ? { ...b, edges, cards: [...b.cards, ...cards] } : b)),
             }));
             setSelectedNodeIds(cards.map((c) => c.id));
             setActiveTool('select');
@@ -1573,7 +1604,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         setActiveTool('select');
       });
     },
-    [getViewportCenterWorld, setNodes, local?.id, activeBoardId]
+    [getViewportCenterWorld, setNodes, local?.id, activeBoardId, nodes.length, ui]
   );
 
   // Spawn Idea Card (optionally at an exact world point & connected from a parent node)
@@ -1653,6 +1684,35 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   };
 
   const handleSpawnPinkNote = () => handleSpawnPinkNoteAt();
+  const addLocalCard = (choice: CreationChoice, point?: { x: number; y: number }, from?: BoardNode) => {
+    if (!local) return;
+    setQuickAddMenu(null);
+    setBranchMenu(null);
+    if (nodes.length >= 500) {
+      local.notify(ui('This board is full.'));
+      return;
+    }
+    if (choice === 'note') handleSpawnPinkNoteAt(point, from);
+    if (choice === 'idea') handleSpawnIdeaCard(point, from);
+    if (choice === 'sketch') {
+      local.boardPanel({ board: activeBoardId, screen: 'sketch', position: point, from: from?.id });
+    }
+    if (choice === 'image') {
+      // A branch supplies a top-left corner, while the uploader expects the image centre.
+      pendingUploadWorldRef.current = point && from
+        ? { x: point.x + 155, y: point.y + 103, from: from.id }
+        : point ?? null;
+      fileInputRef.current?.click();
+    }
+  };
+  const handled = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const action = local?.cardAction;
+    if (!action || !local || handled.current === action.seq) return;
+    handled.current = action.seq;
+    local.startCard(undefined);
+    addLocalCard(action.kind);
+  }, [local?.cardAction]);
 
   const computeBranchCoords = (source: BoardNode, dir: 'right' | 'bottom') => {
     const srcH = estimateNodeHeight(source);
@@ -2539,6 +2599,15 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           ? 'left-[calc(100%+20px)] top-1/2 -translate-y-1/2'
           : 'top-[calc(100%+20px)] left-1/2 -translate-x-1/2';
       const spawnPt = computeBranchCoords(node, dir);
+      if (local) return (
+        <div
+          className={'workbench ca-popup ca-branch ' + posCls}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <CreationChoices choose={(choice) => addLocalCard(choice, spawnPt, node)} />
+        </div>
+      );
       return (
         <div
           onMouseDown={(e) => e.stopPropagation()}
@@ -3077,7 +3146,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           <div className="absolute inset-3 z-50 rounded-2xl border-2 border-dashed border-[#5b5fc7] bg-[#5b5fc7]/10 backdrop-blur-[1px] flex items-center justify-center pointer-events-none">
             <div className="px-4 py-2 rounded-xl bg-[#111827] text-white text-[13px] font-semibold shadow-lg flex items-center gap-2">
               <ImagePlus className="w-4 h-4 text-indigo-300" />
-              <span>{ui('Drop images, videos, GIFs, or files anywhere on the board')}</span>
+              <span>{ui(local ? 'Drop an image · PNG, JPEG, WebP' : 'Drop images, videos, GIFs, or files anywhere on the board')}</span>
             </div>
           </div>
         )}
@@ -3112,6 +3181,15 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   : 'bg-white/95 border-[#e4e2da] text-[#1c1917]'
               }`}
             >
+              {ancestry.length > 1 && (
+                <span className="bt-crumb" title={ancestry.map((b) => b.title).join(' / ')}>
+                  {ancestry.slice(-3, -1).map((b) => (
+                    <span key={b.id}>
+                      <button type="button" onClick={() => handleSelectBoard(b.id)}>{b.title}</button> /
+                    </span>
+                  ))}
+                </span>
+              )}
               {local && renaming ? (
                 <input
                   autoFocus
@@ -3207,7 +3285,10 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowThariqModal(true)}
+              onClick={() => local
+                ? local.boardPanel({ board: activeBoardId, screen: 'example' })
+                : setShowThariqModal(true)
+              }
               title={ui('View a local canvas example')}
               aria-label={ui('Canvas example')} style={panelWidth<960?{display:"none"}:undefined}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xs text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
@@ -3223,34 +3304,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         </div>
 
         {local && !nodes.length && !strokes.length && !quickAddMenu && !isDrawingToolActive && (
-          <div className="absolute z-20 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
-            <p className="text-[15px] font-semibold text-stone-800 dark:text-slate-100">{ui('Start a board')}</p>
-            <p className="mt-1 mb-3 text-[12px] text-stone-500 dark:text-slate-400">
-              {ui('Click empty space or drop a reference image here.')}
-            </p>
-            <div
-              className="flex justify-center gap-2 pointer-events-auto"
-              onMouseDown={(e) => e.stopPropagation()}
-            >
-              <button
-                className="cursor-pointer rounded-lg border border-pink-300 bg-pink-50 px-3 py-1.5 text-pink-700 text-xs hover:bg-pink-100"
-                onClick={() => handleSpawnPinkNoteAt()}
-              >
-                {ui('+ Note')}
-              </button>
-              <button
-                className="cursor-pointer rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-amber-800 text-xs hover:bg-amber-100"
-                onClick={() => handleSpawnIdeaCard()}
-              >
-                {ui('+ Idea')}
-              </button>
-              <button
-                className="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-indigo-700 text-xs hover:bg-indigo-100"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {ui('+ Image')}
-              </button>
-            </div>
+          <div className="workbench ca-empty" onMouseDown={(e) => e.stopPropagation()}>
+            <h2>{ui('Start a board')}</h2>
+            <CreationChoices choose={(choice) => addLocalCard(choice)} />
           </div>
         )}
         {/* Active Mode Hint Pill (Connect / Draw) */}
@@ -3329,16 +3385,22 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             const isSelected = selectedNodeIds.includes(node.id);
             const isConnectingSource = connectingFromId === node.id;
 
+            const badge = local && node.localCard
+              ? <ActivityBadge w={local} card={node.localCard} active={isSelected} />
+              : null;
+            const pictures = local && node.localCard?.attachments?.length
+              ? <CardPictures w={local} card={node.localCard} />
+              : null;
             if(local&&node.reference){
               return <div key={node.id} data-source={node.reference} data-instance={node.id}
                 style={{left:node.x,top:node.y,width:node.w}} className={'cx-reference workbench group absolute '+(isSelected||isConnectingSource?'picked':'')}
                 onMouseDown={e=>handleNodeMouseDown(e,node)} onClick={e=>handleNodeClick(e,node)}>
-                {renderConnectionPorts(node)}
+                {renderConnectionPorts(node)}{badge}
                 <ObjectCard w={local} preview={previews[node.id]} source={node.reference} note={node.body??''} timing={node.timing} image={node.blob}
                   update={body=>handleUpdateNodeField(node.id,{body})}
                   select={()=>setSelectedNodeIds([node.id])}
                   remove={()=>handleDeleteNode(node.id)}
-                  open={(kind,id)=>onOpenSource?.(kind,id)}/>
+                  open={(kind,id)=>onOpenSource?.(kind,id)}/>{pictures}
               </div>
             }
             // 1. THARIQ PINK HANDWRITTEN PROMPT NOTE (clean — inline ✦ Queue note right inside the pink block!)
@@ -3364,7 +3426,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       : 'hover:shadow-sm'
                   }`}
                 >
-                  {renderConnectionPorts(node)}
+                  {renderConnectionPorts(node)}{badge}
 
                   {node.userCreated && (
                     <button
@@ -3457,6 +3519,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       </>
                     )}
                   </button>
+                  {pictures}
                 </div>
               );
             }
@@ -3478,7 +3541,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     isSelected || isConnectingSource ? 'ring-2 ring-[#5b5fc7]/50 border-[#5b5fc7]' : ''
                   }`}
                 >
-                  {renderConnectionPorts(node)}
+                  {renderConnectionPorts(node)}{badge}
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <span
                       className={`inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wide ${
@@ -3539,6 +3602,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                         : 'text-stone-700 placeholder:text-stone-400'
                     }`}
                   />
+                  {pictures}
                 </div>
               );
             }
@@ -3561,7 +3625,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       : 'hover:border-[#b9c0ff] dark:hover:border-indigo-400/60'
                   }`}
                 >
-                  {renderConnectionPorts(node)}
+                  {renderConnectionPorts(node)}{badge}
                   {/* Tiny Indigo ✦ Star in Top-Right Corner */}
                   <div className="absolute top-2.5 right-3 flex items-center gap-1.5">
                     {node.userCreated && (
@@ -3658,7 +3722,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       : 'hover:border-[#c9c5ba] dark:hover:border-slate-500'
                   }`}
                 >
-                  {renderConnectionPorts(node)}
+                  {renderConnectionPorts(node)}{badge}
                   <div
                     className={`px-3.5 py-2 border-b flex items-center justify-between gap-2 ${
                       darkMode
@@ -3876,7 +3940,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 style={{ left: node.x, top: node.y, width: node.w }}
                 className="group absolute cursor-grab active:cursor-grabbing"
               >
-                {renderConnectionPorts(node)}
+                {renderConnectionPorts(node)}{badge}
 
                 {/* Frameless Edge-to-Edge Artwork Container */}
                 <div
@@ -4133,6 +4197,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     </span>
                   )}
                 </div>
+                {pictures}
                 {local && node.blob && (
                   <textarea
                     aria-label={ui('Image caption')}
@@ -4376,7 +4441,22 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         </div>
 
         {/* Click-on-Canvas Quick-Add Menu */}
-        {quickAddMenu && (
+        {local && quickAddMenu && (
+          <div
+            className="workbench ca-popup"
+            style={{
+              left: Math.max(5, Math.min(quickAddMenu.screenX, viewportSize.w - 336)),
+              top: Math.max(4, Math.min(quickAddMenu.screenY, viewportSize.h - 288)),
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <CreationChoices choose={(choice) => addLocalCard(choice, {
+              x: Math.round(quickAddMenu.worldX), y: Math.round(quickAddMenu.worldY),
+            })} />
+          </div>
+        )}
+        {!local && quickAddMenu && (
           <div
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
@@ -4594,7 +4674,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           <button
             type="button"
             onClick={handleSpawnPinkNote}
-            title={ui('Note — spawn editable AI Prompt / Personal note')}
+            title={ui(local ? 'Capture a quick question or a reminder.' : 'Note — spawn editable AI Prompt / Personal note')}
             aria-label={ui('Add Note')}
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
               darkMode
@@ -4608,7 +4688,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           <button
             type="button"
             onClick={() => handleSpawnIdeaCard()}
-            title={ui('Idea Card — spawn editable title & description card')}
+            title={ui(local ? 'Name a place or mechanic. Add references and ask the agent to develop it.' : 'Idea Card — spawn editable title & description card')}
             aria-label={ui('Add Idea Card')}
             className={`p-2 rounded-xl transition-colors cursor-pointer ${
               darkMode

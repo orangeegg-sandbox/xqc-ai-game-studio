@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fixture } from './studio-browser.mjs';
+
+const agent = {
+  id: 'codex',
+  available: () => false,
+  run() {
+    throw Error('No model requests');
+  },
+};
+await fixture(
+  async ({ page, root, click, button, save, shot }) => {
+    page.on('pageerror', (e) => console.log(e.message));
+    const rail = page.locator('.cx-rail'),
+      dialog = page.getByRole('dialog'),
+      toolbar = page.locator('.cx-toolbar');
+    const label = (name, where = page) => where.getByLabel(name, { exact: true });
+    const pick = (name) => click(name, rail);
+    await click('My projects');
+    await click('New project');
+    await label('Project name').fill('Village test');
+    await click('Create project');
+    await label('Ideas canvas').waitFor();
+    await page.waitForURL((u) => u.searchParams.has('project'));
+    const id = new URL(page.url()).searchParams.get('project');
+    const read = () => JSON.parse(readFileSync(join(root, 'projects', id, 'project.json'))).plan;
+    function board(title) {
+      const b = read().boards.find((b) => b.title === title);
+      assert.ok(b, title + ' missing');
+      return b;
+    }
+    async function make(title, parent) {
+      await pick(parent ? 'New child board · ' + parent : 'New Board');
+      assert.equal(await label('Parent board', dialog).inputValue(), parent ? board(parent).id : '');
+      await label('New board name', dialog).fill(title);
+      await click('Create board', dialog);
+      await save();
+      assert.equal(board(title).parent, parent ? board(parent).id : undefined);
+    }
+    await make('World');
+    await make('Mountain pass', 'World');
+    await make('Village', 'Mountain pass');
+    await shot('village-empty');
+    await pick('Collapse · World');
+    assert.equal(await button('Village', rail).count(), 0);
+    await label('Search boards and cards').fill('villa');
+    for (const name of ['World', 'Mountain pass', 'Village']) await button(name, rail).waitFor();
+    await label('Search boards and cards').clear();
+    assert.equal(await button('Village', rail).count(), 0);
+    await button('World', rail).focus();
+    await page.keyboard.press('ArrowRight');
+    await button('Mountain pass', rail).waitFor();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    assert.ok(await button('Village', rail).evaluate((el) => el === document.activeElement));
+    await page.keyboard.press('ArrowLeft');
+    assert.ok(await button('Mountain pass', rail).evaluate((el) => el === document.activeElement));
+    await pick('Village');
+    await click('Board settings');
+    assert.equal(await label('Parent board', dialog).locator('option').count(), 4);
+    await label('Parent board', dialog).selectOption(board('World').id);
+    await click('Save changes', dialog);
+    await save();
+    assert.equal(board('Village').parent, board('World').id);
+    await button('Village', rail).dragTo(button('Mountain pass', rail));
+    await save();
+    assert.equal(board('Village').parent, board('Mountain pass').id);
+    await button('World', rail).dragTo(button('Village', rail));
+    await save();
+    assert.equal(board('World').parent, undefined);
+    await pick('World');
+    await click('Board settings');
+    assert.equal(await label('Parent board', dialog).locator('option').count(), 2);
+    await click('Close', dialog);
+    await pick('Mountain pass');
+    await click('Board settings');
+    await click('Delete board', dialog);
+    await dialog.getByText('Child boards will move up one level.').waitFor();
+    await click('Confirm deletion', dialog);
+    await save();
+    assert.equal(board('Village').parent, board('World').id);
+    await page.keyboard.press('Control+z');
+    await save();
+    assert.equal(board('Village').parent, board('Mountain pass').id);
+    await pick('Village');
+    await click('Board discussion', toolbar);
+    await click('In progress', dialog);
+    await label('New comment', dialog).fill('Is the footpath readable?');
+    await click('Post comment', dialog);
+    await click('Resolve comment', dialog);
+    await click('Show resolved · 1', dialog);
+    await click('Reopen comment', dialog);
+    await click('Done', dialog);
+    await save();
+    assert.equal(board('Village').status, 'doing');
+    assert.equal(board('Village').comments[0].resolved, false);
+    await click('Idea Card', page.locator('.ca-empty'));
+    await label('Card name').fill('Willowbank village');
+    await label('Content').fill('Plan a safe walk from the bridge to the market.');
+    await click('Card discussion', toolbar);
+    await click('Needs discussion', dialog);
+    await label('New comment', dialog).fill('Move the market to the far shore?');
+    await label('New comment', dialog).press('Control+Enter');
+    await click('Done', dialog);
+    await save();
+    await page.reload();
+    await label('Card name').waitFor();
+    assert.equal(await button('Village', rail).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.ca-badge').getAttribute('data-progress'), 'discuss');
+    await click('Status and comments · Willowbank village');
+    await dialog.getByText('Move the market to the far shore?').waitFor();
+    await click('Delete comment', dialog);
+    await click('Confirm deletion', dialog);
+    await click('Ask agent', dialog);
+    const message = label('Chat message');
+    await message.waitFor();
+    assert.equal(await message.inputValue(), 'Develop this idea');
+    await label('Agent').selectOption('local');
+    await click('Send plan');
+    await button('Approve plan').waitFor();
+    assert.equal(board('Village').cards.length, 1);
+    await click('Approve plan');
+    await page.locator('.chat-turn[data-status=updated]').waitFor();
+    const b = board('Village');
+    assert.equal(b.cards.length, 4);
+    assert.equal(b.edges.length, 3);
+    assert.ok(b.edges.every((e) => e.from === b.cards[0].id));
+    assert.equal(b.cards[0].comments[0].author, 'local');
+    assert.equal(b.cards[0].status, 'discuss');
+    assert.equal(read().scenes.length, 0);
+    await click('Close chat');
+    await click('Fit All');
+    await shot('village-local');
+    await click('Status and comments · Willowbank village');
+    await dialog.getByText('Local planner').waitFor();
+    await click('Done', dialog);
+    await click('Studio chat');
+    await click('Undo this change');
+    await click('Confirm restore');
+    await page.locator('.chat-turn[data-status=restored]').waitFor();
+    assert.equal(board('Village').cards.length, 1);
+    assert.equal(board('Village').cards[0].comments.length, 0);
+    await message.fill('Mark this card as partly implemented');
+    await click('Auto');
+    await click('Run Auto');
+    await page.locator('.chat-turn[data-status=updated]').waitFor();
+    assert.equal(board('Village').cards[0].status, 'partial');
+    await click('Close chat');
+    await click('Add to board');
+    await click('Pink Note', dialog);
+    await label('Note').fill('Check the ferry times');
+    await label('Note').blur();
+    await save();
+    await label('Search boards and cards').fill('ferry times');
+    await rail.locator('.cx-hit').first().click();
+    await click('Status and comments · Check the ferry times');
+    await click('Implemented', dialog);
+    await click('Done', dialog);
+    await save();
+    assert.equal(board('Village').cards.at(-1).status, 'done');
+    await page.setViewportSize({ width: 1024, height: 640 });
+    await click('Settings');
+    await page.getByLabel('Interface language').selectOption('zh-Hant');
+    await click('深色');
+    await click('完成');
+    await page.locator('.ca-badge').first().click();
+    await dialog.getByText('部分完成', { exact: true }).waitFor();
+    await shot('village-discussion-dark');
+    assert.equal(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await click('完成', dialog);
+    await click('我的專案');
+    await click('建立村莊範例');
+    await page.waitForURL((u) => u.searchParams.get('project') && u.searchParams.get('project') !== id);
+    await page.locator('.ca-thumbs img').waitFor();
+    await page.locator('.ca-thumbs').first().click();
+    await click('編輯草圖 · 進村構圖', dialog);
+    await page.locator('.sk-frame canvas').waitFor();
+    await shot('willowbank-compact-sketch');
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await click('取消', dialog);
+    await click('完成', dialog);
+    const exampleId = new URL(page.url()).searchParams.get('project');
+    const example = JSON.parse(readFileSync(join(root, 'projects', exampleId, 'project.json'))).plan;
+    assert.equal(example.name, '柳岸村');
+    assert.equal(example.boards.length, 5);
+    assert.equal(example.boards[0].cards[0].attachments[0].drawing.marks.length, 100);
+    assert.equal(board('Village').cards.length, 2);
+    console.log(
+      'Verified nested boards, keyboard, drag, search, reparenting, deletion, undo, comments, local elaboration, approval, rollback and Chinese layout.',
+    );
+  },
+  { agent },
+);

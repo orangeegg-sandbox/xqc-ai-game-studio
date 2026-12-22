@@ -18,6 +18,8 @@ import { goTo, describe, type Report, type Source } from './intelligence';
 import type { DesignProps } from './Planning';
 import { Picture } from './ui';
 import { linkedImage } from './Objects';
+import { boardPath, openComments, progressNames } from '../../projects/board-data.mjs';
+import { CardPictures, StatusIcon } from './CardActivity';
 
 type Props = DesignProps & {
   tab: StudioTab;
@@ -33,9 +35,14 @@ export function Inspector(props: Props) {
     : undefined;
   const target = chatTarget(w, tab);
   const picked = focusedIds(target, review);
-  const b = w.plan.boards.find((b) => b.id === w.board);
+  const b =
+    target?.kind === 'cards' || target?.kind === 'board'
+      ? w.plan.boards.find((b) => b.id === target.id)
+      : undefined;
   const card =
     target?.kind === 'cards' && picked.length === 1 ? b?.cards.find((c) => c.id === picked[0]) : undefined;
+  const subject = card ?? b;
+  const childBoards = target?.kind === 'board' ? w.plan.boards.filter((b) => b.parent === target.id) : [];
   const original = picked[0];
   const id = card?.reference ?? original ?? 'overview';
   const current = report?.index.byId.get(id);
@@ -104,6 +111,24 @@ export function Inspector(props: Props) {
                 {image && <Picture id={w.id} blob={image} alt={current.title} />}
                 {current.body && <p className="cx-inspect-text">{current.body.slice(0, 1400)}</p>}
                 {card?.text && card.reference && <p className="cx-annotation">{card.text}</p>}
+                {subject && b && (
+                  <>
+                    <small className="cx-cut" title={boardPath(w.plan.boards, b.id)}>
+                      {boardPath(w.plan.boards, b.id)}
+                    </small>
+                    {card && <CardPictures card={card} w={w} board={b.id} />}
+                    <button
+                      className="sf-btn"
+                      aria-label={ui('Status and comments')}
+                      onClick={() => w.boardPanel({ board: b.id, card: card?.id })}
+                    >
+                      <StatusIcon value={subject.status} />
+                      {ui(progressNames[subject.status ?? 'todo'])}
+                      <MessageSquare className="push" />
+                      {openComments(subject).length}
+                    </button>
+                  </>
+                )}
                 <div className="cx-wrap">
                   {current.kind === 'section' && (
                     <button className="sf-btn" onClick={() => w.editObject({ mode: 'edit', id })}>
@@ -138,6 +163,14 @@ export function Inspector(props: Props) {
                   )}
                 </div>
               </div>
+              {!!childBoards.length && (
+                <section>
+                  <h3>
+                    {ui('Child boards')} · {childBoards.length}
+                  </h3>
+                  {links(childBoards.map((b) => b.id))}
+                </section>
+              )}
               {!!current.depends.length && (
                 <section>
                   <h3>

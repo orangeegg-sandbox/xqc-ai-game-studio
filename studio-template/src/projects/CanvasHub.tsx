@@ -31,7 +31,10 @@ import { uid, type BoardType, type Board } from './api';
 import { ResizeHandle } from '../components/ResizeHandle';
 import type { DesignProps } from './Planning';
 import { BoardPlayer, TimeEditor } from './BoardPlayer';
-import { displayedCard } from './Objects';
+import { BoardTree, ParentChoice } from './BoardTree';
+import { boardPath, removeBoard, moveBoard } from '../../projects/board-data.mjs';
+import { BoardCommands } from './CardActivity';
+import './board-activity.css';
 
 type Props = Pick<DesignProps, 'w' | 'navigate'>;
 export const templateIcons = {
@@ -81,7 +84,7 @@ export function CanvasNav({
     (k) => (!cards && k === w.storyMode) || (more ?? present[k]),
   );
   const current = p.boards.find((b) => b.id === w.board);
-  const q = query.trim().toLowerCase();
+
   function go(id: string) {
     setShow(false);
     search('');
@@ -163,49 +166,18 @@ export function CanvasNav({
               {p.boards.length})
             </div>
           )}
-          {p.boards.map((b) => {
-            const hits = q
-              ? b.cards.filter((c) => {
-                  const d = displayedCard(p, c);
-                  return (d.title + ' ' + d.body + ' ' + c.text).toLowerCase().includes(q);
-                })
-              : [];
-            const kind = b.kind ?? 'freeform',
-              Icon = templateIcons[kind];
-            if (
-              full &&
-              q &&
-              !b.title.toLowerCase().includes(q) &&
-              !hits.length &&
-              !ui(boardKinds[kind]).toLowerCase().includes(q)
-            )
-              return null;
-            return (
-              <div key={b.id}>
-                <button
-                  className="pl-item"
-                  aria-label={b.title || ui('Untitled board')}
-                  title={(b.title || ui('Untitled board')) + ' · ' + ui(boardKinds[kind])}
-                  aria-pressed={cards && w.board === b.id}
-                  onClick={() => go(b.id)}
-                >
-                  <Icon />
-                  {full && (
-                    <>
-                      <span className="cx-cut">{b.title || ui('Untitled board')}</span>
-                      <small className="push">{b.cards.length}</small>
-                    </>
-                  )}
-                </button>
-                {full &&
-                  hits.slice(0, 12).map((c) => (
-                    <button key={c.id} className="cx-hit cx-cut" onClick={() => go(c.id)}>
-                      {displayedCard(p, c).title || c.text}
-                    </button>
-                  ))}
-              </div>
-            );
-          })}
+          <BoardTree
+            w={w}
+            full={full}
+            cards={cards}
+            query={query}
+            icons={templateIcons}
+            go={go}
+            child={(id) => {
+              setShow(false);
+              w.boardDialog(id);
+            }}
+          />
           <button
             className="cx-new"
             aria-label={ui('New Board')}
@@ -291,6 +263,7 @@ export function BoardDialog({ w, navigate }: Props) {
   const ui = useText();
   const [title, rename] = useState('');
   const [kind, select] = useState<BoardType>('freeform');
+  const [parent, setParent] = useState(typeof w.newBoard === 'string' ? w.newBoard : '');
   const [names, group] = useState('');
   const close = () => w.boardDialog(false);
   function commit() {
@@ -299,6 +272,7 @@ export function BoardDialog({ w, navigate }: Props) {
     const b: Board = {
       id,
       title: title.trim() || ui(boardKinds[kind]) + ' ' + (w.plan.boards.length + 1),
+      ...(parent ? { parent } : {}),
       kind,
       cards: [],
       edges: [],
@@ -330,6 +304,7 @@ export function BoardDialog({ w, navigate }: Props) {
           update={rename}
           hint={ui('Board name (e.g. Boss Arena)...')}
         />
+        <ParentChoice boards={w.plan.boards} value={parent} change={setParent} />
         <div className="cx-templates">
           {(Object.keys(boardKinds) as BoardType[]).map((k) => {
             const Icon = templateIcons[k];
@@ -393,6 +368,7 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
   const one = selected.length === 1 ? selected[0] : undefined;
   const [dialog, open] = useState<'layout' | 'walk' | 'timeline' | 'delete'>();
   const [style, choose] = useState(kind);
+  const [parent, setParent] = useState('');
   const [groups, group] = useState('');
   const [title, name] = useState('');
   const [arrange, format] = useState(false);
@@ -411,6 +387,7 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
     const tracks = lanes(groups, b.lanes ?? [ui('Ideas'), ui('Selected'), ui('Ready')]);
     const patch: Partial<Board> = {
       kind: style,
+      parent: parent || undefined,
       title: title.trim() || b.title,
       lanes: style === 'timeline' || style === 'custom' ? tracks : b.lanes,
     };
@@ -431,12 +408,13 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
   const canPromote = one && !one.reference && !w.plan.storyboard?.some((x) => x.card === one.id);
   return (
     <>
-      <div className="workbench cx-toolbar">
+      <div className="workbench cx-toolbar" aria-label={boardPath(w.plan.boards, b.id)}>
         <button
           aria-label={ui('Board settings')}
           title={ui('Board settings')}
           onClick={() => {
             choose(kind);
+            setParent(b.parent ?? '');
             group(b.lanes?.join(', ') ?? '');
             name(b.title);
             format(false);
@@ -448,13 +426,23 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
           <ChevronDown />
         </button>
         <span className="cx-divider" />
-        <button onClick={() => w.editObject({ mode: 'new', board: b.id })}>
+        <BoardCommands w={w} board={b} selected={selected} />
+        <button
+          className="cx-secondary"
+          title={ui('New object')}
+          onClick={() => w.editObject({ mode: 'new', board: b.id })}
+        >
           <Plus />
           {ui('New object')}
         </button>
-        <button onClick={() => w.editObject({ mode: 'pin', board: b.id })}>
+        <button
+          className="cx-secondary"
+          aria-label={ui('Add reference')}
+          title={ui('Pin an existing project item')}
+          onClick={() => w.editObject({ mode: 'pin', board: b.id })}
+        >
           <Link2 />
-          {ui('Add reference')}
+          {ui('Pin existing')}
         </button>
         {kind === 'moodboard' && (
           <button onClick={() => w.requestImage((n) => n + 1)}>
@@ -495,6 +483,7 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
         {canPromote && (
           <button
             className="cx-promo"
+            title={ui('Promote to Game Bible')}
             onClick={() => w.editObject({ mode: 'promote', board: b.id, card: one.id })}
           >
             <ArrowsUpFromLine />
@@ -503,6 +492,7 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
         )}
         {one?.reference && (
           <button
+            title={ui('Open source')}
             onClick={() => {
               const src = objectInfo(w.plan, one.reference);
               if (!src) return;
@@ -543,7 +533,8 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
           </select>
         )}
         <button
-          className="push"
+          className="push cx-secondary"
+          title={ui(selected.length ? 'Selection brief' : 'Board brief')}
           disabled={!b.cards.length}
           onClick={() =>
             w.openBrief({
@@ -558,7 +549,7 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
           <ArrowUpRight />
           {ui(selected.length ? 'Selection brief' : 'Board brief')}
         </button>
-        <button disabled={!selected.length} onClick={inspect}>
+        <button className="cx-secondary" title={ui('Inspect')} disabled={!selected.length} onClick={inspect}>
           <Scan />
           {ui('Inspect')}
         </button>
@@ -573,6 +564,31 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
             }}
           >
             <Field label={ui('Board name')} value={title} update={name} />
+            <ParentChoice boards={w.plan.boards} value={parent} change={setParent} exclude={b.id} />
+            {parent === (b.parent ?? '') && (
+              <div className="sf-line">
+                {([-1, 1] as const).map((direction) => {
+                  const siblings = w.plan.boards.filter((s) => (s.parent ?? '') === parent);
+                  const pos = siblings.findIndex((s) => s.id === b.id);
+                  return (
+                    <button
+                      type="button"
+                      key={direction}
+                      className="sf-btn"
+                      disabled={!siblings[pos + direction]}
+                      onClick={() =>
+                        w.edit((p) => ({
+                          ...p,
+                          boards: moveBoard(p.boards, b.id, parent || null, direction),
+                        }))
+                      }
+                    >
+                      {ui(direction === -1 ? 'Move up' : 'Move down')}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <label className="sf-field">
               {ui('Board type')}
               <select
@@ -631,14 +647,17 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
               {b.title} · {b.cards.length} {ui('cards')}
             </b>
             <p>{ui('This removes the board, its cards and drawings. Shared design sources will remain.')}</p>
+            {w.plan.boards.some((s) => s.parent === b.id) && (
+              <p>{ui('Child boards will move up one level.')}</p>
+            )}
             <button
               className="sf-btn primary"
               onClick={() => {
-                const boards = w.plan.boards.filter((x) => x.id !== b.id);
+                const boards = removeBoard(w.plan.boards, b.id);
                 if (!boards.length) return;
                 w.edit((p) => ({ ...p, boards }));
                 close();
-                navigate('canvas', boards[0].id);
+                navigate('canvas', b.parent ?? boards[0].id);
               }}
             >
               {ui('Confirm deletion')}

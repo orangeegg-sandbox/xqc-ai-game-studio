@@ -12,6 +12,7 @@ import {
 import {chatTarget, type Workspace } from './projects/workspace';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
 import Brief from './projects/Brief';
+import CardActivity from './projects/CardActivity';
 import { CanvasNav,BoardDialog,BoardActions } from './projects/CanvasHub';
 import { ObjectDialog } from './projects/Objects';
 import { Inspector } from './projects/Inspector';
@@ -399,6 +400,13 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       setQueueDrawerOpen(false);
     }
   }, [reviewing]);
+  useEffect(() => {
+    const req = local?.canvasRequest;
+    if (!req || !local) return;
+    if (activeTab !== 'canvas' || local.board !== req.board) navigate('canvas', req.board);
+    local.setSelectedCards(req.cards);
+    openChat();
+  }, [local?.canvasRequest?.token]);
   const analyze=(key?:string)=>{
     if(!local)return;
     closeDocks();
@@ -946,6 +954,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       {local && (
         <>
           <SaveIssue local={local} />
+          {local.boardPanelState && (
+            <CardActivity key={JSON.stringify(local.boardPanelState)} w={local} navigate={navigate} />
+          )}
           {local.newBoard&&<BoardDialog w={local} navigate={navigate}/>}
           {local.author&&<ObjectDialog w={local} navigate={navigate}/>}
 
@@ -1231,6 +1242,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             )}
             <div className="workbench project-chat" hidden={!local.chat} style={{ width: chatWidth }}>
               <Chat
+                canvasRequest={local.canvasRequest}
+                clearCanvasRequest={() => local.requestCanvasChat(undefined)}
                 staged={local.staged}
                 stage={local.stageBrief}
                 brief={(reply,checks)=>local.openBrief(reply?{ids:[],passage:reply,criteria:checks?.join('\n')}:{ids:focusedIds(chatTarget(local,activeTab),local.reviewOpen?local.plan.reviews.find(r=>r.id===local.reviewId):undefined)})}
