@@ -10,6 +10,7 @@
 
 - **已有神殿範例**　在專案選單打開 **Hotaru · Temple study**。也可以解壓 `HotaruTempleStudy.zip`，從 **Import backup** 選 `Hotaru-Temple.studio.json`，建立可修改的新副本。右上角 **Preview → Play story preview** 在獨立視窗試走。按 **1** 選第一個出口，**Backspace** 回退，**R** 重來。直接開啟 `three/Play.cmd` 也能獨立執行，需已安裝 Node.js。
 - **想由三幕開始**　在原版《螢火橋》的企劃先匯出備份，再匯入為新副本。這樣可以重做下方例子，原本的三幕和實機連接仍然保留在舊企劃。
+- **想先發展一個構思**　在 [Willowbank Village](willowbank.zh-Hant.md) 選取有草圖的卡片，按 **Ask agent**。用 **Local planner** 試 `展開這個構思`，或改用支援圖片的 Codex 查看勾選的草圖。留言和狀態可以連同企劃修改一起預覽、批准及還原。
 - **想用自己的遊戲**　選 **New project**，在 Game Bible 寫下玩家目標和一條可驗收的要求。到 Canvas → Project tools → Flow 建立第一幕，設定起點。未選定引擎也可以繼續規劃。
 
 ## 在 Chat 加一幕

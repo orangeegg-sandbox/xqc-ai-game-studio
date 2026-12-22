@@ -1,8 +1,10 @@
 # Game Bible 和 Canvas 的共用設計物件
 
-[開啟專案選單](http://127.0.0.1:5173/?projects=1) · [使用指南](guide.zh-Hant.md) · [世界編輯器](world.zh-Hant.md) · [企劃對話及交接](project-agent.zh-Hant.md)
+[開啟專案選單](http://127.0.0.1:5173/?projects=1) · [柳岸村的子白板、草圖與留言](willowbank.zh-Hant.md) · [使用指南](guide.zh-Hant.md) · [世界編輯器](world.zh-Hant.md) · [企劃對話及交接](project-agent.zh-Hant.md)
 
 在 **Game Bible** 記錄已決定的設計，在 **Canvas** 嘗試組合和取捨。設計物件是一個有類型、屬性和主要素材的 Game Bible 段落。同一艘船可以出現在玩法、美術和時間軸三張白板，各有自己的批註和位置，仍然共用船名、抓地力和現行圖片。自由便條和未定案的草圖可以一直保留在白板。
+
+想先畫出地點的輪廓，可從 **My projects → Willowbank Village** 試起。在 **World → River valley → Willowbank** 點選村莊構思卡，按 **Edit sketch** 修改路徑，或按 **Ask agent** 由目前選取項目開始。詳見[從一張草圖開始設計柳岸村](willowbank.zh-Hant.md)。
 
 ![Harbour Sprint 的操控白板。三個上方物件分別是船、出彎條件和加速機制。下方有賽道和一張未定案的試玩便條。](evidence/sprint-live-main.png)
 
@@ -23,7 +25,7 @@
 | 試一個未定案的點子 | 用 **+ Note**、**+ Idea** 或拖入圖片 | 只留在目前白板 |
 | 決定採納一張卡片 | 選取它，按 **Promote**。確認類型、文字、屬性及素材 | 在 Game Bible 建立一個物件。原卡片保留識別碼、位置、連線和圖像來源 |
 | 先寫好設計 | 在 Game Bible 按 **New object**，或在既有段落按 **Make object** | 沿用目前文件和段落的編輯器。屬性在 **Edit properties** 修改 |
-| 在另一張白板使用既有物件 | 在該白板按 **Add reference**，或從來源按 **Add to Canvas** | 建立一張參考卡，連回現有段落、素材、場景或規則 |
+| 在另一張白板使用既有物件 | 在該白板按 **Pin existing**，或從來源按 **Add to Canvas** | 建立一張參考卡，連回現有段落、素材、場景或規則 |
 | 移除一張參考卡 | 按卡片右上角的 ×，或選中卡片後按 Delete | 移除該卡和相連箭嘴。其他白板和物件仍然存在。Ctrl+Z 一次復原 |
 | 讓角色出現在房間 | 在 **World Editor** 放置角色、遭遇、目標或擺設，再於 **Design object** 指定來源 | 房間保留座標、互動內容和離開條件。共用名稱和主要素材由設計物件提供 |
 

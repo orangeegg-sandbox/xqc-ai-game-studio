@@ -4,6 +4,25 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 23 日 · 多層白板、草圖與討論
+
+[柳岸村操作指南](willowbank.zh-Hant.md) · [起始白板](evidence/willowbank.png) · [修改草圖](evidence/willowbank-edit.png) · [延伸構思](evidence/willowbank-connected.png) · [跟進討論](evidence/willowbank-follow.png)
+
+開啟 **My projects → Willowbank Village** 就能建立獨立本機副本。範例有五張白板、兩個共用地點、一則起始問題及一幅可逐筆修改的平面圖。四層地點由 World、River valley、Willowbank 到 Market 或 Hill shrine。建立、匯出和還原均不需要引擎專案或外部帳戶。
+
+| 測試 | 核對結果 |
+| --- | --- |
+| [白板資料](../../studio-template/tests/board-activity.test.mjs) | 接受舊平面白板，拒絕循環、缺少父項、重複識別碼及無效筆劃。核對備份保存原圖和合成圖、訊息只使用指定圖片、拒絕其他專案或已變更的圖片，以及重播和復原留言。 |
+| [npm run check:canvas-activity](../../studio-template/scripts/check-canvas-activity.mjs) | 從空白企劃建立多層白板，測試搜尋、鍵盤、拖曳、移動分支、刪除父項和復原。驗證留言、關閉及重開討論、離線延伸三張卡、Plan 批准、Auto 進度修改及 1024 × 640 繁中深色版面。 |
+| [npm run check:sketch](../../studio-template/scripts/check-sketch.mjs) | 驗證畫筆、形狀、文字、橡皮擦、復原及重做、圖層、原圖還原、下載、從素材庫加入、貼上和拖放。測試切換白板和獨立文字工作稿。用離線替身比對實際收到的兩張 PNG 與選取內容，排除未勾選的圖片和底圖。核對 12 項附件及每次 4 張圖片的限制。 |
+| 本機專案與備份 | 在本機開啟範例，切換神社和村莊、檢查共用鳥居、進入繪圖工具、查看對話草稿並重新載入。比對原有四個企劃的版本與內容，未見變動。解壓後在全新的儲存目錄匯入、再匯出，設計與媒體相符。 |
+
+**整合驗收**　嚴格 TypeScript 檢查、Vite 建置、101 項單元測試和 25 組瀏覽器測試全部通過。第一次整合執行時，既有音效測試的一次 90 毫秒排程量度超出容差。未改動音效程式或測試標準，獨立重跑及第二次完整執行都通過。建置仍提示部分既有輸出較大。
+
+**驗收範圍**　使用實際離線規劃器及替代的圖片助理，不會連接真實 Codex 或 Google 服務。進度標記記錄使用者和助理報告的狀態。離線規劃器按文字和固定範本工作，沒有對草圖進行視覺推理。
+
+**範例檔案**　`WillowbankVillage.zip` 含 10 個檔案、1,197,043 位元組。SHA-256 為 `0e59af241b79fceaac7a667f9767e7c20256f86a240adf197ea054faee00911a`。匯入時選取內含的 `Willowbank.studio.json`。下方舊版紀錄保留當時的截圖和測試數字。
+
 ## 2026 年 12 月 22 日 · Game Bible 和 Canvas 的共用設計
 
 [使用步驟](canvas.zh-Hant.md) · [競速遊戲白板](evidence/sprint-live-main.png) · [共用物件](evidence/sprint-live-bible.png) · [屬性與關聯](evidence/sprint-live-inspector.png) · [房間內的物件](evidence/cx-model-room.png) · [小視窗繁中版](evidence/sprint-live-small.png)

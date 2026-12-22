@@ -4,6 +4,14 @@
 
 **第一輪實作**　React 工作台由本機 Node 服務管理專案、權限和工作。內置[遊戲連接管理](../../studio-template/projects/games.mjs)和[Codex 接駁](../../studio-template/projects/codex.mjs)已可使用。渡輪使用指定格式的私人副本，螢火橋使用已核對的外部遊戲目錄。下圖含後續構想。Godot 及 Unity 現可讀取獨立試走專案。跨引擎重拍、修改和回傳證據的公開插件介面仍在規劃中。[使用指南](guide.zh-Hant.md) · [驗收紀錄](progress.md)
 
+## 白板層級、圖片和討論
+
+- [白板資料](../../studio-template/projects/board-data.mjs)以選填的 `parent` 指向同一專案的白板，原來的陣列保留同層次序。讀取或匯入時會檢查識別碼、失效父項和循環。移除父板會保留其子板。層級用於導覽，不會建立遊戲傳送點。
+- [卡片附件](../../studio-template/src/projects/CardActivity.tsx)保存圖片內容識別碼。畫過的圖片另存原圖識別碼及可編輯筆劃。預覽、原圖和筆劃會跟隨專案備份。每張卡可附加 12 項，原有專案容量上限仍然適用。
+- [訊息檢查](../../studio-template/projects/requests.mjs)依目前版本、所選卡片、附件識別碼和內容雜湊重新讀取圖片。超出四張或合計 24 MiB，或者資料已更改、重複、不在選取範圍，均不送出。不能混入比較圖或文字專用的要求。助理會收到按縮圖順序排列的 PNG。未選圖片不會附上，白板上的全域手繪記號也不會自動截圖。
+- `nest` 安排父子關係，`feedback` 追加留言或更改進度。Studio 指定作者、時間、識別碼和操作次序。確認方案時重新檢查專案版本和選圖，再重播操作。助理不能自行解決或刪除已有留言。這些操作只改動 Studio 內的規劃資料。
+- [離線規劃](../../studio-template/projects/local-planner.mjs)按文字指令選用固定構思範本，不會解讀圖像。詳見[柳岸村操作示範](willowbank.zh-Hant.md)。
+
 ## 共用物件及白板
 
 [設計物件](../../studio-template/projects/objects.mjs)沿用 Game Bible 的段落識別碼。標題、內文、類別、屬性及主要素材統一保存在段落。卡片以 `reference` 記錄來源，保存自己的位置、批註和時間。放置在房間內的物件以 `object` 連回段落，保留座標及互動條件。查看時才讀取名稱和已選素材。在白板刪除參考卡不會刪去設計記錄。

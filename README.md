@@ -1,11 +1,11 @@
 # xQc AI Game Studio · Local projects
 
-[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [共用設計物件和七種白板](docs/studio-plan/canvas.zh-Hant.md) · [世界編輯器與企劃分析](docs/studio-plan/world.zh-Hant.md) · [企劃對話、素材及引擎](docs/studio-plan/project-agent.zh-Hant.md) · [角色動畫與 Aseprite](docs/studio-plan/characters.zh-Hant.md) · [遊戲介面](docs/studio-plan/game-ui.zh-Hant.md) · [動畫、聲音及任務](docs/studio-plan/creative.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
+[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [用草圖設計柳岸村](docs/studio-plan/willowbank.zh-Hant.md) · [共用設計物件和七種白板](docs/studio-plan/canvas.zh-Hant.md) · [世界編輯器與企劃分析](docs/studio-plan/world.zh-Hant.md) · [企劃對話、素材及引擎](docs/studio-plan/project-agent.zh-Hant.md) · [角色動畫與 Aseprite](docs/studio-plan/characters.zh-Hant.md) · [遊戲介面](docs/studio-plan/game-ui.zh-Hant.md) · [動畫、聲音及任務](docs/studio-plan/creative.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
 
 Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last Lantern** and **Space Hoops** are interactive examples with temporary edits. Click the **Studio ▾** menu at top left or the **+** beside the games to open [Projects](http://127.0.0.1:5173/?projects=1). Choose **New project** for a saved local plan. Game Bible and Canvas lead the seven main workspaces. The original drawing tools, resizable panels, command palette, light and dark themes and review queue remain available.
 
 - **Game Bible** opens the full-page editor for your saved project. Organise requirements into documents and sections. Use **Preview** to read or cite text. The separate panel icon beside Game Bible opens the same document alongside another workspace.
-- **Canvas** shows the visual references for your design. Use **New Board** or click empty paper to add a card. **Link to Game Bible** connects a board to one or more sections. A section can also open or create its own board.
+- **Canvas** shows the visual references for your design. Use **New Board** for a top-level board or **+** beside an existing board for a child. Click empty space to add a card. **Link to Game Bible** connects a board to one or more sections. A section can also open or create its own board.
 - **Canvas → Project tools** opens Flow, World Editor and Rules when you need routes, room layouts or gameplay rules. **Compare** still connects the design and gameplay with the same versioned image review.
 - **Assets → Asset library** links design briefs, image, sprite, static GLB and audio candidates to scenes and Bible sections. **Character sprites** edits and exports PNG sheets, JSON timings and layered Aseprite documents. **Demo Gallery** opens the original sample catalogue.
 - **Game UI** starts from a reference, an editable Hotaru screen or both. Create catalogs and layers, then compare the reference with a live or draft capture. Other game adapters keep the original UI demo.
@@ -14,11 +14,21 @@ Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last L
 - **Tasks** saves a four-column board with links to reviews, UI layers, designs, scenes, clips and sounds. **Queue → Copy notes to Tasks** keeps the text in the project. Attachment previews and the manual queue stay in the browser session.
 - **Chat** shows the selection and project excerpts for each message. Use **Local planner** offline or choose **Codex** for a model response. Review linked changes across tabs, rehearse a route before approval, or use Auto for supported edits. Chat can also propose Hotaru UI drafts and a specific change to the ferry crate.
 
+## Sketch a village and discuss it on Canvas
+
+Open [My projects](http://127.0.0.1:5173/?projects=1) and choose **Willowbank Village** for an editable local copy. Follow **World → River valley → Willowbank** to the [arrival sketch](docs/studio-plan/evidence/willowbank.png). Drag a board onto a parent or set **Parent board** in **Board settings**. Deleting a parent moves its children up one level.
+
+1. Select the **Willowbank Village** card. Use **Edit sketch** to change the route or **Attach image** to add a reference. Start with an **Idea Card** for a place or mechanic, a **Pink Note** for a quick reminder, or **Reference image** for a standalone picture. **Sketch → Village layout** also works on a blank board.
+2. Choose **Ask agent → Local planner → Plan**. Send `Develop this idea` to propose [three linked cards](docs/studio-plan/evidence/willowbank-connected.png) and an open question. The offline planner works from text. With an image-capable Codex connection, you can include up to four chosen pictures or sketches. Ask agent prepares the draft. You decide when to send it.
+3. Use the status icon on the card to [post a comment or mark progress](docs/studio-plan/evidence/willowbank-follow.png). Clear the selection for the whole board. A progress label records a design decision or reported implementation state. Verify the actual game separately.
+
+[Walkthrough in Traditional Chinese](docs/studio-plan/willowbank.zh-Hant.md) · [Sketch tools](docs/studio-plan/evidence/willowbank-edit.png) · [Inspector](docs/studio-plan/evidence/willowbank-inspector.png)
+
 ## Design a game without a story
 
 Open **My projects → Harbour Sprint** for a new local copy of a hydrofoil time trial. Select **Kite 07** on [Boat & handling](docs/studio-plan/evidence/sprint-live-main.png). Use the [Inspector](docs/studio-plan/evidence/sprint-live-inspector.png) to change Grip from 72 to 78. Open Visual references or [Game Bible](docs/studio-plan/evidence/sprint-live-bible.png) to see the same value. Open Assets and select the second hull version for export to switch the artwork across its references.
 
-- Keep a loose sketch on Canvas, use **Promote** to turn it into a shared object, or start with **New object** in a Bible document. **Add reference** places another instance. Annotations and placement stay local.
+- Keep a loose sketch on Canvas, use **Promote** to turn it into a shared object, or start with **New object** in a Bible document. **Pin existing** places another instance. Annotations and placement stay local.
 - **New Board** offers Freeform, Moodboard, Flowchart, Spatial, System, Timeline and Custom. Try **Lap loop → Follow flow** or **Boost sequence → Edit timeline**. **Board brief** and **Selection brief** prepare exportable text with the selected sources and arrows.
 - Open **Project Intelligence** from the top bar to trace dependencies and review warnings. Project Overview sets progression and room checks separately. Old scene, map and rule URLs still open through Canvas.
 - In **Chat → Local planner → Plan**, select the vehicle and try “Set Grip to 80”. Inspect where that value is used before approval. See the [Traditional Chinese guide](docs/studio-plan/canvas.zh-Hant.md) for the complete exercise.

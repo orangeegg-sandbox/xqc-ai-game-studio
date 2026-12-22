@@ -1,6 +1,6 @@
 # Studio 使用指南
 
-[開啟本機 Studio](http://127.0.0.1:5173/) · [共用物件和七種白板](canvas.zh-Hant.md) · [世界編輯器和企劃分析](world.zh-Hant.md) · [跨分頁企劃、素材及引擎](project-agent.zh-Hant.md) · [角色動畫與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [實測紀錄](progress.md) · [產品方向](README.md)
+[開啟本機 Studio](http://127.0.0.1:5173/) · [從草圖設計柳岸村](willowbank.zh-Hant.md) · [共用物件和七種白板](canvas.zh-Hant.md) · [世界編輯器和企劃分析](world.zh-Hant.md) · [跨分頁企劃、素材及引擎](project-agent.zh-Hant.md) · [角色動畫與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [實測紀錄](progress.md) · [產品方向](README.md)
 
 Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.png)，在 **Interface language** 選 **繁體中文**，即可切換介面。同一面板也可選淺色或深色。偏好保存在目前瀏覽器，企劃、遊戲內文字、歷史對話和 Windows 設定保持原樣。下文保留常用的英文按鈕名稱，方便對照。
 
@@ -9,6 +9,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 - 想開始自己的遊戲，在左上角按 **Studio ▾ → New project（新增專案）**，或從[專案選單](http://127.0.0.1:5173/?projects=1)開啟上次的工作。毋須先選引擎、登入或使用 AI。
 - 直接按頂欄 **Play · Hotaru Crossing（螢火橋）** 進入外部 RPG。要先看概念圖，按 **Studio ▾ → 螢火橋**。想試驗可復原的 AI 改動，則選 **建立範例並擷取** 建立渡輪副本。
 - 進入私人企劃後，頂欄顯示專案名稱和儲存狀態。點名稱編輯 **Project overview**。**Ctrl+K** 可搜尋自己專案的卡片、文件、場景和審閱。
+- 想由草圖開始，選 **Willowbank Village**，沿着 **World → River valley → Willowbank** 打開村莊。選卡後可畫圖、附上參考、請助理延伸構思或直接留言。見[柳岸村操作示範](willowbank.zh-Hant.md)。
 - 想由玩法開始，在專案選單選 **Harbour Sprint**，從船隻、操控和加速回饋設計一圈計時賽。見[共用物件及七種白板](canvas.zh-Hant.md)。
 - 想先畫出整個世界，在 **Canvas → Project tools → World Editor** 選 **Sketch routes**，或從專案選單建立 **Hotaru · Lantern paths**。用 **Play world** 走到兩個結局，再看 **Project Intelligence** 的機制、道具、路線及工時檢查。[完整操作和範例](world.zh-Hant.md)
 - 想先看一條完整流程，可匯入 **Hotaru · Temple study**，在 **Preview** 試走，再用 **Chat → Local planner → Plan** 加入場景。用 **Export brief** 選取一段設計，交給另一個 Agent。見[四幕範例與交接步驟](project-agent.zh-Hant.md)。
@@ -59,7 +60,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 | 工作區 | 第一件值得完成的事 | 用來判斷取捨的例子 |
 | --- | --- | --- |
 | **Project overview** | 點頂欄的專案名稱，寫目標玩家、核心玩法、平台、預算、首個試玩問題和今次不做的內容。 | 首次遊玩的玩家能否在十秒內看出登船方向？先只做一個閘口和兩條路。 |
-| **Canvas** | 按 **New Board** 分開場景、美術和戰鬥構思。點空白處新增卡片，拖進圖片，用圓點連線。用粉紅便條、手繪、勾選和劃掉記錄取捨。 | 把同鏡頭的兩張構圖放在一起，列出要保留的前景框景、角色輪廓和暖色路標。 |
+| **Canvas** | 在名稱旁按 **+** 新增子白板。點空白處新增構思卡、便條、圖片或草圖。用 **Attach image** 把參考圖附到卡上，按狀態圖示追蹤進度和討論。 | 把同鏡頭的兩張構圖放在一起，列出要保留的前景框景、角色輪廓和暖色路標。 |
 | **Game Bible** | 按 **Game Bible** 進入全頁編輯器。用 **Add Section** 寫下決定、原因和驗收條件。按 **Link a board** 打開關聯選單。 | 保持攝影機和角色起點不變，讓入場的玩家看見整盞引路燈。 |
 | **Canvas → Project tools → Flow** | 按 **Add** 建立場景，**Edit scene** 可設起點、玩家行動、結果和連線。用 **Play story** 試走，或選中節點按 **Play from here**。 | 西路能拿到船票，東路可直達閘口。測試玩家沒票時是否有回頭路。 |
 | **Tasks** | 由比較圖、圈選、聊天或佇列便條建立有驗收條件的任務。 | 任務完成時，還看得到最初標示的 A 和 B 嗎？ |
