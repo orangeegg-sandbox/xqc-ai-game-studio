@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -773,7 +773,7 @@ const EditableRichText: React.FC<EditableRichTextProps> = ({
   const focusedRef = useRef(false);
   const safeHtml = useMemo(() => sanitizeInlineHtml(html), [html]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isEditing) return;
     if (elRef.current && !focusedRef.current) {
       if (elRef.current.innerHTML !== safeHtml) {
@@ -1579,10 +1579,24 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     }));
   };
 
+  // Focus the new heading in the commit that mounts it. A timer can steal
+  // focus after the user has already started writing in the body.
+  const pendingHeading = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = pendingHeading.current;
+    if (!isEditing || !id) return;
+    const heading = document.getElementById(id)?.querySelector<HTMLElement>('h2[contenteditable]');
+    pendingHeading.current = null;
+    if (!heading) return;
+    handleJumpSection(id);
+    heading.focus({ preventScroll: true });
+  }, [handleJumpSection, isEditing, sections]);
+
   const handleAddNewSection = () => {
     const nextIndex = sections.length + 1;
     const newId = uid();
     if (edit) {
+      pendingHeading.current = newId;
       edit((p) => ({
         ...p,
         sections: [
@@ -1598,10 +1612,6 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       setIsEditing(true);
       setFocusedSectionId(newId);
       setNoteSectionId(newId);
-      scheduleTrackedTimeout(() => {
-        handleJumpSection(newId);
-        document.getElementById(newId)?.querySelector<HTMLElement>('h2[contenteditable]')?.focus();
-      }, 60);
       return;
     }
     const newSection: BibleSection = {

@@ -44,7 +44,12 @@ await fixture(async ({ page, context, button, click, save, start, shot }) => {
   await click('Open Game Bible alongside');
   await click('Add section');
   await page.getByLabel('Section title').fill('引路燈');
-  await page.getByLabel('Design requirements and acceptance criteria').fill('抵達時要有路標');
+  const body = page.getByLabel('Design requirements and acceptance criteria');
+  await body.fill('抵達時要有路標');
+  await save();
+  assert.equal(await body.evaluate(el => el === document.activeElement), true);
+  assert.equal(await page.getByLabel('Section title').innerText(), '引路燈');
+  assert.equal(await body.innerText(), '抵達時要有路標');
   await click('Full Page ↗');
   await page.getByLabel('Section title').filter({hasText:'引路燈'}).waitFor();
   await page.getByText('抵達時要有路標', { exact: true }).waitFor();
