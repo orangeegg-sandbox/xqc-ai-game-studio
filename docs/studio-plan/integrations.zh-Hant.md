@@ -18,6 +18,14 @@
 
 獨立試走程式可參閱 [Three.js](../../studio-template/engines/three/main.mjs)、[Godot](../../studio-template/engines/godot/main.gd) 及 [Unity](../../studio-template/engines/unity/StudioStory.cs)。[Unreal 匯入輔助程式](../../studio-template/engines/unreal/import_studio.py)可用一般 Python 先核對來源，在 Editor 內才會請求確認及建立素材。各專案需要自己的程式來實作完整遊戲行為。
 
+## 房間、決定與路線
+
+[世界編輯器和企劃分析](world.zh-Hant.md)共用現有的場景識別碼、路線、道具和起點。場景可選擇加入 [room](../../studio-template/projects/world.mjs)，包含地圖位置、格數、出生點、出口及物件。故事圖座標和世界座標互相獨立。舊檔毋須改寫便可以檢視建議佈局。明確交付空間資料時，清單才帶上 `story.scenes[].room`。只會引用該次有匯出的素材，物件備註、決定和內部規則不會寫進遊戲檔。
+
+[檢查器](../../studio-template/projects/intelligence.mjs)先用與試走相同的可行走方格分析每間房，再按場景和持有物品組合搜尋路徑，從結局反向追查能否離開。依賴檢查沿明確的使用關係追溯到其他項目，與一般上下文的相鄰關係分開。關鍵字、簡單的中英文排除句和明確規則分開判斷。這是本機分析，不會為每項檢查啟動模型。
+
+[企劃提案](../../studio-template/projects/project-change.mjs)核對修改前後的檢查結果，顯示新增的阻礙和警告。**Try proposed rooms** 只投影已核對的提案版本，不會在批准前儲存房間改動。唯讀分析要求由本機服務防止寫入。
+
 ## 已實作的外部範例
 
 [螢火橋接駁](../../studio-template/projects/hotaru.mjs)只讀取 Studio 旁邊的 HotaruCrossing。主機按固定清單和內容雜湊核對遊戲程式，單獨驗證場景 JSON。網頁無法指定任意路徑或啟動指令。每次試玩都經[獨立本機來源](../../studio-template/projects/preview-host.mjs)提供相同版本的檔案。遊戲沒有 Studio 登入資料，不能讀取其他企劃。

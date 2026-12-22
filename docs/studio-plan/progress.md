@@ -4,6 +4,24 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 22 日 · 世界編輯器與企劃分析
+
+[繁中操作指南](world.zh-Hant.md) · [世界地圖](evidence/lantern-world.png) · [物件屬性](evidence/lantern-shrine.png) · [提案試走](evidence/world-preflight.png) · [依賴追蹤](evidence/lantern-impact.png) · [小視窗繁中檢查](evidence/paths-zh-checks.png)
+
+**可重複的測試**　在 `studio-template` 執行 `npm run build`、`npm test` 及以下三組新增瀏覽器檢查。全輪 TypeScript、Vite、86 項單元測試和 21 組瀏覽器測試通過，包括上一輪全部 18 組。建置仍有大型檔案和 Zod 註解提示。新增驗收沒有向真實模型發出請求，沒有改動原本《螢火橋》及 Temple study 的儲存版本。
+
+| 指令 | 已驗證的行為 |
+| --- | --- |
+| [npm run check:world](../../studio-template/scripts/check-world.mjs) | 從空白企劃畫出四房分支，檢查白板和文件、連接房間、放置及拖動物件、鏡頭框、整份交接稿、碰撞、互動、復原和離線問答。在另一份 500 個房間、3,000 個物件的測試企劃選取第 419 間，確認聚焦後房間可閱讀。 |
+| [npm run check:intelligence](../../studio-template/scripts/check-intelligence.mjs) | 先在對話試走位置改動，核對批准前企劃不變、批准後更新、還原後一致。另測依賴方向、間接影響範圍、匯出、工時、衝突、決定修訂、還原舊版、連回任務、原文變更提示和 1024 × 640 深色繁中模式。 |
+| [npm run check:paths](../../studio-template/scripts/check-paths.mjs) | 使用 Chrome 沿朱橋和竹林走到兩個結局。未完成互動不能離開，火焰不能開啟需要鈴鐺的路線。回退後重試另一分支，不會帶走已撤回的道具。兩次結局完成後逐項核對儲存資料和開始前相同。 |
+
+[世界與分析測試](../../studio-template/tests/world.test.mjs)另驗證互斥背包、返回路線、搜尋上限、走不到的目標、阻塞出生點、失效參考、循環依賴、分支合併、兩種語言的文字警告、備份及資料交付。[企劃操作測試](../../studio-template/tests/project-agent.test.mjs)檢查唯讀分析即使收到寫入建議也不可修改企劃，以及提案和審批使用相同的識別碼與時間。
+
+**範例交付**　`HotaruLanternPaths.zip` 有 4 個檔案，壓縮後 7,679,247 位元組，SHA-256 為 `ac5633098941d00b2f60fd0ba1f51f2e7a2c4199abc460c135ca8d0c42f140a6`。含企劃備份、英文規格、Godot 素材包及說明。已逐檔比較封存和解壓結果，核對實際匯入後的企劃、四個素材版本和相對檔名。用獨立 Godot 4.7.2 無畫面檢查程式核對六間房、六個出口、兩個結局、37 個放置物件、PNG 和三個 GLB 實例。
+
+**限制**　遊戲資料包需由各引擎的程式解讀。試走檢查的是俯視方格、固定互動及道具流程。鏡頭只預覽方格範圍，遭遇不模擬戰鬥傷害。自然語言檢查是有限的中英文提示，工時由設計者提供。回聲機制刻意留作一項未連結的建議，方便試用。
+
 ## 2026 年 12 月 22 日 · 跨分頁企劃、素材及引擎交接
 
 [繁中操作指南](project-agent.zh-Hant.md) · [企劃提案](evidence/project-planner.png) · [劇情圖](evidence/temple-graph.png) · [白板](evidence/temple-studio-canvas.png) · [戰鬥規格節錄](evidence/implementation-brief.png) · [供桌模型](evidence/temple-library.png) · [實際試走](evidence/project-player-3.png)

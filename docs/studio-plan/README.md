@@ -2,6 +2,8 @@
 
 2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[開始使用](guide.zh-Hant.md) · [驗收紀錄及限制](progress.md) · [實機前後對照](evidence/real-comparison.png)
 
+**2026 年 12 月 22 日 · 世界編輯器與企劃分析**　[六個房間和兩個結局](evidence/lantern-world.png)使用同一份故事資料檢查分支、背包、門檻和碰撞。可以[追蹤機制的用途](evidence/lantern-impact.png)、保留決定歷史、檢查工時及在 Chat 批准前試走。見[實作指南](world.zh-Hant.md)。
+
 **2026 年 12 月 22 日 · 跨分頁企劃及引擎交接**　在 Chat 提出新場景，先試走再決定是否加入[故事圖](evidence/temple-graph.png)。也可只交出一段戰鬥規格，或把[選定的素材版本](evidence/temple-library.png)送到遊戲資料夾。見[神殿範例與操作步驟](project-agent.zh-Hant.md)。
 
 **2026 年 12 月 22 日 · 茶屋介面、動畫、聲音和任務**　[介面參考圖](game-ui.zh-Hant.md)可交由 Codex 分析成可編輯草稿，亦可離線重用已保存的建議。角色時間軸、七個聲音事件和連結到畫面版本的任務已接入企劃。見[操作步驟](creative.zh-Hant.md)和[本機驗收紀錄](progress.md)。

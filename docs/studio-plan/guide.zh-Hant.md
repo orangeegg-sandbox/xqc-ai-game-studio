@@ -1,6 +1,6 @@
 # Studio 使用指南
 
-[開啟本機 Studio](http://127.0.0.1:5173/) · [跨分頁企劃、素材及引擎](project-agent.zh-Hant.md) · [角色動畫與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [實測紀錄](progress.md) · [產品方向](README.md)
+[開啟本機 Studio](http://127.0.0.1:5173/) · [世界編輯器和企劃分析](world.zh-Hant.md) · [跨分頁企劃、素材及引擎](project-agent.zh-Hant.md) · [角色動畫與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [實測紀錄](progress.md) · [產品方向](README.md)
 
 Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.png)，在 **Interface language** 選 **繁體中文**，即可切換介面。同一面板也可選淺色或深色。偏好保存在目前瀏覽器，企劃、遊戲內文字、歷史對話和 Windows 設定保持原樣。下文保留常用的英文按鈕名稱，方便對照。
 
@@ -9,6 +9,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 - 想開始自己的遊戲，在左上角按 **Studio ▾ → New project（新增專案）**，或從[專案選單](http://127.0.0.1:5173/?projects=1)開啟上次的工作。毋須先選引擎、登入或使用 AI。
 - 直接按頂欄 **Play · Hotaru Crossing（螢火橋）** 進入外部 RPG。要先看概念圖，按 **Studio ▾ → 螢火橋**。想試驗可復原的 AI 改動，則選 **建立範例並擷取** 建立渡輪副本。
 - 進入私人企劃後，頂欄顯示專案名稱和儲存狀態。點名稱編輯 **Project overview**。**Ctrl+K** 可搜尋自己專案的卡片、文件、場景和審閱。
+- 想先畫出整個世界，在 **Story & Rules → World Editor** 選 **Sketch routes**，或從專案選單建立 **Hotaru · Lantern paths**。用 **Play world** 走到兩個結局，再看 **Project Intelligence** 的機制、道具、路線及工時檢查。[完整操作和範例](world.zh-Hant.md)
 - 想先看一條完整流程，可匯入 **Hotaru · Temple study**，在 **Preview** 試走，再用 **Chat → Local planner → Plan** 加入場景。用 **Export brief** 選取一段設計，交給另一個 Agent。見[四幕範例與交接步驟](project-agent.zh-Hant.md)。
 - 原版八個分頁都可點擊。本機企劃的 **Assets** 可管理圖片、角色、GLB 和音訊，從 **Engine files** 匯出指定版本。新版《螢火橋》的 **Game UI** 可編輯實際遊戲介面。**Tasks**、**Animations** 和 **Sounds** 現在也會儲存企劃資料。見[製作及驗收工作流程](creative.zh-Hant.md)。其他遊戲的 Game UI、Demo Gallery、動作捕捉、像素辦公室、聲音示範及舊版 3D 檢視器仍使用示範內容，畫面上方有 **Demo** 標記。缺少原素材時會顯示 repo 內的示意縮圖。私人圖片和實機擷取不使用此替代來源。
 
@@ -118,7 +119,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 ## 儲存、搬移及復原資料
 
 - 本機資料在專案根目錄下的 `.studio/projects/<專案 ID>/`。每個專案有獨立的企劃、圖片、場景、擷取證據及工作紀錄。此資料夾已排除於 Git，沒有加密或多使用者隔離。只在可信任的電腦使用。
-- 頂欄 **匯出備份** 下載 `.studio.json`，包含企劃、分鏡連結、素材候選版本、引擎相對路徑、引用圖片、審閱、留言、介面草稿、現用和上一版介面、任務、時間軸草稿、混音、匯入音訊，以及已同步的角色版本與分層原稿。未同步的 Blender、AGY 或 Aseprite 工作副本須另存。**Studio ▾ → 匯入備份** 永遠建立新副本。原本的實機圖會標為手動圖片。對話、場景檔、工作紀錄、連接和授權不隨備份轉移。
+- 頂欄 **匯出備份** 下載 `.studio.json`，包含企劃、房間佈局、放置物件、決定歷史、工時估算、依賴和分鏡連結、素材候選版本、引擎相對路徑、引用圖片、審閱、留言、介面草稿、現用和上一版介面、任務、時間軸草稿、混音、匯入音訊，以及已同步的角色版本與分層原稿。未同步的 Blender、AGY 或 Aseprite 工作副本須另存。**Studio ▾ → 匯入備份** 永遠建立新副本。原本的實機圖會標為手動圖片。對話、場景檔、工作紀錄、連接和授權不隨備份轉移。
 - 要帶走木箱設定，在 **Play** 旁按下拉箭嘴，選 **匯出目前場景設定**。在沒有既有場景的新專案透過 **Connect** 選取相容的 `dock.scene.json`。Studio 建立私人副本，保留原始檔。重新擷取後才可授權修正。要完整保留本機工作紀錄，請先停止服務，再另存整個 `.studio/projects/`。
 - 原始圖片格式可用 PNG、JPEG 或 WebP，每張上載檔案最多 16 MB。匯入時以最長邊 1920 像素為上限，轉為 PNG 後每張最多 8 MB。每個企劃最多引用 350 張不同圖片，連同已儲存的 GLB、Aseprite 原稿和音訊合計最多 60 MB。請另外保存美術原稿。
 - 若顯示 **未儲存**，先用 **匯出草稿** 保留當前修改。本機服務恢復後可 **重試儲存**。若另一個分頁已儲存新版，請重開新版，將草稿匯入為另一份副本比對。專案選單出現「需要修復」時，如有可讀的上一版，可把它恢復為副本，原本的檔案會保留。
