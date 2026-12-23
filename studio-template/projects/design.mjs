@@ -1,4 +1,5 @@
 import { reviewMemory } from './recall.mjs';
+import { retainTags } from './tags.mjs';
 import { resolveValues, reviewValues } from './values.mjs';
 import { retainAudience } from './audience.mjs';
 import { objectInfo, syncStoryboard } from './objects.mjs';
@@ -183,6 +184,7 @@ export function mappedArrow(plan, edge) {
   return { board, from: start, to: end };
 }
 export function retainLinks(plan, previous) {
+  plan = retainTags(plan);
   plan = syncStoryboard(plan, previous);
   // If an item was explicitly removed elsewhere, its instances become
   // editable notes. A project import with missing IDs is rejected instead.

@@ -287,7 +287,11 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
     const layer = screen === w.hudScreen && ids.includes(w.hudLayer) ? w.hudLayer : ids[0];
     return { kind: 'hud', screen, view, layer, build: conn.build };
   }
-  if (tab === 'bible' && w.chapter) return { kind: 'section', id: w.chapter };
+  if (tab === 'bible' && w.chapter) {
+    if (w.chapter === 'overview' || w.plan.documents?.some((d) => d.id === w.chapter))
+      return { kind: 'document', id: w.chapter };
+    return { kind: 'section', id: w.chapter };
+  }
   if (tab === 'canvas') {
     const b = w.plan.boards.find((b) => b.id === w.board);
     const picked = b?.cards

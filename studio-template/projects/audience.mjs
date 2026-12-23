@@ -1,4 +1,5 @@
 import { valueLinks } from './values.mjs';
+import { visibleTags } from './tags.mjs';
 // This is an outbound view, never a draft to save. Human browsing, backups
 // and local search always use the complete plan. Identity, not a title match,
 // determines which items and linked copies belong to the same design.
@@ -139,6 +140,7 @@ export function agentPlan(p, policy = visibility(p)) {
   );
   return {
     ...base,
+    ...visibleTags(p, hidden),
     artDirection: visible(p.artDirection) ? p.artDirection : undefined,
     documents: p.documents?.filter(keep),
     connectors: p.connectors?.filter((c) => Object.values(c.links).every((id) => allowedValues.has(id))),

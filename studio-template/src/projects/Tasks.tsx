@@ -58,6 +58,7 @@ type Props = {
   discuss: () => void;
 };
 export function taskLink(target?: ChatTarget): TaskTarget | undefined {
+  if (target?.kind === 'document') return;
   if (target?.kind === 'hud') return { kind: 'hud', screen: target.screen, layer: target.layer };
   if (target?.kind === 'cards') return { kind: 'board', id: target.id };
   if (target?.kind !== 'task') return target;

@@ -25,6 +25,7 @@ const library = [
 ];
 export const selectionSchema = z.union([
   ...library,
+  z.strictObject({ kind: z.literal('document'), id: z.union([id, z.literal('overview')]) }),
   z.strictObject({ kind: z.literal('cards'), id, cards: z.array(id).min(1).max(12) }),
   screen.extend({ view: z.enum(['draft', 'game']), build: z.string().regex(/^[a-f0-9]{64}$/) }),
   z.strictObject({ kind: z.literal('task'), id }),

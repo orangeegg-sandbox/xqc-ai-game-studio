@@ -7,6 +7,9 @@ import { proposeProject } from './project-tools.mjs';
 
 const fingerprint = (p) => digest(JSON.stringify(p));
 const fields = [
+  'documents',
+  'tags',
+  'tagged',
   'sections',
   'valueReviews',
   'scenes',

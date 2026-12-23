@@ -3,6 +3,7 @@ import { enabled, tools, implementationSummary } from './connectors.mjs';
 import { recall, valueQuestion, valueAnswer } from './recall.mjs';
 import { artGuide } from './art-direction.mjs';
 import { agentPlan } from './audience.mjs';
+import { tagsOf } from './tags.mjs';
 import { boardPath, canvasSummary } from './board-data.mjs';
 import { soundInfo } from './sounds.mjs';
 import { objectInfo, resolvedFeature, sectionText, checksFor } from './objects.mjs';
@@ -121,6 +122,7 @@ export function selectionContext(plan, target, connection) {
       return {
         title: src?.title || c.title,
         id: c.id,
+        ...(plan.tagged?.[c.id] ? { tags: tagsOf(plan, c.id).map((t) => t.name) } : {}),
         ...canvasSummary(c),
         text: c.text.slice(0, 800),
         ...(src ? { reference: src.id, kind: src.kind, summary: src.body.slice(0, 800) } : {}),
@@ -156,12 +158,20 @@ export function selectionContext(plan, target, connection) {
         outcome: s.outcome.slice(0, 900),
       };
   }
+  if (kind === 'document') {
+    const page =
+      id === 'overview' ? { id, title: 'Overview & Core Loop' } : plan.documents?.find((d) => d.id === id);
+    if (page) return { kind, title: page.title, document: id, tags: tagsOf(plan, id).map((t) => t.name) };
+  }
   if (kind === 'section') {
     const s = plan.sections.find((s) => s.id === id);
     if (s)
       return {
         kind,
         title: s.title,
+        document: s.document ?? 'overview',
+        documentTitle: plan.documents?.find((d) => d.id === s.document)?.title ?? 'Overview & Core Loop',
+        ...(plan.tagged?.[s.id] ? { tags: tagsOf(plan, s.id).map((t) => t.name) } : {}),
         text: (s.object ? sectionText(s) : s.text).slice(0, 1800),
         ...(s.object ? { detail: s.object.kind } : {}),
       };
@@ -172,6 +182,7 @@ export function selectionContext(plan, target, connection) {
       return {
         kind,
         title: boardPath(plan.boards, b.id),
+        ...(plan.tagged?.[b.id] ? { tags: tagsOf(plan, b.id).map((t) => t.name) } : {}),
         ...canvasSummary(b),
         cards: b.cards
           .slice(0, 12)

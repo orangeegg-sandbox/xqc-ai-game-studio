@@ -1,6 +1,7 @@
 import { connectors, externalTools } from './connectors.mjs';
 import { resolveValues, timeBinding, textBinding, reviewSchema } from './values.mjs';
 import { audienceItems } from './audience.mjs';
+import { assignments, checkTags, tagSchema } from './tags.mjs';
 import { boardChain, feedback, attachment, attachmentLimit } from './board-data.mjs';
 import { objectSchema, checksSchema, boardKind, timing } from './objects.mjs';
 import { roomSchema } from './world.mjs';
@@ -203,6 +204,8 @@ export const planSchema = z
       .max(200)
       .optional(),
     sections: z.array(section).max(200),
+    tags: z.array(tagSchema).max(100).optional(),
+    tagged: assignments.optional(),
     artDirection: id.optional(),
     valueReviews: z.array(reviewSchema).max(8000).optional(),
     humanOnly: z.array(id).max(33000).optional(),
@@ -292,6 +295,8 @@ export const planSchema = z
       ids(b.strokes ?? []);
     }
     const docs = ids(p.documents ?? []);
+    ids(p.tags ?? []);
+    checkTags(p, check);
     for (const section of p.sections) {
       check(!section.document || docs.has(section.document), 'Missing document');
       ids(section.media ?? []);

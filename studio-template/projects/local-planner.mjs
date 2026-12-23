@@ -53,6 +53,115 @@ export function localPlan({ prompt, context, placement }) {
     }
     const targets = project.rows.filter((r) => project.selected.includes(r.id));
     const focus = targets.length === 1 ? targets[0] : null;
+    const command = prompt.trim();
+    const proposal = (operations, en, tc) => ({
+      decision: 'project',
+      reply: say(en, tc),
+      checks: [],
+      operations,
+    });
+    const split = command.match(
+      /(?:sections?|段落|第)\s*(\d{1,3})\s*(?:-|–|—|to|through|至|到)\s*(\d{1,3})/iu,
+    );
+    if (split && /split|separate|documents?|pages?|分拆|拆分|文件|獨立/iu.test(command)) {
+      const from = Number(split[1]),
+        to = Number(split[2]);
+      const source = /overview|總覽|核心玩法/iu.test(command) ? 'overview' : (focus?.document ?? 'overview');
+      const rows = project.rows
+        .filter(
+          (r) => r.kind === 'section' && r.document === source && r.position >= from && r.position <= to,
+        )
+        .sort((a, b) => a.position - b.position);
+      if (from < 1 || to < from || to - from >= 6 || rows.length !== to - from + 1)
+        return ask(
+          'Choose up to six consecutive sections visible in one document.',
+          '請選同一份文件內最多六個連續的可見段落。',
+        );
+      const ops = rows.flatMap((r) => [
+        { tool: 'document', title: r.title.replace(/^\s*\d+[.)、]\s*/u, '') || r.title, linkFrom: source },
+        { tool: 'moveSection', section: r.id, document: '@document' },
+      ]);
+      return proposal(
+        ops,
+        'Move these sections into separate linked documents.',
+        '將這些段落移至獨立文件，並在原文件加入連結。',
+      );
+    }
+    const create = command.match(
+      /^(?:(?:add|create|make)(?: a)?(?: new)?(?: game bible)? (?:document|page)(?: named| called)?|(?:新增|建立)(?:一份)?(?:文件|頁面))\s*[:：]?\s*["“「]([^"”」\n]{1,150})["”」](.*)$/iu,
+    );
+    if (create) {
+      const parent = /link|連結|关联/iu.test(create[2])
+        ? /overview|總覽/iu.test(create[2])
+          ? 'overview'
+          : (focus?.document ?? 'overview')
+        : null;
+      return proposal(
+        [{ tool: 'document', title: create[1], linkFrom: parent }],
+        'Create **' + create[1] + '** in Game Bible.',
+        '在 Game Bible 建立「' + create[1] + '」。',
+      );
+    }
+    const move = command.match(
+      /^(?:move section|移動段落)\s*["“「]([^"”」\n]+)["”」]\s*(?:to|至|到)\s*(?:document\s*)?["“「]([^"”」\n]+)["”」][.。]?$/iu,
+    );
+    if (move) {
+      const entries = project.rows.filter(
+        (r) => r.kind === 'section' && r.title.toLowerCase() === move[1].trim().toLowerCase(),
+      );
+      const dest = project.documents?.filter((d) => d.title.toLowerCase() === move[2].trim().toLowerCase());
+      if (entries.length !== 1 || dest?.length !== 1)
+        return ask(
+          'Choose one visible section and one document by their exact titles.',
+          '請用完整名稱指定一個可見段落和一份文件。',
+        );
+      return proposal(
+        [{ tool: 'moveSection', section: entries[0].id, document: dest[0].id }],
+        'Move the section and keep its links.',
+        '移動段落並保留連結。',
+      );
+    }
+    const tag =
+      command.match(
+        /^(tag|untag|標籤|加上標籤|移除標籤)(?: this| selected| these)?(?: document| page)?\s*[:：]?\s*["“「]([^"”」\n]{1,40})["”」](?:\s+(#[a-f0-9]{6}))?[.。]?$/iu,
+      ) ??
+      command.match(
+        /^(tag|untag|標籤|加上標籤|移除標籤)(?: this| selected| these)?(?: document| page)?\s*#([^#\n]{1,40}?)(?:\s+(#[a-f0-9]{6}))?[.。]?$/iu,
+      );
+    if (tag) {
+      const subjects =
+        project.currentDocument &&
+        (!targets.length || /^(?:tag|untag) (?:this )?(?:document|page)\b/iu.test(command))
+          ? [{ id: project.currentDocument }]
+          : targets.filter((r) => ['section', 'board', 'card'].includes(r.kind));
+      if (!subjects.length || subjects.length > 12)
+        return ask('Select a section, board or cards first.', '請先選取段落、白板或圖卡。');
+      return proposal(
+        subjects.map((r) => ({
+          tool: 'tag',
+          subject: r.id,
+          name: tag[2],
+          enabled: !/untag|移除/iu.test(tag[1]),
+          color: tag[3] ?? null,
+        })),
+        'Update the tag **' + tag[2] + '**.',
+        '更新標籤「' + tag[2] + '」。',
+      );
+    }
+    if (project.filter?.length && /^(?:#|find|list|show|search|搜尋|列出|尋找)/iu.test(command)) {
+      const matches = [
+        ...project.documents.filter((d) => project.filter.every((n) => d.tags?.includes(n))),
+        ...project.rows,
+      ];
+      return {
+        decision: 'answer',
+        reply: (
+          matches.map((r) => '- ' + r.title).join('\n') || say('No tagged items found.', '找不到相符項目。')
+        ).slice(0, 5800),
+        checks: [],
+        operations: null,
+      };
+    }
     const child = prompt.match(
       /^(?:(?:add|create)(?: a)? (?:child board|sub-board)|新增子白板|建立子白板)\s*[“"「『]([^”"」』\n]{1,140})[”"」』][.。]?$/iu,
     );

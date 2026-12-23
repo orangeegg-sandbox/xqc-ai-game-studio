@@ -22,6 +22,7 @@ export type Scope = {
 };
 export type ScreenLink = (screen: HudScreen, layer: string) => void;
 export const scopeNames = {
+  document: 'Game Bible',
   hud: 'Game UI',
   board: 'Canvas',
   scene: 'Canvas · Flow',

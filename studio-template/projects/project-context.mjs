@@ -2,6 +2,7 @@ import { artGuide, visualRequest } from './art-direction.mjs';
 import { memoryQuery, memoryState, valueQuestion, valueSummary } from './recall.mjs';
 import { valueLinks } from './values.mjs';
 import { agentPlan } from './audience.mjs';
+import { tagQuery, tagsOf } from './tags.mjs';
 import { boardChain, openComments } from './board-data.mjs';
 import { sectionText, objectInfo, resolvedFeature, checksFor } from './objects.mjs';
 export { sectionText } from './objects.mjs';
@@ -15,6 +16,7 @@ const shorten = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const block = (...rows) => rows.filter(Boolean).join('\n');
 export const areas = /** @type {const} */ ({
   overview: 'Overview',
+  document: 'Game Bible',
   feature: 'World Editor',
   decision: 'Design decisions',
   section: 'Game Bible',
@@ -294,9 +296,38 @@ const aliases = [
 // remain bounded. The exact data is shared by the preview and server check.
 export function projectContext(plan, prompt, target, review) {
   plan = agentPlan(plan);
+  const assigning = /^(?:tag|untag|(?:add|apply|remove) (?:the )?(?:tag\b|#)|加上標籤|移除標籤|標籤)/iu.test(
+    prompt.trim(),
+  );
+  const filter = tagQuery(plan, assigning ? '' : prompt);
+  // A mistyped or private tag in a lookup must not expand into an
+  // unfiltered project request. Other uses of # (pins, hex colors) are text.
+  const unknown = /^(?:list|show|find|search|搜尋|列出|尋找)\s+#/iu.test(prompt.trim())
+    ? filter.text.match(/(?:^|\s)#([\p{L}][^#\s.,!?，。！？、:：]{0,39})/u)?.[1]
+    : undefined;
+  const matches = (id) => !unknown && filter.matches(id);
+  const positions = new Map();
+  const countsByDoc = new Map();
+  for (const s of plan.sections) {
+    const key = s.document ?? 'overview';
+    const n = (countsByDoc.get(key) ?? 0) + 1;
+    positions.set(s.id, n);
+    countsByDoc.set(key, n);
+  }
+  const pages = [
+    { id: 'overview', title: 'Overview & Core Loop', slug: 'overview' },
+    ...(plan.documents ?? []),
+  ];
+  const owner = new Map(plan.sections.map((s) => [s.id, s.document ?? 'overview']));
+  const outlines =
+    /\b(documents?|pages?|sections?|split|separate|extract|move|overview)\b|文件|文檔|段落|分拆|拆分|章節/iu.test(
+      prompt,
+    );
   const all = sources(plan);
   const guide = visualRequest(plan, prompt, target) ? artGuide(plan) : undefined;
   const focus = focusedIds(target, review);
+  const currentDocument =
+    target?.kind === 'section' ? owner.get(target.id) : target?.kind === 'document' ? target.id : undefined;
   const q = prompt.toLowerCase();
   const hints = [
     ...new Set([
@@ -326,10 +357,14 @@ export function projectContext(plan, prompt, target, review) {
   };
   const ranked = all
     .filter((r) => r.kind !== 'overview' && r.kind !== 'review')
+    .filter((r) => matches(r.id) || (owner.has(r.id) && matches(owner.get(r.id))))
     .filter(
       (r) => r.kind !== 'decision' || focus.includes(r.id) || (!r.remembered && r.memoryState === 'normal'),
     )
-    .map((r) => ({ r, score: score(r) }))
+    .map((r) => ({
+      r,
+      score: score(r) + (outlines && r.kind === 'section' ? 35 : 0) + (filter.tags.length ? 60 : 0),
+    }))
     .sort((a, b) => b.score - a.score);
   const rows = [],
     included = new Set();
@@ -369,6 +404,8 @@ export function projectContext(plan, prompt, target, review) {
     rows.push({
       id,
       kind,
+      ...(kind === 'section' ? { document: owner.get(id), position: positions.get(id) } : {}),
+      ...(plan.tagged?.[id]?.length ? { tags: tagsOf(plan, id).map((t) => t.name) } : {}),
       title: shorten(title, 160),
       summary,
       ...(formulas ? { formulas } : {}),
@@ -408,6 +445,28 @@ export function projectContext(plan, prompt, target, review) {
     }
   return {
     title: plan.name,
+    ...(currentDocument && pages.some((d) => d.id === currentDocument) && matches(currentDocument)
+      ? { currentDocument }
+      : {}),
+    documents: pages
+      .filter((d) => matches(d.id) || rows.some((r) => r.document === d.id))
+      .sort(
+        (a, b) =>
+          Number(b.id === currentDocument) - Number(a.id === currentDocument) ||
+          Number(b.id === 'overview') - Number(a.id === 'overview') ||
+          Number(q.includes(b.title.toLowerCase())) - Number(q.includes(a.title.toLowerCase())),
+      )
+      .slice(0, 64)
+      .map((d) => ({
+        id: d.id,
+        title: d.title,
+        count: countsByDoc.get(d.id) ?? 0,
+        ...(plan.tagged?.[d.id] ? { tags: tagsOf(plan, d.id).map((t) => t.name) } : {}),
+      })),
+    ...(plan.tags?.length ? { tags: plan.tags.map(({ name, color }) => ({ name, color })) } : {}),
+    ...(unknown || filter.tags.length
+      ? { filter: [...filter.tags.map((t) => t.name), ...(unknown ? [unknown] : [])] }
+      : {}),
     checks: checksFor(plan),
     platform: shorten(plan.platform, 160),
     engine: plan.delivery?.kind,
@@ -428,6 +487,13 @@ export function projectContext(plan, prompt, target, review) {
   };
 }
 export function defaultProjectScope(target, reference, prompt) {
+  if (
+    !reference &&
+    /\b(documents?|pages?|split|extract|tags?|tagged|untag)\b|文件|拆分|分拆|標籤|标签|(?:^|\s)#[^\s\d]/iu.test(
+      prompt,
+    )
+  )
+    return true;
   if (
     !reference &&
     (/^(?:what(?: is|'s) implemented|check game values|show implementation|which tools can I use|show tools|show plugins|可用工具|哪些工具可以使用|顯示插件|檢查遊戲數值|已實作甚麼)/iu.test(
