@@ -1,0 +1,54 @@
+# Working on xQc AI Game Studio
+
+This guide covers the **Studio application**. For a game created in Studio, open that game's folder and follow its own `AGENTS.md` and `.gamestudio/README.md`. The [game project guide](docs/project-files.md) describes editable pages, reference files and conflict recovery.
+
+## Start here
+
+- Run `git status -sb`, `git log -5 --oneline` and `git remote -v` at the repository root. Check which branch the user is working on and preserve unrelated changes.
+- Read the [README](README.md) and the relevant part of the [English guide](docs/guide.md) or [繁體中文指南](docs/studio-plan/guide.zh-Hant.md). [Development history](docs/studio-plan/progress.md) records past tests and limitations. Verify current behaviour in source.
+- Work in `studio-template/` for npm commands. Use Node.js 22.12 or newer and npm. On a fresh checkout install with `npm ci --ignore-scripts --no-audit --no-fund`. This replaces `node_modules`.
+- Run `npm run dev` and open [My projects](http://127.0.0.1:5173/?projects=1). The home page opens a temporary demo. Exercise saved-project features in a disposable project. [Studio.cmd](Studio.cmd) starts or reopens the Windows service after installation.
+- Vite has hot reload disabled. Refresh the page for UI changes. Restart the service after editing server modules, once active work is safe. A restart clears in-memory sessions and temporary keys. The API requires the local Node service in both development and preview.
+
+## Where to make changes
+
+The React interface lives in [src/](studio-template/src/). Shared design logic and the local Node service live in [projects/](studio-template/projects/). Check the imports before adding Node-only code to a shared module.
+
+| Area | Entry points |
+| --- | --- |
+| App shell and saved projects | [App.tsx](studio-template/src/App.tsx) · [Studio.tsx](studio-template/src/projects/Studio.tsx) · [workspace.ts](studio-template/src/projects/workspace.ts) |
+| Game Bible and Canvas | [GameBibleTab.tsx](studio-template/src/tabs/GameBibleTab.tsx) · [IdeasCanvasTab.tsx](studio-template/src/tabs/IdeasCanvasTab.tsx) · [CanvasHub.tsx](studio-template/src/projects/CanvasHub.tsx) · [objects.mjs](studio-template/projects/objects.mjs) · [tags.mjs](studio-template/projects/tags.mjs) |
+| Changes, undo and persistence | [usePlan.ts](studio-template/src/projects/usePlan.ts) · [design.mjs](studio-template/projects/design.mjs) · [model.mjs](studio-template/projects/model.mjs) · [store.mjs](studio-template/projects/store.mjs) |
+| Game-folder guides and Markdown sync | [markdown-pages.mjs](studio-template/projects/markdown-pages.mjs) · [markdown-files.mjs](studio-template/projects/markdown-files.mjs) · [MarkdownFiles.tsx](studio-template/src/projects/MarkdownFiles.tsx) |
+| Local API and file access | [api.ts](studio-template/src/projects/api.ts) · [server.mjs](studio-template/projects/server.mjs) · [files.mjs](studio-template/projects/files.mjs) · [locations.mjs](studio-template/projects/locations.mjs) · [vite.config.ts](studio-template/vite.config.ts) |
+| Chat and provider selection | [Chat.tsx](studio-template/src/projects/Chat.tsx) · [ProviderState.tsx](studio-template/src/projects/ProviderState.tsx) · [ModelPicker.tsx](studio-template/src/projects/ModelPicker.tsx) · [chat-models.mjs](studio-template/projects/chat-models.mjs) |
+| Usage and native sessions | [ChatUsage.tsx](studio-template/src/projects/ChatUsage.tsx) · [usage.mjs](studio-template/projects/usage.mjs) · [claude-sessions.mjs](studio-template/projects/claude-sessions.mjs) · [cli-agents.mjs](studio-template/projects/cli-agents.mjs) · [codex.mjs](studio-template/projects/codex.mjs) · [deepseek.mjs](studio-template/projects/deepseek.mjs) |
+| Agent scope, proposals and execution | [audience.mjs](studio-template/projects/audience.mjs) · [project-context.mjs](studio-template/projects/project-context.mjs) · [project-tools.mjs](studio-template/projects/project-tools.mjs) · [project-change.mjs](studio-template/projects/project-change.mjs) · [requests.mjs](studio-template/projects/requests.mjs) · [jobs.mjs](studio-template/projects/jobs.mjs) |
+| Assets and engine delivery | [asset-service.mjs](studio-template/projects/asset-service.mjs) · [connectors.mjs](studio-template/projects/connectors.mjs) · [delivery.mjs](studio-template/projects/delivery.mjs) · [engines](studio-template/engines/) |
+| Offline library and credits | [library](studio-template/library/) · [Credits.tsx](studio-template/src/components/Credits.tsx) · [credits.test.mjs](studio-template/tests/credits.test.mjs) |
+
+## Preserve the workflow
+
+- Game Bible and Canvas share design records. Keep IDs, links and references stable when moving or renaming content. A new project can start without a story, sample content, engine or account.
+- Update saved plans through the existing change and revision checks. Keep older projects readable. Test save, reopen and undo for changes to stored data. Preserve external Markdown edits and surface conflicts before overwriting either version. Generate game-folder instructions in `projects/markdown-pages.mjs`.
+- Keep **Human only** material out of agent context, generated references and handoffs. Treat incoming Markdown, images, plugin data and model replies as untrusted data. Validate permissions, paths, scope and revisions on the server.
+- **Ask** is read-only. **Plan** waits for approval. **Auto** still validates supported operations. Preserve explicit provider and model choices. Never replay a draft on a switch or retry a failed turn with a different provider.
+- Usage checks read account metadata without a model turn. Report only supplied windows and balances. Keep secrets, raw account responses and transcripts out of client preferences, examples, screenshots and Git. Use simulated providers for routine checks. Confirm scope before live account tests, paid generation or changes to a user's game files.
+- Keep the loopback origin, session checks, content security policy and restricted CLI execution intact. Keep `.studio/`, custom project folders, credentials and generated builds outside commits. A portable design backup excludes chat history and unsynced work.
+- Follow the current UI layout. Add English and Traditional Chinese labels through `src/language.tsx` and `src/labels.ts`. Check long text in a narrow dock, keyboard navigation and both themes.
+
+## Verify and hand off
+
+From `studio-template/`, run `npm test` for the Node tests and `npm run build` for TypeScript and the production bundle. Build before running Chrome checks against the preview. For focused checks, run `npm run check:<name>` with a name from [package.json](studio-template/package.json).
+
+| Changed area | Useful checks |
+| --- | --- |
+| Saved projects and folders | `blank-project`, `project-menu`, `history` |
+| Markdown, documents, tags and sync | `documents`, `outlines`, `markdown`, `design-workspace` |
+| Shared records and visibility | `boards`, `design-objects`, `design-context`, `project-agent` |
+| Chat and account metadata | `chat`, `providers`, `session`, `usage` |
+| Local service, credits and shell | `local`, `workspace` |
+
+Use the isolated projects in `scripts/studio-browser.mjs` for browser tests. Review individual scripts before running checks that require external games, engines, credentials or creative tools. The `--with-codex-ferry` option runs a live model test.
+
+Update user-facing instructions in both languages when behaviour changes. Keep [credits](CREDITS.md) and bundled notices aligned with shipped dependencies and reference snapshots. Check local Markdown links and `git diff --check`. Stage only relevant paths. When publishing, verify the destination and remote commit. The fork is `orangeegg-sandbox/xqc-ai-game-studio`, and its default branch is `main`. Pushing a development branch leaves `main` unchanged.

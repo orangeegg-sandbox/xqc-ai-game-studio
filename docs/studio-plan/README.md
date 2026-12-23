@@ -6,7 +6,11 @@
 
 ## 近期進展
 
-**2026 年 12 月 23 日 · 企劃檔案和助理**　[Markdown 工作流程](project-files.zh-Hant.md)可在 Studio 以外閱讀和修改設計。企劃對話能拆分和連結文件，遊戲設計文件和白板共用可自訂標籤。Claude Code 可在終端機繼續新會話。
+**2026 年 12 月 24 日 · 對話用量**　[查看剩餘額度和重設時間](providers.zh-Hant.md#查看剩餘用量)，在同一個面板比較供應商並保留草稿。詳見[接駁方式](integrations.zh-Hant.md#供應商及帳戶)及[驗收紀錄](progress.md)。
+
+**2026 年 12 月 24 日 · 企劃檔案和助理**　[Markdown 工作流程](project-files.zh-Hant.md)可在 Studio 以外閱讀和修改設計。企劃對話能拆分和連結文件，遊戲設計文件和白板共用可自訂標籤。Claude Code 可在終端機繼續新會話。修改 Studio 本身時請先看[開發指引](../../AGENTS.md)。
+
+**2026 年 12 月 23 日 · 文件管理**　可在 Game Bible 的文件選單[刪除文件](guide.zh-Hant.md#刪除遊戲設計文件)，並在同一工作階段復原。
 
 **2026 年 12 月 23 日 · 文件和鳴謝**　[目前工作台](evidence/harbour-workspace.png)展示白板和 Game Bible 如何共用同一筆設計。原版示範截圖已整理到[獨立圖集](../upstream-gallery.md)。可從「設定 → 鳴謝及授權」離線查看程式與字型的授權原文。
 

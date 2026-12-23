@@ -2,7 +2,7 @@
 
 A local workspace for designing and testing a game plan. Write the rules in **Game Bible**, arrange them on **Canvas**, then compare the design with gameplay and turn feedback into tasks.
 
-[User guide](docs/guide.md) · [繁體中文指南](docs/studio-plan/guide.zh-Hant.md) · [Examples](#try-an-example) · [Credits and licences](CREDITS.md)
+[User guide](docs/guide.md) · [繁體中文指南](docs/studio-plan/guide.zh-Hant.md) · [Examples](#try-an-example) · [Contributor guide](AGENTS.md) · [Credits and licences](CREDITS.md)
 
 ![Harbour Sprint showing the boat, handling rule and boost on Canvas beside their shared Game Bible records](docs/studio-plan/evidence/harbour-workspace.png)
 
@@ -12,7 +12,7 @@ A local workspace for designing and testing a game plan. Write the rules in **Ga
 
 Install [Node.js](https://nodejs.org/) **22.12 or newer** with npm. Windows is the primary tested platform. Chrome with WebGL is needed for automated captures and browser checks. You can plan a game without an AI account, API key or game engine.
 
-Clone the repository and start Studio. Git checks out the default branch, `main`, automatically.
+Clone the repository and start Studio. A normal clone checks out `main`. If you are reading a development branch on GitHub, [check which version you want](docs/guide.md#update-an-existing-checkout) before opening a project saved with newer features.
 
 ```sh
 git clone https://github.com/orangeegg-sandbox/xqc-ai-game-studio.git
@@ -51,13 +51,15 @@ Open **My projects** to create a local copy of an example. The first six work wi
 
 ## Agents and engine support
 
-Every saved project has [editable Markdown files](docs/project-files.md) in `.gamestudio/game-bible/`. Open `.gamestudio/README.md` for the design index and Canvas references. An outside coding agent can start with `AGENTS.md` or `CLAUDE.md`. Studio imports compatible edits automatically and shows conflicts for review.
+**Working on your game?** Open **My projects → ⋯ → Open in File Explorer**. In that folder, start with `AGENTS.md` or `CLAUDE.md`, then open `.gamestudio/README.md` for the design index and Canvas references. Edit [Game Bible Markdown](docs/project-files.md) in `.gamestudio/game-bible/`. Studio imports compatible edits automatically and shows conflicts for review.
+
+**Working on Studio itself?** The [repository's AGENTS.md](AGENTS.md) maps features to implementation files and checks. Keep private game folders separate from the application source.
 
 Use **Ctrl+K** with `#Core` to [find tagged decisions](docs/project-files.md#organise-with-tags) across the Game Bible and Canvas. In Chat, the planner can [split a long document](docs/project-files.md#split-a-long-overview) into linked pages while retaining the original sections.
 
 **Settings → Providers** configures Codex, Claude Code, Antigravity (AGY), DeepSeek API and asset tools. Choose a model in Chat. **Ask** is read-only, **Plan** waits for approval and **Auto** applies supported changes after validation. Provider requests may use your account allowance. [Provider setup](docs/guide.md#choose-a-model-and-asset-providers)
 
-Open [Remaining](docs/guide.md#check-remaining-usage) below the Chat composer to see the limits your provider reports, check reset times and compare providers without sending your draft.
+Open [Remaining](docs/guide.md#check-remaining-usage) below the Chat composer to check five-hour and weekly allowances, model-specific limits or an API balance where available. [Compare providers](docs/studio-plan/evidence/chat-usage-compare.png) keeps your draft intact. Account checks can contact a provider without sending a chat message.
 
 New Claude Code conversations normally keep a separate native transcript. Use the terminal icon in Chat for the [resume command and opt-out](docs/project-files.md#resume-in-claude-code).
 

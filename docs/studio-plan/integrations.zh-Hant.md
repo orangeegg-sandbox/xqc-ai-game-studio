@@ -11,9 +11,23 @@
 [直接附件](../../studio-template/projects/chat-files.mjs)以本次工作的編號儲存。原始檔名只用於顯示。伺服器核對檔案類型、大小、圖片格式、可見範圍和內容摘要，批准計劃前會再驗證。文字當成不可信的參考資料。圖片只交給可讀圖的模型。舊對話和附件可在本機查閱。
 
 - [Codex](../../studio-template/projects/codex.mjs) 只從本機模型清單抽取可見的型號、顯示名稱、輸入類型和可用強度，使用 `--model` 及 `model_reasoning_effort` 交給 CLI。
-- [Claude Code 和 AGY](../../studio-template/projects/cli-agents.mjs) 在獨立臨時目錄以標準輸入接收結構化訊息。Claude Code 以 SDK 初始化訊息取得模型識別碼，沒有送出企劃或提示。執行對話時要求支援安全模式、受限模式、關閉工具及工作階段保存。AGY 在 Plan 模式使用 sandbox 和本次專用的拒絕規則，接收文字，沒有續接舊對話。AGY 自己可能保存對話。
+- [Claude Code](../../studio-template/projects/cli-agents.mjs) 透過 SDK 初始化訊息取得模型識別碼。對話使用安全模式和受限模式，關閉工具。新對話預設在企劃資料夾啟動[原生會話](../../studio-template/projects/claude-sessions.mjs)，方便在終端機[接續對話](project-files.zh-Hant.md#在-claude-code-繼續對話)。只有企劃、對話、路徑、隱藏範圍及標籤篩選相符才會沿用。關閉保留功能、選擇 **Selection only** 或交接獨立工作稿時，改用臨時目錄並關閉該次會話保存。
+- [AGY](../../studio-template/projects/cli-agents.mjs) 在獨立臨時目錄以標準輸入接收文字。Plan 模式使用 sandbox 和本次專用的拒絕規則。Studio 不會續接舊對話，AGY 自己可能保存對話。
 - [DeepSeek](../../studio-template/projects/deepseek.mjs) 使用固定 HTTPS 網址。連接檢查只查模型清單，送出時才交接訊息。金鑰只用於主機的授權標頭，不會加入模型上下文。瀏覽器偏好、專案及工作紀錄不會保存金鑰或供應商的內部推理。
 - [圖片服務](../../studio-template/projects/asset-service.mjs) 統一核對素材、角色及介面的生成權限，沿用每次請求識別碼。停用 Codex 或 AGY 對話後，仍可按需要開放各自的圖片功能。
+
+### 帳戶用量和對話權限
+
+[用量面板](../../studio-template/src/projects/ChatUsage.tsx)透過本機服務查詢目前企劃已啟用的供應商。[用量轉換和快取](../../studio-template/projects/usage.mjs)只保留顯示所需的時段、模型組別、餘額、限制狀態和時間。查詢不會建立聊天工作、授予送出權限或交接專案內容。若查詢期間停用服務或更換 DeepSeek 金鑰，伺服器會拒絕舊結果。
+
+| 供應商 | 查詢途徑 |
+| --- | --- |
+| Codex | 透過 app-server 的 `account/rateLimits/read` 查詢帳戶，不開啟對話。送出聊天訊息仍使用 `codex exec`。 |
+| Claude Code | 透過實驗性的 `get_usage` 控制訊息查詢，設定 `skip_behaviors: true` 略過本機對話紀錄掃描。 |
+| AGY | 確認已安裝的版本支援 `usage`，再執行 `agy usage --json`，按模型組別顯示。 |
+| DeepSeek | 首次開啟該服務的用量面板或比較供應商時，向固定的 `/user/balance` 端點查詢貨幣餘額。 |
+
+見[用量和重設時間](providers.zh-Hant.md#查看剩餘用量)及[本機服務測試](../../studio-template/tests/usage.test.mjs)。
 
 ## 專案插件和數值交接
 

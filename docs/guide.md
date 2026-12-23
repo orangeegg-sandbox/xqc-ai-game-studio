@@ -9,9 +9,9 @@
 | Work outside Studio | [Markdown files](project-files.md) · [Split a page](project-files.md#split-a-long-overview) · [Tags](project-files.md#organise-with-tags) · [Claude Code sessions](project-files.md#resume-in-claude-code) |
 | Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
 | Test an idea | [Combat and art direction](#test-one-game-mechanic-and-its-art-direction) · [Linked workshop](#take-one-design-change-into-a-playable-test) · [Ferry comparison](#try-an-authorised-scene-edit) |
-| Work with an agent | [Models and permissions](#choose-a-model-and-asset-providers) · [Design briefs and engine files](#plan-a-scene-and-hand-it-to-another-agent) · [Offline guides](#offline-reference-library) |
+| Work with an agent | [Models and permissions](#choose-a-model-and-asset-providers) · [Remaining usage](#check-remaining-usage) · [Design briefs and engine files](#plan-a-scene-and-hand-it-to-another-agent) · [Offline guides](#offline-reference-library) |
 | Try the separate Hotaru game | [Setup and play](#play-the-external-rpg) · [Links](#connect-a-design-decision-to-its-visual-reference) · [UI](#design-the-game-interface) · [Teahouse, animation and sound](#try-the-teahouse-study) · [Characters](#make-and-try-a-character) |
-| Work on Studio | [Development and checks](#development-and-checks) · [Original demo gallery](upstream-gallery.md) · [Test history](studio-plan/progress.md) |
+| Work on Studio | [Contributor guide](../AGENTS.md) · [Development and checks](#development-and-checks) · [Original demo gallery](upstream-gallery.md) · [Test history](studio-plan/progress.md) |
 
 ## Start Studio
 
@@ -32,15 +32,21 @@ Use the **Settings** gear to select **English** (default) or **繁體中文** an
 
 ### Update an existing checkout
 
-If you cloned an earlier development branch, keep your existing folder so Studio can find its local projects. Wait for **Saved**, stop the server and check `git status`. Save any local code changes before switching branches. Run these commands from the repository root if `origin` points to this fork.
+Keep your existing checkout so Studio can find its local projects. Wait for **Saved**, resolve any Markdown conflicts, copy unsent drafts and stop the server. [Back up your project](#what-to-back-up) before changing versions. Save any local code changes separately.
+
+From the repository root, check that `origin` points to `orangeegg-sandbox/xqc-ai-game-studio`. The first line of `git status -sb` shows your branch and its tracking branch.
 
 ```sh
+git remote -v
 git fetch origin
-git switch main
-git pull --ff-only origin main
+git status -sb
 ```
 
-If Git reports that the branches have diverged, stop and review the local commits. After a successful update, repeat the [installation and launch steps](../README.md#run-studio) from inside `studio-template`, starting with `npm ci`.
+- **Update the version you use.** If your current branch tracks the matching branch on `origin`, run `git pull --ff-only`. This works on both `main` and a tracked development branch.
+- **Try the development version.** If the feature you need is still on `origin/codex/studio-projects`, use `git switch codex/studio-projects` after fetching, then check the tracking branch and run `git pull --ff-only`. The default installation uses `main`.
+- **Return to the default branch.** Check that `main` includes the features your projects use before running `git switch main` and `git pull --ff-only origin main`. Older builds can reject newer project formats.
+
+If Git reports a missing tracking branch or divergent history, review your local commits before continuing. After updating, repeat the [installation and launch steps](../README.md#run-studio) from inside `studio-template`, starting with `npm ci`. Refresh any open Studio tabs and re-enter temporary provider keys if needed.
 
 ## Start a saved project
 
@@ -97,7 +103,7 @@ Use **Ctrl+B**, **Ctrl+I** and **Ctrl+K** for bold, italic and a link. The **`</
 Use **Project overview → Markdown files** to open the design index and check sync status. Outside agents can follow the project's `AGENTS.md` or `CLAUDE.md`. See [file structure, automatic imports and recovery](project-files.md).
 
 - Click the title at the top of **Chat** to open [Chat history](studio-plan/evidence/chat-catalogue.png). Search messages or attachment names, filter by workspace, pin a conversation or use the pencil to edit its title and category. **New chat** starts a separate conversation. Earlier Studio messages remain together in the original conversation.
-- Reopening a chat only reads local records. Use **Quote this exchange** to include one earlier question and reply in a new request. The selection under the title shows the current workspace context. Each past message retains its own original context.
+- Reopening a chat loads local history without replaying messages. The [usage indicator](#check-remaining-usage) can check account limits separately. Use **Quote this exchange** to include one earlier question and reply in a new request. The selection under the title shows the current workspace context. Each past message retains its own original context.
 - **Claude Code** also retains a native conversation by default for new chats. The terminal icon shows its name, project folder and resume command. Turn this off in **Chat → … → Keep this chat in Claude Code**. See [what the CLI remembers](project-files.md#resume-in-claude-code).
 - In [New project](studio-plan/evidence/locations-preview.png), leave **Save in** empty for the default folder, or paste an existing local parent path. **Browse** opens the Windows picker. Adjust **Folder name** and check the destination before creating. Studio creates a fresh folder and refuses to overwrite an existing one.
 - Click the project name to see **Project overview → Project folder**. Copy the path or choose **Open in File Explorer**. The **⋯** menu beside a saved project in **My projects** also opens the folder. This folder holds the Studio plan, assets, private communications and attachments. Choose an engine output folder separately under **Engine files**.

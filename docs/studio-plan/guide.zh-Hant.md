@@ -6,7 +6,7 @@
 | --- | --- |
 | 開始第一份企劃 | [開啟和關閉](#開啟和關閉) · [指定資料夾](#選擇和開啟專案資料夾) · [空白企劃](#從空白企劃開始) · [編輯 Markdown](#直接編輯排版後的文字) |
 | 畫出遊戲全貌 | [柳岸村草圖](willowbank.zh-Hant.md) · [共用物件和七種白板](canvas.zh-Hant.md) · [世界編輯器和企劃分析](world.zh-Hant.md) |
-| 討論及測試設計 | [模型及對話紀錄](providers.zh-Hant.md) · [美術方向和 AI 閱讀範圍](lantern-guard.zh-Hant.md) · [實測格擋時機](linked-workshop.zh-Hant.md) |
+| 討論及測試設計 | [模型及對話紀錄](providers.zh-Hant.md) · [剩餘用量及切換供應商](providers.zh-Hant.md#查看剩餘用量) · [美術方向和 AI 閱讀範圍](lantern-guard.zh-Hant.md) · [實測格擋時機](linked-workshop.zh-Hant.md) |
 | 將設計帶入遊戲 | [素材及引擎](project-agent.zh-Hant.md) · [角色與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [動畫、聲音和任務](creative.zh-Hant.md) |
 | 保留或整理資料 | [刪除文件](#刪除遊戲設計文件) · [備份和復原](#儲存搬移及復原資料) · [移除或重新命名專案](#移除或重新命名專案) · [離線資料庫](../offline-library.zh-Hant.md) |
 | 在其他工具繼續工作 | [Markdown 檔案](project-files.zh-Hant.md) · [拆分總覽](project-files.zh-Hant.md#將總覽拆成多份文件) · [共用標籤](project-files.zh-Hant.md#共用標籤) · [Claude Code 會話](project-files.zh-Hant.md#在-claude-code-繼續對話) |
@@ -15,7 +15,13 @@
 
 首次使用請安裝 Node.js 22.12 或以上版本及 npm，然後跟隨[安裝步驟](../../README.md#run-studio)。普通的 `git clone` 會自動選用預設分支 `main`。日後可在 Windows 雙擊根目錄的 [Studio.cmd](../../Studio.cmd)，或在 `studio-template` 執行 `npm run dev`。使用 [127.0.0.1:5173](http://127.0.0.1:5173/)，保留啟動視窗。工作完成並見到「已儲存」後，在該視窗按 Ctrl+C 關閉服務。
 
-**已經下載過開發版？** 保留原有資料夾，讓 Studio 繼續讀取本機企劃。先儲存工作、關閉服務，執行 `git status` 並保存本機程式碼改動。若 `origin` 指向本專案，請在根目錄按[更新步驟](../guide.md#update-an-existing-checkout)切換到 `main`。如 Git 提示分支已分歧，請先核對本機提交。更新成功後，到 `studio-template` 從 `npm ci` 那一行開始執行[安裝及啟動指令](../../README.md#run-studio)。
+**更新已安裝的版本**　保留原有資料夾，讓 Studio 繼續讀取本機企劃。先儲存工作、處理 Markdown 衝突、另存未送出的草稿並[備份企劃](#儲存搬移及復原資料)，再關閉服務。請先保存本機程式碼改動。
+
+在版本庫根目錄用 `git remote -v` 確認 `origin` 指向 `orangeegg-sandbox/xqc-ai-game-studio`，再執行 `git fetch origin` 及 `git status -sb`。
+
+- 當前分支已追蹤 `origin` 的同名分支時，用 `git pull --ff-only` 更新即可。
+- 若所需功能仍只在開發分支，可用 `git switch codex/studio-projects` 切換，再核對追蹤分支及更新。回到預設分支前，先確認 `main` 已包含企劃用到的功能。舊版本可能無法開啟新版格式。
+- 若 Git 提示分支已分歧或缺少追蹤分支，先核對本機提交。更新成功後，到 `studio-template` 從 `npm ci` 那一行開始執行[安裝及啟動指令](../../README.md#run-studio)。重新整理已開啟的分頁，按需要重新輸入臨時金鑰。
 
 白板、故事圖、手動比較、離線規劃器和資料庫都可以在本機使用。自動擷取及瀏覽器測試需要已安裝的 Google Chrome 和 WebGL。
 
@@ -26,6 +32,8 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 ## 選擇起點
 
 **選擇助理和模型**　在已儲存的企劃按 **Chat**。在右下角選模型、版本和推理強度，直接輸入訊息即可。首次送出會自動檢查連接。按 **＋** 附圖或文字檔，盾牌選 Ask、Plan 或 Auto，**…** 查看引用範圍及匯出工作稿。見[模型、附件和工作進度](providers.zh-Hant.md)。
+
+**查看額度**　按輸入框下方的「尚餘」或「用量」，查看供應商提供的五小時及每週餘額、重設時間或 API 帳戶餘額。按[比較供應商](providers.zh-Hant.md#查看剩餘用量)可保留草稿並切換服務。查詢額度可能會連接供應商，過程不會送出企劃或草稿。
 
 打開 Studio 後，會直接進入原版 **Canvas**。左上角的 Last Lantern、Space Hoops 是可以操作的示範，修改只保留在當前頁面。
 
@@ -187,7 +195,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 私人專案可在 **Chat** 使用 Codex。**Game UI → Generate with Codex** 會送出所選畫面的現用遊戲截圖及設計要求。**Assets** 另有獨立的實驗功能「用 Codex 生成原稿」，只在按該按鈕時才會送出角色要求及選定的參考圖。原版 **Draft**、**Your direction**、**AI Direction** 及 **Queue** 是本機手動交接工具。加入佇列不會向模型送出任何內容，需要保留的文字可在離開前按 **Copy notes to Tasks**。
 
 1. 按 **Chat** 或 **討論 N 個標記**。輸入框只顯示一個對照摘要。預設附上兩張完整標註圖、編號、相對位置和留言。換版本會按當前畫面重新整理。舊圖、已解決的留言及其他企劃不會夾帶。缺少其中一張圖時只附已有的一張。只支援文字的連接會自動使用編號和位置說明。
-2. 在 Chat 右下角選取 Codex 的模型。首次送出時會自動核實 Windows 桌面版的 ChatGPT 登入。寫下要求，或留空讓它逐點比較。只有按下 **Send** 才會將資料交給 Codex 雲端。關閉對照摘要可單純對話。
+2. 在 Chat 右下角選取 Codex 的模型。首次送出時會自動核實 Windows 桌面版的 ChatGPT 登入。寫下要求，或留空讓它逐點比較。按下 **Send** 才會將這次的訊息和所選參考資料交給 Codex。關閉對照摘要可單純對話。
 3. 點 **A + B 對照** 或 **…** 可檢視圖片和編號。需要額外背景才選 **Include design summary**。在[選項旁的問號](evidence/chat-help.png)上停留、點按或用 Tab 聚焦即可查看說明。焦點在勾選框時也可按 **?**，按 **Esc** 先收起提示。查看說明不會勾選或送出。上次的問答只在選擇「引用這次問答」後才會加入。未送出的聊天草稿只留在目前分頁。
 4. **Chat 可修改螢火橋的介面草稿。** 查看[茶屋的圖層和審批方式](game-ui.zh-Hant.md)。角色、動畫和音效則在各自的工具套用。要試可復原的改動，請在渡輪範例的實機 B 圖圈選木箱，按「加入對話」，選模式，再按 **…** 明確允許這次調整木箱。下面是已測過的要求。
 

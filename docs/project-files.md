@@ -4,7 +4,9 @@
 
 ## Open a saved project
 
-Click the file icon beside **Documents** in Game Bible or choose **Project overview → Markdown files**. Use **Open in File Explorer** to reach the project folder. Hand an outside coding agent the project folder and ask it to start at `AGENTS.md`. You can read the Markdown in any editor with Studio closed.
+Click the file icon beside **Documents** in Game Bible or choose **Project overview → Markdown files**. Use **Open in File Explorer** to reach the saved game's folder. Its `AGENTS.md` points a coding agent to the design index. You can read the Markdown in any editor with Studio closed. The [application contributor guide](../AGENTS.md) covers changes to Studio itself.
+
+For a design-only handoff, share just the reviewed pages and approved references. Access to the whole project folder also exposes private history and files. See [Privacy boundary](#privacy-boundary).
 
 ```text
 My game/

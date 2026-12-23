@@ -6,6 +6,8 @@
 
 按 Game Bible 左欄「文件」旁的檔案圖示，或從 **Project overview → Markdown files** 開啟同步面板。按 **Open in File Explorer** 就會到達企劃根目錄。想交給另一個編程助理，可請它先讀 `AGENTS.md` 和 `.gamestudio/README.md`。
 
+若只想交接部分設計，請只分享核對過的頁面和參考檔案。整個企劃資料夾還包含私人紀錄。要修改 Studio 軟件本身，請改看[版本庫根目錄的 AGENTS.md](../../AGENTS.md)。
+
 | 位置 | 用途 |
 | --- | --- |
 | `AGENTS.md`、`CLAUDE.md` | 指向企劃索引，說明助理可以怎樣工作。原有的同名檔案會保留。 |
