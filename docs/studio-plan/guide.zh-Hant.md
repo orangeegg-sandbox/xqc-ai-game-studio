@@ -18,10 +18,22 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 - 想先畫出整個世界，在 **Canvas → Project tools → World Editor** 選 **Sketch routes**，或從專案選單建立 **Hotaru · Lantern paths**。用 **Play world** 走到兩個結局，再看 **Project Intelligence** 的機制、道具、路線及工時檢查。[完整操作和範例](world.zh-Hant.md)
 - 想先看一條完整流程，可匯入 **Hotaru · Temple study**，在 **Preview** 試走，再用 **Chat → Local planner → Plan** 加入場景。用 **Export brief** 選取一段設計，交給另一個 Agent。見[四幕範例與交接步驟](project-agent.zh-Hant.md)。
 
+## 選擇和開啟專案資料夾
+
+在[專案選單](http://127.0.0.1:5173/?projects=1)按 **New project**。如果只需要預設位置，填寫 **Project name** 即可。
+
+1. 想自行指定位置，可在 **Save in** 貼上現有的本機上層資料夾路徑，或在 Windows 按 **Browse**。若選擇器沒有回應，可按 **Cancel picker** 再貼上路徑，已填寫的名稱和位置會保留。
+2. **Folder name** 預設沿用遊戲名稱，亦可另填。例如上層選 `D:\Game Plans`，資料夾名填 `Night Express`，下方會顯示 [完整路徑](evidence/locations-preview.png)。按 **Create project** 會建立新資料夾。若已存在同名資料夾，請更改名稱。返回箭嘴會改用 Studio 預設位置。
+3. 進入企劃後，點左上角專案名稱，在 **Project overview → Project folder** 複製路徑或按 **Open in File Explorer**。在 **My projects** 可搜尋名稱或路徑，也可以按該列右側的資料夾圖示。
+4. 這是 Studio 存放設計、素材、對話及附件的位置。請選私人資料夾，避免放進公開版本庫或遊戲發佈目錄。要交付給 Unity、Godot 或其他引擎，另用 **Engine files** 選擇遊戲目錄。
+
+現有企劃不會自動搬移。改遊戲名稱也不會改動資料夾名稱。暫時拔除磁碟時，**My projects** 會保留原來路徑。接回原磁碟再開啟專案選單，Studio 會重新核對資料夾。
+
 ## 從空白企劃開始
 
 在[專案選單](http://127.0.0.1:5173/?projects=1)選 **New project**，輸入名稱。進入後先看左上角的專案名稱。七個分頁共用這份企劃，切換分頁不會載入其他遊戲的設計。右上角的 **Tour** 會介紹目前分頁可用的功能。已有的企劃可以直接繼續使用。
 
+- **Chat** 點對話標題可[查找及分類對話](providers.zh-Hant.md#查找及分類對話)，旁邊的鉛筆方框可開始新對話。
 - **Game Bible 和 Canvas** 先寫設計要求，或在白板上放草圖。按 **Canvas guide** 查看各種卡片的用途。脈搏圖示可開啟 **Project Intelligence**，旁邊的 **Inspector** 會跟隨選取位置。
 - **Game UI** 按 [New screen](evidence/project-ui-empty.png)，填寫畫面名稱及用途。這個畫面會成為 Game Bible 的 **Interface** 物件。可上載參考圖、釘到白板、在 Chat 討論或[建立對照](game-ui.zh-Hant.md)。
 - **Assets 和 Animations** 在 **Assets** 匯入素材，或用 **Character sprites → New character** 製作角色。儲存精靈動畫後即可在 **Animations** 調整每格的時間。**Engine files** 可匯出選定版本。
@@ -136,9 +148,9 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 
 ## 儲存、搬移及復原資料
 
-- 本機資料在專案根目錄下的 `.studio/projects/<專案 ID>/`。每個專案有獨立的企劃、圖片、場景、擷取證據及工作紀錄。此資料夾已排除於 Git，沒有加密或多使用者隔離。只在可信任的電腦使用。
+- 預設位置是 Studio 根目錄下的 `.studio/projects/<專案 ID>/`。自行指定位置的企劃會在 `.studio/projects/<專案 ID>.location.json` 留下本機登記檔，實際資料在指定的資料夾。Studio 不會自動替自訂位置設定 Git 忽略規則。資料沒有加密或多使用者隔離，請只在可信任的電腦使用。
 - 頂欄 **匯出備份** 下載 `.studio.json`，包含企劃、房間佈局、放置物件、決定歷史、工時估算、依賴和分鏡連結、素材候選版本、引擎相對路徑、引用圖片、審閱、留言、介面草稿、現用和上一版介面、任務、時間軸草稿、混音、匯入音訊，以及已同步的角色版本與分層原稿。未同步的 Blender、AGY 或 Aseprite 工作副本須另存。**Studio ▾ → 匯入備份** 永遠建立新副本。原本的實機圖會標為手動圖片。對話、場景檔、工作紀錄、連接和授權不隨備份轉移。
-- 要帶走木箱設定，在 **Play** 旁按下拉箭嘴，選 **匯出目前場景設定**。在沒有既有場景的新專案透過 **Connect** 選取相容的 `dock.scene.json`。Studio 建立私人副本，保留原始檔。重新擷取後才可授權修正。要完整保留本機工作紀錄，請先停止服務，再另存整個 `.studio/projects/`。
+- 要帶走木箱設定，在 **Play** 旁按下拉箭嘴，選 **匯出目前場景設定**。在沒有既有場景的新專案透過 **Connect** 選取相容的 `dock.scene.json`。Studio 建立私人副本，保留原始檔。重新擷取後才可授權修正。要完整保留本機工作紀錄，請先停止服務，再另存整個 `.studio/projects/` 及所有自訂資料夾。請保留原來路徑和資料夾。若資料夾已被取代，Studio 會停止寫入。
 - 原始圖片格式可用 PNG、JPEG 或 WebP，每張上載檔案最多 16 MB。匯入時以最長邊 1920 像素為上限，轉為 PNG 後每張最多 8 MB。每個企劃最多引用 350 張不同圖片，連同已儲存的 GLB、Aseprite 原稿和音訊合計最多 60 MB。請另外保存美術原稿。
 - 若顯示 **未儲存**，先用 **匯出草稿** 保留當前修改。本機服務恢復後可 **重試儲存**。若另一個分頁已儲存新版，請重開新版，將草稿匯入為另一份副本比對。專案選單出現「需要修復」時，如有可讀的上一版，可把它恢復為副本，原本的檔案會保留。
 - 若程式在套用時意外關閉，請先核對「工作紀錄」、場景版本和最新實機圖。Studio 不會自動重送。狀態不明時，先停止服務並保存整個專案資料夾。工作目錄 `work/<工作 ID>/` 內的 `before.json`、`apply.json` 或 `restore.json` 可供核對，日誌本身不能證明套用成功。

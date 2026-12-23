@@ -2,6 +2,8 @@
 
 2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[開始使用](guide.zh-Hant.md) · [驗收紀錄及限制](progress.md) · [實機前後對照](evidence/real-comparison.png)
 
+**2026 年 12 月 23 日 · 對話紀錄和企劃資料夾**　[查找、分類和釘選對話](providers.zh-Hant.md#查找及分類對話)，或[為新企劃指定本機位置](guide.zh-Hant.md#選擇和開啟專案資料夾)。可在企劃總覽或專案清單開啟檔案總管。
+
 **2026 年 12 月 23 日 · 空白企劃**　[從自己的內容開始](guide.zh-Hant.md#從空白企劃開始)。Game UI 和 Game Bible 共用介面物件，Sounds 和 Assets 共用音訊素材。七個工作分頁與示範工作台分開。
 
 **2026 年 12 月 23 日 · Game Bible 對話**　[右下角選擇模型和版本](providers.zh-Hant.md)，首次送出時自動核對供應商。支援附圖及文字檔、Ask 只讀模式、活動時間線及格式化回覆。
