@@ -4,6 +4,8 @@
 
 從 **Studio ▾ → Hotaru Crossing → Game UI** 進入。若正在看 Last Lantern 或 Space Hoops 的介面示範，可按 **Open Hotaru Crossing in Game UI**。需要含 `ui.json` 的新版《螢火橋》。一般企劃和其他遊戲保留原版示範。右上角的齒輪可切換 Studio 介面語言，遊戲文字由作者決定。
 
+**圖片供應商**　在 **UI reference → Generate** 可沿用[圖片預設](providers.zh-Hant.md)，或改選 Codex Image、Gemini API、AGY 圖片交接或手動匯入。要請助理分析參考圖時，Chat 中的模型也需支援圖片。生成及分析是分開的操作。
+
 ## 先看完整工作流程
 
 1. 在 **Screens** 選 **At the teahouse**。在右邊按 **Add reference**。已連結圖片時，可按 **Reference A** 的縮圖。可用企劃中的 Game Bible 圖片、Canvas 圖卡、審閱參考圖、故事圖、角色原稿，亦可上載自己的 PNG、JPEG 或 WebP。

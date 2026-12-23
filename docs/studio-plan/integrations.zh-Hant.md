@@ -4,6 +4,15 @@
 
 **第一輪實作**　React 工作台由本機 Node 服務管理專案、權限和工作。內置[遊戲連接管理](../../studio-template/projects/games.mjs)和[Codex 接駁](../../studio-template/projects/codex.mjs)已可使用。渡輪使用指定格式的私人副本，螢火橋使用已核對的外部遊戲目錄。下圖含後續構想。Godot 及 Unity 現可讀取獨立試走專案。跨引擎重拍、修改和回傳證據的公開插件介面仍在規劃中。[使用指南](guide.zh-Hant.md) · [驗收紀錄](progress.md)
 
+## 供應商及帳戶
+
+[服務供應商設定](providers.zh-Hant.md)把瀏覽器預設、企劃權限、連接狀態和真實帳戶分開。伺服器按專案及本機工作階段核對供應商，再核對模型、強度和圖片支援。只交接經核對的內容。所有回覆都經過原有操作結構及版本檢查。更改供應商不會自行重送或放寬 Plan 和 Auto 的權限。
+
+- [Codex](../../studio-template/projects/codex.mjs) 只從本機模型清單抽取可見的型號、顯示名稱、輸入類型和可用強度，使用 `--model` 及 `model_reasoning_effort` 交給 CLI。
+- [Claude Code 和 AGY](../../studio-template/projects/cli-agents.mjs) 在獨立臨時目錄以標準輸入接收結構化訊息。Claude Code 要求支援安全模式、受限模式、關閉工具及工作階段保存。AGY 在 Plan 模式使用 sandbox 和本次專用的拒絕規則，接收文字，沒有續接舊對話。AGY 自己可能保存對話。
+- [DeepSeek](../../studio-template/projects/deepseek.mjs) 使用固定 HTTPS 網址。Connect 只查模型清單，送出時才交接訊息。金鑰只用於主機的授權標頭，不會加入模型上下文。瀏覽器偏好、專案及工作紀錄不會保存金鑰或供應商的內部推理。
+- [圖片服務](../../studio-template/projects/asset-service.mjs) 統一核對素材、角色及介面的生成權限，沿用每次請求識別碼。停用 Codex 或 AGY 對話後，仍可按需要開放各自的圖片功能。
+
 ## 專案插件和數值交接
 
 在 **Canvas → Plugins** 或設定內的 **Project plugins** 可限制本企劃可使用的內置工具。伺服器按已儲存的企劃檢查要求。另可安裝只含欄位的 JSON，逐項配對 Game Bible 屬性，再啟用。檔案寫入沿用 Engine files 的目錄選擇、差異預覽和復原流程。

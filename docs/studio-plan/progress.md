@@ -4,6 +4,26 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 23 日 · 模型、推理強度和素材供應商
+
+[繁中操作指南](providers.zh-Hant.md) · [模型選單](evidence/studio-model-picker.png) · [供應商設定](evidence/studio-provider-settings.png) · [圖片權限](evidence/studio-provider-images.png)
+
+原版的 Codex 對話固定使用 Low，沒有傳入使用者選擇的模型。這次將供應商、模型、推理強度和 Plan / Auto 分開。設定可在 Chat 或 Settings 使用，企劃權限仍由伺服器核對。新舊企劃使用相同的專案儲存格式。
+
+| 驗收 | 實測結果 |
+| --- | --- |
+| 實際安裝 | 核對本機 Codex CLI 0.172.0、Claude Code 2.1.317 的登入狀態，以及 AGY 的模型清單和支援參數。Codex 當時列出十個可見型號及 Default。AGY 將同族型號的強度選項合併顯示。當時沒有設定 DeepSeek 主機金鑰。 |
+| [服務測試](../../studio-template/tests/providers.test.mjs) | 驗證模型白名單、錯誤強度、純文字限制、CLI 參數和輸出解析、DeepSeek 固定端點及金鑰隔離、舊權限兼容、禁止重播，以及四種供應商的留言署名、審批和復原。 |
+| [空白企劃](../../studio-template/scripts/check-providers.mjs) | 在臨時企劃 Riverlight 以離線替身操作四種供應商，核對鍵盤篩選、切換後保留草稿、連接狀態、送出內容、重新載入、清除金鑰、獨立圖片開關及 1024 × 640 繁中版面。圖片、3D 及音訊預設均在素材庫驗證。 |
+| 跨工具 | 另用《螢火橋》測試副本以 AGY 替身交接現行 Game UI 畫面，收取單一候選後，改以 Gemini 替身生成一次角色原稿。測試確認沒有默默改用其他供應商。 |
+| 執行中的工作台 | 只讀檢查既有工作坊。打開 Game Bible 對話、用實際模型清單選擇 GPT-6.3-Astra 及 High，在 Settings 核對同一組選擇。沒有送出問題或儲存計劃改動。 |
+
+**測試邊界**　依使用者選擇，本輪實際帳戶只用於本機 CLI 登入和模型清單檢查。生成、對話、DeepSeek API 的網絡回覆全部使用本機替身，沒有使用模型額度。各服務的真實回答品質、付費帳戶權限和個別 CLI 是否接受每組結構化輸出，仍需由實際使用確認。沒有加入影片生成。
+
+**驗收結果**　建置、TypeScript 嚴格檢查、134 項自動測試及 29 組瀏覽器流程通過。Vite 仍有大型檔案及 Zod 註解警告。
+
+**重跑**　在 `studio-template` 執行 `npm run build`、`npm test` 和 `npm run check:providers`。瀏覽器測試使用已安裝的 Chrome、獨立資料夾和模擬供應商。
+
 ## 2026 年 12 月 23 日 · 共用數值、專案記憶及遊戲核對
 
 [工作坊圖解](linked-workshop.zh-Hant.md) · [修改計劃](evidence/values-guard-plan.png) · [三維練習](evidence/guard-three-win.png) · [Godot 畫面](evidence/guard-godot-500.png) · [欄位規格與自訂範例](../../studio-template/engines/guard/plugins.md)

@@ -2,6 +2,8 @@
 
 2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[開始使用](guide.zh-Hant.md) · [驗收紀錄及限制](progress.md) · [實機前後對照](evidence/real-comparison.png)
 
+**2026 年 12 月 23 日 · 模型和供應商設定**　[在 Chat 選模型及推理強度](providers.zh-Hant.md)，按企劃分開控制文字對話、圖片生成及創作工具。內置 Codex、Claude Code、AGY、DeepSeek API 及離線規劃器。
+
 **2026 年 12 月 23 日 · 從數值改動到遊戲實測**　[Linked workshop](linked-workshop.zh-Hant.md) 用同一套公式、時間軸和規則處理格擋、製作成本及美術預算。助理可引用已核准的設計決定。透過[數值插件](../../studio-template/engines/guard/plugins.md)可下載 Three.js 和 Godot 練習，帶回遊戲報告及截圖。
 
 **2026 年 12 月 23 日 · 同一個工作區測試玩法和美術**　[提燈守衛](lantern-guard.zh-Hant.md)用四張白板檢查預警、玩家反應、時間軸及視覺要求。Human only 保留舊構思供人參考。Art direction 從一個共用段落整理視覺提示。早期實測找到時間軸和規則不同步的問題，新建範例已把兩者連回同一個數值。

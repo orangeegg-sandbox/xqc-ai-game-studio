@@ -21,6 +21,8 @@
 
 ## 在 Chat 加一幕
 
+Chat 的調節圖示可開啟[服務供應商](providers.zh-Hant.md)。先選模型及推理強度，再核對目前的段落或白板。以下例子也可全程使用離線規劃器。
+
 1. 在 Canvas 開啟要使用的白板，或在 Canvas → Project tools → Flow 點選相鄰場景。開啟 **Chat**，先選 **Local planner → Plan**。本機規劃器用固定規則辨認常見指令，毋須登入或使用額度。
 2. 按現有企劃選一句。只有三幕時可輸入「在玩家走進神殿後加入一個新場景。」已有神殿時可輸入 `Add a scene “Temple garden” before “Inside the temple”.`，或 `在「Inside the temple」前新增「內庭」場景`。用引號分清新名稱和已有場景。
 3. 在 **Project changes** 展開各分頁。留意原本哪一幕是結局，路線需要甚麼道具。插在結局前會保留結局。接在結局後會把原結局改為故事節點，把新一幕設成結局。遇到多條出口，先選定分支或單一路線。

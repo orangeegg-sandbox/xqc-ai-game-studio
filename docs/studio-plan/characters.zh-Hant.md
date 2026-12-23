@@ -77,6 +77,8 @@ $env:STUDIO_ASEPRITE = 'C:\Program Files\Aseprite\Aseprite.exe'
 
 ## AI 圖像接駁的限制
 
+在 **AI artwork → Provider** 可沿用[圖片預設](providers.zh-Hant.md)或選擇本次的供應商。Codex Image、Gemini API 和 AGY 會使用相同的角色版面要求。AGY 需在工作資料夾存好 `candidate.png` 再按 **Collect PNG**。成品會先顯示供你檢查，之後才交給 Aseprite。
+
 範例立繪由內置 image_gen 參考《螢火橋》概念圖製作，完整提示在遊戲內的 `design/characters-prompt.md`。之後以本機 Aseprite 產生動作。這些檔案已經隨附。
 
 Studio 的「用 Codex 生成原稿」是另一條實驗中的流程。按下該按鈕才會以現有 Windows Codex 登入啟動獨立會話。輸入包含所填的角色描述、動畫類型的排版要求及最多一張選定圖片。它不會夾帶 Chat 歷史或其他企劃。失敗的會話也可能使用額度。這次獲准的單次實測沒有取得可核實的 PNG，沒有再次送出。可以直接改用概念取樣或匯入立繪。

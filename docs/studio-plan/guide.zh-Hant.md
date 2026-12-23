@@ -4,6 +4,8 @@
 
 Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.png)，在 **Interface language** 選 **繁體中文**，即可切換介面。同一面板也可選淺色或深色。偏好保存在目前瀏覽器，企劃、遊戲內文字、歷史對話和 Windows 設定保持原樣。下文保留常用的英文按鈕名稱，方便對照。
 
+**選擇助理和模型**　在已儲存的企劃按 **Chat**。輸入框下方可以搜模型、調整推理強度。右上角 **Settings → Providers** 可連接 Codex、Claude Code、AGY 或 DeepSeek，選擇素材工具，並分開管理每個企劃的對話和圖片權限。見[圖解及金鑰設定](providers.zh-Hant.md)。
+
 打開 Studio 後，會直接進入原版 **Canvas**。左上角的 Last Lantern、Space Hoops 是可以操作的示範，修改只保留在當前頁面。
 
 - 想開始自己的遊戲，在左上角按 **Studio ▾ → New project（新增專案）**，或從[專案選單](http://127.0.0.1:5173/?projects=1)開啟上次的工作。毋須先選引擎、登入或使用 AI。
