@@ -154,7 +154,7 @@ export function cliResult(id, e) {
   requireThat(!e.is_error && e.subtype === 'success', 'Claude Code could not complete this request.', 502);
   return e.structured_output ?? JSON.parse(e.result);
 }
-async function runCLI(id, exe, rows, input, { signal, emit }) {
+async function runCLI(id, exe, rows, input, { signal, emit, reportModel }) {
   signal.throwIfAborted();
   const { args, message, schema } = cliTurn(id, input, rows);
   const root = mkdtempSync(join(tmpdir(), 'studio-' + id + '-'));
@@ -179,7 +179,7 @@ async function runCLI(id, exe, rows, input, { signal, emit }) {
     signal.addEventListener('abort', stop, { once: true });
     child.stdin.on('error', () => {});
     try {
-      emit('turn', name + ' · ' + findModel(rows, input).name);
+      emit('turn', 'Analyzing the selected context');
       child.stdin.end(JSON.stringify(message) + '\n', 'utf8');
       let length = 0,
         result;
@@ -188,7 +188,10 @@ async function runCLI(id, exe, rows, input, { signal, emit }) {
         length += line.length;
         requireThat(length < 3500000, 'Agent response too large.', 502);
         if (!line.trim()) continue;
-        const final = cliResult(id, JSON.parse(line));
+        const packet = JSON.parse(line);
+        if (id === 'claude' && packet.type === 'assistant') reportModel?.(packet.message?.model);
+        if (id === 'agy' && packet.event === 'init') reportModel?.(packet.init?.model);
+        const final = cliResult(id, packet);
         if (final !== undefined) {
           requireThat(!result, 'Unexpected additional agent response.', 502);
           result = final;
@@ -216,8 +219,107 @@ async function runCLI(id, exe, rows, input, { signal, emit }) {
   }
 }
 
+// This SDK control message requests the model list without submitting a user turn.
+export function claudeModels(entries) {
+  const rows = new Map();
+  for (const entry of Array.isArray(entries) ? entries.slice(0, 100) : []) {
+    const full = entry?.resolvedModel;
+    if (!modelId.safeParse(full).success) continue;
+    const parts = full.match(/^claude-(opus|sonnet|fable|haiku)-(\d+)-(\d+)(?:-(\d{8}))?$/);
+    if (!parts) continue;
+    const [, family, major, minor, date] = parts;
+    const name =
+      family[0].toUpperCase() + family.slice(1) + ' ' + major + '.' + minor + (date ? ' · ' + date : '');
+    const levels =
+      Array.isArray(entry.supportedEffortLevels) && entry.supportsEffort !== false
+        ? entry.supportedEffortLevels
+        : [];
+    const efforts = effort.options.filter((k) => k === 'default' || levels.includes(k));
+    const row = { id: full, name, efforts, images: true, recommended: 'default' };
+    if (entry.value === 'default') rows.set('default', { ...row, id: 'default', resolved: full });
+    if (entry.value === family) row.alias = family;
+    if (!rows.has(full) || row.alias) rows.set(full, row);
+  }
+  return rows.size
+    ? [
+        rows.get('default') ?? builtInModels.claude[0],
+        ...[...rows.values()].filter((row) => row.id !== 'default'),
+      ]
+    : builtInModels.claude;
+}
+async function readClaudeCatalog() {
+  const root = mkdtempSync(join(tmpdir(), 'studio-models-'));
+  try {
+    const child = spawn(
+      claudePath,
+      [
+        ...claudeSafe,
+        '--no-session-persistence',
+        '--disable-slash-commands',
+        '--print',
+        '--input-format',
+        'stream-json',
+        '--output-format',
+        'stream-json',
+        '--verbose',
+        '--permission-mode',
+        'dontAsk',
+      ],
+      { cwd: root, env: env(), windowsHide: true, shell: false, stdio: ['pipe', 'pipe', 'ignore'] },
+    );
+    const closed = new Promise((resolve) => {
+      child.once('error', resolve);
+      child.once('close', resolve);
+    });
+    const stop = () => {
+      if (child.exitCode === null) child.kill();
+    };
+    const timer = setTimeout(stop, 8500);
+    try {
+      child.stdin.on('error', () => {});
+      child.stdin.write(
+        JSON.stringify({
+          type: 'control_request',
+          request_id: 'studio-catalog',
+          request: { subtype: 'initialize' },
+        }) + '\n',
+      );
+      let size = 0;
+      for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
+        if ((size += line.length) > 1500000) break;
+        if (!line.trim()) continue;
+        const packet = JSON.parse(line);
+        if (packet.type === 'control_response' && packet.response?.request_id === 'studio-catalog') {
+          return claudeModels(packet.response.response?.models);
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+      child.stdin.end();
+      stop();
+      await closed;
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  }
+  return builtInModels.claude;
+}
+let claudeRows = builtInModels.claude,
+  pendingCatalog;
+
 export const claude = {
   id: 'claude',
+  models: () => claudeRows,
+  async discover() {
+    if (!claude.available()) return builtInModels.claude;
+    pendingCatalog ??= readClaudeCatalog()
+      .then((rows) => (claudeRows = rows))
+      .catch(() => claudeRows)
+      .finally(() => {
+        pendingCatalog = undefined;
+      });
+    return pendingCatalog;
+  },
   available: () => lstatSync(claudePath, { throwIfNoEntry: false })?.isFile() === true,
   async check() {
     requireThat(claude.available(), 'Claude Code is not installed.', 503);
@@ -256,7 +358,7 @@ export const claude = {
       throw new StudioError('Sign in to Claude Code with your Claude account.', 503);
     }
   },
-  run: (input, control) => runCLI('claude', claudePath, builtInModels.claude, input, control),
+  run: (input, control) => runCLI('claude', claudePath, claudeRows, input, control),
 };
 
 export function antigravity() {
@@ -265,6 +367,17 @@ export function antigravity() {
     id: 'agy',
     available: agyAvailable,
     models: () => rows,
+    async discover() {
+      requireThat(agyAvailable(), 'AGY is not installed.', 503);
+      try {
+        const listed = agyModels(await info(agy, ['models']));
+        requireThat(listed.length > 1, 'Sign in to AGY to list your models.', 503);
+        rows = listed;
+        return rows;
+      } catch {
+        throw new StudioError('Sign in to AGY to list your models.', 503);
+      }
+    },
     async check() {
       requireThat(agyAvailable(), 'AGY is not installed.', 503);
       try {
@@ -283,9 +396,7 @@ export function antigravity() {
           'Update AGY to use isolated chat.',
           503,
         );
-        const listed = agyModels(await info(agy, ['models']));
-        requireThat(listed.length > 1, 'Sign in to AGY to list your models.', 503);
-        rows = listed;
+        if (rows.length === 1) await this.discover();
         return { name: 'AGY', version: 'Antigravity CLI', images: false, transport: 'stream-json' };
       } catch (e) {
         if (e instanceof StudioError) throw e;

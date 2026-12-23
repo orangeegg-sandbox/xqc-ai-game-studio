@@ -30,6 +30,7 @@ function baseline(store, games, r) {
     409,
   );
   for (const image of r.images) {
+    if (image.kind === 'upload') continue; // The job verifies its own attachments before approval.
     if (image.kind === 'canvas' || image.kind === 'sketch') {
       const [found] = selectedImages(item.plan, r.target, [
         { card: image.card, media: image.version, blob: image.blob },

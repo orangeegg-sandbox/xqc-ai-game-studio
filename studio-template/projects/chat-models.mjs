@@ -41,6 +41,7 @@ export const builtInModels = {
     ...['opus', 'sonnet', 'haiku', 'fable'].map((id) => ({
       id,
       name: id[0].toUpperCase() + id.slice(1),
+      rolling: true,
       images: true,
       efforts:
         id === 'haiku'
@@ -56,6 +57,7 @@ export const builtInModels = {
     {
       id: 'deepseek-flash',
       name: 'DeepSeek Flash',
+      rolling: true,
       images: true,
       efforts: ['default', 'none', 'low', 'high', 'max'],
       recommended: 'high',

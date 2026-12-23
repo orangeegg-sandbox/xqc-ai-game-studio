@@ -11,7 +11,8 @@ import { engineRevision } from './ferry-render.mjs';
 import { prepareProject, updateProject, replayProposal } from './project-change.mjs';
 import { projectAnswer } from './project-tools.mjs';
 import { localPlan } from './local-planner.mjs';
-import { agents } from './chat-models.mjs';
+import { agents, modelId } from './chat-models.mjs';
+import { maxChatFiles } from './chat-files.mjs';
 import { executeChange } from './changes.mjs';
 
 const busy = (status) => ['thinking', 'checking', 'applying', 'restoring'].includes(status);
@@ -56,8 +57,27 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     );
     return r;
   };
+  function attachment(project, key, index, record = read(project, key)) {
+    const meta = record.context?.files?.[index];
+    requireThat(
+      Number.isInteger(index) && index >= 0 && index < maxChatFiles && meta,
+      'Attachment not found.',
+      404,
+    );
+    const bytes = readFile(join(jobDir(project, key), 'attachment-' + index), 8 * 1024 * 1024);
+    requireThat(
+      bytes.length === meta.size && digest(bytes) === meta.blob,
+      'The message attachment changed.',
+      409,
+    );
+    return { bytes, kind: meta.kind };
+  }
   function remember(r) {
     r.updated = Date.now();
+    if (!busy(r.status) && r.started) {
+      r.workMs = (r.workMs ?? 0) + Math.max(0, r.updated - r.started);
+      delete r.started;
+    }
     writeAtomic(file(r.project, r.id), JSON.stringify(r));
     for (const cb of listeners.get(r.project) || []) cb(r);
   }
@@ -84,12 +104,16 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
   function dispatch(r, task) {
     const controller = new AbortController();
     r.owner = owner;
+    r.started = Date.now();
     active.set(r.project, { id: r.id, controller });
     const emit = (stage, label) => event(r, stage, label);
     const signal = controller.signal;
     const run = async () => {
       try {
-        await task({ signal, emit, dir: directory(jobDir(r.project, r.id)) });
+        const reportModel = (id) => {
+          if (modelId.safeParse(id).success && !r.reportedModel) r.reportedModel = id;
+        };
+        await task({ signal, emit, reportModel, dir: directory(jobDir(r.project, r.id)) });
       } catch (e) {
         r.status =
           r.status === 'restoring' && r.applied
@@ -125,6 +149,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       409,
     );
     for (const frame of r.images) {
+      if (frame.kind === 'upload') continue;
       const v = item.plan.reviews
         .find((v) => v.id === r.reference?.review)
         ?.versions.find((v) => v.id === frame.version);
@@ -184,7 +209,11 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       'Connect the selected provider first.',
       403,
     );
-    const { record: r, input } = parseRequest(
+    const {
+      record: r,
+      input,
+      files,
+    } = parseRequest(
       store,
       ferry,
       project,
@@ -195,19 +224,36 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     const path = jobDir(project, r.id);
     requireThat(!existsSync(path), 'This request already exists. Check history before retrying.', 409);
     directory(path);
+    files.forEach((f, index) =>
+      writeFileSync(join(path, 'attachment-' + index), f.bytes, { flag: 'wx', mode: 0o600 }),
+    );
     event(r, 'queued', r.agent === 'local' ? 'Preparing a local proposal' : '已收到選定內容，啟動唯讀會話');
     dispatch(r, async (control) => {
       const proposing = r.target?.kind === 'hud' && r.target.view === 'draft';
+      if (files.length) control.emit('attachments', 'Prepared selected files');
       const response = r.agent === 'local' ? localPlan(input) : await selected.run(input, control);
+      control.signal.throwIfAborted();
+      control.emit('review', 'Checking the response');
       const reply = (r.context.project ? projectAnswer : proposing ? hudAnswer : answerSchema).parse(
         response,
       );
       control.signal.throwIfAborted();
       r.reply = reply.reply;
       r.checks = reply.checks;
+      if (r.mode === 'Ask') {
+        r.status = 'answered';
+        if (!['answer', 'clarify'].includes(reply.decision))
+          r.reply +=
+            '\n\n' +
+            (/[\p{Script=Han}]/u.test(r.prompt)
+              ? '只讀模式未有修改企劃。若要更改，請選 Plan 或 Auto。'
+              : 'Ask mode left the project unchanged. Choose Plan or Auto to make changes.');
+        return control.emit('answered', 'Read-only reply');
+      }
       if (reply.decision === 'project') {
         requireThat(r.context.project && reply.operations, 'Choose a project action first.', 409);
         requireThat(!r.context.project.assessment, 'A design check is read-only.', 409);
+        control.emit('plan', 'Checking linked project changes');
         prepareProject(store, ferry, r, reply.operations);
         const destructive = reply.operations.some((op) => op.tool === 'remove');
         if (r.mode === 'Auto' && !destructive) return execute(r, control);
@@ -340,6 +386,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
           '計劃對應的圖片、企劃或遊戲版本已變更。請重新制定計劃。',
           409,
         );
+        record.context?.files?.forEach((_, index) => attachment(project, key, index, record));
         record.status = 'checking';
       }
       record.owner = owner;
@@ -377,6 +424,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
   return {
     agent,
     artwork,
+    attachment,
     start,
     control,
     watch,

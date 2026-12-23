@@ -1,3 +1,4 @@
+import { fileMeta } from './chat-files.mjs';
 import { enabled, tools, implementationSummary } from './connectors.mjs';
 import { recall, valueQuestion, valueAnswer } from './recall.mjs';
 import { artGuide } from './art-direction.mjs';
@@ -434,8 +435,10 @@ export function selectedText(
   visuals = [],
   direction,
   remember,
+  files = [],
 ) {
   const context = {};
+  if (files.length) context.files = files.map(fileMeta);
   if (remember) {
     const entries = recall(plan, remember.prompt, remember.target, review);
     if (entries.length) context.memory = entries;

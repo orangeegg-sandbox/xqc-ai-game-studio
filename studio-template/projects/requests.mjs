@@ -4,6 +4,14 @@ import { z } from 'zod';
 import { enabled } from './connectors.mjs';
 import { agents, builtInModels, choice, findModel, chatDefault } from './chat-models.mjs';
 import { digest, pngInfo, requireThat } from './files.mjs';
+import {
+  chatUploads,
+  fileKind,
+  safeDocument,
+  maxChatTextBytes,
+  maxChatImageBytes,
+  maxChatImages,
+} from './chat-files.mjs';
 import { id } from './model.mjs';
 import { engineRevision } from './ferry-render.mjs';
 import { selectionSchema } from './targets.mjs';
@@ -27,7 +35,8 @@ const requestSchema = z.strictObject({
       title: z.string().trim().min(1).max(130),
     })
     .optional(),
-  mode: z.enum(['Auto', 'Plan']),
+  mode: z.enum(['Auto', 'Plan', 'Ask']),
+  files: chatUploads.default([]),
   prompt: z.string().trim().min(1).max(5000),
   consent: z.literal(true),
   edit: z.boolean(),
@@ -47,6 +56,8 @@ const requestSchema = z.strictObject({
 
 export function parseRequest(store, ferry, project, input, lastExchange, models) {
   const req = requestSchema.parse(input);
+  requireThat(req.mode !== 'Ask' || !req.edit, 'Ask mode is read-only.');
+  requireThat(!req.files.length || req.agent !== 'local', 'Choose a chat model for attachments.');
   requireThat(!req.projectScope || !req.edit, 'Choose either project planning or a game edit.');
   requireThat(
     req.agent !== 'local' || (req.projectScope && req.textOnly && !req.images.length && !req.edit),
@@ -105,8 +116,15 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
       (!link && !req.edit && req.agent !== 'local' && !req.images.length && req.target?.kind === 'cards'),
     'Select only the intended Canvas cards.',
   );
-  requireThat(!req.textOnly || (!req.images.length && !refs.length), 'Text only cannot carry images.');
-  requireThat(req.textOnly || req.images.length > 0 || refs.length > 0, 'Choose images or enable text only.');
+  const photos = req.files.filter((f) => f.kind === 'image');
+  requireThat(
+    !req.textOnly || (!req.images.length && !refs.length && !photos.length),
+    'Text only cannot carry images.',
+  );
+  requireThat(
+    req.textOnly || req.images.length > 0 || refs.length > 0 || photos.length > 0,
+    'Choose images or enable text only.',
+  );
   requireThat(new Set(req.images.map((i) => i.kind)).size === req.images.length, 'Duplicate attachment.');
   if (link) {
     requireThat(!link.right || version(link.right).side === 'B', 'Invalid right version.', 409);
@@ -158,6 +176,36 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
       ...pngInfo(bytes),
     });
   }
+  requireThat(images.length + photos.length <= maxChatImages, 'Choose up to four images per message.', 413);
+  let imageSize = images.reduce((n, img) => n + img.bytes.length, 0),
+    textSize = 0;
+  const seen = new Set();
+  const documents = [];
+  const files = req.files.map(({ name, kind, data }) => {
+    requireThat(fileKind(name) === kind, 'Unsupported chat attachment.');
+    const bytes = Buffer.from(data, 'base64');
+    requireThat(bytes.length && bytes.toString('base64') === data, 'Invalid file content.');
+    const blob = digest(bytes);
+    requireThat(!seen.has(blob), 'This file is already attached.');
+    requireThat(!policy.media.has(blob), 'Human-only items cannot be sent to an agent.', 403);
+    seen.add(blob);
+    if (kind === 'image') {
+      imageSize += bytes.length;
+      const info = pngInfo(bytes);
+      images.push({ kind: 'upload', name, blob, bytes, ...info });
+    } else {
+      textSize += bytes.length;
+      requireThat(textSize <= maxChatTextBytes, 'Attach at most 96 KB of text per message.', 413);
+      const text = bytes.toString('utf8');
+      requireThat(
+        Buffer.from(text).equals(bytes) && safeDocument(text),
+        'Choose a non-empty UTF-8 text file.',
+      );
+      documents.push({ name, text });
+    }
+    return { kind, name, size: bytes.length, blob, bytes };
+  });
+  requireThat(imageSize <= maxChatImageBytes, 'Choose fewer or smaller reference images.', 413);
   const previous = req.follow ? lastExchange(req.follow) : null;
   requireThat(
     !previous || reusableExchange(previous, item.plan, policy),
@@ -195,6 +243,7 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
     visuals,
     req.direction,
     req.recall ? { prompt: req.prompt, target: req.target } : undefined,
+    files,
   );
   requireThat(
     Buffer.byteLength(JSON.stringify(selection)) <= 150000,
@@ -254,6 +303,7 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
     };
   }
   return {
+    files,
     record: {
       id: req.id,
       project,
@@ -277,6 +327,7 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
     },
     input: {
       ...generation,
+      ...(documents.length ? { documents } : {}),
       prompt: req.prompt,
       mode: req.mode,
       context,

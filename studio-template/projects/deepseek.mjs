@@ -49,7 +49,7 @@ export function deepSeek(key, request = fetch) {
       requireThat(Array.isArray(reply?.data), 'DeepSeek could not verify this account.', 502);
       return { name: 'DeepSeek', version: 'DeepSeek API', images: true, transport: 'chat-completions' };
     },
-    async run(input, { signal, emit }) {
+    async run(input, { signal, emit, reportModel }) {
       const model = findModel(builtInModels.deepseek, input);
       requireThat(
         model && (model.images || !input.images.length),
@@ -72,7 +72,7 @@ export function deepSeek(key, request = fetch) {
           : input.effort === 'none'
             ? { thinking: { type: 'disabled' } }
             : { thinking: { type: 'enabled' }, reasoning_effort: input.effort };
-      emit('turn', 'DeepSeek · ' + model.name);
+      emit('turn', 'Analyzing the selected context');
       const reply = await call('chat/completions', AbortSignal.any([signal, AbortSignal.timeout(360000)]), {
         model: model.id,
         messages: [
@@ -89,6 +89,7 @@ export function deepSeek(key, request = fetch) {
         max_tokens: 16384,
         ...settings,
       });
+      reportModel?.(reply?.model);
       const result = reply?.choices?.[0];
       requireThat(
         result?.finish_reason === 'stop' &&

@@ -69,7 +69,6 @@ export function studioHandler(storageRoot, options = {}) {
           options.deepSeekRequest,
         )
       : installed[id];
-  const authorised = new Map();
   const sessions = new Map();
   const stories = new Map(),
     preparing = new Set();
@@ -87,7 +86,12 @@ export function studioHandler(storageRoot, options = {}) {
     const send = (data, status = 200, media = false) => {
       if (res.destroyed || res.headersSent) return;
       res.writeHead(status, {
-        'Content-Type': media ? 'image/png' : 'application/json; charset=utf-8',
+        'Content-Type':
+          media === 'text'
+            ? 'text/plain; charset=utf-8'
+            : media
+              ? 'image/png'
+              : 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'Cross-Origin-Resource-Policy': 'same-origin',
@@ -110,21 +114,18 @@ export function studioHandler(storageRoot, options = {}) {
         for (const [key, session] of sessions)
           if (Date.now() - session.last >= 12 * 3600000) {
             sessions.delete(key);
-            authorised.delete(key);
           }
         if (sessions.size >= 128) {
           const old = sessions.keys().next().value;
           sessions.delete(old);
-          authorised.delete(old);
         }
-        sessions.set(token, { last: Date.now() });
+        sessions.set(token, { last: Date.now(), grants: new Map() });
         return send({ token });
       }
       const token = req.headers['x-studio-session'];
       const session = sessions.get(token);
       if (!session || Date.now() - session.last >= 12 * 3600000) {
         sessions.delete(token);
-        authorised.delete(token);
         throw new StudioError('Reopen the local Studio session.', 401);
       }
       session.last = Date.now();
@@ -139,6 +140,21 @@ export function studioHandler(storageRoot, options = {}) {
         });
         res.end(bytes);
       };
+      const catalogRequest = /^(?:providers|projects\/([a-f0-9-]{36})\/agent)\/models\/(claude|agy)$/.exec(
+        path,
+      );
+      if (catalogRequest && req.method === 'GET') {
+        const [, project, key] = catalogRequest;
+        const agent = providerFor(key, session);
+        requireThat(
+          !project || enabled(store.get(project).plan, key),
+          'This agent is disabled in this project.',
+          403,
+        );
+        requireThat(agent.available(), 'This provider is unavailable.', 409);
+        const models = (await agent.discover?.()) ?? agent.models?.() ?? builtInModels[key];
+        return send({ models });
+      }
       if (path === 'providers' && req.method === 'GET') {
         const tools = assets.status();
         const catalog = {};
@@ -163,8 +179,7 @@ export function studioHandler(storageRoot, options = {}) {
           .strictObject({ key: z.string().trim().max(256).nullable() })
           .parse(await readBody(req, 1024));
         requireThat(key === null || deepSeek(key).available(), 'Enter a valid DeepSeek API key.');
-        if (authorised.get(token)?.agent === 'deepseek') authorised.delete(token);
-        session.attempt = undefined;
+        session.grants.delete('deepseek');
         session.key = key ?? undefined;
         return send({ ok: true });
       }
@@ -224,12 +239,20 @@ export function studioHandler(storageRoot, options = {}) {
           if (action === 'scene') return send(games.base(id).level);
           if (action === 'agent') {
             const plan = store.get(id).plan;
-            const access = authorised.get(token);
+            const connections = [...session.grants.values()]
+              .filter((g) => g.info && g.project === id && enabled(plan, g.agent))
+              .map((g) => g.info);
             return send({
               available: enabled(plan, 'codex') && jobs.agent.available(),
-              connected: access?.project === id && enabled(plan, access.agent) ? access.info : null,
+              connections,
+              connected: connections.at(-1) ?? null,
               jobs: jobs.projectJobs(id),
             });
+          }
+          const attached = /^agent\/([a-f0-9-]{36})\/attachments\/([0-7])$/.exec(action ?? '');
+          if (attached) {
+            const { bytes, kind } = jobs.attachment(id, attached[1], Number(attached[2]));
+            return send(bytes, 200, kind);
           }
           if (action === 'agent/events') {
             store.folder(id);
@@ -368,35 +391,43 @@ export function studioHandler(storageRoot, options = {}) {
               .strictObject({ enabled: z.boolean(), agent: agents.exclude(['local']).default('codex') })
               .parse(await readBody(req, 2048));
             const { plan } = store.get(id);
-            authorised.delete(token);
-            const attempt = Symbol();
-            session.attempt = attempt;
+            session.grants.delete(agent);
             if (!connect) return send({ connected: false });
             requireThat(enabled(plan, agent), 'This agent is disabled in this project.', 403);
             const provider = providerFor(agent, session);
-            const info = { ...(await provider.check()), agent };
-            requireThat(
-              !res.destroyed &&
-                sessions.get(token) === session &&
-                session.attempt === attempt &&
-                enabled(store.get(id).plan, agent),
-              'The provider changed. Reconnect to continue.',
-              409,
-            );
-            authorised.set(token, { project: id, agent, info, provider });
-            return send(info);
+            const grant = { project: id, agent, provider };
+            session.grants.set(agent, grant);
+            try {
+              const info = { ...(await provider.check()), agent };
+              requireThat(
+                !res.destroyed &&
+                  sessions.get(token) === session &&
+                  session.grants.get(agent) === grant &&
+                  enabled(store.get(id).plan, agent),
+                'The provider changed. Reconnect to continue.',
+                409,
+              );
+              grant.info = info;
+              return send(info);
+            } catch (error) {
+              if (session.grants.get(agent) === grant) session.grants.delete(agent);
+              throw error;
+            }
           }
           if (action === 'agent/tasks') {
             const data = await readBody(req, 36 * 1024 * 1024);
-            const access = authorised.get(token);
+            const access = session.grants.get(data?.agent);
             if (data?.agent === 'local') return send(jobs.start(id, data), 202);
             requireThat(
-              access?.project === id && access.agent === data?.agent,
+              access?.info && access.project === id && access.agent === data?.agent,
               'Connect the selected provider first.',
               403,
             );
             requireThat(
-              access.info.images !== false || (!data?.canvasImages?.length && !data?.images?.length),
+              access.info.images !== false ||
+                (!data?.canvasImages?.length &&
+                  !data?.images?.length &&
+                  !data?.files?.some?.((f) => f.kind === 'image')),
               'This connection accepts text only.',
               400,
             );
@@ -448,8 +479,9 @@ export function studioHandler(storageRoot, options = {}) {
             );
             games.checkClaims(id, valid);
             const saved = store.save(id, revision, plan);
-            for (const [session, access] of authorised)
-              if (access.project === id && !enabled(saved.plan, access.agent)) authorised.delete(session);
+            for (const session of sessions.values())
+              for (const [agent, grant] of session.grants)
+                if (grant.project === id && !enabled(saved.plan, agent)) session.grants.delete(agent);
             return send({ revision: saved.revision, updated: saved.updated });
           }
         }
@@ -472,7 +504,6 @@ export function studioHandler(storageRoot, options = {}) {
     }
   }
   handle.dispose = () => {
-    authorised.clear();
     sessions.clear();
     jobs.dispose();
     games.dispose();
