@@ -15,12 +15,25 @@ import type { Workspace } from './workspace';
 export type Capability = { agent: Remote; version: string; name: string; images: boolean; transport: string };
 export type Agent = z.infer<typeof agents>;
 export type Remote = Exclude<Agent, 'local'>;
-export type Model = { id: string; name: string; images: boolean; efforts: string[]; recommended: string };
+export type Model = {
+  id: string;
+  name: string;
+  images: boolean;
+  efforts: string[];
+  recommended: string;
+  alias?: string;
+  resolved?: string;
+  rolling?: boolean;
+};
 export type Selection = z.infer<typeof choice>;
 export const remoteAgents = agents.options.filter((id): id is Remote => id !== 'local');
 const preferences = z.strictObject({
   agent: agents,
   models: z.partialRecord(agents, choice),
+  recent: z
+    .array(choice.extend({ agent: agents }))
+    .max(5)
+    .default([]),
   image: z.enum(['auto', 'manual', 'codex', 'gemini', 'agy']),
   model3d: z.enum(['manual', 'blender']),
   audio: z.enum(['manual', 'local']),
@@ -36,6 +49,7 @@ const storage = 'studio:providers:v1';
 const defaults: Preferences = {
   agent: 'codex',
   models: {},
+  recent: [],
   image: 'auto',
   model3d: 'blender',
   audio: 'local',
@@ -55,7 +69,10 @@ function useProviderState() {
   const [problem, fail] = useState('');
   const [loading, wait] = useState(false);
   const [open, show] = useState(false);
-  const [connection, connected] = useState<(Capability & { project: string }) | null>(null);
+  const [sessions, connected] = useState<Partial<Record<Remote, Capability & { project: string }>>>({});
+  const pending = useRef(new Set<Remote>());
+  const [fetching, setFetching] = useState<Remote[]>([]);
+  const [catalogErrors, issue] = useState<Partial<Record<Remote, string>>>({});
   const [connecting, attempt] = useState<Remote>();
   const change = useRef(0);
   const latest = useRef(0);
@@ -96,42 +113,82 @@ function useProviderState() {
     return catalog?.agents[id].models ?? builtInModels[id];
   }
   function selection(id: Agent): Selection {
-    return prefs.models[id] ?? (chatDefault(id) as Selection);
+    const saved = prefs.models[id] ?? (chatDefault(id) as Selection);
+    const moved = rows(id).find((r) => r.alias === saved.model);
+    return moved ? (forModel(moved, saved.effort) as Selection) : saved;
+  }
+  async function discover(project: string | undefined, id: Remote, force = false) {
+    if (!['claude', 'agy'].includes(id) || !catalog?.agents[id].available || pending.current.has(id)) return;
+    if (!force && (id === 'agy' ? rows(id).length > 1 : rows(id).some((r) => r.alias))) return;
+    pending.current.add(id);
+    setFetching([...pending.current]);
+    issue((prev) => ({ ...prev, [id]: undefined }));
+    try {
+      const result = await api<{ models: Model[] }>(
+        (project ? projectPath(project) + '/agent' : 'providers') + '/models/' + id,
+      );
+      install(
+        (prev) =>
+          prev && {
+            ...prev,
+            agents: { ...prev.agents, [id]: { ...prev.agents[id], models: result.models } },
+          },
+      );
+    } catch (e) {
+      issue((prev) => ({ ...prev, [id]: message(e) }));
+    } finally {
+      pending.current.delete(id);
+      setFetching([...pending.current]);
+    }
   }
   function model(id: Agent) {
     return findModel(rows(id), selection(id)) as Model | undefined;
   }
   function select(id: Remote, row: Model, level?: string) {
     const next = forModel(row, level ?? selection(id).effort);
-    edit({ agent: id, models: { ...prefs.models, [id]: next } });
+    const recent = [
+      { agent: id, ...next },
+      ...prefs.recent.filter((v) => v.agent !== id || v.model !== row.id),
+    ].slice(0, 5);
+    edit({ agent: id, models: { ...prefs.models, [id]: next }, recent });
+  }
+  function connection(project: string, id: Agent) {
+    if (id === 'local') return;
+    const found = sessions[id];
+    return found?.project === project ? found : undefined;
+  }
+  function forget(id: Remote) {
+    connected((prev) => ({ ...prev, [id]: undefined }));
   }
   async function connect(editor: Workspace['editor'], id: Remote, active: boolean) {
     const project = editor.project.id;
     const revision = ++change.current;
     attempt(id);
-    connected(null);
+    forget(id);
     try {
       if (editor.dirty) await editor.flush();
       const result = await api<Capability>(projectPath(project) + '/agent/connect', {
         enabled: active,
         agent: id,
       });
-      if (revision === change.current && active) {
-        connected({ ...result, project });
-        await refresh();
+      if (revision !== change.current) throw Error('The provider changed. Reconnect to continue.');
+      if (active) {
+        connected((prev) => ({ ...prev, [id]: { ...result, project } }));
+        return result;
       }
     } finally {
       change.current++;
       attempt(undefined);
     }
   }
-  function observe(project: string, value: Capability | null, revision: number) {
-    if (revision === change.current) connected(value ? { ...value, project } : null);
+  function observe(project: string, values: Capability[], revision: number) {
+    if (revision === change.current)
+      connected(Object.fromEntries(values.map((v) => [v.agent, { ...v, project }])));
   }
   async function configureKey(key: string | null) {
     await api('providers/deepseek', { key });
     change.current++;
-    connected((prev) => (prev?.agent === 'deepseek' ? null : prev));
+    forget('deepseek');
     await refresh();
   }
   return {
@@ -151,6 +208,10 @@ function useProviderState() {
     configureKey,
     connect,
     connection,
+    forget,
+    discover,
+    fetching,
+    catalogErrors,
     connecting,
     observe,
     change,

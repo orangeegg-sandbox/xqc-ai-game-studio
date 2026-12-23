@@ -8,6 +8,30 @@ import { studioPlugin } from '../projects/server.mjs';
 import { libraryPlugin } from '../library/server.mjs';
 import assert from 'node:assert/strict';
 
+export async function pickChatAgent(page, agent, model = 'default') {
+  const chat = page.locator('.sf-chat'),
+    picker = chat.locator('.ct-picker');
+  await chat.getByRole('button', { name: 'Chat model', exact: true }).click();
+  await picker.getByRole('button', { name: 'All models', exact: true }).click();
+  await picker
+    .locator('[data-agent="' + agent + '"]' + (agent === 'local' ? '' : '[data-model="' + model + '"]'))
+    .click();
+}
+export async function pickMode(page, mode) {
+  const chat = page.locator('.sf-chat');
+  await chat.getByRole('button', { name: 'Approval mode', exact: true }).click();
+  await chat.getByRole('button', { name: mode, exact: true }).click();
+}
+export async function setChatScope(page, scope) {
+  const chat = page.locator('.sf-chat');
+  await chat.getByRole('button', { name: 'Review message', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'This message' });
+  await dialog.getByLabel('Context scope', { exact: true }).selectOption(scope);
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+}
+
+// Offline browser fixtures never query an actual external model list.
+const absent = { available: () => false };
 export async function fixture(run, options = {}) {
   const root = mkdtempSync(join(tmpdir(), 'studio-ui-'));
   const shots = resolve('../.studio/checks');
@@ -18,7 +42,15 @@ export async function fixture(run, options = {}) {
     server = await preview({
       configFile: false,
       preview: { host: '127.0.0.1', port: 0, cors: false },
-      plugins: [libraryPlugin(), demoPreviews(), studioPlugin({ storageRoot: root, ...options })],
+      plugins: [
+        libraryPlugin(),
+        demoPreviews(),
+        studioPlugin({
+          storageRoot: root,
+          ...options,
+          agents: { claude: absent, agy: absent, ...options.agents },
+        }),
+      ],
     });
     return server.resolvedUrls.local[0];
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickChatAgent } from './studio-browser.mjs';
 const agent = {
   id: 'codex',
   available: () => false,
@@ -89,7 +89,7 @@ await fixture(
     assert.equal(read().plan.assets[0].name, asset.name);
     await ship.locator('.cx-card-top').click();
     await click('Studio chat');
-    await label('Agent').selectOption('local');
+    await pickChatAgent(page, 'local');
     await label('Chat message').fill('Set Grip to 80');
     await click('Send plan');
     await button('Approve plan').waitFor();

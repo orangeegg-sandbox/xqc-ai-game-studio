@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickMode } from './studio-browser.mjs';
 import { externalScene } from '../projects/hotaru.mjs';
 import { pngInfo } from '../projects/files.mjs';
 
@@ -144,8 +144,6 @@ await fixture(
     await click('Study & draft', dialog);
     await save();
     assert.equal(inputs.length, 0);
-    await click('Connect Codex');
-    await button('Disconnect').waitFor();
     await click('Send plan');
     await button('Approve plan').waitFor();
     assert.equal(inputs.length, 1);
@@ -165,7 +163,7 @@ await fixture(
     await click('Confirm restore');
     await page.locator('.chat-turn[data-status=restored]').waitFor();
     await frame.locator('#game[data-theme=' + externalScene(externalRoot).layout.theme + ']').waitFor();
-    await click('Auto');
+    await pickMode(page, 'Auto');
     await message.fill('Add a tea sign.');
     await click('Run Auto');
     await page.locator('.chat-turn[data-status=drafted]').waitFor();
@@ -196,7 +194,7 @@ await fixture(
     await click('Review message');
     await dialog.locator('.compare-previews img').nth(1).waitFor();
     await click('Close', dialog);
-    await click('Plan');
+    await pickMode(page, 'Plan');
     await message.fill('Review both markers.');
     await click('Send plan');
     await page.locator('.chat-turn[data-status=waiting],.chat-turn[data-status=answered]').first().waitFor();

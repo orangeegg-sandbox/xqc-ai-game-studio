@@ -1,4 +1,4 @@
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickChatAgent } from './studio-browser.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +28,7 @@ await fixture(
     await page.getByLabel('Ideas canvas').waitFor();
     const original = read();
     await click('Studio chat');
-    await page.getByLabel('Agent', { exact: true }).selectOption('local');
+    await pickChatAgent(page, 'local');
     const msg = page.getByLabel('Chat message');
     await msg.fill('I want to add a new scene after the player walks into the temple.');
     await click('Send plan');
@@ -67,9 +67,7 @@ await fixture(
     await click('Confirm restore');
     await page.locator('.chat-turn[data-status=restored]').waitFor();
     assert.deepEqual(read().plan, original.plan);
-    await page.getByLabel('Agent', { exact: true }).selectOption('codex');
-    await click('Connect Codex');
-    await button('Disconnect').waitFor();
+    await pickChatAgent(page, 'codex');
     await msg.fill('Add a scene after the temple.');
     await click('Send plan');
     await click('Choose scene connection');

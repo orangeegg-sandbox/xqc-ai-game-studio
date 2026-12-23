@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickMode } from './studio-browser.mjs';
 import { digest } from '../projects/files.mjs';
 
 // Default tests have no model access. The separately requested live check uses
@@ -68,7 +68,7 @@ await fixture(
       assert.equal(await page.locator('.chat-compose input[type=checkbox]').count(), 0);
     }
     async function submit(mode) {
-      await click(mode);
+      await pickMode(page, mode);
       await page
         .getByLabel('Chat message')
         .fill(
@@ -104,8 +104,6 @@ await fixture(
         assert.ok(submit.y + submit.height <= height && permission.y >= 0);
       }
     }
-    await click('Connect Codex');
-    await button('Disconnect').waitFor();
     await shot(tag + '-draft');
     await submit('Plan');
     await status(0, 'waiting');
@@ -124,7 +122,7 @@ await fixture(
       assert.match(JSON.stringify(sent[0].context.marks), /色溫/);
     }
     await click('New message');
-    await click('Auto');
+    await pickMode(page, 'Auto');
     assert.deepEqual(bytes(), original);
     await click('Game Bible');
     await click('Compare');
@@ -151,8 +149,6 @@ await fixture(
     assert.equal(getReview().versions.length, 4);
     await markCrate();
     await attach();
-    await click('Connect Codex');
-    await button('Disconnect').waitFor();
     await submit('Auto');
     await status(1, 'applied');
     await page.locator('.rv-proof summary').filter({ hasText: '15/15' }).waitFor();

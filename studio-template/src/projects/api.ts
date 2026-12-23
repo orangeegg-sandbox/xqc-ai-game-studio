@@ -165,7 +165,7 @@ export async function backup({ id, plan }: Project) {
   const res = await request(projectPath(id) + '/backup', { plan });
   download((plan.name || 'studio') + '.studio.json', await res.blob());
 }
-export async function upload(project: string, file: File) {
+export async function normalisePicture(file: File) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 16 * 1024 * 1024)
     throw Error(textNow('Choose a PNG, JPG or WebP file up to 16 MB.'));
   const img = await createImageBitmap(file);
@@ -178,10 +178,16 @@ export async function upload(project: string, file: File) {
     const png = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Unable to decode image.'))), 'image/png'),
     );
-    return await api<{ blob: string; width: number; height: number }>(projectPath(project) + '/images', png);
+    return png;
   } finally {
     img.close();
   }
+}
+export async function upload(project: string, file: File) {
+  return api<{ blob: string; width: number; height: number }>(
+    projectPath(project) + '/images',
+    await normalisePicture(file),
+  );
 }
 export const message = (error: unknown) =>
   error instanceof Error ? error.message : textNow('The operation failed. Try again.');

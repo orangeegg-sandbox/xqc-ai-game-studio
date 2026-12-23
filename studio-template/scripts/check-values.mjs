@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickChatAgent } from './studio-browser.mjs';
 const received = [];
 const agent = {
   id: 'codex',
@@ -49,7 +49,7 @@ await fixture(
     const msg = label('Chat message');
     await choose('Perfect guard');
     await click('Studio chat', header);
-    await label('Agent').selectOption('local');
+    await pickChatAgent(page, 'local');
     await msg.fill('What if I set Window to 200 ms?');
     await click('Send plan');
     await page.locator('.chat-turn[data-status=answered]').filter({ hasText: '400–600 ms' }).waitFor();
@@ -154,9 +154,7 @@ await fixture(
     await board('Guard & counter');
     await choose('Lantern guard');
     await click('Studio chat', header);
-    await label('Agent').selectOption('codex');
-    await click('Connect Codex');
-    await button('Disconnect').waitFor();
+    await pickChatAgent(page, 'codex');
     await msg.fill('What should stay visible?');
     await click('Send plan');
     const answered = page
@@ -176,7 +174,7 @@ await fixture(
     await board('Guard & counter');
     await choose('Lantern guard');
     await click('Studio chat', header);
-    await label('Agent').selectOption('local');
+    await pickChatAgent(page, 'local');
     await msg.fill('What do you remember?');
     await click('Review message', page.locator('.chat-input'));
     await label('Use project memory', dialog).uncheck();

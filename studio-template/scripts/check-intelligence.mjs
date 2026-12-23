@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickChatAgent } from './studio-browser.mjs';
 const agent = {
   id: 'codex',
   available: () => false,
@@ -43,7 +43,7 @@ await fixture(
     }
     await click('Studio chat');
     await page.locator('[data-chat-scope=feature]').filter({ hasText: obj.title }).waitFor();
-    await label('Agent').selectOption('local');
+    await pickChatAgent(page, 'local');
     await label('Chat message').fill('Move this to 11, 6');
     await click('Send plan');
     await click('Try proposed rooms');

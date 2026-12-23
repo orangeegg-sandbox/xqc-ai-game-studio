@@ -178,13 +178,23 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
   async function toggle(agent: Remote, shouldConnect: boolean) {
     if (!w || busy) return;
     warn('');
-    if (shouldConnect) p.edit({ agent });
+    if (shouldConnect && agent === 'claude') void p.discover(w.id, agent);
     try {
       await p.connect(w.editor, agent, shouldConnect);
+      if (shouldConnect && agent === 'agy') await p.refresh();
     } catch (e) {
       warn(message(e));
     }
   }
+  useEffect(() => {
+    if ((id === 'claude' || id === 'agy') && enabled(w?.plan, id)) void p.discover(w?.id, id);
+  }, [
+    w?.id,
+    id,
+    p.catalog?.agents.claude.available,
+    p.catalog?.agents.agy.available,
+    w?.plan.disabledTools?.join('/'),
+  ]);
   const auto = imageChoice('auto', p.catalog?.tools, w?.plan);
   const title = (k: CatalogTool) =>
     k === 'codexImage'
@@ -245,7 +255,7 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
                 <span>{ui('Chat model')}</span>
                 <select
                   aria-label={ui('Chat model')}
-                  disabled={busy}
+                  disabled={busy || p.fetching.includes(id)}
                   value={p.selection(id).model}
                   onChange={(e) =>
                     p.select(
@@ -261,7 +271,9 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
                   )}
                   {p.rows(id).map((row) => (
                     <option key={row.id} value={row.id}>
-                      {row.id === 'default' ? ui('Default (recommended)') : row.name}
+                      {row.id === 'default'
+                        ? ui('Default') + (row.resolved ? ' · ' + row.name : '')
+                        : row.name + (row.rolling ? ' · ' + ui('Latest') : '') + ' · ' + row.id}
                     </option>
                   ))}
                 </select>
@@ -275,7 +287,7 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
             <span className="pc-offline">{ui('Local planner runs offline without a model.')}</span>
           )}
         </div>
-        {id === 'agy' && p.rows(id).length === 1 && <small>{ui('Connect AGY to load your models.')}</small>}
+        {id !== 'local' && p.catalogErrors[id] && <small className="problem">{p.catalogErrors[id]}</small>}
         {w && id !== 'local' && !enabled(w.plan, id) && (
           <small className="problem">
             {ui('Disabled in project')} · {agentNames[id]}
@@ -333,7 +345,16 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
         </div>
         <div className="sf-line spread pc-sub">
           <h3>{w ? ui('Providers for this project') : ui('Available providers')}</h3>
-          <button className="chat-link sf-line" disabled={p.loading} onClick={() => void p.refresh()}>
+          <button
+            className="chat-link sf-line"
+            disabled={p.loading}
+            onClick={() => {
+              void p.refresh().then(() => {
+                if ((id === 'agy' || id === 'claude') && enabled(w?.plan, id))
+                  void p.discover(w?.id, id, true);
+              });
+            }}
+          >
             <RefreshCw />
             {ui('Refresh')}
           </button>
@@ -368,12 +389,7 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
             const image = k === 'codexImage' || k === 'agyImage';
             const remote = !image && ['codex', 'claude', 'agy', 'deepseek'].includes(k);
             const ready = image ? !!p.catalog?.tools[target as 'codex' | 'agy'] : !!supported(target);
-            const current =
-              !!w &&
-              remote &&
-              p.connection?.project === w.id &&
-              p.connection.agent === target &&
-              enabled(w.plan, target);
+            const current = !!w && remote && p.connection(w.id, target as Remote) && enabled(w.plan, target);
             const tool =
               image || k === 'gemini' ? (
                 <ImageIcon />
@@ -418,12 +434,12 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
                   )}
                   <small
                     className={ready ? 'pc-ready' : ''}
-                    title={current ? p.connection?.version : undefined}
+                    title={current && w ? p.connection(w.id, target as Remote)?.version : undefined}
                   >
                     {!p.catalog
                       ? '…'
                       : current
-                        ? ui('Connected')
+                        ? ui('Verified')
                         : ready
                           ? k === 'deepseek' || k === 'gemini'
                             ? ui('Configured')
@@ -436,11 +452,11 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
                     <button
                       type="button"
                       className="sf-btn pc-connect"
-                      aria-label={ui(current ? 'Disconnect' : 'Connect') + ' · ' + title(k)}
+                      aria-label={ui(current ? 'Disconnect' : 'Check setup') + ' · ' + title(k)}
                       disabled={busy || !enabled(w.plan, target)}
                       onClick={() => void toggle(target as Remote, !current)}
                     >
-                      {p.connecting === target ? ui('Working') : ui(current ? 'Disconnect' : 'Connect')}
+                      {p.connecting === target ? ui('Working') : ui(current ? 'Disconnect' : 'Check setup')}
                     </button>
                   )}
                   {w && (

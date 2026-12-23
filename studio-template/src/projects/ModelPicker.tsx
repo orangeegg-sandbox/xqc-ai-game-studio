@@ -1,7 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
+import { useChatMenu } from './ChatControls';
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  LoaderCircle,
   Search,
   Settings2,
   Gauge,
@@ -46,9 +50,19 @@ export const effortNames: Record<string, Label> = {
   max: 'Max',
   ultra: 'Ultra',
 };
-export function generationName(settings: Selection, rows: Model[], ui: ReturnType<typeof useText>) {
+export function generationName(
+  settings: Selection,
+  rows: Model[],
+  ui: ReturnType<typeof useText>,
+  reported?: string,
+) {
   const row = rows.find((r) => r.id === settings.model);
-  const name = settings.model === 'default' ? ui('Default') : (row?.name ?? settings.model);
+  const actual = rows.find((r) => r.id === reported && r.id !== 'default');
+  const oldAlias = rows.find((r) => r.alias === settings.model);
+  const isAlias = oldAlias || (row?.rolling && ['opus', 'sonnet', 'haiku', 'fable'].includes(settings.model));
+  let name = settings.model === 'default' ? ui('Default') : (row?.name ?? settings.model);
+  if (isAlias) name = settings.model + ' · ' + ui('Version not recorded');
+  if (reported && reported !== settings.model) name = actual?.name ?? reported;
   return name + ' · ' + ui(effortNames[settings.effort]);
 }
 
@@ -94,140 +108,192 @@ export function ChatModel({
   id,
   disabled,
   plan,
+  project,
+  isolated,
   onSwitch,
 }: {
-  id: Remote;
+  id: Agent;
   disabled: boolean;
   plan: Plan;
+  project: string;
+  isolated: boolean;
   onSwitch: () => void;
 }) {
   const ui = useText(),
-    p = useProviders();
-  const anchor = useRef<HTMLButtonElement>(null),
-    panel = useRef<HTMLDivElement>(null),
-    search = useRef<HTMLInputElement>(null);
-  const menu = useId();
-  const [query, type] = useState(''),
-    [tab, filter] = useState<Remote | 'all'>(id);
-  const [shown, toggle] = useState(false);
-  const picked = p.model(id);
-  const label = picked?.id === 'default' ? ui('Default') : (picked?.name ?? p.selection(id).model);
-  function place() {
-    if (!panel.current || !anchor.current) return;
-    const box = anchor.current.getBoundingClientRect();
-    const width = Math.min(327, window.innerWidth - 20);
-    const pane = panel.current;
-    pane.style.width = width + 'px';
-    const right = anchor.current.closest('.chat-input')?.getBoundingClientRect().right ?? box.right;
-    pane.style.left = Math.max(10, Math.min(right - width, window.innerWidth - width - 10)) + 'px';
-    pane.style.bottom = Math.max(10, window.innerHeight - box.top + 8) + 'px';
-    pane.style.maxHeight = Math.max(160, Math.min(435, box.top - 20)) + 'px';
-  }
+    p = useProviders(),
+    menu = useChatMenu(338);
+  const [all, browse] = useState(false),
+    [query, type] = useState(''),
+    [tab, filter] = useState<Remote | 'all'>('all');
+  const viewAll = all || !!query;
+  const picked = p.model(id),
+    settings = p.selection(id);
+  const local = id === 'local';
+  const label = local
+    ? ui('Local planner')
+    : picked?.id === 'default'
+      ? ui('Default') + (picked.resolved ? ' · ' + picked.name : '')
+      : (picked?.name ?? settings.model);
+  const level = (key: string) => ui(effortNames[key]);
+  const identity = (agent: Agent, row: Model, setting?: string) => {
+    if (row.id === 'default') return row.resolved ?? ui('Provider decides');
+    if (agent === 'agy' && !row.efforts.includes('default'))
+      return row.id + '-' + (setting && row.efforts.includes(setting) ? setting : row.recommended);
+    return row.id;
+  };
   useEffect(() => {
-    if (!shown) return;
-    const anchorButton = anchor.current;
-    const watcher = new ResizeObserver(place);
-    if (anchorButton) watcher.observe(anchorButton);
-    window.addEventListener('resize', place);
-    return () => {
-      watcher.disconnect();
-      window.removeEventListener('resize', place);
-    };
-  }, [shown]);
-  const close = () => {
-    panel.current?.hidePopover();
-    anchor.current?.focus();
-  };
-  const choose = (agent: Remote, row: Model) => {
-    if (disabled || !enabled(plan, agent)) return;
-    if (id !== agent) onSwitch();
-    p.select(agent, row);
-    close();
-  };
-  const key = (e: KeyboardEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-    const options = Array.from(
-      panel.current?.querySelectorAll<HTMLButtonElement>('.pc-option:not(:disabled)') ?? [],
-    );
-    if (!options.length) return;
-    const active = options.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === 'Enter' && document.activeElement === search.current) {
-      e.preventDefault();
-      options[0].click();
-      return;
+    if (!menu.open) return;
+    for (const agent of ['claude', 'agy'] as const)
+      if (
+        enabled(plan, agent) &&
+        (agent === id ||
+          p.prefs.recent.some((r) => r.agent === agent) ||
+          (viewAll && (tab === 'all' || tab === agent)))
+      )
+        void p.discover(project, agent);
+  }, [
+    menu.open,
+    tab,
+    viewAll,
+    id,
+    project,
+    p.catalog?.agents.claude.available,
+    p.catalog?.agents.agy.available,
+  ]);
+  useEffect(() => {
+    if (menu.open) {
+      const pane = menu.panel.ref.current?.querySelector('.pc-options');
+      if (pane) pane.scrollTop = 0;
     }
-    if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
-    e.preventDefault();
-    if (e.key === 'ArrowUp' && active === 0) search.current?.focus();
-    else
-      options[
-        e.key === 'ArrowDown' ? (active + 1) % options.length : active < 0 ? options.length - 1 : active - 1
-      ].focus();
-  };
+  }, [tab, viewAll, query, menu.open]);
+  function choose(agent: Agent, row?: Model, effort?: string) {
+    if (disabled || (agent !== 'local' && !enabled(plan, agent))) return;
+    if (agent !== id) onSwitch();
+    if (agent === 'local') {
+      p.edit({ agent });
+    } else if (row) p.select(agent, row, effort);
+    menu.close();
+  }
+  const matches = (s: string) => s.toLowerCase().includes(query.trim().toLowerCase());
   const groups = remoteAgents
-    .filter((k) => tab === 'all' || tab === k)
-    .map((k) => ({
-      agent: k,
+    .filter((a) => tab === 'all' || tab === a)
+    .map((agent) => ({
+      agent,
       models: p
-        .rows(k)
+        .rows(agent)
         .filter((row) =>
-          [row.id, row.name, agentNames[k], k].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+          matches([agent, agentNames[agent], row.id === 'default' ? 'default' : row.name, row.id].join(' ')),
         ),
     }))
-    .filter((g) => g.models.length);
+    .filter((g) => g.models.length || p.fetching.includes(g.agent));
+  function option(agent: Remote, row: Model, recent = false, effort?: string) {
+    const current = agent === id && row.id === settings.model;
+    const exact = identity(agent, row, current ? settings.effort : effort);
+    const name = row.id === 'default' ? ui('Default (recommended)') : row.name;
+    return (
+      <button
+        key={agent + row.id}
+        type="button"
+        className="pc-option"
+        data-option=""
+        data-agent={agent}
+        data-model={row.id}
+        disabled={disabled || !enabled(plan, agent) || p.fetching.includes(agent)}
+        aria-pressed={current}
+        title={agentNames[agent] + ' · ' + exact}
+        onClick={() => choose(agent, row, effort)}
+      >
+        {recent && <ProviderIcon id={agent} />}
+        <span className="pc-choice-name">
+          <b>
+            {name}
+            {row.rolling ? ' · ' + ui('Latest') : ''}
+          </b>
+          {(recent || exact.toLowerCase() !== name.toLowerCase()) && (
+            <small>
+              {recent ? agentNames[agent] + ' · ' : ''}
+              {exact}
+            </small>
+          )}
+        </span>
+        {row.images ? <Picture aria-label={ui('Accepts images')} /> : <small>{ui('Text only')}</small>}
+        {current && <Check />}
+      </button>
+    );
+  }
+  const offline = !isolated && tab === 'all' && matches('local planner offline ' + ui('Local planner'));
+  const offlineRow = (
+    <button
+      type="button"
+      data-option=""
+      className="pc-option"
+      aria-pressed={local}
+      data-agent="local"
+      onClick={() => choose('local')}
+    >
+      <ProviderIcon id="local" />
+      <span>{ui('Local planner')}</span>
+      <small>{ui('Offline')}</small>
+      {local && <Check />}
+    </button>
+  );
+  const recent = [
+    { agent: id, ...settings },
+    ...p.prefs.recent.filter((r) => r.agent !== id || r.model !== settings.model),
+  ]
+    .filter((r) => (r.agent === 'local' ? !isolated : p.rows(r.agent).some((row) => row.id === r.model)))
+    .slice(0, 4);
   return (
     <div className="pc-model-controls">
       <button
         type="button"
-        ref={anchor}
-        className="pc-model"
-        aria-label={ui('Chat model')}
-        title={agentNames[id] + ' · ' + label}
-        disabled={disabled}
-        popoverTarget={menu}
-        aria-expanded={shown}
+        {...menu.trigger}
         onClick={() => {
           type('');
-          filter(id);
-          place();
+          browse(false);
+          filter('all');
+          menu.trigger.onClick();
         }}
+        className="pc-model"
+        aria-label={ui('Chat model')}
+        title={
+          (local ? ui('Local planner') : agentNames[id]) +
+          ' · ' +
+          (picked ? identity(id, picked, settings.effort) : label)
+        }
+        disabled={disabled}
       >
         <ProviderIcon id={id} />
         <span>{label}</span>
+        {picked && picked.efforts.length > 1 && <small>{level(settings.effort)}</small>}
         <ChevronDown />
       </button>
-      <EffortSelect id={id} compact disabled={disabled} />
-      <div
-        ref={panel}
-        id={menu}
-        popover="auto"
-        className="pc-picker"
-        role="dialog"
-        aria-label={ui('Choose chat model')}
-        onKeyDown={key}
-        onToggle={(e) => {
-          const visible = e.currentTarget.matches(':popover-open');
-          toggle(visible);
-          if (visible) {
-            place();
-            search.current?.focus();
-            panel.current
-              ?.querySelector('.pc-option[aria-pressed=true]')
-              ?.scrollIntoView({ block: 'nearest' });
-          }
-        }}
-      >
+      <div {...menu.panel} className="pc-picker ct-picker" role="dialog" aria-label={ui('Choose chat model')}>
         <div className="pc-search sf-line">
-          <Search />
+          {viewAll ? (
+            <button
+              type="button"
+              aria-label={ui('Back')}
+              className="ic"
+              onClick={() => {
+                browse(false);
+                type('');
+                filter('all');
+              }}
+            >
+              <ChevronLeft />
+            </button>
+          ) : (
+            <Search />
+          )}
           <input
-            ref={search}
             type="search"
             aria-label={ui('Search models')}
             placeholder={ui('Search models')}
             value={query}
             onChange={(e) => {
               type(e.target.value);
-              if (e.target.value) filter('all');
+              filter('all');
             }}
           />
           <button
@@ -236,71 +302,119 @@ export function ChatModel({
             aria-label={ui('Providers')}
             title={ui('Providers')}
             onClick={() => {
-              close();
+              menu.close();
               p.show(true);
             }}
           >
             <Settings2 />
           </button>
         </div>
-        <div className="pc-filters sf-line" role="group" aria-label={ui('Filter by provider')}>
-          <button aria-pressed={tab === 'all'} onClick={() => filter('all')}>
-            {ui('All')}
-          </button>
-          {remoteAgents.map((key) => (
-            <button
-              key={key}
-              type="button"
-              title={agentNames[key]}
-              aria-label={agentNames[key]}
-              aria-pressed={tab === key}
-              onClick={() => filter(key)}
-            >
-              <ProviderIcon id={key} />
-            </button>
-          ))}
-        </div>
-        <div className="pc-options">
-          {groups.map(({ agent, models }) => (
-            <section key={agent}>
-              <div className="pc-option-title sf-line">
-                <ProviderIcon id={agent} />
-                {agentNames[agent]}
-                {!enabled(plan, agent) ? (
-                  <small className="push">{ui('Disabled in project')}</small>
-                ) : p.catalog && !p.catalog.agents[agent].available ? (
-                  <small className="push">{ui('Setup required')}</small>
-                ) : null}
+        {!viewAll ? (
+          <>
+            {id !== 'local' && picked && picked.efforts.length > 1 && (
+              <div className="ct-thinking" role="group" aria-label={ui('Reasoning effort')}>
+                <div>
+                  <span>{ui('Thinking')}</span>
+                  <Gauge />
+                </div>
+                <div>
+                  {picked.efforts.map((e) => (
+                    <button
+                      type="button"
+                      key={e}
+                      aria-label={level(e)}
+                      title={level(e)}
+                      aria-pressed={e === settings.effort}
+                      data-effort={e}
+                      onClick={() => {
+                        p.select(id, picked, e);
+                        menu.close();
+                      }}
+                    >
+                      {e === 'xhigh' && level(e) === 'Extra high' ? 'xHigh' : level(e)}
+                    </button>
+                  ))}
+                </div>
               </div>
-              {models.map((row) => {
-                const checked = agent === id && p.selection(id).model === row.id;
-                return (
-                  <button
-                    type="button"
-                    key={row.id}
-                    className="pc-option"
-                    disabled={disabled || !enabled(plan, agent)}
-                    title={row.id}
-                    aria-pressed={checked}
-                    onClick={() => choose(agent, row)}
-                  >
-                    <span>{row.id === 'default' ? ui('Default (recommended)') : row.name}</span>
-                    {row.images ? (
-                      <Picture aria-label={ui('Accepts images')} />
-                    ) : (
-                      <small>{ui('Text only')}</small>
-                    )}
-                    {checked && <Check />}
-                  </button>
-                );
-              })}
-              {agent === 'agy' && p.rows('agy').length === 1 && (
-                <small className="pc-caption">{ui('Connect AGY to load your models.')}</small>
+            )}
+            <div className="pc-options">
+              {recent.length > 0 && <div className="pc-option-title">{ui('Recent')}</div>}
+              {recent.map((r) =>
+                r.agent === 'local' ? (
+                  <span key="local">{offlineRow}</span>
+                ) : (
+                  option(
+                    r.agent,
+                    p.rows(r.agent).find((row) => row.id === r.model)!,
+                    true,
+                    r.effort,
+                  )
+                ),
               )}
-            </section>
-          ))}
-          {!groups.length && <small className="pc-caption">{ui('No matching models')}</small>}
-        </div>
+            </div>
+            <button
+              type="button"
+              className="ct-all-models"
+              onClick={() => {
+                browse(true);
+                filter('all');
+                menu.panel.ref.current?.querySelector('input')?.focus();
+              }}
+            >
+              {ui('All models')}
+              <ChevronRight />
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="pc-filters sf-line" role="group" aria-label={ui('Filter by provider')}>
+              <button type="button" aria-pressed={tab === 'all'} onClick={() => filter('all')}>
+                {ui('All')}
+              </button>
+              {remoteAgents.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  title={agentNames[key]}
+                  aria-label={agentNames[key]}
+                  aria-pressed={tab === key}
+                  onClick={() => filter(key)}
+                >
+                  <ProviderIcon id={key} />
+                </button>
+              ))}
+            </div>
+            <div className="pc-options">
+              {groups.map(({ agent, models }) => (
+                <section key={agent}>
+                  <div className="pc-option-title sf-line">
+                    <ProviderIcon id={agent} />
+                    {agentNames[agent]}
+                    {!enabled(plan, agent) ? (
+                      <small className="push">{ui('Disabled in project')}</small>
+                    ) : p.fetching.includes(agent) ? (
+                      <LoaderCircle className="ct-spin push" />
+                    ) : p.catalog && !p.catalog.agents[agent].available ? (
+                      <small className="push">{ui('Setup required')}</small>
+                    ) : null}
+                  </div>
+                  {models.map((row) => option(agent, row))}
+                  {p.catalogErrors[agent] && (
+                    <button
+                      type="button"
+                      className="chat-link pc-caption"
+                      onClick={() => void p.discover(project, agent, true)}
+                    >
+                      {p.catalogErrors[agent]} · {ui('Retry')}
+                    </button>
+                  )}
+                </section>
+              ))}
+              {offline && offlineRow}
+              {!groups.length && !offline && <small className="pc-caption">{ui('No matching models')}</small>}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

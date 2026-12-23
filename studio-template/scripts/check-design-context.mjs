@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { unzipSync } from 'fflate';
-import { fixture } from './studio-browser.mjs';
+import { fixture, setChatScope } from './studio-browser.mjs';
 import { digest } from '../projects/files.mjs';
 
 const messages = [],
@@ -69,8 +69,6 @@ await fixture(
     await click('Done', dialog);
     await card(guard.id).locator('.cx-card-top').click();
     await click('Ask agent', toolbar);
-    await click('Connect Codex');
-    await button('Disconnect').waitFor();
     const msg = label('Chat message');
     await msg.fill('Check project');
     await click('Send plan');
@@ -121,7 +119,7 @@ await fixture(
     assert.equal(messages[2].context.project, undefined);
     assert.equal(messages[2].context.artDirection.id, source.id);
     assert.match(messages[2].context.artDirection.text, /#FFC56B/);
-    await label('Context scope').selectOption('selection');
+    await setChatScope(page, 'selection');
     await msg.fill('Which highlights would work here?');
     await click('Send plan');
     await page.locator('.chat-turn[data-status=answered]').nth(3).waitFor();

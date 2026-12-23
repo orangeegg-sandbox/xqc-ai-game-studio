@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickChatAgent, pickMode } from './studio-browser.mjs';
 
 const agent = {
   id: 'codex',
@@ -117,7 +117,7 @@ await fixture(
     const message = label('Chat message');
     await message.waitFor();
     assert.equal(await message.inputValue(), 'Develop this idea');
-    await label('Agent').selectOption('local');
+    await pickChatAgent(page, 'local');
     await click('Send plan');
     await button('Approve plan').waitFor();
     assert.equal(board('Village').cards.length, 1);
@@ -143,7 +143,7 @@ await fixture(
     assert.equal(board('Village').cards.length, 1);
     assert.equal(board('Village').cards[0].comments.length, 0);
     await message.fill('Mark this card as partly implemented');
-    await click('Auto');
+    await pickMode(page, 'Auto');
     await click('Run Auto');
     await page.locator('.chat-turn[data-status=updated]').waitFor();
     assert.equal(board('Village').cards[0].status, 'partial');

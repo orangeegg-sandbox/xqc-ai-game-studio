@@ -53,12 +53,16 @@ await fixture(
     await page.getByLabel('Annotation comment').fill('One mark');
     await save();
     await click('Add to chat');
-    await click('Connect Codex');
+    await page.getByLabel('Chat message').fill('Check this mark.');
+    await click('Send plan');
     await page.getByRole('alert').filter({ hasText: 'sign in' }).waitFor();
     assert.equal(inputs.length, 0);
+    assert.equal(await page.getByLabel('Chat message').inputValue(), 'Check this mark.');
     loggedIn = true;
-    await click('Connect Codex');
-    await button('Disconnect').waitFor();
+    await click('Send plan');
+    await page.getByRole('alert').filter({ hasText: 'text only' }).waitFor();
+    assert.equal(inputs.length, 0);
+    await page.getByLabel('Chat message').fill('');
     const area = page.getByLabel('Chat message');
     await click('Review message');
     await click('Use this comment as the draft');
@@ -80,16 +84,20 @@ await fixture(
     await click('Studio chat');
     await page.locator('.chat-turn[data-status=blocked]').waitFor();
     assert.equal(inputs.length, 2);
-    await click('Connect Codex');
-    await button('Disconnect').waitFor();
     await click('Review message');
-    await page.getByRole('checkbox', { name:'Include design summary', exact:true }).check();
+    await page.getByRole('checkbox', { name: 'Include design summary', exact: true }).check();
     await page
       .getByRole('dialog')
       .getByText(/Unique optional pitch/)
       .waitFor();
     await click('Close', page.getByRole('dialog'));
     await submit('discuss');
+    // On a fresh session the test provider unexpectedly loses image support.
+    // Confirm that no picture or prompt was sent until the author reviews it.
+    await page.getByRole('alert').filter({ hasText: 'text only' }).waitFor();
+    assert.equal(inputs.length, 2);
+    assert.equal(await area.inputValue(), 'discuss');
+    await click('Send plan');
     await page.locator('.chat-turn[data-status=answered]').waitFor();
     assert.equal(inputs[2].context.design.pitch, 'Unique optional pitch');
     assert.equal(inputs[2].context.design.sections.length, 1);
@@ -102,7 +110,8 @@ await fixture(
     const second = await create('Another private project');
     assert.notEqual(second, first);
     await click('Studio chat');
-    await button('Connect Codex').waitFor();
+    await button('Chat model').waitFor();
+    assert.equal(await button('Connect Codex').count(), 0);
     assert.equal(await page.locator('.chat-turn').count(), 0);
     assert.equal(inputs.length, 4);
     await page.goto(url + '?project=' + first);

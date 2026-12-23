@@ -53,7 +53,6 @@ await fixture(
     assert.equal(tasks()[0].status, 'progress');
     await page.locator('.tk-detail').getByRole('button', { name: 'Chat' }).click();
     await page.locator('[data-chat-scope=task]').filter({ hasText: 'Read the silhouette' }).waitFor();
-    await click('Connect Codex');
     await page.getByLabel('Chat message').fill('Check my conditions.');
     await click('Send plan');
     await page.locator('.chat-turn[data-status=answered]').waitFor();

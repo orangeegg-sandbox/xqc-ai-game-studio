@@ -2781,9 +2781,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               }}
               className={`py-5 ${isLast ? '' : `border-b ${hairline}`}`}
             >
-              {/* Section Heading row */}
+              {/* Reserve a readable heading before wrapping its actions below it. */}
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className={`flex items-center gap-2.5 min-w-0 ${local ? 'flex-[1_1_16rem]' : 'flex-1'}`}>
                   <EditableRichText
                     as="h2"
                     html={local?escapeText(section.title):section.title} label={ui('Section title')}

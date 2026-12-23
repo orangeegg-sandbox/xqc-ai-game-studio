@@ -24,13 +24,20 @@ import {
 } from '../../projects/selection.mjs';
 import {
   ArrowRight,
-  Bot,
   CircleStop,
   FileDiff,
   MessageSquarePlus,
   RotateCcw,
   ArrowUp,
   Ellipsis,
+  ArrowDown,
+  ListPlus,
+  BookmarkPlus,
+  MessagesSquare,
+  FileOutput,
+  Info as InfoIcon,
+  Plus,
+  Quote,
   Settings2,
   X,
 } from 'lucide-react';
@@ -46,15 +53,20 @@ import './chat.css';
 import { agentNames } from '../../projects/chat-models.mjs';
 import { enabled } from '../../projects/connectors.mjs';
 import { useProviders, type Agent, type Capability, type Selection } from './ProviderState';
-import { ChatModel, generationName } from './ModelPicker';
+import { ChatModel, generationName, ProviderIcon } from './ModelPicker';
+import { ChatFiles, useChatFiles, type FileMeta } from './ChatFiles';
+import { ChatReply, ChatActivity, CopyText } from './ChatReply';
+import { ModePicker, type Mode } from './ChatControls';
+import { maxChatImages } from '../../projects/chat-files.mjs';
+import './conversation.css';
 
 const WorldPreview = lazy(() => import('./WorldPreview'));
-type Mode = 'Plan' | 'Auto';
 type Job = {
   id: string;
   project: string;
   agent: Agent;
   generation?: Selection;
+  reportedModel?: string;
   mode: Mode;
   target?: ChatTarget;
   proposal?: Proposal;
@@ -69,6 +81,7 @@ type Job = {
   follow?: string;
   reference?: AttachmentSelection;
   context: {
+    files?: FileMeta[];
     project?: object;
     selection?: Scope;
     review?: { title: string };
@@ -293,7 +306,8 @@ export function Chat({
   const selection = isolated || blocked ? undefined : incoming;
   const local = !isolated && provider === 'local';
   const [started, start] = useState(false);
-  const [mode, chooseMode] = useState<Mode>('Plan');
+  const [permission, chooseMode] = useState<Mode>('Plan');
+  const mode = local && permission === 'Ask' ? 'Plan' : permission;
   const [images, prepare] = useState<Prepared[] | null>(null);
   const [edit, allow] = useState(false);
   const [detached, detach] = useState('');
@@ -318,15 +332,32 @@ export function Chat({
     isolated ? stage(value) : updateDrafts((old) => ({ ...old, [draftKey]: value }));
   const [jobs, replaceJobs] = useState<Job[]>([]);
   const [follow, link] = useState('');
-  const connection = providers.connection;
-  const capability =
-    connection?.project === project.id && connection.agent === provider && !restricted ? connection : null;
+  const capability = restricted ? undefined : providers.connection(project.id, provider);
   const installed = provider === 'local' || providers.catalog?.agents[provider].available;
   const needKey = provider === 'deepseek' && installed === false;
   const [problem, fail] = useState('');
   const [offline, disconnected] = useState(false),
     [retries, reconnect] = useState(0);
   const [posting, post] = useState(false);
+  const fileKey = JSON.stringify([
+    project.id,
+    draftKey,
+    isolated,
+    selection?.review,
+    selection?.left,
+    selection?.right,
+    detached,
+  ]);
+  const uploads = useChatFiles(
+    fileKey,
+    blocked || isolated || posting,
+    stored.plan.humanOnly?.join('/') ?? '',
+  );
+  const photos = uploads.files.filter((file) => file.kind === 'image');
+  const [atBottom, stick] = useState(true);
+  const following = useRef(true);
+  const lastScroll = useRef({ id: '', status: '' });
+  const composer = useRef<HTMLTextAreaElement>(null);
   const [showRequest, inspect] = useState<Job>();
   const [expanded, expand] = useState(false);
   const [designEnabled, setDesign] = useState(false);
@@ -354,6 +385,7 @@ export function Chat({
     prepare(null);
   }, [stored.plan.humanOnly?.join('/')]);
   const canEdit =
+    mode !== 'Ask' &&
     tied?.active &&
     tied.active === selection?.right &&
     mark?.version === tied.active &&
@@ -375,7 +407,21 @@ export function Chat({
       ...old,
       [draftKey]: Object.fromEntries(offered.map((v) => [v.media, refs.includes(v) ? v.blob : null])),
     }));
-  const textual = textConnection || (!selection?.left && !selection?.right && !chosen.length);
+  const textual =
+    textConnection || (!selection?.left && !selection?.right && !chosen.length && !photos.length);
+  const count =
+    photos.length +
+    chosen.length +
+    (!textConnection ? Number(!!selection?.left) + Number(!!selection?.right) : 0);
+  const fileError =
+    local && uploads.files.length
+      ? ui('Choose a chat model for attachments.')
+      : photos.length && textConnection
+        ? ui('This model is text-only. Remove the images or switch models.')
+        : count > maxChatImages
+          ? ui('Choose up to four images per message.')
+          : '';
+  const hasMedia = !!uploads.files.length || !!chosen.length;
   const study = !!(draftingUI && selection?.left && !selection?.right && !textual);
   const suggested = study
     ? ui(
@@ -386,7 +432,11 @@ export function Chat({
         ? ui('Compare the numbered differences one by one and suggest specific changes.')
         : ui('Compare these frames and explain which differences matter most.')
       : '';
-  const intent = draft.trim() || (local ? '' : suggested);
+  const intent =
+    draft.trim() ||
+    (local
+      ? ''
+      : suggested || (hasMedia ? ui('Review the attached material and summarize your findings.') : ''));
   const projectScope =
     !blocked &&
     !isolated &&
@@ -443,16 +493,10 @@ export function Chat({
   const assessed = !!index && 'assessment' in index;
   const recallNow = !!(memories.length && useMemory && !assessed);
   const agentName = local ? ui('Local planner') : agentNames[provider];
-  const connectText =
-    provider === 'claude'
-      ? ui('Connect Claude')
-      : provider === 'agy'
-        ? ui('Connect AGY')
-        : provider === 'deepseek'
-          ? needKey
-            ? ui('Set API key')
-            : ui('Connect DeepSeek')
-          : ui('Connect Codex');
+  useEffect(() => {
+    if (open && (provider === 'claude' || provider === 'agy') && !restricted && installed)
+      void providers.discover(project.id, provider);
+  }, [open, provider, restricted, installed, project.id]);
   function resetAgentDraft() {
     allow(false);
     link('');
@@ -545,9 +589,9 @@ export function Chat({
         await current.current.flush();
       if (abort.signal.aborted) return;
       const version = providers.change.current;
-      const data = await api<{ jobs: Job[]; available: boolean; connected: Capability | null }>(base);
+      const data = await api<{ jobs: Job[]; connections: Capability[] }>(base);
       if (abort.signal.aborted) return;
-      providers.observe(project.id, data.connected, version);
+      providers.observe(project.id, data.connections ?? [], version);
       replaceJobs(data.jobs);
       disconnected(false);
       const res = await request(base + '/events', undefined, abort.signal);
@@ -569,9 +613,31 @@ export function Chat({
     return () => abort.abort();
   }, [started, base, retries, project.id, stored.plan.disabledTools?.join('/')]);
 
+  function scrollDown() {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+    following.current = true;
+    stick(true);
+  }
   useEffect(() => {
-    if (open && list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [last?.updated, last?.events.length, open, selection]);
+    const el = list.current;
+    if (!open || !el || !last) return;
+    const old = lastScroll.current;
+    lastScroll.current = { id: last.id, status: last.status };
+    if (old.id !== last.id || !following.current) {
+      if (old.id !== last.id) scrollDown();
+      return;
+    }
+    const answer = el.lastElementChild?.querySelector<HTMLElement>('.ct-answer');
+    if (
+      answer &&
+      last.reply &&
+      old.status === 'thinking' &&
+      !ongoing(last) &&
+      answer.scrollHeight > el.clientHeight - 60
+    ) {
+      el.scrollTop += answer.getBoundingClientRect().top - el.getBoundingClientRect().top - 10;
+    } else scrollDown();
+  }, [last?.id, last?.status, last?.updated, open]);
 
   async function operate(fn: () => Promise<void>) {
     post(true);
@@ -583,16 +649,6 @@ export function Chat({
     } finally {
       post(false);
     }
-  }
-  function connect() {
-    void operate(async () => {
-      if (needKey) {
-        providers.show(true);
-        return;
-      }
-      if (provider !== 'local') await providers.connect(editor, provider, !capability);
-      allow(false);
-    });
   }
   function resolveScene() {
     if (!placing) return;
@@ -628,6 +684,15 @@ export function Chat({
     void operate(async () => {
       const saved = await flush();
       if (saved.plan !== stored.plan) throw Error(ui('Reopen the saved project before applying changes.'));
+      // Connect only the selected provider on first Send. A failed check keeps
+      // the draft and attachments and never invokes another model.
+      if (provider !== 'local' && !capability) {
+        const info = await providers.connect(editor, provider, true);
+        if (info?.images === false && !textual)
+          throw Error(ui('This provider accepts text only. Review your message before sending.'));
+        if (current.current.latest.current.plan !== stored.plan || current.current.dirty)
+          throw Error(ui('The project changed. Reopen the latest version.'));
+      }
       const payload = {
         id: uid(),
         revision: saved.revision,
@@ -654,9 +719,11 @@ export function Chat({
             chosen,
             guidance?.id,
             recallNow ? { prompt: intent, target } : undefined,
+            uploads.files,
           ),
         ),
-        edit: !local && !!canEdit && edit,
+        files: uploads.files.map(({ name, data, kind }) => ({ name, data, kind })),
+        edit: mode !== 'Ask' && !local && !!canEdit && edit,
         textOnly: textual,
         reference: selection,
         follow: previous?.id,
@@ -664,7 +731,14 @@ export function Chat({
           textual || !selection ? [] : images?.map(({ kind, version, data }) => ({ kind, version, data })),
         canvasImages: chosen.map(({ card, media, blob }) => ({ card, media, blob })),
       };
-      await api<Job>(base + '/tasks', payload);
+      try {
+        await api<Job>(base + '/tasks', payload);
+      } catch (e) {
+        if (provider !== 'local') providers.forget(provider);
+        throw e;
+      }
+      uploads.clear();
+      following.current = true;
       rememberForMessage(true);
       if (isolated) stage(undefined);
       else {
@@ -681,6 +755,7 @@ export function Chat({
       allow(false);
       prepare(null);
       expand(false);
+      requestAnimationFrame(() => composer.current?.focus());
     });
   }
   function commentAction(job: Job) {
@@ -702,9 +777,10 @@ export function Chat({
     return (
       <button
         type="button"
-        className="chat-link"
+        className="ic"
         disabled={saved || posting || !!running}
-        title={job.context.selection?.detail || job.context.selection?.title}
+        aria-label={ui(saved ? 'Saved as comment' : 'Save reply as comment')}
+        title={ui(saved ? 'Saved as comment' : 'Save reply as comment')}
         onClick={() =>
           editor.change(
             changeNode(editor.latest.current.plan, dest.id, card, (n) => ({
@@ -717,7 +793,7 @@ export function Chat({
           )
         }
       >
-        {ui(saved ? 'Saved as comment' : 'Save reply as comment')}
+        <MessageSquarePlus />
       </button>
     );
   }
@@ -764,83 +840,89 @@ export function Chat({
     images.every((i) => selection?.[i.kind] === i.version);
   const canSend =
     !blocked &&
-    (local || (!restricted && !!capability && !!model && !providers.connecting)) &&
+    (provider === 'local' ||
+      (!restricted &&
+        installed === true &&
+        !!model &&
+        !providers.connecting &&
+        !providers.fetching.includes(provider))) &&
+    !uploads.loading &&
+    !fileError &&
+    !uploads.error &&
     !posting &&
     !running &&
     !offline &&
     !!intent &&
     (!selection || (!!tied && (!selection.mark || !!mark))) &&
-    (textual || hasImages || !!chosen.length);
+    (textual || (!selection && !!(chosen.length || photos.length)) || hasImages);
   const waiting =
     last?.status === 'waiting' &&
     !selection &&
     !draft &&
     !follow &&
     (!last.target || JSON.stringify(last.target) === JSON.stringify(target));
-  const drafting = !running && (!waiting || expanded);
+  const drafting = !waiting || expanded || !!running;
   return (
-    <aside className="sf-chat" aria-label={ui('Studio chat')} hidden={!open}>
+    <aside
+      className={'sf-chat ct-chat' + (uploads.dragging ? ' ct-drag' : '')}
+      aria-label={ui('Studio chat')}
+      hidden={!open}
+      {...uploads.handlers}
+    >
+      {uploads.dragging && (
+        <div className="ct-drop-zone">
+          <Plus />
+          {ui('Drop files to attach')}
+        </div>
+      )}
       <div className="chat-head">
-        <div className="sf-line">
-          <Bot />
-          <select
-            aria-label={ui('Agent')}
-            value={provider}
-            disabled={!!running || posting || !!providers.connecting}
-            onChange={(e) => setProvider(e.target.value as Agent)}
-          >
-            <option value="codex">Codex</option>
-            <option value="claude">Claude Code</option>
-            <option value="agy">AGY</option>
-            <option value="deepseek">DeepSeek</option>
-            <option value="local" disabled={isolated}>
-              {ui('Local planner')}
-            </option>
-          </select>
-          {local ? (
-            <small className="push">{ui('Offline')}</small>
-          ) : (
+        <div className="sf-line ct-heading">
+          <MessagesSquare />
+          {scope ? (
+            <div className="chat-scope sf-line" data-chat-scope={scope.kind}>
+              <button type="button" title={ui('Review message')} onClick={() => previewContext(true)}>
+                <ScopeName scope={scope} />
+              </button>
+              <button
+                className="ic"
+                aria-label={ui('Remove selection')}
+                title={ui('Remove selection')}
+                onClick={() => detach(targetKey)}
+              >
+                <X />
+              </button>
+            </div>
+          ) : tied ? (
             <button
-              className={'chat-connect push' + (capability ? ' connected' : '')}
-              aria-label={capability ? ui('Disconnect') : connectText}
-              title={
-                capability
-                  ? capability.version + ui(' · Click to disconnect')
-                  : provider === 'codex'
-                    ? ui('Use the local ChatGPT sign-in')
-                    : connectText
-              }
-              disabled={
-                restricted ||
-                !!running ||
-                posting ||
-                !!providers.connecting ||
-                offline ||
-                (!needKey && installed === false)
-              }
-              onClick={connect}
+              type="button"
+              className="chat-scope"
+              data-chat-scope="review"
+              onClick={() => previewContext(true)}
             >
-              {restricted
-                ? ui('Disabled in project')
-                : capability
-                  ? ui('Connected')
-                  : posting
-                    ? ui('Working')
-                    : !needKey && installed === false
-                      ? ui('Not installed')
-                      : connectText}
+              <span className="chat-location">
+                <small>{ui('Compare')}</small>
+                <b>{tied.name}</b>
+              </span>
             </button>
+          ) : (
+            <strong>{ui('Chat')}</strong>
           )}
           <button
             type="button"
-            className="ic"
+            className="ic push"
             aria-label={ui('Providers')}
             title={ui('Providers')}
             onClick={() => providers.show(true)}
           >
             <Settings2 />
           </button>
-          <button className="ic" aria-label={ui('Close chat')} onClick={close}>
+          <button
+            type="button"
+            className="ic"
+            aria-label={ui('Close chat')}
+            title={ui('Close chat')}
+            onClick={close}
+          >
             <X />
           </button>
         </div>
@@ -849,34 +931,6 @@ export function Chat({
             <b>{ui('Human only')}</b>
             <span>{ui('Select a shared item to chat.')}</span>
           </div>
-        )}
-        {scope && (
-          <div className="chat-scope sf-line" data-chat-scope={scope.kind}>
-            <button type="button" title={ui('Review message')} onClick={() => previewContext(true)}>
-              <ScopeName scope={scope} />
-            </button>
-            <button
-              className="ic push"
-              aria-label={ui('Remove selection')}
-              title={ui('Remove selection')}
-              onClick={() => detach(targetKey)}
-            >
-              <X />
-            </button>
-          </div>
-        )}
-        {tied && !scope && (
-          <button
-            type="button"
-            className="chat-scope sf-line"
-            data-chat-scope="review"
-            onClick={() => previewContext(true)}
-          >
-            <span className="chat-location">
-              <small>{ui('Compare')}</small>
-              <b>{tied.name}</b>
-            </span>
-          </button>
         )}
         {!isolated && candidate && !scope && (
           <button className="chat-link" onClick={() => detach('')}>
@@ -887,7 +941,17 @@ export function Chat({
           <small>{ui('This text-only connection receives mark numbers and relative positions.')}</small>
         )}
       </div>
-      <div className="chat-log" ref={list} aria-live="polite">
+      <div
+        className="chat-log"
+        ref={list}
+        role="log"
+        aria-label={ui('Conversation')}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 58;
+          stick(following.current);
+        }}
+      >
         {!jobs.length && (
           <div className="chat-welcome">
             <h3>
@@ -914,7 +978,9 @@ export function Chat({
                       ? ui(
                           'Try “#1 too dark, #2 move right” or send just the numbered frames for comparison.',
                         )
-                      : ui('Ask a question or add frames from Compare.')}
+                      : target?.kind === 'section'
+                        ? ui('Ask about this section or attach a reference.')
+                        : ui('Attach files with +, drop or paste.')}
             </p>
             {local && (
               <div className="sf-line wrap">
@@ -932,11 +998,15 @@ export function Chat({
                 )}
               </div>
             )}
-            {!local && !capability && !selection && !draftingUI && (
-              <button type="button" className="chat-link" onClick={() => setProvider('local')}>
-                {ui('Try the offline planner')}
-              </button>
-            )}
+            {!local &&
+              !isolated &&
+              !selection &&
+              !draftingUI &&
+              (restricted || installed === false || problem) && (
+                <button type="button" className="chat-link" onClick={() => setProvider('local')}>
+                  {ui('Try the offline planner')}
+                </button>
+              )}
             {local && target?.kind === 'cards' && target.cards.length === 1 ? (
               <button type="button" className="chat-link" onClick={() => compose(ui('Develop this idea'))}>
                 {ui('Develop this idea')}
@@ -957,40 +1027,44 @@ export function Chat({
         )}
         {jobs.map((job) => (
           <section key={job.id} className="chat-turn" data-status={job.status}>
-            <div className="chat-user">
-              <small>
-                {job.mode} · {job.images.length} {job.images.length === 1 ? ui('image') : ui('images')}{' '}
-                {job.context.marks?.length
-                  ? '· ' + job.context.marks.length + ui(' marks')
-                  : job.context.mark
-                    ? '· #' + job.context.mark.number
-                    : ''}
-              </small>
-              {job.context.selection ? (
-                <ScopeName scope={job.context.selection} />
-              ) : (
-                job.context.review && (
-                  <div className="chat-location">
-                    <b>{job.context.review.title}</b>
-                  </div>
-                )
-              )}
-              <p>{job.prompt}</p>
-              <button className="chat-link" onClick={() => inspect(job)}>
-                {ui('View sent content')}
-              </button>
+            <div className="ct-question">
+              {job.context.files && <ChatFiles items={job.context.files} project={project.id} job={job.id} />}
+              <div className="chat-user">
+                {job.context.selection ? (
+                  <ScopeName scope={job.context.selection} />
+                ) : job.context.review ? (
+                  <b className="ct-review-name">{job.context.review.title}</b>
+                ) : null}
+                <p>{job.prompt}</p>
+                <button
+                  type="button"
+                  className="ic ct-inspect"
+                  aria-label={ui('View sent content')}
+                  title={ui('View sent content')}
+                  onClick={() => inspect(job)}
+                >
+                  <InfoIcon />
+                </button>
+              </div>
             </div>
-            <div className="sf-line">
-              <Bot />
-              <b>{job.agent === 'local' ? ui('Local planner') : agentNames[job.agent]}</b>
-              {job.generation && (
-                <small className="pc-record" title={job.generation.model}>
-                  {generationName(job.generation, providers.rows(job.agent), ui)}
-                </small>
-              )}
-              <small>{states[job.status] ? ui(states[job.status]) : job.status}</small>
+            <div className="ct-answer">
+              <div className="ct-byline">
+                <ProviderIcon id={job.agent} />
+                <b>{job.agent === 'local' ? ui('Local planner') : agentNames[job.agent]}</b>
+                {job.generation && (
+                  <small className="pc-record" title={job.reportedModel ?? job.generation.model}>
+                    {generationName(job.generation, providers.rows(job.agent), ui, job.reportedModel)}
+                  </small>
+                )}
+                {job.status !== 'answered' && !ongoing(job) && (
+                  <small className="ct-status">
+                    {states[job.status] ? ui(states[job.status]) : job.status}
+                  </small>
+                )}
+              </div>
+              <ChatActivity job={job} running={ongoing(job)} />
+              {job.reply && <ChatReply text={job.reply} />}
             </div>
-            {job.reply && <p>{job.reply}</p>}
             {job.status === 'answered' &&
               reusable(job) &&
               job.context.project &&
@@ -1054,15 +1128,6 @@ export function Chat({
               )}
             <PlanPreview project={project} job={job} />
             {job.edits && <DraftPreview project={project} job={job} openScreen={openScreen} />}
-            <details className="chat-events" open={ongoing(job)}>
-              <summary>{ui('Activity')}</summary>
-              {job.events.map((e, i) => (
-                <p key={i}>
-                  {new Date(e.time).toLocaleTimeString(language, { hour12: false })}　
-                  {serviceText(e.label, language)}
-                </p>
-              ))}
-            </details>
             {job.status === 'waiting' && (
               <div className="sf-line wrap">
                 <button
@@ -1108,64 +1173,98 @@ export function Chat({
                 {ui('Open linked review')} <ArrowRight />
               </button>
             )}
-            {!ongoing(job) && reusable(job) && (
-              <button
-                type="button"
-                className="chat-link"
-                onClick={() =>
-                  task(
-                    {
-                      title:
-                        job.context.selection?.title || job.context.review?.title || job.prompt.slice(0, 100),
-                      note: [job.prompt, job.reply].filter(Boolean).join('\n\n'),
-                      target: job.reference
-                        ? {
-                            kind: 'review',
-                            id: job.reference.review,
-                            left: job.reference.left,
-                            right: job.reference.right,
-                            mark: job.reference.mark,
-                          }
-                        : undefined,
-                    },
-                    job.target,
-                  )
-                }
-              >
-                {ui('Create task')}
-              </button>
-            )}
-            {reusable(job) && commentAction(job)}
-            {job.reply && job.status === 'answered' && reusable(job) && (
-              <button
-                type="button"
-                className="chat-link"
-                onClick={() =>
-                  remember(
-                    job.prompt.slice(0, 150),
-                    job.reply!.slice(0, 1600),
-                    job.target,
-                    job.reference?.review,
-                  )
-                }
-              >
-                {ui('Save as decision')}
-              </button>
-            )}
-            {job.reply && !ongoing(job) && reusable(job) && (
-              <button type="button" className="chat-link" onClick={() => brief(job.reply, job.checks)}>
-                {ui('Use reply as brief')}
-              </button>
-            )}
-            {!isolated && job.reply && !ongoing(job) && reusable(job) && (
-              <button className="chat-link" onClick={() => link(follow === job.id ? '' : job.id)}>
-                <MessageSquarePlus />
-                {follow === job.id ? ui('Remove quote') : ui('Quote this exchange')}
-              </button>
+            {!ongoing(job) && (
+              <div className="ct-actions" role="group" aria-label={ui('Reply actions')}>
+                {job.reply && <CopyText text={job.reply} label={ui('Copy reply')} />}
+                {reusable(job) && (
+                  <button
+                    type="button"
+                    className="ic"
+                    title={ui('Create task')}
+                    aria-label={ui('Create task')}
+                    onClick={() =>
+                      task(
+                        {
+                          title:
+                            job.context.selection?.title ||
+                            job.context.review?.title ||
+                            job.prompt.slice(0, 100),
+                          note: [job.prompt, job.reply].filter(Boolean).join('\n\n'),
+                          target: job.reference
+                            ? {
+                                kind: 'review',
+                                id: job.reference.review,
+                                left: job.reference.left,
+                                right: job.reference.right,
+                                mark: job.reference.mark,
+                              }
+                            : undefined,
+                        },
+                        job.target,
+                      )
+                    }
+                  >
+                    <ListPlus />
+                  </button>
+                )}
+                {reusable(job) && commentAction(job)}
+                {job.reply && job.status === 'answered' && reusable(job) && (
+                  <button
+                    type="button"
+                    className="ic"
+                    title={ui('Save as decision')}
+                    aria-label={ui('Save as decision')}
+                    onClick={() =>
+                      remember(
+                        job.prompt.slice(0, 150),
+                        job.reply!.slice(0, 1600),
+                        job.target,
+                        job.reference?.review,
+                      )
+                    }
+                  >
+                    <BookmarkPlus />
+                  </button>
+                )}
+                {job.reply && !ongoing(job) && reusable(job) && (
+                  <button
+                    type="button"
+                    className="ic"
+                    title={ui('Use reply as brief')}
+                    aria-label={ui('Use reply as brief')}
+                    onClick={() => brief(job.reply, job.checks)}
+                  >
+                    <FileOutput />
+                  </button>
+                )}
+                {!isolated && job.reply && !ongoing(job) && reusable(job) && (
+                  <button
+                    className="ic"
+                    title={ui(follow === job.id ? 'Remove quote' : 'Quote this exchange')}
+                    aria-label={ui(follow === job.id ? 'Remove quote' : 'Quote this exchange')}
+                    aria-pressed={follow === job.id}
+                    onClick={() => link(follow === job.id ? '' : job.id)}
+                  >
+                    <Quote />
+                  </button>
+                )}
+              </div>
             )}
           </section>
         ))}
       </div>
+      {!atBottom && !!jobs.length && (
+        <div className="ct-jump">
+          <button
+            type="button"
+            onClick={scrollDown}
+            title={ui('Jump to latest')}
+            aria-label={ui('Jump to latest')}
+          >
+            <ArrowDown />
+          </button>
+        </div>
+      )}
       {offline && (
         <div className="chat-offline">
           {ui('Disconnected. Nothing was resubmitted.')}
@@ -1180,22 +1279,33 @@ export function Chat({
         </p>
       )}
       <div className="chat-compose">
-        {running ? (
-          <button
-            className="sf-btn danger"
-            onClick={() => command(running, 'cancel')}
-            disabled={posting || offline}
-          >
-            <CircleStop />
-            {ui('Stop')}
-          </button>
-        ) : !drafting ? (
+        {!drafting ? (
           <button className="sf-btn" onClick={() => expand(true)}>
             {ui('New message')}
           </button>
         ) : (
           <>
             <div className="chat-input">
+              {uploads.loading && <small role="status">{ui('Preparing attachments…')}</small>}
+              {uploads.files.length > 0 && (
+                <ChatFiles
+                  items={uploads.files}
+                  remove={posting || uploads.loading ? undefined : uploads.remove}
+                />
+              )}
+              {uploads.error && (
+                <div role="alert" className="problem sf-line">
+                  {uploads.error}
+                  <button className="ic push" aria-label={ui('Dismiss')} onClick={uploads.dismiss}>
+                    <X />
+                  </button>
+                </div>
+              )}
+              {!!fileError && (
+                <small className="problem" role="alert">
+                  {fileError}
+                </small>
+              )}
               {selection && (
                 <Attachments
                   key={[selection.review, selection.mark, selection.left, selection.right].join('-')}
@@ -1246,11 +1356,6 @@ export function Chat({
                     })}
                   </div>
                 ))}
-              {memories.length > 0 && !assessed && (
-                <button type="button" className="chat-link vl-memory" onClick={() => previewContext(true)}>
-                  {ui('Project memory')} · {recallNow ? memories.length : ui('Off')}
-                </button>
-              )}
               {previous && (
                 <div className="sf-line sf-quoted">
                   <span className="truncate">
@@ -1276,55 +1381,39 @@ export function Chat({
                   {ui('Allow crate edit ×')}
                 </button>
               )}
-              <div className="cp-scope sf-line">
-                {isolated ? (
-                  <button type="button" className="chat-link" onClick={() => stage(undefined)}>
-                    {ui('Brief only ×')}
-                  </button>
-                ) : (
-                  <button type="button" className="chat-link" onClick={() => previewContext(true)}>
-                    {projectScope
-                      ? ui('Project context')
-                      : guidance
-                        ? ui('Selection + art')
-                        : ui('Selection only')}
-                    {index ? ' · ' + index.rows.length : ''}
-                  </button>
-                )}
-                {!isolated && heldBrief !== undefined ? (
-                  <button
-                    type="button"
-                    className="chat-link"
-                    onClick={() => {
-                      stage(heldBrief);
-                      holdBrief(undefined);
-                    }}
-                  >
-                    {ui('Resume brief')}
-                  </button>
-                ) : (
-                  !isolated && (
-                    <button type="button" className="chat-link" onClick={() => brief()}>
-                      {ui('Export brief')}
-                    </button>
-                  )
-                )}
-                {!isolated && !local && !edit && (
-                  <select
-                    aria-label={ui('Context scope')}
-                    value={scopeMode}
-                    onChange={(e) => setScopeMode(e.target.value as typeof scopeMode)}
-                  >
-                    <option value="smart">{ui('Smart')}</option>
-                    <option value="project">{ui('Project')}</option>
-                    <option value="selection">{ui('Selection only')}</option>
-                  </select>
-                )}
-              </div>
+              {isolated && (
+                <button type="button" className="chat-link" onClick={() => stage(undefined)}>
+                  {ui('Brief only ×')}
+                </button>
+              )}
+              {!isolated && heldBrief !== undefined && (
+                <button
+                  type="button"
+                  className="chat-link"
+                  onClick={() => {
+                    stage(heldBrief);
+                    holdBrief(undefined);
+                  }}
+                >
+                  {ui('Resume brief')}
+                </button>
+              )}
               <textarea
                 aria-label={ui('Chat message')}
-                disabled={blocked}
-                rows={3}
+                ref={composer}
+                disabled={blocked || posting}
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== 'Enter' ||
+                    e.shiftKey ||
+                    e.nativeEvent.isComposing ||
+                    e.nativeEvent.keyCode === 229
+                  )
+                    return;
+                  e.preventDefault();
+                  if (!e.repeat && canSend) send();
+                }}
+                rows={2}
                 maxLength={5000}
                 placeholder={
                   local
@@ -1340,95 +1429,128 @@ export function Chat({
                 value={draft}
                 onChange={(e) => compose(e.target.value)}
               />
-              {!local && !model && providers.catalog && (
-                <small role="alert" className="problem">
-                  {provider === 'agy' && !capability
-                    ? ui('Connect AGY to load your models.')
-                    : ui('Choose an available model to continue.')}
+              {provider !== 'local' &&
+                providers.catalog &&
+                (restricted || !installed || !model) &&
+                !providers.fetching.includes(provider) && (
+                  <button type="button" className="ct-setup" onClick={() => providers.show(true)}>
+                    <Settings2 />
+                    {restricted
+                      ? ui('Disabled in project')
+                      : needKey
+                        ? ui('Set API key')
+                        : !installed
+                          ? ui('Setup required')
+                          : ui('Choose an available model to continue.')}
+                  </button>
+                )}
+              {providers.connecting && (
+                <small role="status" className="ct-pending">
+                  {ui('Checking provider…')} {agentNames[providers.connecting]}
                 </small>
               )}
               <div className="sf-line chat-bottom">
-                <div className="mode sf-line">
-                  {(['Plan', 'Auto'] as const).map((m) => (
-                    <button
-                      type="button"
-                      key={m}
-                      aria-pressed={mode === m}
-                      title={
-                        m === 'Plan'
-                          ? ui('Preview the plan and approve before applying')
-                          : ui('Apply authorized changes after verification')
-                      }
-                      onClick={() => chooseMode(m)}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
+                {uploads.button}
+                <ModePicker local={local} mode={mode} select={chooseMode} disabled={posting || !!running} />
                 <button
                   type="button"
-                  className="ic"
+                  className="ic ct-review"
                   aria-label={ui('Review message')}
-                  title={ui('Check images, design summary and edit permissions')}
+                  title={
+                    ui('Review message') +
+                    ' · ' +
+                    (projectScope ? ui('Project context') : ui('Selection only'))
+                  }
                   onClick={() => previewContext(true)}
                 >
                   <Ellipsis />
                 </button>
-                {provider !== 'local' && (
-                  <ChatModel
-                    id={provider}
-                    disabled={!!running || posting || !!providers.connecting}
-                    plan={stored.plan}
-                    onSwitch={resetAgentDraft}
-                  />
+                <ChatModel
+                  id={provider}
+                  plan={stored.plan}
+                  project={project.id}
+                  isolated={isolated}
+                  disabled={!!running || posting || !!providers.connecting}
+                  onSwitch={resetAgentDraft}
+                />
+                {running ? (
+                  <button
+                    type="button"
+                    className="ct-send ct-stop"
+                    title={ui('Stop')}
+                    aria-label={ui('Stop')}
+                    disabled={posting || offline}
+                    onClick={() => command(running, 'cancel')}
+                  >
+                    <CircleStop />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="ct-send"
+                    aria-label={ui(
+                      mode === 'Plan' ? 'Send plan' : mode === 'Auto' ? 'Run Auto' : 'Send question',
+                    )}
+                    title={ui('Send') + ' · ' + agentName + ' (Enter)'}
+                    disabled={!canSend}
+                    onClick={send}
+                  >
+                    <ArrowUp />
+                  </button>
                 )}
-                <button
-                  type="button"
-                  className="sf-btn primary push"
-                  aria-label={mode === 'Plan' ? ui('Send plan') : ui('Run Auto')}
-                  title={
-                    local
-                      ? ui('Local planner')
-                      : !capability
-                        ? connectText
-                        : textual || chosen.length || hasImages
-                          ? ui('Send') + ' · ' + agentName
-                          : ui('Preparing images')
-                  }
-                  onClick={send}
-                  disabled={!canSend}
-                >
-                  <span>
-                    {posting ? ui('Working') : mode === 'Auto' && canEdit && edit ? ui('Run') : ui('Send')}
-                  </span>
-                  <ArrowUp />
-                </button>
               </div>
             </div>
-            {(local || capability) && (
-              <small className="chat-disclosure">
-                {agentName} ·{' '}
-                {projectScope
-                  ? mode === 'Plan'
-                    ? ui('Approval required')
-                    : ui('Update project drafts')
-                  : draftingUI
-                    ? mode === 'Plan'
-                      ? ui('Preview before editing the draft')
-                      : ui('Update draft only')
-                    : canEdit && edit
-                      ? mode === 'Plan'
-                        ? ui('Approval required')
-                        : ui('Apply after checks')
-                      : ui('Discussion only')}
-              </small>
-            )}
           </>
         )}
       </div>
       {showContext && (
         <Dialog title={ui('This message')} close={() => previewContext(false)} wide={!textual}>
           <div className="sf-stack">
+            <div className="cp-scope sf-line wrap">
+              {!isolated && !local && !edit && (
+                <label className="sf-line">
+                  {ui('Context scope')}
+                  <select
+                    aria-label={ui('Context scope')}
+                    value={scopeMode}
+                    onChange={(e) => setScopeMode(e.target.value as typeof scopeMode)}
+                  >
+                    <option value="smart">{ui('Smart')}</option>
+                    <option value="project">{ui('Project')}</option>
+                    <option value="selection">{ui('Selection only')}</option>
+                  </select>
+                </label>
+              )}
+              {!isolated && (
+                <button
+                  type="button"
+                  className="sf-btn push"
+                  onClick={() => {
+                    previewContext(false);
+                    brief();
+                  }}
+                >
+                  <FileOutput />
+                  {ui('Export brief')}
+                </button>
+              )}
+            </div>
+            <div className="ct-message-info">
+              <b>{mode}</b>
+              <span>
+                {projectScope
+                  ? ui('Project context')
+                  : guidance
+                    ? ui('Selection + art')
+                    : ui('Selection only')}
+              </span>
+              {mode === 'Ask'
+                ? ui('Read only. Discuss without making changes.')
+                : mode === 'Plan'
+                  ? ui('Approval required')
+                  : ui('Apply after checks')}
+            </div>
+            <ChatFiles items={uploads.files} />
             {!local && (
               <div className="sf-line">
                 <b>{agentName}</b>
@@ -1573,7 +1695,7 @@ export function Chat({
               />
             )}
             {includeDesign && <DesignSummary project={project} review={tied} />}
-            {!local && canEdit && (
+            {!local && mode !== 'Ask' && canEdit && (
               <HelpChoice
                 checked={edit}
                 change={allow}
@@ -1593,6 +1715,23 @@ export function Chat({
         <Dialog title={ui('Sent content')} close={() => inspect(undefined)}>
           <div className="sf-stack">
             <p>{showRequest.prompt}</p>
+            {showRequest.generation && (
+              <code>
+                {ui('Requested model')} · {showRequest.generation.model}
+              </code>
+            )}
+            {showRequest.reportedModel && (
+              <code>
+                {ui('Reported model')} · {showRequest.reportedModel}
+              </code>
+            )}
+            <ChatFiles items={showRequest.context.files ?? []} project={project.id} job={showRequest.id} />
+            <small>
+              {showRequest.mode} ·{' '}
+              {showRequest.agent === 'local' ? ui('Local planner') : agentNames[showRequest.agent]}{' '}
+              {showRequest.generation &&
+                generationName(showRequest.generation, providers.rows(showRequest.agent), ui)}
+            </small>
             <p>
               {showRequest.context.review?.title}　{showRequest.context.mark?.comment}
             </p>
@@ -1604,7 +1743,7 @@ export function Chat({
               )}
             </pre>
             <Info>
-              {ui('Only image IDs and a summary are stored. Opening this record makes no model request.')}
+              {ui('Attachments are kept with this local message. Opening the record makes no model request.')}
             </Info>
           </div>
         </Dialog>

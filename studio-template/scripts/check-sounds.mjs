@@ -107,7 +107,6 @@ await fixture(
     const input = bank().draft.events.talk;
     await click('Studio chat');
     await page.locator('[data-chat-scope=sound]').filter({ hasText: 'Keeper greeting' }).waitFor();
-    await click('Connect Codex');
     await slider('Chat message').fill('What would suit this moment?');
     await click('Send plan');
     await page.locator('.chat-turn[data-status=answered]').waitFor();

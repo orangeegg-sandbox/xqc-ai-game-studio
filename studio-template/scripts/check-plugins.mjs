@@ -1,4 +1,4 @@
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickChatAgent } from './studio-browser.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { unzipSync } from 'fflate';
@@ -122,7 +122,7 @@ await fixture(
     assert.equal(await dialog.locator('[data-state=changed]').count(), 2);
     await click('Done', dialog);
     await click('Studio chat', page.locator('header.studio-top'));
-    await label('Agent').selectOption('local');
+    await pickChatAgent(page, 'local');
     await label('Chat message').fill('Check game values');
     await click('Send plan');
     await page.locator('.chat-turn[data-status=answered]').filter({ hasText: '5/7' }).waitFor();
@@ -158,8 +158,10 @@ await fixture(
     assert.deepEqual(shop.values, { price: 55 });
     await click('Done', dialog);
     await click('Studio chat', page.locator('header.studio-top'));
-    await label('Agent').selectOption('codex');
-    assert.ok(await button('Connect Codex').isDisabled());
+    await click('Chat model');
+    await click('All models');
+    assert.ok(await page.locator('.ct-picker [data-agent="codex"][data-model="default"]').isDisabled());
+    await page.keyboard.press('Escape');
     await click('Close chat');
     await click('Assets', page.locator('header.studio-top nav'));
     await click('Engine files');

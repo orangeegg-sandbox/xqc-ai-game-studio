@@ -155,6 +155,21 @@ const english = new Map<string, string>(
 );
 const chinese = new Map<string, string>(
   Object.entries({
+    'Prepared selected files': '已準備所選附件',
+    'Checking the response': '正在檢查回覆',
+    'Checking linked project changes': '正在檢查相連的企劃改動',
+    'Analyzing the selected context': '正在分析選定內容',
+    'Read-only reply': '已完成只讀回覆',
+    'This file is already attached.': '已經附上這個檔案。',
+    'Unsupported chat attachment.': '這種檔案無法附加到訊息。',
+    'Invalid file content.': '附件內容不正確。',
+    'Ask mode is read-only.': 'Ask 模式只能閱讀及討論。',
+    'Attachment not found.': '找不到附件。',
+    'The message attachment changed.': '訊息附件已變更。',
+    'Choose a chat model for attachments.': '請選擇對話模型以使用附件。',
+    'Choose a non-empty UTF-8 text file.': '請選擇有內容的 UTF-8 文字檔。',
+    'Attach at most 96 KB of text per message.': '每則訊息最多附上 96 KB 文字。',
+    'Choose up to four images per message.': '每則訊息最多四張圖片。',
     'Configure a DeepSeek API key in Providers.': '請先在服務供應商設定 DeepSeek API 金鑰。',
     'Enter a valid DeepSeek API key.': '請輸入有效的 DeepSeek API 金鑰。',
     'DeepSeek rejected the API key.': 'DeepSeek 拒絕了這個 API 金鑰。',

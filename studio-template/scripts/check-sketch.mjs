@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickChatAgent } from './studio-browser.mjs';
 import { digest } from '../projects/files.mjs';
 const calls = [];
 const agent = {
@@ -134,8 +134,6 @@ await fixture(
     await click('Ask agent', dialog);
     const msg = label('Chat message');
     await msg.waitFor();
-    await click('Connect Codex');
-    await button('Disconnect').waitFor();
     assert.equal(await msg.inputValue(), 'Develop this idea');
     const selected = page.locator('.ca-chips button[aria-pressed=true]');
     assert.equal(await selected.count(), 3);
@@ -161,10 +159,10 @@ await fixture(
     await click('Remove selection');
     assert.equal(await selected.count(), 0);
     await click('Use current selection');
-    await label('Agent').selectOption('local');
+    await pickChatAgent(page, 'local');
     await page.locator('.ca-text-only').waitFor();
     assert.equal(await selected.count(), 0);
-    await label('Agent').selectOption('codex');
+    await pickChatAgent(page, 'codex');
     await shot('village-message');
     await click('Send plan');
     await button('Approve plan').waitFor();

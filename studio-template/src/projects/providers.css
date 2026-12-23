@@ -120,55 +120,6 @@
 .chat-connect {
   white-space: nowrap;
 }
-.chat-input:has(.pc-model-controls) {
-  container-type: inline-size;
-}
-.chat-bottom:has(.pc-model-controls) {
-  gap: 4px;
-}
-.chat-bottom:has(.pc-model-controls) .sf-btn {
-  padding: 7px;
-  border-radius: 9px;
-  gap: 4px;
-}
-.chat-bottom .sf-btn svg {
-  width: 15px;
-  height: 15px;
-}
-.chat-input:has(.pc-model-controls) .mode button {
-  padding: 3px 6px;
-}
-@container (width < 410px) {
-  .chat-bottom:has(.pc-model-controls) .sf-btn span {
-    display: none;
-  }
-}
-@container (width < 364px) {
-  .pc-effort.compact svg {
-    display: none;
-  }
-  .chat-bottom:has(.pc-model-controls) .ic {
-    width: 20px;
-  }
-}
-@container (width < 356px) {
-  .chat-bottom:has(.pc-model-controls) {
-    flex-wrap: wrap;
-  }
-  .chat-bottom .pc-model-controls {
-    order: -1;
-    flex: 0 0 100%;
-    justify-content: space-between;
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 4px;
-  }
-  .pc-effort.compact svg {
-    display: block;
-  }
-  .chat-bottom:has(.pc-model-controls) .sf-btn span {
-    display: inline;
-  }
-}
 .pc-picker {
   position: fixed;
   inset: auto;
@@ -252,7 +203,7 @@
 .pc-option:focus-visible {
   outline-offset: -1px;
 }
-.pc-option span {
+.pc-option > span:not(.pc-icon) {
   flex: 1;
 }
 .pc-option small,

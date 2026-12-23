@@ -1,4 +1,4 @@
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickChatAgent, setChatScope } from './studio-browser.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -24,6 +24,10 @@ function stub(id) {
   return {
     id,
     available: () => true,
+    async discover() {
+      if (id === 'agy') loaded = true;
+      return this.models();
+    },
     models: () =>
       id === 'codex'
         ? models
@@ -95,7 +99,12 @@ await fixture(
       await search.fill(name);
       await search.press('ArrowDown');
       await page.keyboard.press('Enter');
-      await page.locator('.pc-picker').waitFor({ state: 'hidden' });
+      await page.locator('.ct-picker').waitFor({ state: 'hidden' });
+    };
+    const effort = async (value, n) => {
+      await click('Chat model', chat);
+      if (n) assert.equal(await chat.locator('.ct-thinking [data-effort]').count(), n);
+      await chat.locator('.ct-thinking [data-effort="' + value + '"]').click();
     };
     const fit = async () => {
       for (const loc of [
@@ -135,12 +144,12 @@ await fixture(
     const before = read();
     await click('Chat model', chat);
     await label('Search models').waitFor();
-    await click('All', page.locator('.pc-picker'));
+    await click('All models', page.locator('.ct-picker'));
     await shot('providers-picker');
     await page.keyboard.press('Escape');
     assert.ok(await chat.isVisible());
     await choose('Studio Astra');
-    await set('Reasoning effort', 'xhigh', chat);
+    await effort('xhigh');
     await fit();
     await shot('providers-chat');
     const resize = await label('Resize Studio chat').boundingBox();
@@ -152,33 +161,24 @@ await fixture(
     await fit();
     await shot('providers-wide');
     assert.match(await label('Chat message').inputValue(), /^For the first room/);
-    await click('Connect Codex', chat);
-    await button('Disconnect', chat).waitFor();
+    assert.equal(await button('Connect Codex', chat).count(), 0);
     await send('codex');
     assert.equal(calls[0].input.model, 'sample-0');
     assert.equal(calls[0].input.effort, 'xhigh');
     await choose('Opus');
-    assert.equal(await label('Agent', chat).inputValue(), 'claude');
+    assert.match(await button('Chat model', chat).innerText(), /Opus/);
     assert.ok(await button('Send plan', chat).isDisabled());
-    await set('Reasoning effort', 'max', chat);
-    await click('Connect Claude', chat);
-    await button('Disconnect', chat).waitFor();
+    await effort('max');
     await send('claude');
     assert.equal(calls[1].input.model, 'opus');
     assert.equal(calls[1].input.effort, 'max');
-    await set('Agent', 'agy', chat);
-    await pref();
-    await click('Connect · Antigravity (AGY)', dialog);
-    await button('Disconnect · Antigravity (AGY)', dialog).waitFor();
-    await click('Done', dialog);
-    await button('Disconnect', chat).waitFor();
+    await pickChatAgent(page, 'agy');
     await choose('Neon');
-    await set('Reasoning effort', 'high', chat);
-    assert.equal(await label('Reasoning effort', chat).locator('option').count(), 2);
+    await effort('high', 2);
     await send('agy');
     assert.equal(calls[2].input.model, 'neon');
     assert.equal(calls[2].input.effort, 'high');
-    await set('Agent', 'deepseek', chat);
+    await pickChatAgent(page, 'deepseek', 'deepseek-flash');
     await click('Set API key', chat);
     await label('DeepSeek API key', dialog).fill(fakeKey);
     await click('Use key', dialog);
@@ -197,9 +197,7 @@ await fixture(
     assert.equal(await dialog.locator('.pc-tool').count(), 1);
     assert.ok(await label('Antigravity Image', dialog).isChecked());
     await click('Done', dialog);
-    await click('Connect DeepSeek', chat);
-    await button('Disconnect', chat).waitFor();
-    await set('Context scope', 'selection', chat);
+    await setChatScope(page, 'selection');
     await send('deepseek');
     assert.equal(apiCalls.length, 2);
     assert.equal(apiCalls[1].body.model, 'deepseek-v4-pro');
@@ -213,44 +211,47 @@ await fixture(
     await button('Forget key', dialog).waitFor({ state: 'hidden' });
     await click('Done', dialog);
     await button('Set API key', chat).waitFor();
-    await set('Agent', 'codex', chat);
+    await pickChatAgent(page, 'codex', 'sample-0');
     await click('Close chat', chat);
     await page.reload();
     await click('Studio chat', header);
-    await button('Connect Codex', chat).waitFor();
+    await button('Chat model', chat).waitFor();
+    await chat.locator('.pc-model').filter({ hasText: 'Studio Astra' }).waitFor();
     assert.match(await button('Chat model', chat).innerText(), /Studio Astra/);
-    assert.equal(await label('Reasoning effort', chat).inputValue(), 'xhigh');
+    assert.match(await button('Chat model', chat).innerText(), /Extra high/);
     await chat.locator('.chat-turn[data-status=answered]').nth(3).waitFor();
     await pref();
     await label('Claude Code', dialog).uncheck();
     await click('Done', dialog);
     await save();
-    await set('Agent', 'claude', chat);
-    assert.ok(await button('Connect Claude', chat).isDisabled());
-    await set('Agent', 'codex', chat);
+    await click('Chat model', chat);
+    await click('All models', chat);
+    assert.ok(await chat.locator('.ct-picker [data-agent="claude"]').first().isDisabled());
+    await page.keyboard.press('Escape');
     await pref();
-    await click('Connect · Codex', dialog);
+    await click('Check setup · Codex', dialog);
     await button('Disconnect · Codex', dialog).waitFor();
     await label('Codex Image', dialog).uncheck();
     await save();
     assert.deepEqual(read().disabledTools, ['claude', 'codex:image']);
     assert.ok(await label('Codex', dialog).isChecked());
     await click('Done', dialog);
-    await button('Disconnect', chat).waitFor();
     await pref();
+    await button('Disconnect · Codex', dialog).waitFor();
     await label('Codex Image', dialog).check();
     await label('Codex', dialog).uncheck();
     await save();
     assert.ok(await label('Codex Image', dialog).isChecked());
     assert.deepEqual(read().disabledTools, ['claude', 'codex:chat']);
     await click('Done', dialog);
-    assert.ok(await button('Connect Codex', chat).isDisabled());
+    await button('Disabled in project', chat).waitFor();
+    assert.ok(await button('Send plan', chat).isDisabled());
     await pref();
     await label('Codex', dialog).check();
     await save();
     await click('Done', dialog);
-    await set('Agent', 'local', chat);
-    assert.equal(await button('Chat model', chat).count(), 0);
+    await pickChatAgent(page, 'local');
+    assert.match(await button('Chat model', chat).innerText(), /Local planner/);
     await click('Close chat', chat);
     await nav('Assets');
     await click('Asset library');

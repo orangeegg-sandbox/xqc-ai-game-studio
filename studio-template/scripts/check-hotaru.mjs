@@ -124,8 +124,6 @@ await fixture(
     assert.doesNotMatch(await page.getByRole('dialog').innerText(), /old frame only|resolved only/);
     await click('Done');
     assert.equal(received.length, 0);
-    await click('Connect Codex');
-    await button('Disconnect').waitFor();
     assert.equal(received.length, 0);
     // A blank prompt still permits a numbered comparison when the user clicks Send.
     await click('Send plan');

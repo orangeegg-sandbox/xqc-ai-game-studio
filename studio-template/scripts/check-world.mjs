@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createStore } from '../projects/store.mjs';
 import { emptyPlan } from '../projects/model.mjs';
 import { defaultRoom, makeFeature } from '../projects/world.mjs';
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickChatAgent } from './studio-browser.mjs';
 
 const agent = {
   id: 'codex',
@@ -143,7 +143,7 @@ await fixture(
     await page.getByText('Shortest route to an ending', { exact: true }).waitFor();
     await shot('world-checks');
     await click('Studio chat');
-    await label('Agent').selectOption('local');
+    await pickChatAgent(page, 'local');
     await click('Check project');
     await click('Send plan');
     await page.locator('.chat-turn').getByText('4/4 rooms reached', { exact: false }).waitFor();

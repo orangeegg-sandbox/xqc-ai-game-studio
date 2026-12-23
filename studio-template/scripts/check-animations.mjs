@@ -74,7 +74,6 @@ await fixture(
     await cells.nth(4).click({ modifiers: ['Shift'] });
     await click('Studio chat');
     await page.locator('[data-chat-scope=animation]').filter({ hasText: 'carry-walk-south · 3–5' }).waitFor();
-    await click('Connect Codex');
     await label('Chat message').fill('How is the timing?');
     await click('Send plan');
     await page.locator('.chat-turn[data-status=answered]').waitFor();
