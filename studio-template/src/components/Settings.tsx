@@ -1,4 +1,4 @@
-import { Globe2, Moon, Sun, Plug, SlidersHorizontal, ChevronRight } from 'lucide-react';
+import { Globe2, Moon, Sun, Plug, SlidersHorizontal, ChevronRight, BookOpen, ArrowUpRight } from 'lucide-react';
 import { useLanguage } from '../language';
 import { Dialog } from '../projects/ui';
 import { useProviders } from '../projects/ProviderState';
@@ -90,6 +90,11 @@ export function Settings({
             {ui('Project plugins')}
           </button>
         )}
+        <a className="sf-btn" href="/?credits=1" target="_blank" rel="noopener noreferrer">
+          <BookOpen />
+          {ui('Credits and licences')}
+          <ArrowUpRight className="push" />
+        </a>
         {!saved && (
           <small role="alert">
             {ui('Language will reset when you close this page. Browser storage is unavailable.')}

@@ -1,6 +1,12 @@
 # Studio 開發計劃
 
-2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[開始使用](guide.zh-Hant.md) · [驗收紀錄及限制](progress.md) · [實機前後對照](evidence/real-comparison.png)
+[安裝及啟動](../../README.md#run-studio) · [繁體中文指南](guide.zh-Hant.md) · [English guide](../guide.md) · [驗收紀錄及限制](progress.md) · [鳴謝及授權](../../CREDITS.md)
+
+2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[實機前後對照](evidence/real-comparison.png)
+
+## 近期進展
+
+**2026 年 12 月 23 日 · 文件和鳴謝**　[目前工作台](evidence/harbour-workspace.png)展示白板和 Game Bible 如何共用同一筆設計。原版示範截圖已整理到[獨立圖集](../upstream-gallery.md)。可從「設定 → 鳴謝及授權」離線查看程式與字型的授權原文。
 
 **2026 年 12 月 23 日 · 遊戲設計文件和白板排版**　[直接在標題、清單和表格內編輯](guide.zh-Hant.md#直接編輯排版後的文字)，也可以檢閱 Markdown 原文。白板卡片及助理留言會保留清單層次，粉紅便條改用一般字體。
 

@@ -1,5 +1,7 @@
 # Studio 離線技術資料庫
 
+[安裝及啟動](../README.md#run-studio) · [使用指南](studio-plan/guide.zh-Hant.md) · [English guide](guide.md#offline-reference-library) · [鳴謝及授權](../CREDITS.md#offline-reference-library)
+
 在 `studio-template` 執行 `npm run dev` 後，打開 [Library](http://127.0.0.1:5173/?library=1&notour=1)。安裝好專案依賴後，搜尋、閱讀和本機助手查詢都不需要互聯網。介面沿用 Studio 的英文，部分關鍵字可用繁體中文搜尋。
 
 ## 從遊戲設計問題開始
@@ -37,7 +39,7 @@ node scripts/library.mjs web --read accessibility/accessibility
 
 ## 內置版本與授權
 
-以下文字資料依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。首次整理於 2026 年 12 月 21 日。每篇文章附有固定版本的原文連結。程式庫自身的 MIT 授權不取代這些資料的原有授權。
+以下文字資料依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。首次整理於 2026 年 12 月 21 日。每篇文章附有固定版本的原文連結。若已自行更新，請以該篇文章列出的版本和來源為準。轉載或改寫時請保留作者、來源及授權連結，並說明改動。各篇列出的程式碼、圖片和論文另有條款，詳見[本機鳴謝頁](http://127.0.0.1:5173/?credits=1#offline-reference-library)。
 
 - [TexelAtlas，由 wrong-nebula 和所列作者提供](https://github.com/wrong-nebula/texelatlas/blob/f5d644ca2193f9e645f7302bd2813f210fed18f1/README.md) — 451 項技術。整理原理、使用時機、效能成本、常見問題和主要文獻。未收錄着色器預設、互動示範或第三方程式碼。
 - [Blueprint Bin 貢獻者](https://github.com/portons/blueprintbin/blob/9c92af8ae5edf0f63315767fa0020e7639bb4e99/CONTENT-LICENSE.md) — 203 篇實作指南及 13 組整合方案。整理成文字並保留來源、授權、步驟與檢查狀態。引用的開源程式碼各有獨立授權。

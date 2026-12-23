@@ -1,15 +1,33 @@
 # Studio 使用指南
 
-[開啟本機 Studio](http://127.0.0.1:5173/) · [從草圖設計柳岸村](willowbank.zh-Hant.md) · [共用物件和七種白板](canvas.zh-Hant.md) · [世界編輯器和企劃分析](world.zh-Hant.md) · [跨分頁企劃、素材及引擎](project-agent.zh-Hant.md) · [角色動畫與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [實測紀錄](progress.md) · [產品方向](README.md)
+[我的專案](http://127.0.0.1:5173/?projects=1) · [English guide](../guide.md) · [鳴謝及授權](../../CREDITS.md) · [實測紀錄](progress.md) · [產品方向](README.md)
+
+| 想做的事 | 從這裏開始 |
+| --- | --- |
+| 開始第一份企劃 | [開啟和關閉](#開啟和關閉) · [指定資料夾](#選擇和開啟專案資料夾) · [空白企劃](#從空白企劃開始) · [編輯 Markdown](#直接編輯排版後的文字) |
+| 畫出遊戲全貌 | [柳岸村草圖](willowbank.zh-Hant.md) · [共用物件和七種白板](canvas.zh-Hant.md) · [世界編輯器和企劃分析](world.zh-Hant.md) |
+| 討論及測試設計 | [模型及對話紀錄](providers.zh-Hant.md) · [美術方向和 AI 閱讀範圍](lantern-guard.zh-Hant.md) · [實測格擋時機](linked-workshop.zh-Hant.md) |
+| 將設計帶入遊戲 | [素材及引擎](project-agent.zh-Hant.md) · [角色與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [動畫、聲音和任務](creative.zh-Hant.md) |
+| 保留或整理資料 | [備份和復原](#儲存搬移及復原資料) · [移除或改名](#移除或重新命名專案) · [離線資料庫](../offline-library.zh-Hant.md) |
+
+## 開啟和關閉
+
+首次使用請按[安裝步驟](../../README.md#run-studio)取得 `codex/studio-projects` 分支，裝好 Node.js 22.12 或以上版本及專案依賴。日後可在 Windows 雙擊根目錄的 [Studio.cmd](../../Studio.cmd)，或在 `studio-template` 執行 `npm run dev`。使用 [127.0.0.1:5173](http://127.0.0.1:5173/)，保留啟動視窗。工作完成並見到「已儲存」後，在該視窗按 Ctrl+C 關閉服務。
+
+白板、故事圖、手動比較、離線規劃器和資料庫都可以在本機使用。自動擷取及瀏覽器測試需要已安裝的 Google Chrome 和 WebGL。
 
 Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.png)，在 **Interface language** 選 **繁體中文**，即可切換介面。同一面板也可選淺色或深色。偏好保存在目前瀏覽器，企劃、遊戲內文字、歷史對話和 Windows 設定保持原樣。下文保留常用的英文按鈕名稱，方便對照。
+
+**鳴謝及授權**　在 **Settings → Credits and licences（設定 → 鳴謝及授權）** 開啟[本機鳴謝頁](http://127.0.0.1:5173/?credits=1)。介面按鈕跟隨語言設定，來源說明和授權原文保留英文。程式、字型、離線文章與示範圖片各有使用條款。發佈遊戲前，請核對每份素材的來源和授權。
+
+## 選擇起點
 
 **選擇助理和模型**　在已儲存的企劃按 **Chat**。在右下角選模型、版本和推理強度，直接輸入訊息即可。首次送出會自動檢查連接。按 **＋** 附圖或文字檔，盾牌選 Ask、Plan 或 Auto，**…** 查看引用範圍及匯出工作稿。見[模型、附件和工作進度](providers.zh-Hant.md)。
 
 打開 Studio 後，會直接進入原版 **Canvas**。左上角的 Last Lantern、Space Hoops 是可以操作的示範，修改只保留在當前頁面。
 
 - 想開始自己的遊戲，在左上角按 **Studio ▾ → New project（新增專案）**，或從[專案選單](http://127.0.0.1:5173/?projects=1)開啟上次的工作。毋須先選引擎、登入或使用 AI。
-- 直接按頂欄 **Play · Hotaru Crossing（螢火橋）** 進入外部 RPG。要先看概念圖，按 **Studio ▾ → 螢火橋**。想試驗可復原的 AI 改動，則選 **建立範例並擷取** 建立渡輪副本。
+- 選 **建立範例並擷取** 可用內置渡輪範例比較設計和實機。要按 **Play · Hotaru Crossing（螢火橋）** 進入外部 RPG，須另備[完整遊戲資料夾](#先試一局螢火橋)。原始碼庫只附有[接駁檔案及設計範本](../../examples/hotaru-ui/README.md)。
 - 進入私人企劃後，頂欄顯示專案名稱和儲存狀態。點名稱編輯 **Project overview**。**Ctrl+K** 可搜尋自己專案的卡片、文件、場景和審閱。
 - 想把一個數值帶進遊戲，選 **Hotaru · Linked workshop**。選中 **Perfect guard**，試問 `What if I set Window to 200 ms?`，再到 **Plugins → Lantern Guard → Play guard test** 親手格擋。見[數值、專案記憶和遊戲實測](linked-workshop.zh-Hant.md)。
 - 想用同一份設計測試玩法和美術，選 **Hotaru · Lantern Guard**。試走格擋分支、核對出招節奏，將舊方案設為 **Human only**，再看指定的 **Art direction** 如何進入提燈素材的提示。見[提燈守衛實測](lantern-guard.zh-Hant.md)。
@@ -111,12 +129,6 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 **獨立執行**　在遊戲資料夾雙擊 Play.cmd，或使用 `node serve.mjs` 並開啟 [本機遊戲](http://127.0.0.1:5188/)。獨立版沒有回傳功能。需要截圖回傳時請從 Studio 啟動。
 
 **減少面板**　在 Tasks 打開 Game Bible 側欄、Chat 或 Queue 時，任務詳情會收起，選取的任務保留。窄畫面把四個狀態排成兩行，再按任務卡可切回工作詳情。素材、3D 檢視器、Game UI、Animations 和 Sounds 在較窄視窗會讓抽屜覆蓋右側，避免把原工作區壓扁。按 Esc 或點背景可返回。
-
-## 開啟和關閉
-
-在已裝好依賴的 Windows 電腦上，雙擊專案根目錄的 [Studio.cmd](../../Studio.cmd)。它會開啟本機已在運行的 Studio，或啟動新服務。使用 `http://127.0.0.1:5173/`。保留啟動視窗，完成工作並見到「已儲存」後，在該視窗按 Ctrl+C 關閉服務。
-
-新電腦需要 Node.js 22.12 或以上。首次安裝步驟見[根目錄 README](../../README.md)。自動擷取及測試使用已安裝的 Google Chrome 和 WebGL。只用白板、故事圖、手動比較及離線資料庫時，不需要 Codex。示範與私人企劃共用同一套介面。
 
 ## 先用自己的遊戲畫出全貌
 

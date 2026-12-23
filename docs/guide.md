@@ -1,0 +1,264 @@
+# Studio user guide
+
+[README](../README.md) · [繁體中文](studio-plan/guide.zh-Hant.md) · [Credits and licences](../CREDITS.md)
+
+| I want to… | Start here |
+| --- | --- |
+| Make my first plan | [Start Studio](#start-studio) · [Saved projects](#start-a-saved-project) · [Write and format](#write-directly-in-game-bible-and-canvas) |
+| Find previous work | [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Rename, remove or delete](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
+| Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
+| Test an idea | [Combat and art direction](#test-one-game-mechanic-and-its-art-direction) · [Linked workshop](#take-one-design-change-into-a-playable-test) · [Ferry comparison](#try-an-authorised-scene-edit) |
+| Work with an agent | [Models and permissions](#choose-a-model-and-asset-providers) · [Design briefs and engine files](#plan-a-scene-and-hand-it-to-another-agent) · [Offline guides](#offline-reference-library) |
+| Try the separate Hotaru game | [Setup and play](#play-the-external-rpg) · [Links](#connect-a-design-decision-to-its-visual-reference) · [UI](#design-the-game-interface) · [Teahouse, animation and sound](#try-the-teahouse-study) · [Characters](#make-and-try-a-character) |
+| Work on Studio | [Development and checks](#development-and-checks) · [Original demo gallery](upstream-gallery.md) · [Test history](studio-plan/progress.md) |
+
+## Start Studio
+
+Start with the [working branch](../README.md#run-studio). Use Node.js 22.12 or newer and npm. Review the [package manifest](../studio-template/package.json), [lockfile](../studio-template/package-lock.json) and [Vite configuration](../studio-template/vite.config.ts) before installing. Run these commands from a fresh checkout. `npm ci` replaces the local `node_modules` folder and can download packages from npm. The flags disable lifecycle scripts, audits and funding prompts.
+
+```sh
+cd studio-template
+npm ci --ignore-scripts --no-audit --no-fund
+npm run dev
+```
+
+On a configured Windows checkout, double-click [Studio.cmd](../Studio.cmd). It opens the running local workspace or starts it on port 5173. It does not install packages. Keep the server window open while working. Use Ctrl+C there to stop it. Automatic captures and browser checks need installed Google Chrome with WebGL support.
+
+Open [Studio](http://127.0.0.1:5173/). Use the numeric loopback address. Both the development and built preview need the local Node service. Copying `dist/` alone cannot provide project storage, engine controls or chat.
+
+Use the **Settings** gear to select **English** (default) or **繁體中文** and light or dark mode. Your browser saves these choices. Project text and existing chats keep their original language. **Settings → Credits and licences** opens [the attribution page](http://127.0.0.1:5173/?credits=1) in another tab. The licence texts are available locally. Following an external source link opens the corresponding website.
+
+## Start a saved project
+
+The home page opens a temporary demo. To keep your work, choose **Studio ▾ → My projects → New project** or open [My projects](http://127.0.0.1:5173/?projects=1) directly. Give your project a name. You can [choose a parent folder](#find-a-conversation-or-a-project-folder) or use the default.
+
+Try one small design decision first. In Game Bible, write “The player can see the bridge before choosing a path.” Link that section to a Canvas board, sketch two routes and add a task to check the sightline from the spawn point. You can now change the sketch, discuss the rule and record a test without choosing an engine.
+
+### The seven workspaces
+
+- **Game Bible** opens the full-page editor for your saved project. Organise requirements into documents and sections. Use **Preview** to read or cite text. The separate panel icon beside Game Bible opens the same document alongside another workspace.
+- **Canvas** shows the visual references for your design. Use **New Board** for a top-level board or **+** beside an existing board for a child. Click empty space to add a card. **Link to Game Bible** connects a board to one or more sections. A section can also open or create its own board.
+- **Assets → Asset library** links design briefs, image, sprite, static GLB and audio candidates to scenes and Bible sections. **Character sprites** edits and exports PNG sheets, JSON timings and layered Aseprite documents. Start at **Character sprites → New character** to trace or import your own artwork.
+- **Game UI → [New screen](studio-plan/evidence/project-ui-empty.png)** creates an **Interface** in Game Bible. Add a reference, pin the design to Canvas or start a comparison. Connected Hotaru projects also have a dedicated editor for screen layouts, layers and in-game previews.
+- **Animations** edits the timing of saved sprites and exports new layered Aseprite versions. In Hotaru, preview the chosen frame on the actual stage.
+- **Sounds → [New sound](studio-plan/evidence/project-audio-empty.png)** creates an audio asset shared with **Assets**. Import a clip or preview a local preset in **Sounds Lab** and save a WAV. The seven-event mixer opens for compatible Hotaru projects and existing saved mixes.
+- **Tasks** saves a four-column board with links to reviews, UI layers, designs, scenes, clips and sounds. **Queue → Copy notes to Tasks** keeps the text in the project. Attachment previews and the manual queue stay in the browser session.
+
+### Tools shared across workspaces
+
+- **Canvas → Project tools** opens Flow, World Editor and Rules when you need routes, room layouts or gameplay rules. **Compare** still connects the design and gameplay with the same versioned image review.
+- **Chat** shows the selection and project excerpts for each message. Use **Local planner** offline or choose **Codex**, **Claude Code**, **Antigravity (AGY)** or **DeepSeek API** for a model response. Review linked changes across tabs, rehearse a route before approval, or use Auto for supported edits. Chat can also propose Hotaru UI drafts and a specific change to the ferry crate.
+- **Last Lantern** and **Space Hoops** are the original temporary demos. Opening a tab in a saved project never adds those games’ screens, tracks or artwork. See the [original gallery](upstream-gallery.md) for the prototype designs.
+
+## Write directly in Game Bible and Canvas
+
+Open a saved project's **Game Bible**. [Edit](studio-plan/evidence/bible-rich-edit.png) keeps headings, bold text, tables and lists rendered while the cursor is in the page. Type `##` and a space for a heading or `1.` and a space for an ordered list. The outline includes headings inside sections. Select a short line and choose **Heading** to promote it without formatting the following text.
+
+- Use **Ctrl+B** or **Ctrl+I** for emphasis. **Ctrl+K** inside a Game Bible paragraph edits a web link. Use **Link Doc** or `[[Balance]]` to reference another document.
+- [Markdown](studio-plan/evidence/bible-md-source.png) opens the section source with a live preview. Insert a UTF-8 Markdown file at the caret, copy the source or download that section as `.md`. [Preview](studio-plan/evidence/bible-md-preview.png) hides the toolbar for reading and citing.
+- Click an [Idea Card or Pink Note](studio-plan/evidence/canvas-typography.png) to type directly into formatted text. For a numbered list, **Enter** continues the list. The card and its connectors adjust to the text. [Agent comments](studio-plan/evidence/canvas-agent-notes.png) and pinned designs use the same reading styles.
+- Existing sections stay intact when switching views. A visual edit saves the body as Markdown and can normalise list formatting, whitespace and escaping. Structured tables, attached images, links between boards and sections, and access settings remain project data. Use **Export backup** to keep those alongside the text.
+- The editor uses Tiptap and ProseMirror. Inter and Noto Sans TC cover interface text and notes, with JetBrains Mono for code. [Editor and font licences](../studio-template/public/editor-licenses.txt) are bundled locally. Remote Markdown images are represented by their labels. Use **Insert Media** for project images.
+
+## Find a conversation or a project folder
+
+- Click the title at the top of **Chat** to open [Chat history](studio-plan/evidence/chat-catalogue.png). Search messages or attachment names, filter by workspace, pin a conversation or use the pencil to edit its title and category. **New chat** starts a separate conversation. Earlier Studio messages remain together in the original conversation.
+- Reopening a chat only reads local records. Use **Quote this exchange** to include one earlier question and reply in a new request. The selection under the title shows the current workspace context. Each past message retains its own original context.
+- In [New project](studio-plan/evidence/locations-preview.png), leave **Save in** empty for the default folder, or paste an existing local parent path. **Browse** opens the Windows picker. Adjust **Folder name** and check the destination before creating. Studio creates a fresh folder and refuses to overwrite an existing one.
+- Click the project name to see **Project overview → Project folder**. Copy the path or choose **Open in File Explorer**. The **⋯** menu beside a saved project in **My projects** also opens the folder. This folder holds the Studio plan, assets, private communications and attachments. Choose an engine output folder separately under **Engine files**.
+
+## Remove or rename a project
+
+Open [My projects](http://127.0.0.1:5173/?projects=1) and choose [⋯ beside the saved project](studio-plan/evidence/project-actions.png).
+
+- **Rename project** changes the name shown in Studio. The project ID, folder and conversation history stay in place.
+- **Remove from list** hides the entry and keeps the entire folder. Use **Undo** immediately, or open **Removed projects → ⋯ → Restore to list** later. A project already open in an editor remains usable.
+- **Delete project and files** permanently deletes the displayed folder and everything inside it, including chat history, attachments and manually added files. Check the full path, type the exact name and press **Delete permanently**. Game files and exports outside that folder stay in place. If another tab changes the project, review the files again before confirming.
+
+## Choose a model and asset providers
+
+In a saved project open **Chat**. Use the [bottom-right picker](studio-plan/evidence/chat-live-recent.png) to choose a recent model, set the thinking effort or search **All models** across providers. [Versioned options](studio-plan/evidence/chat-live-versions.png) pass the exact model ID. Default and Latest may change at the provider. Studio checks setup automatically on first send and remembers verified providers separately for this session and project.
+
+- **Settings → Providers** controls browser defaults and [per-project permissions](studio-plan/evidence/chat-live-settings.png). **Check setup** is optional. Codex uses the local ChatGPT login. Claude Code can return resolved model IDs. AGY lists variants by effort. AGY chat and DeepSeek V4 Pro are text-only.
+- Add images or UTF-8 documents with **+**, paste or drop. Preview attachments before sending. Press Enter to send and Shift+Enter for a newline. **…** opens the message review, scope and handoff controls. A direct attachment stays with that message in local history, outside portable project backups.
+- The shield menu has **Ask** for read-only advice, **Plan** for reviewed changes and **Auto** for supported edits. Open the [activity timeline](studio-plan/evidence/chat-v2-progress.png) to follow work. [Formatted answers](studio-plan/evidence/chat-v2-reply.png) use Markdown parsed locally with the MIT-licensed Marked lexer. React renders a limited set of elements and treats raw HTML as text. The two examples use simulated provider replies.
+- **DeepSeek** accepts a temporary key through the key icon. It is held in the local server's browser session. Reloading starts a new session. **Forget key** removes the current session key. For a persistent setup define `STUDIO_DEEPSEEK_API_KEY` in the host environment before starting Studio. Never put a key in a Vite client variable, the project or a chat message.
+- **Images** can start with Codex Image, Antigravity Image, Gemini API or manual import. Override the starting choice inside the asset, sprite or UI reference editor. **3D model** and **Audio** choose the primary library action. Save a local WAV candidate from a Sounds Lab cue or import a clip. No video generation adapter is installed.
+
+[Traditional Chinese provider guide](studio-plan/providers.zh-Hant.md) · [Image providers](studio-plan/evidence/studio-provider-images.png)
+
+## Design a game without a story
+
+Open **My projects → Harbour Sprint** for a new local copy of a hydrofoil time trial. Select **Kite 07** on [Boat & handling](studio-plan/evidence/sprint-live-main.png). Use the [Inspector](studio-plan/evidence/sprint-live-inspector.png) to change Grip from 72 to 78. Open Visual references or [Game Bible](studio-plan/evidence/sprint-live-bible.png) to see the same value. Open Assets and select the second hull version for export to switch the artwork across its references.
+
+- Keep a loose sketch on Canvas, use **Promote** to turn it into a shared object, or start with **New object** in a Bible document. **Pin existing** places another instance. Annotations and placement stay local.
+- **New Board** offers Freeform, Moodboard, Flowchart, Spatial, System, Timeline and Custom. Try **Lap loop → Follow flow** or **Boost sequence → Edit timeline**. **Board brief** and **Selection brief** prepare exportable text with the selected sources and arrows.
+- Open **Project Intelligence** from the top bar to trace dependencies and review warnings. Project Overview sets progression and room checks separately. Old scene, map and rule URLs still open through Canvas.
+- In **Chat → Local planner → Plan**, select the vehicle and try “Set Grip to 80”. Inspect where that value is used before approval. See the [Traditional Chinese guide](studio-plan/canvas.zh-Hant.md) for the complete exercise.
+
+## Sketch a village and discuss it on Canvas
+
+Open [My projects](http://127.0.0.1:5173/?projects=1) and choose **Willowbank Village** for an editable local copy. Follow **World → River valley → Willowbank** to the [arrival sketch](studio-plan/evidence/willowbank.png). Drag a board onto a parent or set **Parent board** in **Board settings**. Deleting a parent moves its children up one level.
+
+1. Select the **Willowbank Village** card. Use **Edit sketch** to change the route or **Attach image** to add a reference. Start with an **Idea Card** for a place or mechanic, a **Pink Note** for a quick reminder, or **Reference image** for a standalone picture. **Sketch → Village layout** also works on a blank board.
+2. Choose **Ask agent → Local planner → Plan**. Send `Develop this idea` to propose [three linked cards](studio-plan/evidence/willowbank-connected.png) and an open question. The offline planner works from text. With an image-capable Codex connection, you can include up to four chosen pictures or sketches. Ask agent prepares the draft. You decide when to send it.
+3. Use the status icon on the card to [post a comment or mark progress](studio-plan/evidence/willowbank-follow.png). Clear the selection for the whole board. A progress label records a design decision or reported implementation state. Verify the actual game separately.
+
+[Walkthrough in Traditional Chinese](studio-plan/willowbank.zh-Hant.md) · [Sketch tools](studio-plan/evidence/willowbank-edit.png) · [Inspector](studio-plan/evidence/willowbank-inspector.png)
+
+## Walk a world and check design decisions
+
+Open **My projects → Hotaru · Lantern paths** to create a separate six-room example. Choose **Canvas → Project tools → World Editor → Play world**. Click a floor tile or use WASD or the arrow keys. Press **E** beside an object or exit. Talk to the keeper, follow the bridge or the bamboo path, then read the inscriptions. Each offering opens a different ending. Backspace retraces a step and R restarts.
+
+- **World Editor** lets you arrange [rooms](studio-plan/evidence/lantern-world.png), connect exits and place [walls, cameras, people and objectives](studio-plan/evidence/lantern-shrine.png). Blank projects can start with **Sketch routes**. Type `Gate > Bridge > Shrine` on one line and `Gate > Forest > Shrine` on another.
+- **Project Intelligence** checks [routes and design constraints](studio-plan/evidence/lantern-checks.png), traces [dependencies](studio-plan/evidence/lantern-impact.png), records decisions and compares estimates with available hours. Try linking the unused echo mechanic to the bamboo path. In Chat, the Local planner can answer “Check project” and “What depends on this?” offline.
+- **World brief** prepares selected implementation details for another agent. **Engine files → Room layouts and placements** adds map data to the story manifest on request. In Studio, **Play world** tests tile movement, walls, required interactions and inventory. A native game still needs its own implementation of those mechanics.
+
+The project picker creates a fresh icon-based example. The separately delivered `HotaruLanternPaths.zip` also contains the earlier Hotaru concept art and three Blender models. Import its Studio backup for the illustrated version. See the [Traditional Chinese walkthrough](studio-plan/world.zh-Hant.md).
+
+## Test one game mechanic and its art direction
+
+In **My projects**, choose **Hotaru · Lantern Guard**. Open [Guard & counter](studio-plan/evidence/guard-system-live.png) to see the guard, the input window and the light that tells the player when to act. Try **Follow flow** on **Try both responses** and **Edit timeline** on **Attack timing**. Fresh copies link the timing and rule to the shared properties. Existing projects keep their manual values until you link them. Choose **Linked workshop** for the playable version.
+
+- **Hide from AI** keeps an idea readable on the board while excluding it from new Studio agent requests and briefs. Open the card’s status icon or use the eye icon beside a Bible section. A shared source applies to all its pins. Hiding a board also covers its child boards. Use **Human only** again to restore access. Backups include the private material. The setting cannot recall earlier messages or identify separately copied prose.
+- **Art direction** uses a single Game Bible section. Open the palette on Canvas to pick, create or promote a source. In **Assets → Guard lantern · prop → Prompt & handoff**, inspect [the included rules and colours](studio-plan/evidence/guard-prompt-live.png). You can omit the guidance for one prompt. Choose **Art direction image** explicitly to include its picture.
+
+[Traditional Chinese study and instructions](studio-plan/lantern-guard.zh-Hant.md) · [Example prompt](studio-plan/evidence/guard-lantern.md)
+
+## Take one design change into a playable test
+
+In **My projects**, choose **Hotaru · Linked workshop**. Select **Perfect guard** on the [system board](studio-plan/evidence/workshop-system.png). In **Studio chat → Local planner → Plan**, ask `What if I set Window to 200 ms?`. To try the change, send `Set Window to 200 ms` and [review the plan](studio-plan/evidence/values-guard-plan.png). Approval moves the opening from 440 to 400 ms, keeps impact at 600 ms and updates the linked rule. Undo restores the group.
+
+- Use **Inspect → Edit properties → Link or calculate** to follow a formula. Try raising the price of cedar on **Lantern market** or adding a sixth lantern on **Palette & budget**. Inspect cost, profit and triangle warnings before committing to a design.
+- **Save as decision** lets you curate what Chat recalls. Check **Use in project memory** to include a relevant decision in future messages. Inspect or turn off recall for one message in **Review message**. A change to the linked design pauses recall until you review the source.
+- Open **Plugins → Lantern Guard → Play guard test**. Press Space to start, Space again during the diamond and J to counter. Use **Save report** and **Check game file** to compare seven game values. **Compare capture** takes the screenshot into the existing visual review. Download the [Three.js](studio-plan/evidence/guard-three-win.png) or [Godot](studio-plan/evidence/guard-godot-500.png) starter for a separate game folder.
+- **Plugins → Install from JSON** accepts project-specific field mappings. Games on Unity, Unreal and custom engines need a compatible reader. In **Built-in tools** you can control each project's access to Codex, Claude Code, AGY, DeepSeek, Gemini, Blender and Aseprite.
+
+[Traditional Chinese walkthrough](studio-plan/linked-workshop.zh-Hant.md) · [Plugin contract and Godot setup](../studio-template/engines/guard/plugins.md) · [Merchant example](../studio-template/engines/guard/merchant.studio-plugin.json)
+
+## Plan a scene and hand it to another agent
+
+1. Open a saved project. In **Chat → Local planner → Plan**, try “Add a scene after the player walks into the temple.” With several possible entrances, choose **Choose scene connection**. Expand the [proposal](studio-plan/evidence/project-planner.png), try **Rehearse before approval**, then approve or cancel. The approved plan can link a scene, card, Bible section, asset brief and task. Use **Undo this change** to restore the affected data.
+2. Highlight a requirement in Game Bible, then choose [Export brief](studio-plan/evidence/implementation-brief.png). Set the goal and acceptance criteria. Review the exact text before copying it or saving Markdown. **To chat** stages the text alone. An agent working in your game repository can use the brief to implement and test the feature.
+3. In [Asset library](studio-plan/evidence/temple-library.png), **Prompt & handoff** can copy a prompt for a web chat or download a ZIP with an optional reference. Image providers include the Windows AGY handoff, Gemini API and Codex. Blender can create or edit a model locally. **Select for export** chooses the version to deliver.
+4. Open **Engine files** to choose Three.js, Godot, Unity, Unreal Engine or custom folders. **Prepare files** lists only selected deliverables. Download a data ZIP or inspect and confirm a browser-selected game folder. The last install can be restored during the current session if the affected files still match. Keep independent backups.
+5. **Play story preview** opens a [Three.js walkthrough](studio-plan/evidence/project-player-3.png). Three.js, Godot and Unity also offer separate starter projects. Unreal offers source assets and an optional Python importer. The walkthrough checks routes, item gates and linked assets. Implement gameplay, object placement and bespoke engine behaviour in the game itself.
+
+Import the separate `Hotaru-Temple.studio.json` backup to try the [four-scene example](studio-plan/evidence/temple-graph.png). Rebuild it from `studio-template` with `npm run pack:temple -- ../../MyTempleStudy`, an unused output name, Blender and the verified sibling Hotaru game. See the [Traditional Chinese guide](studio-plan/project-agent.zh-Hant.md) and [engine notes](../studio-template/engines/temple-study.md) for setup, capabilities and test coverage.
+
+## Try an authorised scene edit
+
+1. Choose **Studio ▾ → Create example and capture** for an independent ferry project. Its Play button opens that project directly. C in this older game switches the camera.
+2. Circle the crate in B and choose **Add to chat**. All open marks in the pair travel together. The selected mark identifies the edit target.
+3. Choose the Codex model in the Chat picker. Try “Move the marked decorative crate right to X = 6.37 m. Keep the spawn, camera and both routes.” Under **…** allow that specific change. Only the explicit send starts the model request.
+4. **Plan** shows the proposed position and waits for **Approve plan**. **Auto** tests and applies an authorised change directly. Verify the new frame or choose **Undo this change**. Chat cannot modify the external Hotaru game.
+
+Original Codex verification, captured before the workspace was integrated — [Plan preview](studio-plan/evidence/real-plan.png) · [Before and after](studio-plan/evidence/real-comparison.png) · [Actual change](studio-plan/evidence/crate-change.diff)
+
+## Play the external RPG
+
+This example needs a separate game folder. The repository includes the [adapter](../examples/hotaru-ui/README.md) and design examples. If you have the full game, extract `HotaruCrossing-creative.zip` so the `HotaruCrossing` folder sits beside `xqc-ai-game-studio`. The original release supports captures. The sprite, UI and creative editions progressively add character overrides, UI design, scene animation and sound. See [upgrade steps](../examples/hotaru-ui/README.md). On the sample Canvas, **Play · Hotaru Crossing** launches the game in a new window and opens its comparison in Studio. **Studio ▾ → Hotaru Crossing** opens the saved project directly. The game renders in Three.js. A is the generated visual target, B a real WebGL frame.
+
+- Start with E or the title button, or move directly with WASD or arrows. **E** guides you to the current objective, interacts or continues the dialogue. Take the fire from the keeper, cross the bridge, light the stone lantern, then make a wish. **R** restarts.
+- Press **C** in the game launched by Studio. One clean frame returns to Compare. Closing the game without taking a picture leaves B unchanged. To run independently use `node serve.mjs` from the game folder. The standalone version has no Studio link.
+- Add numbered pins on either picture and choose **Chat**. The compact A + B chip includes both images with the open annotations on each displayed version. Click it to inspect the pair, or remove it for a text conversation. Only an explicit send invokes the chat model. **Generate with Codex** is a separate cloud request.
+- **Tasks** makes room for the Game Bible side panel, Chat or Queue by folding away its task details. Select a card to return to the task. Compact boards use a two-by-two layout.
+
+[操作及測試方法](studio-plan/guide.zh-Hant.md) · [RPG comparison](studio-plan/evidence/hotaru-review.png) · [Focused Tasks](studio-plan/evidence/tasks-focus.png)
+
+## Connect a design decision to its visual reference
+
+1. Open **Studio ▾ → Hotaru Crossing**, then **Canvas**. On **山驛 · Art direction**, select the **Game Bible · 螢火橋 · 入場構圖** tag. The matching section opens beside the board. In compact windows the editor opens full-page.
+2. Select **Game Bible** in the header to write directly in the full editor. Click the thumbnail above the paragraph to return to the board. The board and section have separate content and stable links. Renaming either one updates its tag.
+3. Use the chain icon to manage references. Check a section or board and choose **Save links**. The arrow on a row opens that target. **New linked section** and **New linked board** create and connect an item in one step. Links survive project backup and import.
+4. In **Chat → …**, hover over the question mark, focus it, tap it or press **?** on the checkbox for details. **Esc** closes the hint first. Changing an option does not send a message.
+5. Use the **Settings** gear to select **English** (default) or **繁體中文** and light or dark mode. Preferences are saved in this browser. Project text, game content and existing conversations keep their original language.
+
+[Board and section](studio-plan/evidence/canvas-section.png) · [Full editor](studio-plan/evidence/bible-rich-edit.png) · [Settings](studio-plan/evidence/settings.png) · [Visual Review](studio-plan/evidence/workbench-review.png)
+
+## Design the game interface
+
+Open **Studio ▾ → Hotaru Crossing → Game UI**. The [editor](studio-plan/evidence/game-ui-editor.png) uses the game's own scene and controls. The two example projects also offer a shortcut to Hotaru from the Game UI tab.
+
+1. Choose **Keeper dialogue**. Click the dialogue box in the game or select it from **Layers**. Drag it or move it with the arrow keys. Tick **This screen only** for a separate position and size.
+2. Edit the text, choose Indigo, Cedar or Rice paper, and use **Add text** for a screen-specific caption. **Pick** hides or shows the editing outlines. **Test here** runs the game from the selected state. **Stop test** returns to the draft.
+3. Use **Compare draft** for an [annotatable pair](studio-plan/evidence/game-ui-compare.png) without changing Play. **Apply & compare** checks all nine screens at four sizes before switching the project to the new layout. **… → Load previous as draft** brings the preceding version back for review.
+4. Export a screen PNG or **Download ui.json** from **…**. The separate game folder stays unchanged by normal editing. To use an export independently, place the file in a copy of the game. The [shipped layout](../examples/hotaru-ui/ui.json) was authored and exported from Studio.
+
+In-game **C** still sends a clean scene to the art review. Game UI comparisons include the interface and have their own history for each screen. All editing and validation run locally. See the [Traditional Chinese walkthrough](studio-plan/game-ui.zh-Hant.md).
+
+## Try the teahouse study
+
+1. Open **Studio ▾ → Hotaru Crossing → Game UI → At the teahouse**. Click **Add reference** or the thumbnail beside **Reference A**. Choose **Teahouse · Local study → Load sample draft**. This reuses the saved Codex analysis offline. The local study was drawn using the game's renderer and a design stylesheet. See the [study notes](../examples/hotaru-ui/design/teahouse-study.md) for its origin.
+2. Select **Quest tracker**, then open **Chat**. [The header](studio-plan/evidence/teahouse-chat.png) identifies the screen and layer. Try “Add a lantern label reading 茶屋 at the top centre.” **Study & draft** attaches A and opens a prepared prompt. **Plan** offers a live preview before approval. **Auto** can update only the editable draft. Replacing the live UI always requires **Apply & compare**.
+3. Choose **Draft** or **In game**, then **Compare & mark**. [Reference A stays in place](studio-plan/evidence/teahouse-comparison.png) while B records another capture. **Discuss** includes open marks on both images. Use **Create task** to keep a follow-up linked to the displayed pair.
+4. **Screens → New catalog** groups existing game states. **Layers → New layer** adds a label, game sprite or 48 × 48 project icon. **Icon only** uses the text as an accessible description. The icon travels inside `ui.json`.
+5. **Animations → Load game sprites** brings in the two supplied characters on a fresh project. Shift-click a range, retime it, compare and **Save as new version**. **Sounds** lets you audition cues and **Test mix**. Press **M** in the game to enable audio. Only **Apply mix** changes the next playtest.
+
+[完整操作及限制](studio-plan/creative.zh-Hant.md) · [Timeline](studio-plan/evidence/creative-timing.png) · [Scene](studio-plan/evidence/creative-scene.png) · [Sounds](studio-plan/evidence/creative-sounds.png) · [Tasks](studio-plan/evidence/creative-tasks.png)
+
+## Make and try a character
+
+1. In a local project open **Assets** or choose **Create character** in Compare. In the connected Hotaru sample, choose **Create traveler → Generate animation** or select an existing character. To use your own art, trace a silhouette from a reference or import a cutout. A walking character needs right, front and back views in one row. A stationary character needs one full-body view.
+2. With Aseprite 1.3+ installed, **New version** creates another candidate. **Edit in Aseprite** opens a local working copy. Save it, then choose **Sync changes**. The [optional extension](../studio-template/aseprite/Studio-Characters.aseprite-extension) adds commands inside Aseprite. Studio does not install it. If detection fails set `STUDIO_ASEPRITE` to the executable's absolute path before starting the server.
+3. In the sprite-enabled Hotaru project, choose **Try in game** to render the candidate, then **Apply and capture** to select it and record a new game frame. Launch Play again. The restore button switches back to the bundled character. The external folder is unchanged.
+4. Built-in artwork, tracing, import, animation, editing and preview run locally. The separate **Generate with Codex** button explicitly submits one character description, layout instructions and at most one selected image to a cloud model. This experimental option uses account allowance. The live CLI check returned no verifiable PNG. Studio does not retry the request automatically.
+
+[Character workflow](studio-plan/characters.zh-Hant.md) · [Reference and gameplay](studio-plan/evidence/character-match.png) · [Earlier and current game frames](studio-plan/evidence/character-upgrade.png)
+
+## Offline reference library
+
+Open [Library](http://127.0.0.1:5173/?library=1&notour=1) from the top bar. The included copies contain 451 TexelAtlas rendering techniques, 203 Blueprint Bin implementation guides and 13 packs, and 216 distinct Modern Web Guidance documents. Try `water reflection`, `鏡頭震動` or `無障礙`. The original articles are in English. See [collection credits and licences](../CREDITS.md#offline-reference-library) and [使用說明及授權](offline-library.zh-Hant.md).
+
+Reading and searching work without internet after dependencies are installed. Local copies live in [library/snapshots](../studio-template/library/snapshots). Both the dev and preview servers supply the library API. A standalone copy of `dist/` does not include this Node service.
+
+**Check for updates** opens a manager without contacting any provider. **Check GitHub** requests only that repository's main revision from `api.github.com`. **Download preview** requests the archive by exact revision from `codeload.github.com`. Only allowlisted reference files are decoded in memory. Review additions, edits and removals, then apply or discard. Approved updates are stored per collection with one rollback version under the ignored `.studio/library/`. Choose **Restore previous** to switch back. A failed update leaves the existing content in place. A detected cache integrity error falls back to the bundled copy with a warning. If necessary, stop the server and set aside that collection's cache file before restarting.
+
+From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` to search or `node scripts/library.mjs texel --read screen-space-reflections` to read. [Optional read-only MCP](../studio-template/scripts/library-mcp.mjs) uses the same data over standard input/output. No server is registered automatically. Neither interface has an update tool. This replaces the need for a remote catalogue connection for local lookups. Upstream installers, executable skills, telemetry, scanners and third-party programs are excluded.
+
+## Privacy and rollback
+
+- Keep keys, recordings, unreviewed files and other projects outside the template directory. The local server does not provide per-user authentication. Use it only on a trusted machine.
+- Project text, assets and feedback are untrusted content. A card cannot authorise a task. The Review Queue can copy text into Tasks for manual review. Nothing monitors the clipboard or injects text into a running chat.
+- Model requests are explicit. Studio uses isolated Codex turns, Claude Code in restricted safe mode, AGY text turns with file, command, web and MCP operations denied, or the fixed DeepSeek API endpoint. Each provider has its own account and retention policy. Studio validates structured replies before any supported operation. Click the selection chip or the message menu to inspect its excerpt, image pair and any quoted exchange before sending. Game UI generation uses a fresh capture of the selected screen with the applied layout. Codex uses a cloud model. The local service records submitted context, attachment identifiers, replies and results in the project. Disconnecting or closing a tab does not recall submitted data.
+- AGY image handoff opens a separate interactive session in a temporary working directory. Gemini API uses the host's `STUDIO_GEMINI_API_KEY` and optional `STUDIO_GEMINI_IMAGE_MODEL`. Keep credentials out of prompts and project files. Cloud requests can use account allowance. The current verification used local substitutes for AGY and Gemini. Unreal's helper passed an offline source check only.
+
+### What to back up
+
+| Data | How to keep it |
+| --- | --- |
+| Design, shared objects, board links, timings, world data, decisions, assets and task links | Sync your edits and use **Export backup**. Importing a `.studio.json` creates a new copy. |
+| Character sources, audio clips, saved drafts and selected UI layouts and mixes | These are part of the portable backup. Save working copies and sync external edits first. |
+| Chat, attachments, execution history, connections and unsynced working files | Preserve the private project folder. These stay outside the portable backup. |
+| Ferry Gate and other game files | Use **Export scene settings** in Connections for the ferry and back up your game folder separately. |
+
+For a complete backup, stop the service and copy the private `.studio/` directory and any custom project folders. The default location is `.studio/projects/<id>/`. A custom location is registered in `.studio/projects/<id>.location.json`. Preserve the original locations. Studio refuses to write through a missing or replaced directory. Keep these folders outside published builds and shared repositories. Studio does not encrypt them or manage access per user.
+
+### Reset local preferences
+
+- The workflow creates no user-wide skills, trust entries or background services. After installation, provider connection and model checks, model requests, manual library checks and downloads, and external links can require internet. Browser preferences can be cleared for the Studio origin after saving any work. Do not clear unrelated site data.
+- If you previously followed other setup instructions, separately review project trust, editor configuration, plugins, integrations, startup tools, project rules and backups with the owner. Removing this folder cannot undo those changes. Compare with a known-good configuration before restoring individual settings.
+
+## Development and checks
+
+Run the following in `studio-template`. The browser checks need installed Chrome. Build first so they exercise the current production bundle.
+
+```sh
+npm test
+npm run build
+npm run check:local
+npm run check:workspace
+```
+
+Use `npm run preview` to open [the built preview](http://127.0.0.1:4173/). Keep the security headers in the Vite config if you use a different local server. To check specific changes, use `check:writing`, `check:markdown`, `check:bible`, `check:history`, `check:project-menu` or `check:blank-project` with `npm run`. The [scripts](../studio-template/package.json) and [test history](studio-plan/progress.md) describe additional workflows. Some checks require the external RPG, Aseprite, Blender or a game engine.
+
+`npm test` checks the collection credits and bundled notices against the snapshots, lockfile and installed licence files. `check:local` exercises the credits page in development and production, including the English and Traditional Chinese controls.
+
+### Original playbook and project history
+
+You can read the playbook without installing any skills or changing agent settings.
+
+- [Design and production guidance](../skills/stream-game-studio/SKILL.md) covers starting points, scene comparisons and playtest notes.
+- [Studio and playtest reference](../skills/stream-game-studio/references/studio-and-playtest.md) distinguishes interface ideas from implemented behavior.
+- For a code comparison, use `git diff d1836f8 -- README.md skills studio-template`. Keep the original revision for reference. Review future updates as changes to both code and instructions before running them.
+- See [Credits and licences](../CREDITS.md) for the source repositories, changes, usage terms and third-party notices.

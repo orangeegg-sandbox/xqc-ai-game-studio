@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer, preview } from 'vite';
 
@@ -20,6 +21,46 @@ async function checkPlainPaste(editor) {
   assert.deepEqual(result, [false, false, 'Local scene notes']);
 }
 
+async function checkCredits(page, origin) {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'Studio settings' });
+  const [credits] = await Promise.all([
+    page.waitForEvent('popup'),
+    settings.getByRole('link', { name: 'Credits and licences' }).click(),
+  ]);
+  await credits.getByRole('heading', { name: 'Credits and licences' }).waitFor();
+  assert.equal(credits.url(), origin + '/?credits=1');
+  assert.equal(await credits.evaluate(() => window.opener), null);
+  const nav = credits.getByRole('navigation', { name: 'On this page' });
+  await nav.getByRole('link', { name: 'MIT licence' }).click();
+  assert.equal(new URL(credits.url()).hash, '#mit');
+  const normalise = (s) => s.replaceAll('\r\n', '\n').trim();
+  const read = (file) => normalise(readFileSync(new URL(file, import.meta.url), 'utf8'));
+  assert.equal(normalise(await credits.locator('#mit pre').innerText()), read('../../LICENSE'));
+  const links = await credits.locator('a[target="_blank"]').evaluateAll((items) =>
+    items.map((a) => ({ href: a.href, safe: a.relList.contains('noopener') && a.relList.contains('noreferrer') })),
+  );
+  assert.ok(links.every((link) => link.safe));
+  assert.ok(links.some((link) => link.href === origin + '/?credits=1#mit'));
+  for (const file of ['third-party-licenses.txt', 'editor-licenses.txt']) {
+    const url = origin + '/' + file;
+    assert.ok(links.some((link) => link.href === url));
+    const response = await credits.request.get(url, { maxRedirects: 0 });
+    assert.equal(response.status(), 200);
+    assert.equal(normalise(await response.text()), read('../public/' + file));
+  }
+  await settings.getByRole('button', { name: 'Dark', exact: true }).click();
+  await settings.getByLabel('Interface language').selectOption('zh-Hant');
+  await credits.setViewportSize({ width: 360, height: 740 });
+  await credits.reload();
+  await credits.getByRole('heading', { name: '鳴謝及授權' }).waitFor();
+  await credits.locator('html.studio-dark[lang="zh-Hant"] #mit').waitFor();
+  assert.ok(await credits.locator('.credits-page').evaluate((el) => el.scrollWidth <= el.clientWidth));
+  assert.ok(await credits.locator('nav').evaluate((el) => el.scrollWidth <= el.clientWidth));
+  assert.ok(await credits.locator('#mit').evaluate((el) => el.getBoundingClientRect().top < innerHeight));
+  await credits.close();
+}
+
 // Use a disposable browser. No real clipboard, game project, or AI provider is needed.
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
@@ -39,11 +80,11 @@ try {
       });
       page.setDefaultTimeout(8500);
       const unexpected = [];
-      page.on('pageerror', (error) => unexpected.push(error.message));
-      page.on('console', (msg) => {
+      page.context().on('weberror', (error) => unexpected.push(error.error().message));
+      page.context().on('console', (msg) => {
         if (/Content Security Policy/i.test(msg.text())) unexpected.push(msg.text());
       });
-      await page.route('**/*', (route) => {
+      await page.context().route('**/*', (route) => {
         const request = route.request();
         const url = new URL(request.url());
         if (url.origin === origin && request.method() === 'GET') return route.continue();
@@ -110,9 +151,10 @@ try {
         if (tab === 'systems') await checkPlainPaste(page.locator('[data-seg-idx][contenteditable="true"]').first());
         if (tab === 'anim-mocap') await checkPlainPaste(page.locator('span[contenteditable="true"]').first());
       }
+      await checkCredits(page, origin);
       assert.deepEqual(unexpected, []);
       await page.close();
-      console.log(mode + ' passed: loopback, offline library, nine tabs, local tutorial, review queue and plain-text paste.');
+      console.log(mode + ' passed: loopback, offline library and credits, nine tabs, tutorial, queue and paste.');
     } finally {
       await server.close();
     }

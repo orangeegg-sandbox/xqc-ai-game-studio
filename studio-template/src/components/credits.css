@@ -1,0 +1,199 @@
+.credits-page {
+  height: 100dvh;
+  overflow-y: auto;
+  background: var(--paper);
+  color: var(--ink);
+  scroll-padding-top: 80px;
+  line-height: 1.7;
+  font-size: 15px;
+}
+.credits-page header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.credits-page header > div,
+.credits-page main {
+  width: min(1112px, 100%);
+  padding-inline: clamp(18px, 5vw, 48px);
+  margin-inline: auto;
+}
+.credits-page header > div {
+  display: flex;
+  justify-content: space-between;
+  height: 58px;
+}
+.credits-page header a,
+.credits-page nav strong,
+.credits-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 560;
+  font-size: 13px;
+}
+.credits-page header a:first-child {
+  font-size: 16px;
+}
+.credits-page header a:first-child svg {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+}
+.credits-page main {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 54px;
+  padding-top: 46px;
+  padding-bottom: 90px;
+}
+.credits-page nav {
+  display: grid;
+  gap: 1px;
+  position: sticky;
+  top: 105px;
+  align-self: start;
+  max-height: calc(100dvh - 122px);
+  overflow-y: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.credits-page nav strong {
+  padding: 4px 9px 10px;
+  color: var(--ink);
+}
+.credits-page nav a {
+  padding: 7px 9px;
+  border-radius: 6px;
+}
+.credits-page nav a:hover,
+.credits-page nav a:focus-visible {
+  background: var(--wash);
+  color: var(--accent);
+}
+.credits-page article {
+  min-width: 0;
+}
+.credits-page article h1 {
+  font-size: clamp(30px, 4vw, 40px);
+  font-weight: 690;
+  line-height: 1.24;
+  letter-spacing: -0.04em;
+}
+.credits-intro {
+  font-size: 16px;
+  margin-top: 14px;
+}
+.credits-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+.credits-links a {
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  color: var(--accent);
+}
+.credits-links a:hover {
+  background: var(--wash);
+}
+.credits-page section {
+  margin-top: 36px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+  outline: none;
+}
+.credits-page section:target h2 {
+  color: var(--accent);
+}
+.credits-page article h2 {
+  font-weight: 640;
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+.credits-page article strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+.credits-page section > * + *,
+.credits-page li + li {
+  margin-top: 12px;
+}
+.credits-page article p,
+.credits-page article li {
+  line-height: 1.72;
+  color: var(--sub);
+}
+.credits-page ul {
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.credits-page li {
+  padding-left: 4px;
+}
+.credits-page li::marker {
+  color: var(--accent);
+}
+.credits-page section a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  overflow-wrap: anywhere;
+}
+.credits-page section .ct-table table {
+  font-size: 14px;
+  text-align: left;
+}
+.credits-page section .ct-table :is(th, td) {
+  padding: 10px;
+}
+.credits-page code,
+.credits-page pre {
+  font: 13px/1.65 var(--font-mono);
+  background: var(--wash);
+}
+.credits-page pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  border-radius: 8px;
+}
+@media (max-width: 800px) {
+  .credits-page main {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 20px;
+    gap: 20px;
+  }
+  .credits-page nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-height: none;
+    overflow: visible;
+  }
+  .credits-page nav strong {
+    display: none;
+  }
+  .credits-page nav a {
+    background: var(--wash);
+  }
+}
+@media (max-width: 480px) {
+  .credits-page nav {
+    font-size: 12px;
+  }
+  .credits-page nav a {
+    padding: 6px 8px;
+  }
+  .credits-page section .ct-table table {
+    font-size: 13px;
+  }
+  .credits-page section .ct-table :is(th, td) {
+    padding: 7px;
+  }
+}
