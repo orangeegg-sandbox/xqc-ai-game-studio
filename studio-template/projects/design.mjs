@@ -31,6 +31,7 @@ export const assetSchema = z
     kind: assetKind,
     fileStem: z.string().max(160).optional(),
     brief: text,
+    generationPrompt: text.optional(),
     scenes: z.array(id).max(500),
     sections: z.array(id).max(200),
     reference: hash.optional(),

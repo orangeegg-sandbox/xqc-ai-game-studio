@@ -6,6 +6,18 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 24 日 · 對話企劃權限和素材編輯
+
+[操作指南](providers.zh-Hant.md#跨分頁閱讀和編輯企劃) · [英文指南](../guide.md#give-chat-project-access) · [企劃權限](evidence/access-menu.png) · [Ask 審批](evidence/access-ask.png) · [生成確認](evidence/access-generation.png)
+
+對話可在沒有選取圖卡時，按白板名稱讀取可見筆記、建立或更新 Game Bible 文件，並連回原來的白板。閱讀權限在所有模式都禁止寫入。Ask 開放編輯後和 Plan 一樣需要批准。Auto 直接套用通過驗證的操作，移除項目仍須批准。額外的圖片生成要求必須另行點擊。
+
+- [權限及資料測試](../../studio-template/tests/chat-access.test.mjs)涵蓋未授權寫入、過期提案、附件被替換、私人資料、範圍切換、具備 170 個段落的企劃及完整復原。
+- [素材測試](../../studio-template/tests/asset-delivery.test.mjs)核對本機 PNG 像素與透明度、WAV 音量與剪輯、GLB 場景比例與原有網格。修改會新增候選版本，不會自行更換遊戲匯出版本。
+- [瀏覽器流程](../../studio-template/scripts/check-chat-access.mjs)在獨立企劃中驗證跨分頁授權、取消、批准、離線規劃及繁中窄視窗。生成確認頁關閉時沒有發出要求，按生成一次只發出一個模擬要求。本輪沒有使用真實模型或付費生成。
+
+正式建置、嚴格型別檢查、192 項自動測試及 21 組瀏覽器流程通過。私人圖卡測試改為先在共用選區輸入草稿，然後切換至受保護圖卡，重跑後確認草稿和受保護內容都沒有被傳送。
+
 ## 2026 年 12 月 24 日 · 對話額度及供應商比較
 
 [繁中操作指南](providers.zh-Hant.md#查看剩餘用量) · [英文指南](../guide.md#check-remaining-usage) · [比較畫面（模擬數據）](evidence/chat-usage-compare.png)

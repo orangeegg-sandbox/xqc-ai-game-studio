@@ -396,6 +396,10 @@ function AssetEditor({
     audio = a.kind === 'audio',
     image = !models && !audio;
   const [picked, select] = useState(a.versions.at(-1)?.id ?? '');
+  const newest = a.versions.at(-1)?.id;
+  // The editor can remain open while Chat adds a local candidate. Show it
+  // immediately without changing the version selected for engine export.
+  useEffect(() => select(newest ?? ''), [newest]);
   const version = a.versions.find((v) => v.id === picked) ?? a.versions.at(-1);
   const [panel, open] = useState<
     'audio' | 'build' | 'handoff' | 'remove' | 'reference' | 'source' | 'compare'
@@ -462,13 +466,18 @@ function AssetEditor({
         selected: [{ title: a.name, body: a.brief, kind: 'asset' }],
         passage: '',
       });
-      write(text.slice(0, 8192));
+      write(a.generationPrompt ?? text.slice(0, 8192));
       direction.reset();
       chooseGuidePhoto(false);
-      attach(hasReference);
+      attach(hasReference && !a.generationPrompt);
       choose(undefined);
     }
   }
+  useEffect(() => {
+    if (w.reviewAsset !== a.id) return;
+    w.reviewAssetPrompt(undefined);
+    if (!hidden && a.generationPrompt) change('handoff');
+  }, [w.reviewAsset, a.id]);
   function candidate(
     result: Result,
     origin: AssetVersion['source'],
@@ -1035,6 +1044,9 @@ function AssetEditor({
       {panel === 'handoff' && (
         <Dialog title={ui('Prompt & handoff')} close={() => change()} wide>
           <div className="sf-stack">
+            <b>
+              {ui('Asset')} · {a.name}
+            </b>
             {image && <ImageSelect value={provider} onChange={choose} tools={tools} disabled={busy} />}
             <Field label={ui('Generation prompt')} rows={6} max={8192} value={prompt} update={write} />
             {direction.control}
@@ -1070,7 +1082,7 @@ function AssetEditor({
             )}
             {a.reference && !hasReference && <small>{ui('Human-only image excluded')}</small>}
             {direction.active && (
-              <details className="da-exact">
+              <details className="da-exact" open={!!a.generationPrompt}>
                 <summary>{ui('Prompt preview')}</summary>
                 <pre>{direction.text}</pre>
               </details>
@@ -1119,8 +1131,8 @@ function AssetEditor({
                   {provider === 'agy'
                     ? ui('Open in AGY')
                     : provider === 'gemini'
-                      ? ui('Generate with Gemini')
-                      : ui('Generate with Codex')}
+                      ? ui(a.generationPrompt ? 'Generate once with Gemini' : 'Generate with Gemini')
+                      : ui(a.generationPrompt ? 'Generate once with Codex' : 'Generate with Codex')}
                 </button>
               )}
             </div>

@@ -30,6 +30,7 @@ const requestSchema = z.strictObject({
   persistClaude: z.boolean().default(false),
   generation: choice.optional(),
   projectScope: z.boolean().default(false),
+  projectAccess: z.enum(['read', 'edit']).optional(),
   placement: z
     .strictObject({
       scene: id,
@@ -77,6 +78,10 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
   requireThat(req.mode !== 'Ask' || !req.edit, 'Ask mode is read-only.');
   requireThat(!req.files.length || req.agent !== 'local', 'Choose a chat model for attachments.');
   requireThat(!req.projectScope || !req.edit, 'Choose either project planning or a game edit.');
+  requireThat(
+    !req.projectAccess || (req.projectScope && !req.edit),
+    'Project access requires project context.',
+  );
   requireThat(
     req.agent !== 'local' || (req.projectScope && req.textOnly && !req.images.length && !req.edit),
     'Local planning only accepts project text.',
@@ -265,7 +270,7 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
     req.design,
     previous,
     selected,
-    req.projectScope ? { prompt: req.prompt, target: req.target } : undefined,
+    req.projectScope ? { prompt: req.prompt, target: req.target, access: req.projectAccess } : undefined,
     visuals,
     req.direction,
     req.recall ? { prompt: req.prompt, target: req.target } : undefined,

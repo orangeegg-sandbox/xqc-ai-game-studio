@@ -178,7 +178,7 @@ export function agentPlan(p, policy = visibility(p)) {
       reference: art(a.reference) ?? undefined,
       sections: a.sections.filter(visible),
       scenes: a.scenes.filter(visible),
-      versions: a.versions.filter((v) => !media.has(v.blob)),
+      versions: a.versions.filter((v) => !media.has(v.blob) && !media.has(v.reference)),
     })),
     reviews: p.reviews.filter(keep).map((r) => {
       const versions = r.versions.filter((v) => !media.has(v.blob));

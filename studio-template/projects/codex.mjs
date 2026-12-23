@@ -17,6 +17,7 @@ import { choice, defaultRow, effort, modelId } from './chat-models.mjs';
 import { readControl } from './cli-control.mjs';
 import { codexUsage } from './usage.mjs';
 import { projectAnswer, projectPrompt } from './project-tools.mjs';
+import { projectPolicy } from './project-context.mjs';
 import { hudAnswer } from './hud-proposal.mjs';
 import { requireThat, StudioError, readFile, imageLimit, pngInfo } from './files.mjs';
 
@@ -273,11 +274,18 @@ export function promptFor({ prompt, history, mode, context, images, documents = 
           JSON.stringify(documents),
         ]
       : []),
-    ...(mode === 'Ask'
+    ...(projectPolicy(mode, context.project?.access) === 'read'
       ? [
           'Read-only conversation. Use decision=answer or clarify, with operations, edits or nextX null where applicable. Do not claim that you made any changes.',
         ]
-      : []),
+      : context.project
+        ? [
+            'You can make supported project edits across workspaces through structured operations. A selection is optional. Use the supplied records, including linked assets, and clarify missing or ambiguous targets. Do not send ordinary project edits to an external provider.',
+            mode === 'Auto'
+              ? 'Studio validates and applies supported edits directly. Removals require approval.'
+              : 'The user will review your project proposal before Studio can apply it.',
+          ]
+        : []),
     'Previous selected exchange: ' + JSON.stringify(history),
     'Current user message: ' + JSON.stringify(prompt),
   ].join('\n');

@@ -261,9 +261,9 @@ export function comparisonNotes(review, reference) {
 
 // Summaries are present only for explicit read-only requests. Both ends
 // rebuild the same selection, including the exact compact reply.
-export function messageContext(plan, prompt, target, review) {
+export function messageContext(plan, prompt, target, review, access) {
   plan = agentPlan(plan);
-  const context = projectContext(plan, prompt, target, review);
+  const context = projectContext(plan, prompt, target, review, access);
   const text = prompt.trim(),
     zh = /[\p{Script=Han}]/u.test(text);
   const say = (en, tc) => (zh ? tc : en);
@@ -462,7 +462,7 @@ export function selectedText(
   if (selection) context.selection = selection;
   if (visuals.length)
     context.visuals = visuals.map(({ card, media, title, sketch }) => ({ card, media, title, sketch }));
-  if (project) context.project = messageContext(plan, project.prompt, project.target, review);
+  if (project) context.project = messageContext(plan, project.prompt, project.target, review, project.access);
   if (design) context.design = designExcerpt(plan, review);
   if (review) {
     const notes = comparisonNotes(review, reference);

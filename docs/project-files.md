@@ -94,7 +94,11 @@ The [structured operations](../studio-template/projects/project-tools.mjs) below
 | `linkDocument` | `from`, `to`. Adds a wiki link to a related-documents list. |
 | `tag` | `subject`, `name`, `color` (hex or null), `enabled`. Attach, create and attach, or detach a tag. |
 
-Use `overview` for the home page, `@document` for the last new page and `@section` for a section just written or moved. Each proposal accepts up to 12 operations. Ask remains read-only. Studio validates the reviewed scope, IDs and current revision before applying.
+Use `overview` for the home page, `@document` for the last new page and `@section` for a section just written or moved. Each proposal accepts up to 12 operations. [Ask requires explicit edit access and review](guide.md#give-chat-project-access). Studio validates the reviewed scope, IDs and current revision before applying.
+
+`linkBoard` connects a board to a Game Bible section without adding a card. `pin` creates a reference card. `editOverview` can update the pitch, audience, platform, core loop, scope, budget or playtest question when those fields are in the reviewed context.
+
+The asset tools use `@asset` for a newly created brief and `@version` for the most recent added candidate. `linkAsset` associates a section or scene, `useMedia` reuses reviewed media, `editMedia` creates a local derivative and `chooseVersion` changes the export selection. `prepareImage` only stores a proposed prompt. Provider dispatch stays in the [manual generation review](guide.md#edit-assets-and-review-generation).
 
 ## Organise with tags
 

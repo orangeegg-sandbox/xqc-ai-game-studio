@@ -9,7 +9,7 @@ import {
 } from '../../projects/audience.mjs';
 import { recall } from '../../projects/recall.mjs';
 import { artGuide, visualRequest } from '../../projects/art-direction.mjs';
-import { defaultProjectScope } from '../../projects/project-context.mjs';
+import { defaultProjectScope, projectPolicy } from '../../projects/project-context.mjs';
 import { playerWindow, verifiedPlayer } from './Engine';
 import { ProjectPreview, type Proposal, type ProjectChange } from './ProjectPreview';
 import { lazy, Suspense, useEffect, useRef, useState, useMemo } from 'react';
@@ -65,7 +65,7 @@ import { ChatComposer } from './ChatComposer';
 import { ChatUsage } from './ChatUsage';
 import { CopyText } from './Markdown';
 import { ProjectLocation } from './ProjectLocation';
-import { ModePicker, type Mode } from './ChatControls';
+import { ModePicker, ProjectAccess, type Access, type Mode } from './ChatControls';
 import { maxChatImages } from '../../projects/chat-files.mjs';
 import './conversation.css';
 import { ChatHistory } from './ChatHistory';
@@ -315,17 +315,30 @@ export function Chat({
   const model = providers.model(provider);
   const selectionSettings = providers.selection(provider);
   const setProvider = (agent: Agent) => providers.edit({ agent });
-  const [scopeMode, setScopeMode] = useState<'smart' | 'project' | 'selection'>('smart');
-  const [heldBrief, holdBrief] = useState<string>();
+  const history = useChatHistory(project.id);
+  const [mode, setMode] = useState<Mode>('Plan');
   const isolated = staged !== undefined;
+  const grantKey = JSON.stringify([project.id, history.id, provider, isolated]);
+  const [grant, setGrant] = useState<{ key: string; value: Access }>();
+  const access = grant?.key === grantKey ? grant.value : 'smart';
+  useEffect(() => setGrant((old) => (old?.key === grantKey ? old : undefined)), [grantKey]);
+  const scopeMode = access === 'read' || access === 'edit' ? 'project' : access;
+  function chooseAccess(value: Access) {
+    allow(false);
+    setGrant({ key: grantKey, value });
+  }
+  function chooseMode(next: Mode) {
+    if (next === 'Ask' && next !== mode && access === 'edit') chooseAccess('read');
+    setMode(next);
+  }
+  const [heldBrief, holdBrief] = useState<string>();
   const heldReview = stored.plan.reviews.find((r) => r.id === incoming?.review);
-  const blocked =
+  const privateFocus =
     !isolated && (privateTarget(policy, activeTarget) || privateReview(policy, heldReview, incoming));
-  const selection = isolated || blocked ? undefined : incoming;
+  const blocked = privateFocus && scopeMode !== 'project';
+  const selection = isolated || privateFocus ? undefined : incoming;
   const local = !isolated && provider === 'local';
   const [started, start] = useState(false);
-  const [permission, chooseMode] = useState<Mode>('Plan');
-  const mode = local && permission === 'Ask' ? 'Plan' : permission;
   const [images, prepare] = useState<Prepared[] | null>(null);
   const [edit, allow] = useState(false);
   const [detached, detach] = useState('');
@@ -337,15 +350,17 @@ export function Chat({
         : activeTarget?.kind === 'cards'
           ? [activeTarget.id, ...activeTarget.cards].join('/')
           : activeTarget?.id || '';
-  const candidate = blocked
+  const candidate = privateFocus
     ? undefined
     : (selectionContext(project.plan, activeTarget, project.connection) as Scope | undefined);
   const target = !isolated && candidate && detached !== targetKey ? activeTarget : undefined;
   const scope = target ? candidate : undefined;
   const draftingUI = target?.kind === 'hud' && target.view === 'draft';
   const [messages, updateDrafts] = useState<Record<string, string>>({});
-  const history = useChatHistory(project.id);
-  const draftKey = JSON.stringify([history.id, targetKey || selection?.review || 'general']);
+  const draftKey = JSON.stringify([
+    history.id,
+    privateFocus ? (blocked ? 'private' : 'shared-project') : targetKey || selection?.review || 'general',
+  ]);
   const draft = staged ?? messages[draftKey] ?? '';
   const compose = (value: string) =>
     isolated ? stage(value) : updateDrafts((old) => ({ ...old, [draftKey]: value }));
@@ -431,6 +446,7 @@ export function Chat({
   }, [stored.plan.humanOnly?.join('/')]);
   const canEdit =
     mode !== 'Ask' &&
+    scopeMode !== 'project' &&
     tied?.active &&
     tied.active === selection?.right &&
     mark?.version === tied.active &&
@@ -484,13 +500,15 @@ export function Chat({
       : suggested || (hasMedia ? ui('Review the attached material and summarize your findings.') : ''));
   const projectScope =
     !blocked &&
-    !isolated &&
+    (!isolated || scopeMode === 'project') &&
     (local ||
       (!edit &&
         (scopeMode === 'project' ||
           (scopeMode === 'smart' &&
             (!candidate || !!scope) &&
             defaultProjectScope(target, selection, intent)))));
+  const projectAccess = projectScope && (access === 'read' || access === 'edit') ? access : undefined;
+  const readOnly = projectPolicy(mode, projectAccess) === 'read';
   // A visual question can use the art guide without broadening an ordinary
   // selection into the full project planner (especially for HUD editing).
   const guidance =
@@ -498,8 +516,9 @@ export function Chat({
       ? artGuide(project.plan)
       : undefined;
   const index = useMemo(
-    () => (projectScope && open ? projectContext(project.plan, intent, target, tied) : undefined),
-    [open, projectScope, project.plan, intent, targetKey, detached, tied],
+    () =>
+      projectScope && open ? projectContext(project.plan, intent, target, tied, projectAccess) : undefined,
+    [open, projectScope, projectAccess, project.plan, intent, targetKey, detached, tied],
   );
   useEffect(() => {
     if (isolated) {
@@ -791,6 +810,7 @@ export function Chat({
         ...(persistClaude ? { persistClaude: true } : {}),
         generation: local ? undefined : selectionSettings,
         projectScope,
+        projectAccess,
         mode,
         prompt: intent,
         // The explicit send control authorises this one reviewed snapshot.
@@ -807,7 +827,7 @@ export function Chat({
             includeDesign,
             previous,
             scope,
-            projectScope ? { prompt: intent, target } : undefined,
+            projectScope ? { prompt: intent, target, access: projectAccess } : undefined,
             chosen,
             guidance?.id,
             recallNow ? { prompt: intent, target } : undefined,
@@ -1026,47 +1046,53 @@ export function Chat({
             <X />
           </button>
         </div>
-        {(scope || tied) && (
-          <div className="sf-line ct-heading">
-            {scope ? (
-              <div className="chat-scope sf-line" data-chat-scope={scope.kind}>
-                <button type="button" title={ui('Review message')} onClick={() => previewContext(true)}>
-                  <ScopeName scope={scope} />
-                </button>
-                <button
-                  className="ic"
-                  aria-label={ui('Remove selection')}
-                  title={ui('Remove selection')}
-                  onClick={() => detach(targetKey)}
-                >
-                  <X />
-                </button>
-              </div>
-            ) : tied ? (
-              <button
-                type="button"
-                className="chat-scope"
-                data-chat-scope="review"
-                onClick={() => previewContext(true)}
-              >
-                <span className="chat-location">
-                  <small>{ui('Compare')}</small>
-                  <b>{tied.name}</b>
-                </span>
+        <div className="sf-line ct-heading">
+          {scope ? (
+            <div className="chat-scope sf-line" data-chat-scope={scope.kind}>
+              <button type="button" title={ui('Review message')} onClick={() => previewContext(true)}>
+                <ScopeName scope={scope} />
               </button>
-            ) : null}
-          </div>
-        )}
+              <button
+                className="ic"
+                aria-label={ui('Remove selection')}
+                title={ui('Remove selection')}
+                onClick={() => detach(targetKey)}
+              >
+                <X />
+              </button>
+            </div>
+          ) : tied ? (
+            <button
+              type="button"
+              className="chat-scope"
+              data-chat-scope="review"
+              onClick={() => previewContext(true)}
+            >
+              <span className="chat-location">
+                <small>{ui('Compare')}</small>
+                <b>{tied.name}</b>
+              </span>
+            </button>
+          ) : null}
+          {privateFocus && !blocked && <small>{ui('Human-only items excluded')}</small>}
+          {!isolated && candidate && !scope && (
+            <button className="chat-link" onClick={() => detach('')}>
+              {ui('Use current selection')}
+            </button>
+          )}
+          <ProjectAccess
+            access={access}
+            mode={mode}
+            local={local}
+            disabled={posting || !!running || history.loading}
+            choose={chooseAccess}
+          />
+        </div>
         {blocked && (
           <div className="chat-scope sf-line" role="status" data-chat-scope="private">
             <b>{ui('Human only')}</b>
             <span>{ui('Select a shared item to chat.')}</span>
           </div>
-        )}
-        {!isolated && candidate && !scope && (
-          <button className="chat-link" onClick={() => detach('')}>
-            {ui('Use current selection')}
-          </button>
         )}
         {!local && selection && textConnection && (
           <small>{ui('This text-only connection receives mark numbers and relative positions.')}</small>
@@ -1569,7 +1595,7 @@ export function Chat({
               )}
               {isolated && (
                 <button type="button" className="chat-link" onClick={() => stage(undefined)}>
-                  {ui('Brief only ×')}
+                  {ui(projectAccess ? 'Brief + project ×' : 'Brief only ×')}
                 </button>
               )}
               {!isolated && heldBrief !== undefined && (
@@ -1629,7 +1655,12 @@ export function Chat({
               )}
               <div className="sf-line chat-bottom">
                 {uploads.button}
-                <ModePicker local={local} mode={mode} select={chooseMode} disabled={posting || !!running} />
+                <ModePicker
+                  askEdit={mode === 'Ask' && projectAccess === 'edit'}
+                  mode={mode}
+                  select={chooseMode}
+                  disabled={posting || !!running}
+                />
                 <button
                   type="button"
                   className="ic ct-review"
@@ -1666,9 +1697,7 @@ export function Chat({
                   <button
                     type="button"
                     className="ct-send"
-                    aria-label={ui(
-                      mode === 'Plan' ? 'Send plan' : mode === 'Auto' ? 'Run Auto' : 'Send question',
-                    )}
+                    aria-label={ui(readOnly ? 'Send question' : mode === 'Auto' ? 'Run Auto' : 'Send plan')}
                     title={ui('Send') + ' · ' + agentName + ' (Enter)'}
                     disabled={!canSend && draft.trim() !== '/resume'}
                     onClick={send}
@@ -1738,7 +1767,15 @@ export function Chat({
                   <select
                     aria-label={ui('Context scope')}
                     value={scopeMode}
-                    onChange={(e) => setScopeMode(e.target.value as typeof scopeMode)}
+                    onChange={(e) =>
+                      chooseAccess(
+                        e.target.value === 'project'
+                          ? mode === 'Ask'
+                            ? 'read'
+                            : 'edit'
+                          : (e.target.value as Access),
+                      )
+                    }
                   >
                     <option value="smart">{ui('Smart')}</option>
                     <option value="project">{ui('Project')}</option>
@@ -1791,9 +1828,9 @@ export function Chat({
                     ? ui('Selection + art')
                     : ui('Selection only')}
               </span>
-              {mode === 'Ask'
+              {readOnly
                 ? ui('Read only. Discuss without making changes.')
-                : mode === 'Plan'
+                : mode !== 'Auto'
                   ? ui('Approval required')
                   : ui('Apply after checks')}
             </div>
@@ -1855,6 +1892,23 @@ export function Chat({
                   {ui('Project context')} · {index.rows.length}
                 </summary>
                 {'assessment' in index && <pre>{String(index.assessment)}</pre>}
+                {index.truncated && (
+                  <p>
+                    {ui('Some records did not fit. Name the item or board in your request to prioritise it.')}
+                  </p>
+                )}
+                {index.overview && (
+                  <details>
+                    <summary>{ui('Project overview')}</summary>
+                    {Object.entries(index.overview).map(([field, value]) =>
+                      value ? (
+                        <p key={field}>
+                          <b>{field}</b> · {String(value)}
+                        </p>
+                      ) : null,
+                    )}
+                  </details>
+                )}
                 {!!index.filter?.length && (
                   <p>
                     {ui('Filter by tag')} · {index.filter.map((name: string) => '#' + name).join(' ')}
@@ -1887,6 +1941,21 @@ export function Chat({
                         <small> · {row.tags.map((t: string) => '#' + t).join(' ')}</small>
                       ) : null}
                       {row.summary && <p>{row.summary}</p>}
+                      {row.versions?.map(
+                        (v: {
+                          id: string;
+                          number: number;
+                          name: string;
+                          format: string;
+                          selected: boolean;
+                        }) => (
+                          <small key={v.id}>
+                            v{v.number} · {v.name} · {v.format.toUpperCase()}
+                            {v.selected ? ' ✓' : ''}
+                            <br />
+                          </small>
+                        ),
+                      )}
                       {row.formulas && <p>{row.formulas}</p>}
                     </div>
                   ))}

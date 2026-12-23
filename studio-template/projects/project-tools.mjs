@@ -22,7 +22,8 @@ import { eventKey, starterMix } from './sounds.mjs';
 import { findVersion, tagNames } from './sprite-sheet.mjs';
 import { hudScreen } from './hud.mjs';
 import { screenInfo } from './hud-screens.mjs';
-import { sectionText } from './project-context.mjs';
+import { overviewFields, sectionText } from './project-context.mjs';
+import { assetMedia, chooseAssetVersion, mediaEdit, editMedia } from './asset-edits.mjs';
 
 const name = z.string().trim().min(1).max(150);
 const text = z.string().trim().max(2200);
@@ -31,10 +32,28 @@ const sceneKind = z.enum(['story', 'explore', 'choice', 'rest', 'combat', 'endin
 const propertyInput = z.strictObject({ object: ref, name: z.string().trim().min(1).max(64) });
 const valueInputs = z.array(propertyInput).min(1).max(8);
 const operation = z.union([
+  mediaEdit,
+  z.strictObject({
+    tool: z.literal('editOverview'),
+    field: z.enum(overviewFields),
+    value: text,
+    append: z.boolean(),
+  }),
   z.strictObject({ tool: z.literal('document'), title: name, linkFrom: ref.nullable() }),
   z.strictObject({ tool: z.literal('moveSection'), section: ref, document: ref }),
   z.strictObject({ tool: z.literal('writeSection'), document: ref, title: name, text }),
   z.strictObject({ tool: z.literal('linkDocument'), from: ref, to: ref }),
+  z.strictObject({ tool: z.literal('linkBoard'), board: ref, section: ref, enabled: z.boolean() }),
+  z.strictObject({ tool: z.literal('linkAsset'), asset: ref, subject: ref, enabled: z.boolean() }),
+  z.strictObject({ tool: z.literal('chooseVersion'), asset: ref, version: ref.nullable() }),
+  z.strictObject({
+    tool: z.literal('useMedia'),
+    asset: ref,
+    source: ref.nullable(),
+    version: ref.nullable(),
+    purpose: z.enum(['candidate', 'reference']),
+  }),
+  z.strictObject({ tool: z.literal('prepareImage'), asset: ref, prompt: z.string().trim().min(1).max(4000) }),
   z.strictObject({
     tool: z.literal('tag'),
     subject: ref,
@@ -215,6 +234,12 @@ export const projectAnswer = z.strictObject({
   operations: operations.nullable(),
 });
 export const projectPrompt = [
+  'Use editMedia with an asset ID, a listed version ID and one change to make a new local candidate. PNG images and sprites support resize (width,height), crop (x,y,width,height), mirror (axis horizontal or vertical), tint (color #RRGGBB,percent). WAV supports volume (percent) or trim (startMs,endMs). A static GLB supports scale (percent). Never guess an ambiguous version. The original and export choice stay intact unless the user explicitly asks to select @version.',
+  'If project.overview is present use editOverview for the shared pitch, audience, platform, core loop (core), scope, budget or playtest question. Do not replace truncated fields. These are distinct from document sections.',
+  'When grouping Canvas ideas into the Game Bible, preserve the original cards. Write the agreed content as Markdown in a document. Use linkBoard with board and section IDs and enabled=true to link the board directly to a section, or pin to show the section as a reference card. A summarised source is not automatically kept in sync. Never promote, remove or change the source cards unless requested. An excerpt is partial. Compare board.cardCount with the included cards before claiming coverage of the entire board.',
+  'Use asset to create a library brief (image, sprite, model or audio). @asset refers to the latest asset created in this proposal. Edit its title or brief with edit. Use linkAsset with asset, subject (a scene or Game Bible section) and enabled to link or unlink. Use chooseVersion with a listed candidate ID or null to select or clear a version for export. This does not write to the game.',
+  'To reuse media, use useMedia with target asset, purpose=candidate or reference, source=source asset ID plus version=its listed candidate ID. For a directly attached image use source=@upload1 for file 1 in context.files (1-based), or use a reviewed Canvas card, scene or section ID with one image. Use version=null for those sources. A null source clears a reference. New candidates are unselected. @version means the last candidate added. Do not claim to see unprovided pixels.',
+  'For a requested new image or sprite generation, use prepareImage with asset and a complete plain text prompt. This saves a prompt for review only. Even Auto cannot run a provider. Tell the user they must review the asset and choose a provider and click once per generation. Never provide credentials, provider commands, raw file paths, media bytes or hashes.',
   'The Game Bible is a collection of real documents. project.documents lists visible page IDs and titles. Each section row gives document and 1-based position. To split an existing page, use document with title and linkFrom set to the original page ID (overview for Overview & Core Loop), then moveSection with the EXISTING section ID and document=@document. Repeat for each requested page. Moving preserves the complete text and links even if the summary is short. Do not create boards or copy summaries as a substitute. Leave unrelated sections where they are.',
   'Use document with linkFrom=null for an unlinked page. Use writeSection with document (an ID or @document), title and Markdown text to add to a specific page, or linkDocument with from/to page IDs to create an internal wiki link. @section refers to the last section you added or moved. Only use visible IDs and the most recent placeholders. If the source or destination is ambiguous ask a question.',
   'Tags are shared across Game Bible documents and sections, Canvas boards and cards. Use tag with subject ID, name, enabled=true to attach or false to detach, and color=null to reuse a tag or a #RRGGBB colour for a new tag. Use @document, @section, @card, @board, @object for items created earlier in this proposal. Respect project.filter and do not infer hidden material.',
@@ -270,6 +295,7 @@ const textFields = {
   board: ['title'],
 };
 const tabFor = {
+  overview: 'bible',
   document: 'bible',
   feature: 'systems',
   decision: 'systems',
@@ -317,7 +343,9 @@ export function proposeProject(
   hud,
   date = Date.now(),
   author = 'codex',
+  media = {},
 ) {
+  requireEdit(scope.access !== 'read', 'Read-only access cannot change the project.');
   const plan = structuredClone(original);
   const ops = operations.parse(requested);
   const policy = visibility(original);
@@ -330,7 +358,14 @@ export function proposeProject(
     return board;
   }
   const changes = [];
-  let latest, latestBoard, latestObject, latestCard, latestDocument, latestSection;
+  let latest,
+    latestBoard,
+    latestObject,
+    latestCard,
+    latestDocument,
+    latestSection,
+    latestAsset,
+    latestVersion;
   const visibleDocs = new Set(
     (scope.documents ?? []).map((d) => d.id).filter((id) => !policy.hidden.has(id)),
   );
@@ -374,17 +409,19 @@ export function proposeProject(
   }
   function resolve(key, kind) {
     const id =
-      key === '@section'
-        ? latestSection
-        : key === '@new'
-          ? latest
-          : key === '@board'
-            ? latestBoard
-            : key === '@object'
-              ? latestObject
-              : key === '@card'
-                ? latestCard
-                : key;
+      key === '@asset'
+        ? latestAsset
+        : key === '@section'
+          ? latestSection
+          : key === '@new'
+            ? latest
+            : key === '@board'
+              ? latestBoard
+              : key === '@object'
+                ? latestObject
+                : key === '@card'
+                  ? latestCard
+                  : key;
     const type = allowed.get(id);
     requireEdit(type && (!kind || type === kind), 'The requested item was not in the reviewed context.');
     const row = collection(plan, type).find((v) => v.id === id);
@@ -745,6 +782,26 @@ export function proposeProject(
   }
   for (const op of ops) {
     switch (op.tool) {
+      case 'editOverview': {
+        const old = plan[op.field];
+        requireEdit(
+          scope.overview && Object.hasOwn(scope.overview, op.field) && op.value,
+          'Choose an available project overview field.',
+        );
+        requireEdit(
+          op.append || old === scope.overview[op.field],
+          'Only complete, reviewed text can be replaced. Append a note instead.',
+        );
+        plan[op.field] = op.append && old ? old + '\n' + op.value : op.value;
+        change(
+          'overview',
+          'overview',
+          op.field,
+          op.append ? '+ ' + op.value : old.slice(0, 300) + ' → ' + op.value,
+          'edit',
+        );
+        break;
+      }
       case 'document': {
         requireEdit(
           !/[\[\]|\r\n]/.test(op.title) &&
@@ -785,6 +842,26 @@ export function proposeProject(
       case 'linkDocument':
         linkPages(op.from, op.to);
         break;
+      case 'linkBoard':
+      case 'linkAsset': {
+        const board = op.tool === 'linkBoard';
+        const item = board ? resolve(op.board, 'board') : resolve(op.asset, 'asset');
+        const dest = board ? resolve(op.section, 'section') : resolve(op.subject);
+        const type = allowed.get(dest.id);
+        requireEdit(type === 'scene' || type === 'section', 'Choose a shared section or scene.');
+        const key = type === 'scene' ? 'scenes' : 'sections';
+        const links = item[key] ?? [];
+        if (links.includes(dest.id) === op.enabled) break;
+        item[key] = op.enabled ? [...links, dest.id] : links.filter((id) => id !== dest.id);
+        change(
+          board ? 'board' : 'asset',
+          item.id,
+          item.title ?? item.name,
+          dest.title,
+          op.enabled ? 'connect' : 'disconnect',
+        );
+        break;
+      }
       case 'tag': {
         const isPage = op.subject === '@document' || visibleDocs.has(op.subject);
         const subject = isPage ? page(op.subject) : resolve(op.subject);
@@ -1110,7 +1187,50 @@ export function proposeProject(
           selected: null,
         };
         (plan.assets ??= []).push(item);
+        latestAsset = item.id;
+        allowed.set(item.id, 'asset');
         change('asset', item.id, item.name, item.kind + ' · ' + item.brief);
+        break;
+      }
+      case 'chooseVersion': {
+        const asset = resolve(op.asset, 'asset');
+        const version = op.version === '@version' ? latestVersion : op.version;
+        const label = chooseAssetVersion(asset, version, scope, latestVersion, policy);
+        change('asset', asset.id, asset.name, label, 'version');
+        break;
+      }
+      case 'editMedia': {
+        const asset = resolve(op.asset, 'asset');
+        const result = editMedia(asset, op.version, op.change, {
+          scope,
+          policy,
+          makeId,
+          date,
+          render: media.render,
+        });
+        latestVersion = result.version;
+        change('asset', asset.id, asset.name, result.detail, 'candidate');
+        break;
+      }
+      case 'useMedia': {
+        const asset = resolve(op.asset, 'asset');
+        const result = assetMedia(asset, op, {
+          resolve,
+          scope,
+          files: media.files ?? [],
+          policy,
+          makeId,
+          date,
+        });
+        if (result.version) latestVersion = result.version;
+        change('asset', asset.id, asset.name, result.detail, op.purpose);
+        break;
+      }
+      case 'prepareImage': {
+        const asset = resolve(op.asset, 'asset');
+        requireEdit(['image', 'sprite'].includes(asset.kind), 'Choose an image or sprite asset.');
+        asset.generationPrompt = op.prompt;
+        change('asset', asset.id, asset.name, op.prompt, 'prompt');
         break;
       }
       case 'task': {

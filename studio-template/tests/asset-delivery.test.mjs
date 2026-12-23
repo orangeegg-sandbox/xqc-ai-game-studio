@@ -5,7 +5,11 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { unzipSync } from 'fflate';
-import { inspectModel } from '../projects/models.mjs';
+import { inspectModel, loadModel } from '../projects/models.mjs';
+import { PNG } from 'pngjs';
+import { loadSample } from '../projects/audio-files.mjs';
+import { prepareProject, updateProject } from '../projects/project-change.mjs';
+import { projectContext } from '../projects/project-context.mjs';
 import { createStore } from '../projects/store.mjs';
 import { digest } from '../projects/files.mjs';
 import { emptyPlan } from '../projects/model.mjs';
@@ -124,6 +128,58 @@ function fixture(t) {
     unzipSync(await packageProject(store, item.id, p, new AbortController().signal));
   return { store, item, params, build, clip, mesh };
 }
+test('chat creates reversible local PNG, WAV and GLB edits without changing the export versions', (t) => {
+  const { store, item, mesh, clip } = fixture(t);
+  const [image, model, audio] = item.plan.assets;
+  const project = projectContext(item.plan, 'Edit the lantern artwork, audio and model.', null, null, 'edit');
+  assert.doesNotMatch(JSON.stringify(project), /unpublished artist note/);
+  const r = {
+    project: item.id,
+    revision: item.revision,
+    planContent: digest(JSON.stringify(item.plan)),
+    context: { project },
+    images: [],
+    created: Date.now(),
+    agent: 'codex',
+  };
+  const edit = (asset, change) => ({ tool: 'editMedia', asset: asset.id, version: asset.selected, change });
+  prepareProject(store, {}, r, [
+    edit(image, { kind: 'resize', width: 80, height: 45 }),
+    edit(image, { kind: 'crop', x: 0, y: 0, width: 4, height: 6 }),
+    edit(model, { kind: 'scale', percent: 175 }),
+    edit(audio, { kind: 'volume', percent: 50 }),
+    edit(audio, { kind: 'trim', startMs: 1, endMs: 26 }),
+  ]);
+  assert.deepEqual(store.get(item.id), item);
+  const control = { signal: new AbortController().signal, dir: store.folder(item.id), emit() {} };
+  updateProject(store, {}, r, control, false);
+  const after = store.get(item.id);
+  const [art, scaled, sound] = after.plan.assets;
+  for (const [i, asset] of after.plan.assets.entries()) {
+    assert.equal(asset.selected, item.plan.assets[i].selected);
+    assert.deepEqual(asset.versions[0], item.plan.assets[i].versions[0]);
+    assert.equal(asset.versions[1].credit, 'original');
+    assert.equal(asset.versions[1].source, 'local');
+  }
+  const resized = PNG.sync.read(store.image(item.id, art.versions[1].blob));
+  assert.deepEqual([resized.width, resized.height], [80, 45]);
+  const original = PNG.sync.read(png),
+    cropped = PNG.sync.read(store.image(item.id, art.versions[2].blob));
+  assert.deepEqual([cropped.width, cropped.height], [4, 6]);
+  assert.deepEqual(cropped.data.subarray(0, 16), original.data.subarray(0, 16));
+  const folder = store.folder(item.id);
+  const quieter = loadSample(folder, sound.versions[1].blob);
+  assert.ok(Math.abs(quieter.readInt16LE(44) - clip.readInt16LE(44) * 0.5) <= 1);
+  assert.equal(loadSample(folder, sound.versions[2].blob).length, 44 + 25 * 24 * 2);
+  const enlarged = loadModel(folder, scaled.versions[1].blob);
+  assert.equal(inspectModel(enlarged).triangles, 1);
+  const json = JSON.parse(enlarged.toString('utf8', 20, 20 + enlarged.readUInt32LE(12)));
+  assert.deepEqual(json.nodes[json.scenes[0].nodes[0]], { children: [0], scale: [1.75, 1.75, 1.75] });
+  assert.deepEqual(mesh.subarray(-44), enlarged.subarray(-44));
+  r.restoreRevision = after.revision;
+  updateProject(store, {}, r, control, true);
+  assert.deepEqual(store.get(item.id).plan, item.plan);
+});
 test('the GLB reader bounds mesh allocation, rejects dependencies and checks the scene graph', () => {
   const data = glb();
   assert.equal(inspectModel(data).triangles, 1);

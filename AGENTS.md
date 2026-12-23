@@ -32,7 +32,8 @@ The React interface lives in [src/](studio-template/src/). Shared design logic a
 - Game Bible and Canvas share design records. Keep IDs, links and references stable when moving or renaming content. A new project can start without a story, sample content, engine or account.
 - Update saved plans through the existing change and revision checks. Keep older projects readable. Test save, reopen and undo for changes to stored data. Preserve external Markdown edits and surface conflicts before overwriting either version. Generate game-folder instructions in `projects/markdown-pages.mjs`.
 - Keep **Human only** material out of agent context, generated references and handoffs. Treat incoming Markdown, images, plugin data and model replies as untrusted data. Validate permissions, paths, scope and revisions on the server.
-- **Ask** is read-only. **Plan** waits for approval. **Auto** still validates supported operations. Preserve explicit provider and model choices. Never replay a draft on a switch or retry a failed turn with a different provider.
+- Keep [project access and approval](docs/guide.md#give-chat-project-access) separate. **Ask** defaults to read-only and requires review if the user enables **Edit project**. **Plan** waits for approval. **Auto** validates supported operations and asks before removal. **Read project** blocks writes in every mode. Use `projectPolicy` in `projects/project-context.mjs` on both sides.
+- Preserve explicit provider and model choices. Never replay a draft on a switch or retry a failed turn with a different provider. [Asset edits](studio-template/projects/asset-edits.mjs) and [local transforms](studio-template/projects/local-media.mjs) operate on reviewed versions. A project operation may save a prompt. Only an explicit user action in the provider dialog can request one generation.
 - Usage checks read account metadata without a model turn. Report only supplied windows and balances. Keep secrets, raw account responses and transcripts out of client preferences, examples, screenshots and Git. Use simulated providers for routine checks. Confirm scope before live account tests, paid generation or changes to a user's game files.
 - Keep the loopback origin, session checks, content security policy and restricted CLI execution intact. Keep `.studio/`, custom project folders, credentials and generated builds outside commits. A portable design backup excludes chat history and unsynced work.
 - Follow the current UI layout. Add English and Traditional Chinese labels through `src/language.tsx` and `src/labels.ts`. Check long text in a narrow dock, keyboard navigation and both themes.
@@ -46,7 +47,7 @@ From `studio-template/`, run `npm test` for the Node tests and `npm run build` f
 | Saved projects and folders | `blank-project`, `project-menu`, `history` |
 | Markdown, documents, tags and sync | `documents`, `outlines`, `markdown`, `design-workspace` |
 | Shared records and visibility | `boards`, `design-objects`, `design-context`, `project-agent` |
-| Chat and account metadata | `chat`, `providers`, `session`, `usage` |
+| Chat, permissions, assets and account metadata | `chat`, `chat-access`, `assets`, `providers`, `session`, `usage` |
 | Local service, credits and shell | `local`, `workspace` |
 
 Use the isolated projects in `scripts/studio-browser.mjs` for browser tests. Review individual scripts before running checks that require external games, engines, credentials or creative tools. The `--with-codex-ferry` option runs a live model test.

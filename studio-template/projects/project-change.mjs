@@ -4,9 +4,12 @@ import { join } from 'node:path';
 import { digest, readFile, writeAtomic, requireThat, StudioError } from './files.mjs';
 import { checkDesign } from './intelligence.mjs';
 import { proposeProject } from './project-tools.mjs';
+import { overviewFields } from './project-context.mjs';
+import { localMedia } from './local-media.mjs';
 
 const fingerprint = (p) => digest(JSON.stringify(p));
 const fields = [
+  ...overviewFields,
   'documents',
   'tags',
   'tagged',
@@ -74,9 +77,11 @@ export function prepareProject(store, games, r, ops) {
       hud,
       r.created,
       r.agent,
+      localMedia(store, r),
     );
   } catch (e) {
     delete r.proposal;
+    if (e instanceof StudioError) throw e;
     throw new StudioError(
       e instanceof Error && e.name === 'Error'
         ? e.message
@@ -116,9 +121,10 @@ export function prepareProject(store, games, r, ops) {
   }
   requireThat(Buffer.byteLength(JSON.stringify(r)) < 350000, 'Shorten the proposal and try again.', 413);
 }
-export function replayProposal(store, games, r) {
+export function replayProposal(store, games, r, saveMedia = false) {
   const { item, hud } = baseline(store, games, r);
   let i = 0;
+  const media = localMedia(store, r);
   const plan = proposeProject(
     item.plan,
     r.context.project,
@@ -127,19 +133,37 @@ export function replayProposal(store, games, r) {
     hud,
     r.created,
     r.agent,
+    media,
   ).plan;
   requireThat(
     i === r.proposal.ids.length && fingerprint(plan) === r.proposal.next,
     'The proposal changed. Review it again.',
     409,
   );
+  if (saveMedia) media.save();
   return { item, plan };
 }
 export function updateProject(store, games, r, control, undo) {
   const file = join(control.dir, 'project-before.json');
   let plan, item;
   if (!undo) {
-    ({ item, plan } = replayProposal(store, games, r));
+    ({ item, plan } = replayProposal(store, games, r, true));
+    // Only copy the exact reviewed attachment if the resulting plan uses it.
+    // The provider cannot supply a disk path, a blob identifier or binary data.
+    for (const [i, file] of (r.context.files ?? []).entries()) {
+      if (
+        file.kind !== 'image' ||
+        !plan.assets?.some((a) => a.reference === file.blob || a.versions.some((v) => v.blob === file.blob))
+      )
+        continue;
+      const data = readFile(join(control.dir, 'attachment-' + i), 8 * 1024 * 1024);
+      requireThat(
+        data.length === file.size && digest(data) === file.blob,
+        'The message attachment changed.',
+        409,
+      );
+      store.putImage(r.project, data);
+    }
     const journal = fields
       .filter((key) => JSON.stringify(plan[key]) !== JSON.stringify(item.plan[key]))
       .map((key) => ({ key, prior: item.plan[key], after: fingerprint(plan[key] ?? null) }));

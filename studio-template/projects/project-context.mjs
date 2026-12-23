@@ -14,6 +14,13 @@ import { screenInfo, screens, contentKeys } from './hud-screens.mjs';
 const clean = (value) => String(value ?? '').trim();
 const shorten = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const block = (...rows) => rows.filter(Boolean).join('\n');
+export const overviewFields = ['pitch', 'audience', 'platform', 'core', 'scope', 'budget', 'question'];
+// Access determines whether project operations are permitted. The mode
+// determines when to apply them. Ask can never execute an unreviewed write.
+export function projectPolicy(mode, access) {
+  if (access === 'read' || (mode === 'Ask' && access !== 'edit')) return 'read';
+  return mode === 'Auto' ? 'apply' : 'review';
+}
 export const areas = /** @type {const} */ ({
   overview: 'Overview',
   document: 'Game Bible',
@@ -49,18 +56,12 @@ export function sources(plan, hud) {
       related: related.filter(Boolean),
       ...extra,
     });
-  add(
-    'overview',
-    'overview',
-    plan.name,
-    block(
-      ...['pitch', 'audience', 'platform', 'core', 'scope', 'budget', 'question'].map(
-        (k) => plan[k] && k + ' — ' + plan[k],
-      ),
-    ),
-  );
+  add('overview', 'overview', plan.name, block(...overviewFields.map((k) => plan[k] && k + ' — ' + plan[k])));
   for (const s of plan.sections)
-    add('section', s.id, s.title, sectionText(s), [s.object?.asset], { type: s.object?.kind });
+    add('section', s.id, s.title, sectionText(s), [s.object?.asset], {
+      type: s.object?.kind,
+      media: s.media?.length,
+    });
   for (const s of plan.scenes) {
     const out = plan.links.filter((l) => l.from === s.id || (l.both && l.to === s.id));
     add(
@@ -91,7 +92,7 @@ export function sources(plan, hud) {
             s.room.spawn.y,
       ),
       out.map((l) => (s.id === l.from ? l.to : l.from)),
-      { state: s.kind },
+      { state: s.kind, media: s.image ? 1 : undefined },
     );
   }
   for (const s of plan.scenes)
@@ -135,6 +136,7 @@ export function sources(plan, hud) {
       [...(b.sections ?? []), ...b.cards.map((c) => c.id)],
       {
         type: b.kind ?? 'freeform',
+        cardCount: b.cards.length,
         parent: b.parent,
         status: b.status ?? 'todo',
         unresolved: openComments(b).length,
@@ -170,7 +172,10 @@ export function sources(plan, hud) {
     }
   }
   for (const a of plan.assets ?? [])
-    add('asset', a.id, a.name, block(a.kind, a.brief), [...a.scenes, ...a.sections], { type: a.kind });
+    add('asset', a.id, a.name, block(a.kind, a.brief), [...a.scenes, ...a.sections], {
+      type: a.kind,
+      media: a.reference ? 1 : 0,
+    });
   for (const a of plan.sprites?.characters ?? []) {
     add('character', a.id, a.name, a.slot + ' · ' + a.versions.length + ' versions');
     for (const [index, v] of a.versions.entries()) {
@@ -294,7 +299,7 @@ const aliases = [
 ];
 // Prioritise the focus, named subjects and immediate neighbours. Long projects
 // remain bounded. The exact data is shared by the preview and server check.
-export function projectContext(plan, prompt, target, review) {
+export function projectContext(plan, prompt, target, review, access) {
   plan = agentPlan(plan);
   const assigning = /^(?:tag|untag|(?:add|apply|remove) (?:the )?(?:tag\b|#)|加上標籤|移除標籤|標籤)/iu.test(
     prompt.trim(),
@@ -336,12 +341,28 @@ export function projectContext(plan, prompt, target, review) {
     ]),
   ];
   const near = new Set(all.filter((r) => focus.includes(r.id)).flatMap((r) => r.related));
+  const named = new Set();
   const board =
     (target?.kind === 'board' || target?.kind === 'cards') && plan.boards.some((b) => b.id === target.id)
       ? target.id
       : undefined;
   const path = board ? boardChain(plan.boards, board) : [];
+  const overview =
+    access && matches('overview')
+      ? Object.fromEntries(overviewFields.map((field) => [field, shorten(plan[field], 1500)]))
+      : undefined;
   for (const b of path) near.add(b.id);
+  for (const b of plan.boards) {
+    if (!b.title || !q.includes(b.title.toLowerCase())) continue;
+    for (const c of b.cards) {
+      named.add(c.id);
+      if (c.reference) named.add(c.reference);
+    }
+  }
+  for (const page of pages) {
+    if (page.title && q.includes(page.title.toLowerCase()))
+      for (const s of plan.sections) if (owner.get(s.id) === page.id) named.add(s.id);
+  }
   if (board) for (const b of plan.boards) if (b.parent === board) near.add(b.id);
   const score = (row) => {
     const title = row.title.toLowerCase(),
@@ -350,6 +371,7 @@ export function projectContext(plan, prompt, target, review) {
       (focus.includes(row.id) ? 500 : 0) +
       (guide?.id === row.id ? 440 : 0) +
       (title && q.includes(title) ? 140 : 0) +
+      (named.has(row.id) ? 95 : 0) +
       (near.has(row.id) ? 30 : 0) +
       hints.reduce((n, h) => n + (title.includes(h) ? 10 : text.includes(h) ? 3 : 0), 0) +
       ({ scene: 16, board: 13, section: 9, rule: 5, asset: 4, card: 2, task: 1 }[row.kind] ?? 0)
@@ -368,11 +390,17 @@ export function projectContext(plan, prompt, target, review) {
     .sort((a, b) => b.score - a.score);
   const rows = [],
     included = new Set();
-  let budget = 18500;
+  // An explicit project grant is independent of a selection or keyword match.
+  // Include more of the shared design while keeping one bounded, reviewable turn.
+  const encoder = new TextEncoder();
+  const bytes = (value) => encoder.encode(JSON.stringify(value)).length;
+  let budget = access ? 38000 - (overview ? Math.ceil(bytes(overview) / 2) : 0) : 18500;
+  const assets = new Map((plan.assets ?? []).map((a) => [a.id, a]));
   const counts = {};
   for (const { r, score } of ranked) {
-    if (rows.length >= 48 || budget < 400) break;
+    if (rows.length >= (access ? 112 : 48) || budget < 400) break;
     if (
+      !access &&
       score < 30 &&
       (counts[r.kind] ?? 0) >=
         ({
@@ -398,12 +426,25 @@ export function projectContext(plan, prompt, target, review) {
     const summary =
       guide?.id === id
         ? guide.body
-        : score >= 30 || kind === 'scene' || kind === 'sound'
-          ? shorten(body, score >= 30 ? 680 : 240)
-          : '';
+        : access
+          ? shorten(body, Math.min(budget - 180, score >= 140 ? 4200 : score >= 30 ? 1100 : 320))
+          : score >= 30 || kind === 'scene' || kind === 'sound'
+            ? shorten(body, score >= 30 ? 680 : 240)
+            : '';
+    const asset = kind === 'asset' ? assets.get(id) : undefined;
+    const versions = asset?.versions.map((v, i) => ({
+      id: v.id,
+      number: i + 1,
+      name: shorten(v.name, 80),
+      format: v.format,
+      selected: asset.selected === v.id,
+    }));
     rows.push({
       id,
       kind,
+      ...(kind === 'board' ? { cardCount: r.cardCount } : {}),
+      ...(summary.length < body.length ? { excerpt: true } : {}),
+      ...(versions?.length ? { versions } : {}),
       ...(kind === 'section' ? { document: owner.get(id), position: positions.get(id) } : {}),
       ...(plan.tagged?.[id]?.length ? { tags: tagsOf(plan, id).map((t) => t.name) } : {}),
       title: shorten(title, 160),
@@ -422,7 +463,15 @@ export function projectContext(plan, prompt, target, review) {
     });
     counts[kind] = (counts[kind] ?? 0) + 1;
     included.add(id);
-    budget -= title.length + summary.length + formulas.length + 80;
+    const chars = title.length + summary.length + formulas.length + 80;
+    // A character count alone badly underestimates large CJK projects.
+    // Leave room for links, review notes and attachments in the request.
+    const cost = access
+      ? Math.ceil(
+          bytes({ ...rows.at(-1), related: r.related.slice(0, 8), depends: r.depends.slice(0, 8) }) / 2,
+        )
+      : 0;
+    budget -= Math.max(cost, chars + (versions?.length ? JSON.stringify(versions).length : 0));
   }
   for (const r of rows) {
     r.related = [...new Set(r.related.filter((k) => included.has(k)))].slice(0, 8);
@@ -445,6 +494,8 @@ export function projectContext(plan, prompt, target, review) {
     }
   return {
     title: plan.name,
+    ...(access ? { access } : {}),
+    ...(overview ? { overview } : {}),
     ...(currentDocument && pages.some((d) => d.id === currentDocument) && matches(currentDocument)
       ? { currentDocument }
       : {}),

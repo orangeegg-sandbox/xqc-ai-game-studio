@@ -24,6 +24,43 @@
   border-radius: 7px;
   max-width: 100%;
 }
+.ct-access {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  margin-left: auto;
+  padding: 5px 6px;
+  border-radius: 7px;
+  color: var(--sub);
+  font-size: 11.5px;
+}
+.ct-access svg {
+  width: 14px;
+  height: 14px;
+}
+.ct-access:hover,
+.ct-access[aria-expanded='true'] {
+  background: var(--wash);
+}
+.ct-access:is([data-access='edit'], [data-access='read']) {
+  color: var(--accent);
+  background: var(--accent-soft, var(--wash));
+}
+.ct-access-options > small {
+  display: block;
+  border-top: 1px solid var(--line);
+  padding: 9px 10px 5px;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+@container thread (width < 345px) {
+  .ct-access {
+    gap: 3px;
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+}
 .ct-heading .chat-scope button:first-child {
   flex: 1;
   overflow: hidden;

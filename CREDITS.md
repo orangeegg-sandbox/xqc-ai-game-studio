@@ -31,6 +31,7 @@ The [runtime notices](studio-template/public/third-party-licenses.txt) and [edit
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine | MeshoptDecoder 0.18 supplied with Three.js | MIT |
 | [Lucide](https://lucide.dev/) and [Feather](https://feathericons.com/) by Cole Bemis | Interface icons | ISC, with MIT for the original Feather portions |
 | [Tailwind CSS](https://tailwindcss.com/), [Zod](https://zod.dev/) and [fflate](https://github.com/101arrowz/fflate) | Styling, validation and ZIP handling | MIT |
+| [pngjs](https://github.com/pngjs/pngjs) | Local PNG and sprite candidate edits in Studio | MIT |
 | [Tiptap](https://tiptap.dev/) and [ProseMirror](https://prosemirror.net/) | Direct editing in Game Bible and Canvas | MIT |
 | [Marked](https://marked.js.org/), [Linkify](https://linkify.js.org/) and the editing utilities listed in the notices | Markdown, links and editing support | MIT |
 | [Inter](https://rsms.me/inter/), [Noto Sans TC](https://fonts.google.com/noto/specimen/Noto+Sans+TC) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) via [Fontsource](https://fontsource.org/) | Interface, Chinese text and code | SIL Open Font License 1.1 |

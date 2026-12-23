@@ -10,6 +10,7 @@ import { digest, directory, locked, readFile, requireThat, StudioError, writeAto
 import { engineRevision } from './ferry-render.mjs';
 import { prepareProject, updateProject, replayProposal } from './project-change.mjs';
 import { projectAnswer } from './project-tools.mjs';
+import { projectPolicy } from './project-context.mjs';
 import { localPlan } from './local-planner.mjs';
 import { agents, modelId } from './chat-models.mjs';
 import { maxChatFiles } from './chat-files.mjs';
@@ -253,14 +254,15 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       control.signal.throwIfAborted();
       r.reply = reply.reply;
       r.checks = reply.checks;
-      if (r.mode === 'Ask') {
+      const policy = projectPolicy(r.mode, r.context.project?.access);
+      if (policy === 'read') {
         r.status = 'answered';
         if (!['answer', 'clarify'].includes(reply.decision))
           r.reply +=
             '\n\n' +
             (/[\p{Script=Han}]/u.test(r.prompt)
-              ? '只讀模式未有修改企劃。若要更改，請選 Plan 或 Auto。'
-              : 'Ask mode left the project unchanged. Choose Plan or Auto to make changes.');
+              ? '只讀模式未有修改企劃。需要更改時，請在企劃權限選擇「編輯企劃」。'
+              : 'Read-only access left the project unchanged. Choose Edit project to propose changes.');
         return control.emit('answered', 'Read-only reply');
       }
       if (reply.decision === 'project') {
@@ -269,7 +271,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
         control.emit('plan', 'Checking linked project changes');
         prepareProject(store, ferry, r, reply.operations);
         const destructive = reply.operations.some((op) => op.tool === 'remove');
-        if (r.mode === 'Auto' && !destructive) return execute(r, control);
+        if (policy === 'apply' && !destructive) return execute(r, control);
         r.status = 'waiting';
         r.planHash = planDigest(r);
         return control.emit(
@@ -373,8 +375,13 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
         record.restoreRevision = body.revision;
         record.status = 'restoring';
       } else {
+        const policy = projectPolicy(
+          record.mode,
+          record.proposal ? record.context.project?.access : undefined,
+        );
         requireThat(
-          (record.mode === 'Plan' || record.proposal?.ops.some((op) => op.tool === 'remove')) &&
+          (policy === 'review' ||
+            (policy === 'apply' && record.proposal?.ops.some((op) => op.tool === 'remove'))) &&
             record.status === 'waiting' &&
             body.planHash === record.planHash &&
             planDigest(record) === body.planHash,

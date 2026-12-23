@@ -57,7 +57,9 @@ Open **My projects** to create a local copy of an example. The first six work wi
 
 Use **Ctrl+K** with `#Core` to [find tagged decisions](docs/project-files.md#organise-with-tags) across the Game Bible and Canvas. In Chat, the planner can [split a long document](docs/project-files.md#split-a-long-overview) into linked pages while retaining the original sections.
 
-**Settings → Providers** configures Codex, Claude Code, Antigravity (AGY), DeepSeek API and asset tools. Choose a model in Chat. **Ask** is read-only, **Plan** waits for approval and **Auto** applies supported changes after validation. Provider requests may use your account allowance. [Provider setup](docs/guide.md#choose-a-model-and-asset-providers)
+**Settings → Providers** configures Codex, Claude Code, Antigravity (AGY), DeepSeek API and asset tools. Choose a model in Chat. Provider requests may use your account allowance. [Provider setup](docs/guide.md#choose-a-model-and-asset-providers)
+
+Use [Chat → Project access → Edit project](docs/guide.md#give-chat-project-access) to work across tabs without selecting cards. Try `Collect board "Combat" into Game Bible "Combat Design"` with the name of your board. **Ask** defaults to read-only. With editing enabled, Ask and Plan wait for approval. Auto applies validated changes and confirms removals. [Local asset edits](docs/guide.md#edit-assets-and-review-generation) create new candidates. Each request to an image provider still needs a separate click.
 
 Open [Remaining](docs/guide.md#check-remaining-usage) below the Chat composer to check five-hour and weekly allowances, model-specific limits or an API balance where available. [Compare providers](docs/studio-plan/evidence/chat-usage-compare.png) keeps your draft intact. Account checks can contact a provider without sending a chat message.
 

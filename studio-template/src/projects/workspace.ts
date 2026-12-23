@@ -44,6 +44,7 @@ export function useWorkspace(initial: Project) {
   const [pluginsOpen, showPlugins] = useState(false);
   const [deliveryOpen, deliveryPanel] = useState(false);
   const [asset, selectAsset] = useState(() => new URLSearchParams(location.search).get('asset') ?? '');
+  const [reviewAsset, reviewAssetPrompt] = useState<string>();
   const [brief, openBrief] = useState<import('./Brief').BriefStart>();
   const [staged, stageBrief] = useState<string>();
   const [libraryChoice, showAssetLibrary] = useState<boolean | undefined>(() => (asset ? true : undefined));
@@ -200,6 +201,8 @@ export function useWorkspace(initial: Project) {
     deliveryPanel,
     asset,
     selectAsset,
+    reviewAsset,
+    reviewAssetPrompt,
     brief,
     openBrief,
     staged,

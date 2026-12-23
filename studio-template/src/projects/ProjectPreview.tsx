@@ -42,6 +42,11 @@ export function ProjectPreview({
     add: 'Add',
     remove: 'Remove',
     connect: 'Connect',
+    disconnect: 'Unlink',
+    version: 'Export version',
+    candidate: 'Add candidate',
+    reference: 'Reference image',
+    prompt: 'Prepare image prompt',
     reroute: 'Reroute',
   } as const;
   const labels = {
@@ -89,7 +94,10 @@ export function ProjectPreview({
         const changes = proposal.changes.filter((c) => group(c) === tab);
         const first = changes.filter((c) => c.action === 'add').at(-1) ?? changes[0];
         return (
-          <details key={tab} open={tab === 'canvas' || groups.length === 1}>
+          <details
+            key={tab}
+            open={tab === 'canvas' || groups.length === 1 || changes.some((c) => c.action === 'prompt')}
+          >
             <summary>
               <ChevronRight />
               {ui(labels[tab])}
@@ -100,9 +108,12 @@ export function ProjectPreview({
                 <small>{ui(actions[c.action as keyof typeof actions])}</small>
                 <b>{c.title}</b>
                 {c.detail && <ChatMarkdown text={c.detail} />}
+                {updated && c.action === 'prompt' && (
+                  <small>{ui('This change only saves the prompt.')}</small>
+                )}
                 {updated && c.action !== 'remove' && (
                   <button className="chat-link" onClick={() => jump(c)}>
-                    {ui('Open linked item')}
+                    {ui(c.action === 'prompt' ? 'Review generation' : 'Open linked item')}
                     <ArrowUpRight />
                   </button>
                 )}

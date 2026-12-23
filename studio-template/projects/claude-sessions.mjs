@@ -43,6 +43,8 @@ export function claudeSession(store, job, enabled) {
       cwd,
       [...visibility(plan).hidden].sort(),
       job.context.project?.filter ?? [],
+      // Keep older Smart session IDs stable and isolate expanded project data.
+      ...(job.context.project?.access ? ['shared-project'] : []),
     ]),
   );
   let prior;

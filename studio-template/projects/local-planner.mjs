@@ -60,6 +60,122 @@ export function localPlan({ prompt, context, placement }) {
       checks: [],
       operations,
     });
+    const unique = (kind, title) => {
+      const found = project.rows.filter(
+        (r) => r.kind === kind && r.title.toLowerCase() === title.trim().toLowerCase(),
+      );
+      return found.length === 1 ? found[0] : undefined;
+    };
+    // Offline compilation copies reviewed text only. A model can rewrite,
+    // reconcile or summarise the same material through the project tools.
+    const collect = command.match(
+      /^(?:collect|organize|organise|summari[sz]e|整理|彙整)\s*(?:(?:the )?(?:board|白板)\s*["“「]([^"”」\n]+)["”」]|(this board|這張白板|(?:these|selected) cards|選取的圖卡))\s*(?:into|in|to|到|至)\s*(?:a |the )?(?:game bible|遊戲設計文件)\s*(?:document|page|as|名為)?\s*["“「]([^"”」\n]{1,130})["”」][.。]?$/iu,
+    );
+    if (collect) {
+      const board = collect[1]
+        ? unique('board', collect[1])
+        : project.rows.find((r) => r.kind === 'board' && r.id === project.board);
+      if (!board) return ask('Name a single visible board in quotes.', '請用引號指定一張可見的白板。');
+      const selectedOnly = /cards|圖卡/iu.test(collect[2] ?? '');
+      const cards = (selectedOnly ? targets : project.rows).filter(
+        (r) => r.kind === 'card' && r.board === board.id,
+      );
+      if (!cards.length)
+        return ask(
+          'Choose shared cards or a board with visible notes.',
+          '請選擇共用圖卡或有可見筆記的白板。',
+        );
+      const title = collect[3].trim();
+      const documents = project.documents.filter((d) => d.title.toLowerCase() === title.toLowerCase());
+      if (documents.length > 1) return ask('Choose a unique document title.', '請選擇唯一的文件標題。');
+      const text = cards
+        .map((c) => {
+          const source = project.rows.find((r) => r.id === c.reference);
+          return ['### ' + c.title, source?.summary, c.summary].filter(Boolean).join('\n\n');
+        })
+        .join('\n\n');
+      const missing = cards.some(
+        (c) => c.excerpt || (c.reference && !project.rows.some((r) => r.id === c.reference && !r.excerpt)),
+      );
+      if (text.length > 2200 || (!selectedOnly && cards.length !== board.cardCount) || missing)
+        return ask('Choose fewer cards to include the complete notes.', '請減少圖卡數目，以便保留完整筆記。');
+      const ops = documents.length
+        ? []
+        : [
+            {
+              tool: 'document',
+              title,
+              linkFrom: project.documents.some((d) => d.id === 'overview') ? 'overview' : null,
+            },
+          ];
+      ops.push(
+        {
+          tool: 'writeSection',
+          document: documents[0]?.id ?? '@document',
+          title: board.title.slice(0, 150),
+          text,
+        },
+        { tool: 'linkBoard', board: board.id, section: '@section', enabled: true },
+      );
+      return proposal(
+        ops,
+        'Group the visible notes by card and link the section to the board.',
+        '按圖卡整理可見筆記，並把段落連回白板。',
+      );
+    }
+    const assetEdit = command.match(
+      /^(rename asset|update asset brief|prepare image for|重新命名素材|更新素材說明|準備生成圖像)\s*["“「]([^"”」\n]+)["”」]\s*(?:to|as|為|[:：])\s*([\s\S]{1,2200})$/iu,
+    );
+    if (assetEdit) {
+      const item = unique('asset', assetEdit[2]);
+      if (!item) return ask('Name one visible asset.', '請指定一項可見素材。');
+      const value = assetEdit[3].trim().replace(/^["“「](.+)["”」]$/u, '$1');
+      const op = /prepare|準備/iu.test(assetEdit[1])
+        ? { tool: 'prepareImage', asset: item.id, prompt: value }
+        : {
+            tool: 'edit',
+            subject: item.id,
+            field: /brief|說明/iu.test(assetEdit[1]) ? 'brief' : 'title',
+            value,
+            append: false,
+          };
+      return proposal([op], item.title, item.title);
+    }
+    const useVersion = command.match(
+      /^(?:select version|選擇版本)\s*(\d{1,2})\s*(?:of|for|於)\s*(?:asset|素材)?\s*["“「]([^"”」\n]+)["”」][.。]?$/iu,
+    );
+    if (useVersion) {
+      const asset = unique('asset', useVersion[2]);
+      const version = asset?.versions?.find((v) => v.number === Number(useVersion[1]));
+      if (!version)
+        return ask('Choose one visible asset and version number.', '請指定可見的素材及版本編號。');
+      return proposal(
+        [{ tool: 'chooseVersion', asset: asset.id, version: version.id }],
+        asset.title,
+        asset.title,
+      );
+    }
+    const resize = command.match(
+      /^(?:resize (?:asset )?|調整素材)\s*["“「]([^"”」\n]+)["”」]\s*(?:v|version |版本)\s*(\d{1,2})\s*(?:to|為)\s*(\d{1,4})\s*[x×]\s*(\d{1,4})[.。]?$/iu,
+    );
+    if (resize) {
+      const asset = unique('asset', resize[1]);
+      const version = asset?.versions?.find((v) => v.number === Number(resize[2]));
+      if (!version || version.format !== 'png')
+        return ask('Choose an image or sprite version.', '請指定圖片或精靈圖版本。');
+      return proposal(
+        [
+          {
+            tool: 'editMedia',
+            asset: asset.id,
+            version: version.id,
+            change: { kind: 'resize', width: Number(resize[3]), height: Number(resize[4]) },
+          },
+        ],
+        asset.title,
+        asset.title,
+      );
+    }
     const split = command.match(
       /(?:sections?|段落|第)\s*(\d{1,3})\s*(?:-|–|—|to|through|至|到)\s*(\d{1,3})/iu,
     );
@@ -681,7 +797,13 @@ export function localPlan({ prompt, context, placement }) {
         : /asset|model|image|素材|模型/i.test(subject)
           ? {
               tool: 'asset',
-              kind: /model|3d|模型/i.test(command) ? 'model' : 'image',
+              kind: /model|3d|模型/i.test(command)
+                ? 'model'
+                : /sprite|精靈圖/i.test(command)
+                  ? 'sprite'
+                  : /audio|sound|音訊|音效/i.test(command)
+                    ? 'audio'
+                    : 'image',
               title: label,
               brief: prompt,
               scene: linked,

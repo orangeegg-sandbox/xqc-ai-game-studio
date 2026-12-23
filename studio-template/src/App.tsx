@@ -1258,6 +1258,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 selection={reviewing || (uiOpen && local.plan.reviews.some(r=>r.id===local.attachment?.review&&r.hudScreen===local.hudScreen))?local.attachment:undefined}
                 jump={change=>{
                   closeDocks();
+                  if(change.kind==='overview'){local.showOverview(true);return;}
+                  if(change.kind==='asset') local.reviewAssetPrompt(change.action==='prompt'?change.id:undefined);
                   if(change.kind==='animation'){
                     const c=local.plan.sprites?.characters.find(c=>c.versions.some(v=>v.id===change.id));
                     if(c){local.setActorView({character:c.id,version:change.id});}

@@ -9,7 +9,7 @@
 | Work outside Studio | [Markdown files](project-files.md) · [Split a page](project-files.md#split-a-long-overview) · [Tags](project-files.md#organise-with-tags) · [Claude Code sessions](project-files.md#resume-in-claude-code) |
 | Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
 | Test an idea | [Combat and art direction](#test-one-game-mechanic-and-its-art-direction) · [Linked workshop](#take-one-design-change-into-a-playable-test) · [Ferry comparison](#try-an-authorised-scene-edit) |
-| Work with an agent | [Models and permissions](#choose-a-model-and-asset-providers) · [Remaining usage](#check-remaining-usage) · [Design briefs and engine files](#plan-a-scene-and-hand-it-to-another-agent) · [Offline guides](#offline-reference-library) |
+| Work with an agent | [Project access](#give-chat-project-access) · [Edit assets](#edit-assets-and-review-generation) · [Models](#choose-a-model-and-asset-providers) · [Remaining usage](#check-remaining-usage) · [Engine files](#plan-a-scene-and-hand-it-to-another-agent) · [Offline guides](#offline-reference-library) |
 | Try the separate Hotaru game | [Setup and play](#play-the-external-rpg) · [Links](#connect-a-design-decision-to-its-visual-reference) · [UI](#design-the-game-interface) · [Teahouse, animation and sound](#try-the-teahouse-study) · [Characters](#make-and-try-a-character) |
 | Work on Studio | [Contributor guide](../AGENTS.md) · [Development and checks](#development-and-checks) · [Original demo gallery](upstream-gallery.md) · [Test history](studio-plan/progress.md) |
 
@@ -122,11 +122,48 @@ In a saved project open **Chat**. Use the [bottom-right picker](studio-plan/evid
 
 - **Settings → Providers** controls browser defaults and [per-project permissions](studio-plan/evidence/chat-live-settings.png). **Check setup** is optional. Codex uses the local ChatGPT login. Claude Code can return resolved model IDs. AGY lists variants by effort. AGY chat and DeepSeek V4 Pro are text-only.
 - Add images or UTF-8 documents with **+**, paste or drop. Preview attachments before sending. Press Enter to send and Shift+Enter for a newline. **…** opens the message review, scope and handoff controls. A direct attachment stays with that message in local history, outside portable project backups.
-- The shield menu has **Ask** for read-only advice, **Plan** for reviewed changes and **Auto** for supported edits. Open the [activity timeline](studio-plan/evidence/chat-v2-progress.png) to follow work. [Formatted answers](studio-plan/evidence/chat-v2-reply.png) use Markdown parsed locally with the MIT-licensed Marked lexer. React renders a limited set of elements and treats raw HTML as text. The two examples use simulated provider replies.
+- Use the shield menu to choose **Ask**, **Plan** or **Auto**. [Project access](#give-chat-project-access) controls whether Chat can propose edits. Open the [activity timeline](studio-plan/evidence/chat-v2-progress.png) to follow work. [Formatted answers](studio-plan/evidence/chat-v2-reply.png) use Markdown parsed locally with the MIT-licensed Marked lexer. React renders a limited set of elements and treats raw HTML as text. The two examples use simulated provider replies.
 - **DeepSeek** accepts a temporary key through the key icon. It is held in the local server's browser session. Reloading starts a new session. **Forget key** removes the current session key. For a persistent setup define `STUDIO_DEEPSEEK_API_KEY` in the host environment before starting Studio. Never put a key in a Vite client variable, the project or a chat message.
 - **Images** can start with Codex Image, Antigravity Image, Gemini API or manual import. Override the starting choice inside the asset, sprite or UI reference editor. **3D model** and **Audio** choose the primary library action. Save a local WAV candidate from a Sounds Lab cue or import a clip. No video generation adapter is installed.
 
 [Traditional Chinese provider guide](studio-plan/providers.zh-Hant.md) · [Image providers](studio-plan/evidence/studio-provider-images.png)
+
+### Give Chat project access
+
+In a saved project, open **Chat** from any tab. Choose a provider and mode, then open [Project access](studio-plan/evidence/access-menu.png) at the top of Chat. The button shows your current choice. No card selection is required.
+
+| Access | What happens |
+| --- | --- |
+| Smart | Studio picks relevant context from the request and selection. Ask defaults to discussion. Plan and Auto can use supported project tools. |
+| Selection only | A connected model receives the specific selection and any explicit attachments or references. Cross-workspace project tools are off. |
+| Read project | Discuss shared documents, boards, assets and other records. Studio blocks project writes even in Auto. |
+| Edit project | Ask and Plan show a [proposal](studio-plan/evidence/access-ask.png). Approve, revise or cancel it. Auto applies validated changes directly, with approval still required for removals. |
+
+The choice follows you across workspaces in the current chat. Check it again after changing chat or provider, reloading Studio or opening an isolated brief. Switching into Ask from Edit project starts with read access. Select **Edit project** in Ask to allow proposals again.
+
+**Try the Canvas to Game Bible workflow.** In **Local planner**, choose **Edit project** and use `Collect board "Combat" into Game Bible "Combat Design"`. Substitute your board name. This groups the visible notes under card headings, creates or reuses the document and links the new section to the board. For a smaller set, select cards and use `Collect selected cards into Game Bible "Combat Design"`.
+
+For an AI-written synthesis, try this with a connected model.
+
+> Summarise the agreed rules on the Combat board. In Combat Design, group them by mechanic, list open questions separately, and link the new section back to Combat. Preserve the original cards.
+
+Use **… → Project context** to check the records in the message. Large designs use ranked excerpts. Name the board, document or asset explicitly to prioritise it. Human-only items stay excluded. A summary captures the current decisions. Later brainstorming needs another update. Use **Pin existing** when you want the same record displayed on Canvas. Approved Game Bible edits also update the [project Markdown](project-files.md). Studio grants access to supported project records only, with no general file or shell access.
+
+### Edit assets and review generation
+
+Choose **Edit project** to create, rename and revise briefs, link them to scenes or sections, reuse reviewed media, or choose a version for export. An attached image can become a library candidate or reference. The agent can use candidate names, formats and version numbers. Attach a picture explicitly when the model needs to see its pixels.
+
+| Existing candidate | Local changes available through Chat |
+| --- | --- |
+| PNG image or sprite | Crop, resize with nearest-neighbour sampling, mirror or tint an 8-bit non-interlaced PNG |
+| Studio WAV | Adjust volume or trim the clip in milliseconds |
+| Static GLB | Scale the whole model uniformly while retaining its mesh data |
+
+Local changes produce additional candidates. The original and export selection stay intact unless you explicitly change the selection. **Engine files** remains a separate delivery step. **Undo this change** restores a project edit when the affected data still matches.
+
+For the **Local planner**, try `Update asset brief "Gate lamp": A warm beacon`, `Resize asset "Gate lamp" v1 to 64x36` or `Prepare image for "Gate lamp": A copper light`. Use the exact asset name and an existing version. Connected models can also interpret natural-language requests.
+
+For an image or sprite, ask the agent to prepare a prompt. Open **Review generation** on the applied proposal, or **Assets → Prompt & handoff**. Verify the [asset, provider and editable prompt](studio-plan/evidence/access-generation.png). **Generate once with Codex** or **Generate once with Gemini** submits one request. Cancelling or approving a plan makes no generation request. AGY opens a separate session for manual handoff. You can also copy the prompt and import a result. The examples use simulated providers.
 
 ### Check remaining usage
 
@@ -307,6 +344,7 @@ npm run build
 npm run check:local
 npm run check:workspace
 npm run check:usage
+npm run check:chat-access
 ```
 
 Use `npm run preview` to open [the built preview](http://127.0.0.1:4173/). Keep the security headers in the Vite config if you use a different local server. To check specific changes, use `check:outlines`, `check:writing`, `check:markdown`, `check:bible`, `check:history`, `check:project-menu` or `check:blank-project` with `npm run`. The [scripts](../studio-template/package.json) and [test history](studio-plan/progress.md) describe additional workflows. Some checks require the external RPG, Aseprite, Blender or a game engine.
