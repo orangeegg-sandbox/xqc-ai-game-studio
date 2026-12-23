@@ -116,7 +116,9 @@ await fixture(
     await click('Close chat');
     await click('Test mix');
     const game = dialog.frameLocator('iframe');
-    const world = game.locator('#game:not([data-frozen])');
+    // The game element can appear before sound controls have handlers.
+    // Wait for the game's ready signal and the interactive mix preview.
+    const world = game.locator('html[data-ready=true] #game:not([data-frozen])');
     await world.waitFor();
     assert.equal(await world.evaluate(() => window.started.length), 0);
     await game.locator('#sound').click();

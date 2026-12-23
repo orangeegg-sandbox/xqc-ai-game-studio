@@ -75,13 +75,7 @@ export function RecordDecision({ w, show }: { w: Workspace; show: (id: string) =
           show(id);
         }}
       >
-        <Field
-          focus
-          label={ui('Decision')}
-          value={title}
-          update={name}
-          hint={ui('e.g. Keep technology out of the temple')}
-        />
+        <Field focus label={ui('Decision')} value={title} update={name} />
         <div className="pl-pair">
           <label className="sf-field">
             {ui('Bible source')}

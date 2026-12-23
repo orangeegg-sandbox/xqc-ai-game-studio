@@ -132,7 +132,7 @@ function Sketch({
               update={list}
               rows={5}
               max={4200}
-              hint={example}
+              hint={ui('Room | Action > Next room')}
               focus
             />
             <div className="sf-line spread">

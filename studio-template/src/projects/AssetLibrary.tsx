@@ -34,7 +34,8 @@ import {
   type AssetVersion,
 } from './api';
 import { importAudio, saveSamples, useAudition, useCues } from './sound-preview';
-import { events } from '../../projects/hotaru-audio.mjs';
+import { events, checkWave, sampleRate } from '../../projects/hotaru-audio.mjs';
+import { Waveform } from './Waveform';
 import { soundInfo, starterMix } from '../../projects/sounds.mjs';
 import type { SoundEvent } from './api';
 import { useProviders, imageChoice, type ImageProvider } from './ProviderState';
@@ -58,7 +59,16 @@ type Result = {
   reference?: string;
 };
 type Ticket = { ticket: string; folder: string };
-type Props = { w: Workspace; darkMode: boolean; demo: () => void };
+type Props = { w: Workspace; darkMode: boolean; audioOnly?: boolean };
+const soundPresets = {
+  music: 'String loop',
+  river: 'Flowing water',
+  step: 'Wood block',
+  talk: 'Chime',
+  light: 'Bell',
+  wish: 'Plucked strings',
+  close: 'Soft click',
+} as const;
 
 function SoundCandidate({
   w,
@@ -73,6 +83,7 @@ function SoundCandidate({
 }) {
   const ui = useText();
   const mix = w.plan.sounds?.draft ?? starterMix;
+  const cueName = (event: SoundEvent) => ui(w.usesSoundMix ? soundInfo[event].title : soundPresets[event]);
   const [key, change] = useState<SoundEvent>('light');
   const [error, fail] = useState('');
   const { tracks, failure } = useCues(w.id, mix);
@@ -82,9 +93,9 @@ function SoundCandidate({
     <Dialog title={ui('Sounds Lab')} close={close}>
       <div className="sf-stack">
         <label className="sf-field">
-          {ui('Sound from draft')}
+          {ui(w.usesSoundMix ? 'Sound from draft' : 'Sound preset')}
           <select
-            aria-label={ui('Sound from draft')}
+            aria-label={ui(w.usesSoundMix ? 'Sound from draft' : 'Sound preset')}
             value={key}
             onChange={(e) => {
               stop();
@@ -93,12 +104,15 @@ function SoundCandidate({
           >
             {events.map((event) => (
               <option key={event} value={event}>
-                {ui(soundInfo[event].title)} · {mix.events[event].instrument}
+                {cueName(event)}
+                {w.usesSoundMix ? ' · ' + mix.events[event].instrument : ''}
               </option>
             ))}
           </select>
         </label>
-        <small>{ui('Save a WAV copy of the selected cue. Changes to the mix stay in Sounds.')}</small>
+        {w.usesSoundMix && (
+          <small>{ui('Save a WAV copy of the selected cue. Changes to the mix stay in Sounds.')}</small>
+        )}
         {(failure || error) && (
           <p role="alert" className="problem">
             {failure || error}
@@ -112,7 +126,7 @@ function SoundCandidate({
             className="sf-btn primary push"
             disabled={busy || !track}
             onClick={() => {
-              if (track) add(track, ui(soundInfo[key].title));
+              if (track) add(track, cueName(key));
             }}
           >
             {ui('Save audio candidate')}
@@ -123,14 +137,14 @@ function SoundCandidate({
   );
 }
 
-function NewAsset({ w, close }: { w: Workspace; close: () => void }) {
+function NewAsset({ w, close, audioOnly }: { w: Workspace; close: () => void; audioOnly: boolean }) {
   const ui = useText();
-  const [kind, choose] = useState<Kind>('image'),
+  const [kind, choose] = useState<Kind>(audioOnly ? 'audio' : 'image'),
     [name, rename] = useState(''),
     [brief, write] = useState(''),
     [scene, link] = useState('');
   return (
-    <Dialog title={ui('New asset')} close={close}>
+    <Dialog title={ui(audioOnly ? 'New sound' : 'New asset')} close={close}>
       <form
         className="sf-stack"
         onSubmit={(e) => {
@@ -149,22 +163,25 @@ function NewAsset({ w, close }: { w: Workspace; close: () => void }) {
             sections: section ? [section] : [],
           };
           w.edit((plan) => ({ ...plan, assets: [asset, ...(plan.assets ?? [])] }));
-          w.selectAsset(id);
+          if (audioOnly) w.selectAudio(id);
+          else w.selectAsset(id);
           close();
         }}
       >
-        <div className="as-types">
-          {(Object.keys(kinds) as Kind[]).map((k) => {
-            const Icon = icons[k];
-            return (
-              <button key={k} type="button" aria-pressed={kind === k} onClick={() => choose(k)}>
-                <Icon />
-                {ui(kinds[k])}
-              </button>
-            );
-          })}
-        </div>
-        <Field focus label={ui('Asset name')} value={name} update={rename} />
+        {!audioOnly && (
+          <div className="as-types">
+            {(Object.keys(kinds) as Kind[]).map((k) => {
+              const Icon = icons[k];
+              return (
+                <button key={k} type="button" aria-pressed={kind === k} onClick={() => choose(k)}>
+                  <Icon />
+                  {ui(kinds[k])}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <Field focus label={ui(audioOnly ? 'Sound name' : 'Asset name')} value={name} update={rename} />
         <Field label={ui('Design brief')} value={brief} rows={4} update={write} />
         <label className="sf-field">
           {ui('Scene')}
@@ -179,13 +196,13 @@ function NewAsset({ w, close }: { w: Workspace; close: () => void }) {
         </label>
         <button className="sf-btn primary" disabled={!name.trim()}>
           <Plus />
-          {ui('Create asset')}
+          {ui(audioOnly ? 'Create sound' : 'Create asset')}
         </button>
       </form>
     </Dialog>
   );
 }
-export default function AssetLibrary({ w, darkMode, demo }: Props) {
+export default function AssetLibrary({ w, darkMode, audioOnly = false }: Props) {
   const ui = useText();
   const [adding, add] = useState(false),
     [query, filter] = useState('');
@@ -197,88 +214,101 @@ export default function AssetLibrary({ w, darkMode, demo }: Props) {
     gemini: enabled(w.plan, 'gemini') ? capabilities.gemini : null,
     blender: capabilities.blender && enabled(w.plan, 'blender'),
   };
-  const list = w.plan.assets ?? [];
-  const current = list.find((a) => a.id === w.asset) ?? list[0];
+  const assets = w.plan.assets ?? [];
+  const list = audioOnly ? assets.filter((a) => a.kind === 'audio') : assets;
+  const current = audioOnly ? w.audioAsset : (list.find((a) => a.id === w.asset) ?? list[0]);
+  const Icon = audioOnly ? Music : Box;
+  const newItem = (
+    <button className="sf-btn primary" disabled={assets.length >= 300} onClick={() => add(true)}>
+      <Plus />
+      {ui(audioOnly ? 'New sound' : 'New asset')}
+    </button>
+  );
   return (
     <div className="workbench as-root">
       <header className="sf-line">
-        <Box />
-        <h2>{ui('Asset library')}</h2>
-        <button className="chat-link" onClick={() => w.showAssetLibrary(false)}>
-          {ui('Character sprites')}
-        </button>
-        <button className="chat-link" onClick={demo}>
-          {ui('Demo Gallery')}
-        </button>
+        <Icon />
+        <h2>{ui(audioOnly ? 'Sounds' : 'Asset library')}</h2>
+        {!audioOnly && (
+          <button className="chat-link" onClick={() => w.showAssetLibrary(false)}>
+            {ui('Character sprites')}
+          </button>
+        )}
         <button className="sf-btn push" onClick={() => w.deliveryPanel(true)}>
           <PackageOpen />
           {ui('Engine files')}
         </button>
-        <button className="sf-btn primary" disabled={list.length >= 300} onClick={() => add(true)}>
-          <Plus />
-          {ui('New asset')}
-        </button>
+        {newItem}
       </header>
       <div className="as-content">
-        <aside className="as-browser">
-          <label className="sf-line">
-            <Search />
-            <input
-              type="search"
-              placeholder={ui('Search assets…')}
-              aria-label={ui('Search assets')}
-              value={query}
-              onChange={(e) => filter(e.target.value)}
-            />
-          </label>
-          {(Object.keys(kinds) as Kind[]).map((k) => {
-            const sub = list.filter(
-              (a) =>
-                a.kind === k && (a.name + ' ' + a.brief).toLowerCase().includes(query.trim().toLowerCase()),
-            );
-            const Icon = icons[k];
-            return sub.length ? (
-              <div key={k}>
-                <h4>
-                  {ui(kinds[k])} · {sub.length}
-                </h4>
-                {sub.map((a) => (
-                  <button key={a.id} aria-pressed={a === current} onClick={() => w.selectAsset(a.id)}>
-                    <Icon />
-                    <span>
-                      <b>{a.name || ui('Untitled')}</b>
-                      <small>
-                        {a.selected
-                          ? ui('Selected for export')
-                          : a.versions.length
-                            ? ui('In review')
-                            : ui('Brief only')}
-                      </small>
-                    </span>
-                    {a === current && <ChevronRight />}
-                  </button>
-                ))}
-              </div>
-            ) : null;
-          })}
-        </aside>
+        {list.length > 0 && (
+          <aside className="as-browser">
+            <label className="sf-line">
+              <Search />
+              <input
+                type="search"
+                placeholder={ui(audioOnly ? 'Search sounds…' : 'Search assets…')}
+                aria-label={ui(audioOnly ? 'Search sounds' : 'Search assets')}
+                value={query}
+                onChange={(e) => filter(e.target.value)}
+              />
+            </label>
+            {(Object.keys(kinds) as Kind[]).map((k) => {
+              const sub = list.filter(
+                (a) =>
+                  a.kind === k && (a.name + ' ' + a.brief).toLowerCase().includes(query.trim().toLowerCase()),
+              );
+              const Icon = icons[k];
+              return sub.length ? (
+                <div key={k}>
+                  <h4>
+                    {ui(kinds[k])} · {sub.length}
+                  </h4>
+                  {sub.map((a) => (
+                    <button
+                      key={a.id}
+                      aria-pressed={a === current}
+                      onClick={() => (audioOnly ? w.selectAudio(a.id) : w.selectAsset(a.id))}
+                    >
+                      <Icon />
+                      <span>
+                        <b>{a.name || ui('Untitled')}</b>
+                        <small>
+                          {a.selected
+                            ? ui('Selected for export')
+                            : a.versions.length
+                              ? ui('In review')
+                              : ui('Brief only')}
+                        </small>
+                      </span>
+                      {a === current && <ChevronRight />}
+                    </button>
+                  ))}
+                </div>
+              ) : null;
+            })}
+          </aside>
+        )}
         {current ? (
           <AssetEditor w={w} asset={current} darkMode={darkMode} key={current.id} tools={tools} />
         ) : (
           <div className="as-blank">
-            <Box />
-            <b>{ui('Start with an asset brief')}</b>
-            <small>{ui('Describe an asset now and choose its game file later.')}</small>
-            <button className="sf-btn" onClick={() => add(true)}>
-              <Plus />
-              {ui('New asset')}
-            </button>
+            <Icon />
+            <h2>{ui(audioOnly ? 'No sounds yet' : 'Start with an asset brief')}</h2>
+            <small>
+              {ui(
+                audioOnly
+                  ? 'Add a sound to import audio or create a local WAV.'
+                  : 'Describe an asset now and choose its game file later.',
+              )}
+            </small>
           </div>
         )}
       </div>
       {adding && (
         <NewAsset
           w={w}
+          audioOnly={audioOnly}
           close={() => {
             filter('');
             add(false);
@@ -299,6 +329,7 @@ function FilePreview({
   version: AssetVersion;
   darkMode: boolean;
 }) {
+  const [pcm, setPcm] = useState<Int16Array>();
   const [url, show] = useState(''),
     [problem, fail] = useState('');
   const ui = useText();
@@ -308,7 +339,12 @@ function FilePreview({
     let link = '';
     request(urlOf(project, version), undefined, ctrl.signal)
       .then((r) => r.blob())
-      .then((blob) => {
+      .then(async (blob) => {
+        if (version.format === 'wav') {
+          const bytes = await blob.arrayBuffer();
+          if (!checkWave(new Uint8Array(bytes))) throw Error(ui('Invalid audio file.'));
+          if (!ctrl.signal.aborted) setPcm(new Int16Array(bytes, 44));
+        }
         if (!ctrl.signal.aborted) {
           link = URL.createObjectURL(blob);
           show(link);
@@ -325,7 +361,19 @@ function FilePreview({
   if (version.format === 'png') return <Picture id={project} blob={version.blob} alt={version.name} />;
   if (problem) return <p className="problem">{problem}</p>;
   if (!url) return <small>{ui('Loading…')}</small>;
-  if (version.format === 'wav') return <audio controls preload="metadata" src={url} />;
+  if (version.format === 'wav')
+    return (
+      <div className="as-audio">
+        <div className="sf-line spread">
+          <b>{version.name}</b>
+          <small>
+            {pcm && (pcm.length / sampleRate).toFixed(2) + ' s · ' + sampleRate / 1000 + ' kHz · WAV'}
+          </small>
+        </div>
+        <Waveform pcm={pcm} />
+        <audio aria-label={version.name} controls preload="metadata" src={url} />
+      </div>
+    );
   return (
     <Suspense fallback={<LoaderCircle className="animate-spin" />}>
       <Model glbPath={url} darkMode={darkMode} />
@@ -592,7 +640,7 @@ function AssetEditor({
   const Icon = icons[a.kind];
   return (
     <>
-      <div className="as-center">
+      <div className="as-center" data-human-only={hidden}>
         <div className="sf-line">
           <b>{a.name}</b>
           {version && (
@@ -707,7 +755,7 @@ function AssetEditor({
         )}
         {!panel && messages}
       </div>
-      <aside className="as-detail">
+      <aside className="as-detail" data-human-only={hidden}>
         <div className="sf-line">
           <Icon />
           <b>{ui(kinds[a.kind])}</b>
@@ -728,7 +776,11 @@ function AssetEditor({
             <Trash2 />
           </button>
         </div>
-        <Field label={ui('Asset name')} value={a.name} update={(name) => edit({ name }, 'name')} />
+        <Field
+          label={ui(audio ? 'Sound name' : 'Asset name')}
+          value={a.name}
+          update={(name) => edit({ name }, 'name')}
+        />
         <Field
           label={ui('Design brief')}
           value={a.brief}

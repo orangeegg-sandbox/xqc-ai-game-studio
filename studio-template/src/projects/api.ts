@@ -42,6 +42,7 @@ export type Connection = {
   sound?: boolean;
   actors?: Partial<Record<'traveler' | 'keeper', string>>;
   connected: boolean;
+  savedScene?: boolean;
   external?: boolean;
   error?: string;
   build?: string;

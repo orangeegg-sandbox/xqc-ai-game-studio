@@ -50,7 +50,6 @@
     .gu-tools,
     .gu-quick,
     .gu-rail-head,
-    .gu-demo,
     .gu-status,
     .gu-apply,
     .gu-head,
@@ -185,16 +184,6 @@
 .gu-scroll > .sf-btn {
   width: 100%;
   margin-top: 10px;
-}
-.gu-demo {
-  padding: 13px 17px;
-  border-top: 1px solid var(--line);
-  gap: 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.gu-demo:hover {
-  color: var(--accent);
 }
 .gu-middle {
   flex: 1;

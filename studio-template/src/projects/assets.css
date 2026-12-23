@@ -16,6 +16,23 @@
 .as-blank {
   flex-direction: column;
 }
+.screen-design h2 {
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.screen-design .screen-brief {
+  white-space: pre-wrap;
+  max-height: 26%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--sub);
+  line-height: 1.6;
+}
+.screen-design .sf-line select {
+  width: auto;
+  max-width: min(100%, 205px);
+}
 .as-root header {
   padding: 10px 16px;
   min-height: 52px;

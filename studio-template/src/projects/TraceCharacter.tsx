@@ -267,9 +267,7 @@ export function TraceCharacter({ id, initial, slot, choices, finish }: Props) {
       )}
       <small>
         {slot === 'traveler'
-          ? ui(
-              'Four-way walking needs three views. Upload them separately or choose Keeper for a single idle pose.',
-            )
+          ? ui('Four-way walking needs three views. Choose Idle animation to use one pose.')
           : ui('Make an idle animation from the selected silhouette.')}
         {ui('Tracing stays on this device.')}
       </small>

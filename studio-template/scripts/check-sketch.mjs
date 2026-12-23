@@ -299,7 +299,7 @@ await fixture(
     await save();
     assert.equal(read().boards[1].cards[0].attachments.length, 0);
     assert.equal(read().boards[1].cards[0].image, other.image);
-    await click('Canvas example');
+    await click('Canvas guide');
     await click('Open sketch tools', dialog);
     await click('Village layout', dialog);
     await click('Cancel', dialog);

@@ -703,7 +703,9 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
                   darkMode ? 'border-slate-700 text-slate-400' : 'border-slate-300 text-slate-500'
                 }`}
               >
-                {ui('Your queue is empty. Click any card across Canvas, Assets, Game UI, or Sounds to add a note.')}
+                {privateProject
+                  ? ui('Your queue is empty. Use Queue note on a Pink Note in Canvas to add a draft.')
+                  : ui('Your queue is empty. Click any card across Canvas, Assets, Game UI, or Sounds to add a note.')}
               </div>
             ) : filteredItems.length === 0 ? (
               <div

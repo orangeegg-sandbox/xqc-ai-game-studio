@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Waveform } from './Waveform';
+import { useEffect, useRef, useState } from 'react';
 import {
   AudioLines,
   Check,
@@ -63,28 +64,7 @@ const symbols = {
 };
 const initial: SoundWorkspace = { draft: starterMix, favorites: [], takes: [] };
 const noop = () => {};
-type Props = { local: Workspace; demo: () => void; darkMode: boolean };
-function Bars({ pcm }: { pcm?: Float32Array }) {
-  const values = useMemo(() => {
-    if (!pcm) return [];
-    const bars = Array.from({ length: 48 }, (_, i) => {
-      let sum = 0;
-      const start = Math.floor((i * pcm.length) / 48),
-        end = Math.floor(((i + 1) * pcm.length) / 48);
-      for (let j = start; j < end; j++) sum += pcm[j] * pcm[j];
-      return Math.sqrt(sum / Math.max(1, end - start));
-    });
-    const peak = Math.max(...bars, 0.0001);
-    return bars.map((n) => Math.round(4 + 92 * (n / peak) ** 0.62));
-  }, [pcm]);
-  return (
-    <div className="so-wave" aria-hidden="true">
-      {values.map((h, i) => (
-        <i key={i} style={{ height: h + '%' }} />
-      ))}
-    </div>
-  );
-}
+type Props = { local: Workspace; darkMode: boolean };
 function Slider({
   label,
   value,
@@ -118,7 +98,7 @@ function Slider({
     </label>
   );
 }
-export default function Sounds({ local: w, demo, darkMode }: Props) {
+export default function Sounds({ local: w, darkMode }: Props) {
   const ui = useText();
   const [box, width] = usePanelWidth(),
     [rail, resize] = useState(310);
@@ -428,7 +408,7 @@ export default function Sounds({ local: w, demo, darkMode }: Props) {
                     disabled={!samples}
                   >
                     {playing === k ? <Square /> : <Play />}
-                    <Bars pcm={samples} />
+                    <Waveform pcm={samples} />
                   </button>
                   <div className="sf-line">
                     <small className="so-name">{showRecipe(value)}</small>
@@ -704,9 +684,6 @@ export default function Sounds({ local: w, demo, darkMode }: Props) {
             >
               <Plus />
               {ui('Create task')}
-            </button>
-            <button className="sf-btn" onClick={demo}>
-              {ui('Sounds demo')}
             </button>
           </div>
         </Dialog>

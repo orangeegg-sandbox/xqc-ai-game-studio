@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Check,
   Columns3,
-  ExternalLink,
   Link2,
   ListPlus,
   MessageSquare,
@@ -53,7 +52,6 @@ type Nav = (tab: StudioTab, id?: string) => void;
 type Props = {
   w: Workspace;
   darkMode: boolean;
-  demo: () => void;
   dock: boolean;
   closeDocks: () => void;
   navigate: Nav;
@@ -146,11 +144,11 @@ function LinkField({
   for (const d of w.plan.intelligence?.decisions ?? []) targets.push({ kind: 'decision', id: d.id });
   for (const r of w.plan.rules) targets.push({ kind: 'rule', id: r.id });
   for (const s of w.plan.scenes) targets.push({ kind: 'scene', id: s.id });
-  if (w.plan.hud || w.project.connection?.hud)
+  if (w.usesHudEditor)
     for (const screen of screens) targets.push({ kind: 'hud', screen, layer: screenInfo[screen].layers[0] });
   for (const c of w.plan.sprites?.characters ?? []) targets.push({ kind: 'character', id: c.id });
   for (const asset of w.plan.assets ?? []) targets.push({ kind: 'asset', id: asset.id });
-  for (const id of events) targets.push({ kind: 'sound', id });
+  if (w.usesSoundMix) for (const id of events) targets.push({ kind: 'sound', id });
   return (
     <label className="sf-field">
       {ui('Linked to')}
@@ -301,7 +299,7 @@ function Linked({ link, w, go }: { link: TaskTarget; w: Workspace; go: Nav }) {
     </div>
   );
 }
-export default function Tasks({ w, darkMode, demo, dock, closeDocks, navigate, discuss }: Props) {
+export default function Tasks({ w, darkMode, dock, closeDocks, navigate, discuss }: Props) {
   const ui = useText();
   const [box, width] = usePanelWidth(),
     [rail, size] = useState(318);
@@ -335,9 +333,6 @@ export default function Tasks({ w, darkMode, demo, dock, closeDocks, navigate, d
         <header className="sf-line">
           <Columns3 />
           <h2>{ui('Studio task board')}</h2>
-          <button className="ic" title={ui('Office demo')} aria-label={ui('Office demo')} onClick={demo}>
-            <ExternalLink />
-          </button>
           <button
             className="ic push"
             disabled={!w.editor.canUndo}

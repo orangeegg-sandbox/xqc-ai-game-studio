@@ -62,25 +62,14 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   await save();
   const before = state();
   assert.equal(before.plan.boards[0].cards[0].title, 'Local-only compass');
-  for (const tab of ['Tasks', 'Assets', 'Game UI', 'Animations', 'Sounds']) {
+  for (const [tab, heading] of [['Tasks','Studio task board'],['Assets','Asset library'],['Game UI','Design your first screen'],['Animations','Sprite animation'],['Sounds','No sounds yet']]) {
     await go(tab);
-    if (tab === 'Assets') {
-      await page.getByRole('heading', { name: 'Character sprites', exact: true }).waitFor();
-      await click('Demo Gallery');
-    }
-    if (tab === 'Tasks') await click('Office demo');
-    if (tab === 'Animations') await click('Mocap demo');
-    if (tab === 'Sounds') {await click('Sound options');await click('Sounds demo');}
-    await page.locator('.studio-demo-notice').waitFor();
+    await page.getByRole('heading',{name:heading,exact:true}).waitFor();
     await page.locator('[data-loading-workspace]').waitFor({ state: 'hidden' });
     assert.equal(new URL(page.url()).searchParams.get('project'), id);
-    assert.ok(
-      await page
-        .locator('main')
-        .first()
-        .evaluate((el) => el.innerText.trim().length > 40),
-    );
-    await page.keyboard.press('Control+z');
+    assert.equal(await page.locator('.studio-demo-notice').count(),0);
+    assert.doesNotMatch(await page.locator('main').first().innerText(),/Demo Gallery|Mocap demo|Office demo|Sounds demo|Keeper greeting|Tower Build Wheel|Mech #21/);
+    assert.deepEqual(state(),before);
   }
   await page.keyboard.press('Control+k');
   await page.getByPlaceholder(/Jump to any tab/).fill('Local-only compass');
@@ -131,6 +120,6 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   await page.locator('.rv-proof summary').waitFor();
   await shot('native-dark-review');
   console.log(
-    'Original workbench passed: both samples, seven primary views, project search, dock, map, dark theme, fully visible story routes and read-only demo navigation.',
+    'Original workbench passed: both samples, seven primary views, project search, dock, map, dark theme, fully visible story routes and project-only navigation.',
   );
 });

@@ -52,6 +52,7 @@ import type { usePlan } from './usePlan';
 import './chat.css';
 import { agentNames } from '../../projects/chat-models.mjs';
 import { enabled } from '../../projects/connectors.mjs';
+import { soundView } from '../../projects/sounds.mjs';
 import { useProviders, type Agent, type Capability, type Selection } from './ProviderState';
 import { ChatModel, generationName, ProviderIcon } from './ModelPicker';
 import { ChatFiles, useChatFiles, type FileMeta } from './ChatFiles';
@@ -285,7 +286,10 @@ export function Chat({
   const { project: stored, flush } = editor;
   const policy = useMemo(() => visibility(stored.plan), [stored.plan]);
   const project = useMemo<Project>(
-    () => ({ ...stored, plan: agentPlan(stored.plan, policy) as Project['plan'] }),
+    () => ({
+      ...stored,
+      plan: agentPlan(soundView(stored.plan, stored.connection), policy) as Project['plan'],
+    }),
     [stored, policy],
   );
   const reusable = (job: Job) => reusableExchange(job, stored.plan, policy);
@@ -1013,6 +1017,7 @@ export function Chat({
               </button>
             ) : (
               local &&
+              project.connection?.external &&
               target?.kind !== 'board' && (
                 <button
                   type="button"

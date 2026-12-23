@@ -60,6 +60,7 @@ const GalleryTab = lazy(() =>
 const Model3DInspectorTab = lazy(() =>
   import('./tabs/Model3DInspectorTab').then(({ Model3DInspectorTab }) => ({ default: Model3DInspectorTab }))
 );
+const ScreenDesigns = lazy(()=>import('./projects/ScreenDesigns'));
 const GameUI = lazy(() => import('./projects/GameUI'));
 const UiHudPreviewTab = lazy(() =>
   import('./tabs/UiHudPreviewTab').then(({ UiHudPreviewTab }) => ({ default: UiHudPreviewTab }))
@@ -179,17 +180,13 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const [activeGame, setActiveGame] = useState<GameId>(initial.game);
   // A Canvas URL may also identify the section being read beside the board.
   const [activeTab, setActiveTab] = useState<StudioTab>(() =>
+    local && initial.tab === '3d-inspect' ? 'gallery' :
     initial.tab === 'canvas' && local?.chapter && window.innerWidth < 960 ? 'bible' : initial.tab
   );
   const [inspected3DAssetId, setInspected3DAssetId] = useState<string>(
     initial.assetId || 'sh-mech-v2'
   );
   const [inspectStartInMarkup, setInspectStartInMarkup] = useState<boolean>(true);
-  const [sampleGallery, setSampleGallery] = useState(false);
-  const [sampleTasks,setSampleTasks]=useState(false);
-  const [sampleSound,setSampleSound]=useState(false);
-  const [sampleMotion,setSampleMotion]=useState(false);
-  const [sampleUI, setSampleUI] = useState(false);
   const [openingUI,setOpeningUI]=useState(false);
   const [referenceArt, setReferenceArt] = useState<string>();
   const [returnToGalleryAssetId, setReturnToGalleryAssetId] = useState<string | null>(null);
@@ -248,13 +245,14 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       }
     : activeProject;
   const reviewing = local?.reviewOpen;
-  const spritesOpen = !!local && activeTab === 'gallery' && !sampleGallery;
-  const editableUI = !!(local?.project.connection?.hud || local?.plan.hud);
-  const uiOpen = editableUI && activeTab === 'ui-hud' && !sampleUI;
-  const motionOpen=!!local&&activeTab==='anim-mocap'&&!sampleMotion;
-  const soundsOpen=!!local&&activeTab==='sounds'&&!sampleSound;
-  const tasksOpen=!!local&&activeTab==='kanban'&&!sampleTasks;
-  const demoTab = !tasksOpen&&!soundsOpen && !!local && !reviewing && !spritesOpen && !uiOpen && !motionOpen && !['bible', 'canvas', 'systems'].includes(activeTab);
+  // A saved project always owns its tabs. Only the separate demo workspace
+  // can render sample galleries, screens, mocap, office or audio tracks.
+  const spritesOpen = !!local && activeTab === 'gallery';
+  const uiOpen = !!local && activeTab === 'ui-hud';
+  const liveLayout = local?.usesHudEditor;
+  const motionOpen = !!local && activeTab === 'anim-mocap';
+  const soundsOpen = !!local && activeTab === 'sounds';
+  const tasksOpen = !!local && activeTab === 'kanban';
   const [mainRef, mainWidth] = usePanelWidth();
   const [inspecting, showInspector] = useState(false);
   const [assessment, assess] = useState<Report>();
@@ -273,10 +271,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     if (!local) return;
     // Avoid running the full route analysis on every pointer move during a drag.
     const tick = window.setTimeout(() => {
-      assess(checkDesign(local.plan, local.project.connection?.hud) as Report);
+      assess(checkDesign(local.contextPlan, local.project.connection?.hud) as Report);
     }, 220);
     return () => window.clearTimeout(tick);
-  }, [local?.plan, local?.project.connection?.hud]);
+  }, [local?.contextPlan, local?.project.connection?.hud]);
   const docked = bibleDrawerOpen || queueDrawerOpen || !!local?.chat || inspecting;
   const dockSize = inspecting ? 314 : bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
   // Inspectors in the remaining sample tabs own their internal layout. Keep
@@ -332,14 +330,14 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     local?.showChat(true);
   };
   const navigate = (tab: StudioTab, target?: string | null) => {
+    if(local && tab==='3d-inspect') tab='gallery';
     local?.attach(undefined);
     if(tab==='kanban'){
-      setSampleTasks(false);
       if(target) {closeDocks();local?.selectTask(target);}
     }
     if (tab === 'sounds') {
-      setSampleSound(false);
-      const id=soundEvents.find(key=>key===target);if(id)local?.selectSound(id);
+      if(local&&!local.usesSoundMix&&target)local.selectAudio(target);
+      else {const id=soundEvents.find(key=>key===target);if(id)local?.selectSound(id);}
     }
     if(local&&target&&tab==='gallery'&&local.plan.assets?.some(a=>a.id===target)){
       local.showAssetLibrary(true);local.selectAsset(target);
@@ -348,10 +346,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       const actor=local.plan.sprites?.characters.find(c=>c.id===target);
       if(actor){local.showAssetLibrary(false);local.setActorView({character:actor.id,version:''});local.setMotion({clip:0,from:0,to:0});}
     }
-    if (tab === 'anim-mocap') setSampleMotion(false);
-    if (tab === 'gallery') setSampleGallery(false);
     if (tab === 'ui-hud') {
-      setSampleUI(false);
+      if(local && !liveLayout && target) local.selectScreenDesign(target);
       const screen = screens.find(s=>s===target)??(reviewing && local?.plan.reviews.find(r=>r.id===local.reviewId)?.hudScreen);
       if (screen) {local?.setHudScreen(screen);local?.showInGame(false);}
     }
@@ -493,11 +489,13 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       url.searchParams.delete('game');
       if(spritesOpen&&!reviewing&&local.assetLibrary)url.searchParams.set('asset',local.asset||local.plan.assets?.[0]?.id||'library');
       else url.searchParams.delete('asset');
+      if(soundsOpen&&!reviewing&&!local.usesSoundMix&&local.audioAsset)url.searchParams.set('audio',local.audioAsset.id);
+      else url.searchParams.delete('audio');
       if(tasksOpen&&!reviewing&&local.plan.tasks?.some(t=>t.id===local.task))url.searchParams.set('task',local.task);
       else url.searchParams.delete('task');
-      if(uiOpen&&!reviewing)url.searchParams.set('screen',local.hudScreen);
+      if(uiOpen&&!reviewing&&(liveLayout||local.screenDesign))url.searchParams.set('screen',liveLayout?local.hudScreen:local.screenDesign!.id);
       else url.searchParams.delete('screen');
-      if(uiOpen&&!reviewing&&local.hudLayer)url.searchParams.set('layer',local.hudLayer);
+      if(uiOpen&&liveLayout&&!reviewing&&local.hudLayer)url.searchParams.set('layer',local.hudLayer);
       else url.searchParams.delete('layer');
       if (activeTab === 'canvas' && local.board) url.searchParams.set('board', local.board);
       else url.searchParams.delete('board');
@@ -535,7 +533,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     window.history.replaceState({}, '', url.toString());
   }, [
     activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen,
-    reviewing, projectsOpen, uiOpen, local?.hudScreen, local?.hudLayer, tasksOpen, local?.task,
+    reviewing, projectsOpen, uiOpen,liveLayout,local?.screenDesign?.id,local?.audioAsset?.id,local?.hudScreen, local?.hudLayer, tasksOpen, local?.task,
     spritesOpen, local?.asset, local?.assetLibrary, local?.storyMode, local?.scene, local?.roomMode,
     local?.point, local?.insight, local?.subject,
   ]);
@@ -560,7 +558,6 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         setSearchOpen((v) => !v);
       } else if (
         local &&
-        !demoTab &&
         !queueDrawerOpen &&
         !searchOpen &&
         !helpOpen &&
@@ -572,7 +569,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         local.editor.step(!e.shiftKey && e.key.toLowerCase() === 'z');
       } else if (
         (e.ctrlKey || e.metaKey) &&
-        (!local || demoTab || queueDrawerOpen) &&
+        (!local || queueDrawerOpen) &&
         !e.shiftKey &&
         e.key.toLowerCase() === 'z' &&
         undoToast
@@ -596,10 +593,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undoToast, handleRunUndo, helpOpen, local, demoTab, queueDrawerOpen, searchOpen, focusDrawer, libraryOpen, askCodexOpen]);
+  }, [undoToast, handleRunUndo, helpOpen, local, queueDrawerOpen, searchOpen, focusDrawer, libraryOpen, askCodexOpen]);
 
   // Keep Three.js out of the planning workspace until a 3D demo is opened.
-  const watchModels = !reviewing && !spritesOpen && !motionOpen && ['gallery', '3d-inspect', 'anim-mocap'].includes(activeTab);
+  const watchModels = !local && !reviewing && ['gallery', '3d-inspect', 'anim-mocap'].includes(activeTab);
   useEffect(() => {
     if (!watchModels) return;
     let closed = false;
@@ -720,7 +717,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       const newItem: DrawerQueueItem = {
         itemId: `rq-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         targetId: entry.targetId,
-        targetName: local&&!['canvas','bible','systems'].includes(entry.tab) ? 'Demo · '+entry.targetName:entry.targetName,
+        targetName: entry.targetName,
         tab: entry.tab,
         note: entry.note,
         attachments: entry.attachments ?? [],
@@ -745,7 +742,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         }));
       });
     },
-    [activeGame, !!local, triggerUndoToast]
+    [activeGame, triggerUndoToast]
   );
 
   const handleAddBatchToReviewQueue = useCallback(
@@ -765,7 +762,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       const newItems: DrawerQueueItem[] = entries.map((entry, idx) => ({
         itemId: `rq-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
         targetId: entry.targetId,
-        targetName: local&&!['canvas','bible','systems'].includes(entry.tab) ? 'Demo · '+entry.targetName:entry.targetName,
+        targetName: entry.targetName,
         tab: entry.tab,
         note: entry.note,
         attachments: entry.attachments ?? [],
@@ -785,7 +782,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         }));
       });
     },
-    [activeGame, !!local, triggerUndoToast]
+    [activeGame, triggerUndoToast]
   );
 
   const handleDuplicateQueueItem = (itemId: string) => {
@@ -984,7 +981,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
               }}
             />
           )}
-          {local.brief&&<Brief plan={local.plan} hud={local.project.connection?.hud} initial={local.brief}
+          {local.brief&&<Brief plan={local.contextPlan} hud={local.project.connection?.hud} initial={local.brief}
             close={()=>local.openBrief(undefined)} stage={text=>{local.openBrief(undefined);local.attach(undefined);local.stageBrief(text);openChat()}}/>}
           {local.taskIntent&&<NewTask w={local} intent={local.taskIntent} show={id=>navigate('kanban',id)}/>}
           {local.overview && (
@@ -999,29 +996,6 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             />
           )}
           {local.engine.panel}
-          {demoTab && (
-            <div className="studio-demo-notice">
-              <b>{ui('Demo ·')} {activeProject.name}</b>
-              <span>{ui('Demo changes are temporary')}</span>
-              {activeTab === 'ui-hud' ? (
-                editableUI
-                  ? <button type="button" onClick={() => setSampleUI(false)}>{ui('Game UI')}</button>
-                  : <button type="button" disabled={openingUI || local.agentBusy} onClick={openHotaruUI}>
-                      {openingUI ? ui('Opening…') : ui('Open Hotaru Crossing in Game UI')}
-                    </button>
-              ) : activeTab==='kanban'?(
-                <button type="button" onClick={()=>setSampleTasks(false)}>{ui('Studio task board')}</button>
-              ) : activeTab==='sounds'?(
-                <button type="button" onClick={()=>setSampleSound(false)}>{ui('Sounds Lab')}</button>
-              ) : activeTab==='anim-mocap'?(
-                <button type="button" onClick={()=>setSampleMotion(false)}>{ui('Sprite animation')}</button>
-              ) : activeTab === 'gallery' ? (
-                <button type="button" onClick={() => setSampleGallery(false)}>{ui('Character sprites')}</button>
-              ) : (
-                <button type="button" onClick={() => navigate('canvas')}>{ui('Back to Canvas')}</button>
-              )}
-            </div>
-          )}
         </>
       )}
       {!local && activeTab === 'gallery' && (
@@ -1112,16 +1086,15 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {local && spritesOpen && local.assetLibrary && <AssetLibrary w={local} darkMode={darkMode} demo={()=>setSampleGallery(true)}/>}
+              {local && spritesOpen && local.assetLibrary && <AssetLibrary w={local} darkMode={darkMode}/>}
               {local && spritesOpen && !local.assetLibrary && (
                 <Characters
                   local={local}
-                  demo={() => setSampleGallery(true)}
                   reference={referenceArt}
                   clearReference={() => setReferenceArt(undefined)}
                 />
               )}
-              {activeTab === 'gallery' && !spritesOpen && (
+              {!local && activeTab === 'gallery' && (
                 <GalleryTab
                   dataset={dataset}
                   activeGame={activeGame}
@@ -1140,7 +1113,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {activeTab === '3d-inspect' && inspected3DAsset && (
+              {!local && activeTab === '3d-inspect' && inspected3DAsset && (
                 <Model3DInspectorTab
                   dataset={dataset}
                   asset={inspected3DAsset}
@@ -1159,10 +1132,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {uiOpen && local && (
-                <GameUI local={local} darkMode={darkMode} demo={()=>setSampleUI(true)} />
+              {uiOpen && local && (liveLayout
+                ? <GameUI local={local} darkMode={darkMode} />
+                : <ScreenDesigns w={local} openBible={id=>navigate('bible',id)} />
               )}
-              {activeTab === 'ui-hud' && !uiOpen && (
+              {!local && activeTab === 'ui-hud' && (
                 <UiHudPreviewTab
                   activeGame={activeGame}
                   activeProject={activeProject}
@@ -1187,8 +1161,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {motionOpen && local&&<Animations local={local} darkMode={darkMode} assets={()=>{local.showAssetLibrary(false);navigate('gallery')}} demo={()=>setSampleMotion(true)}/>}
-              {activeTab === 'anim-mocap' && !motionOpen && (
+              {motionOpen && local&&<Animations local={local} darkMode={darkMode} assets={()=>{local.showAssetLibrary(false);navigate('gallery')}}/>}
+              {!local && activeTab === 'anim-mocap' && (
                 <AnimationMocapTab
                   activeGame={activeGame}
                   activeProject={activeProject}
@@ -1197,8 +1171,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {tasksOpen&&local&&<Tasks w={local} darkMode={darkMode} dock={docked} closeDocks={closeDocks} navigate={navigate} discuss={()=>openChat()} demo={()=>setSampleTasks(true)}/>}
-              {activeTab === 'kanban' && !tasksOpen && (
+              {tasksOpen&&local&&<Tasks w={local} darkMode={darkMode} dock={docked} closeDocks={closeDocks} navigate={navigate} discuss={()=>openChat()}/>}
+              {!local && activeTab === 'kanban' && (
                 <KanbanOfficeTab
                   docked={docked}
                   showTask={closeDocks}
@@ -1214,8 +1188,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {soundsOpen && local&&<Sounds local={local} darkMode={darkMode} demo={()=>setSampleSound(true)}/>}
-              {activeTab === 'sounds' && !soundsOpen && (
+              {soundsOpen && local && (local.usesSoundMix
+                ? <Sounds local={local} darkMode={darkMode}/>
+                : <AssetLibrary w={local} darkMode={darkMode} audioOnly />
+              )}
+              {!local && activeTab === 'sounds' && (
                 <SoundsLabTab
                   dataset={dataset}
                   activeGame={activeGame}
@@ -1268,7 +1245,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 editor={local.editor}
                 open={local.chat}
                 close={() => local.showChat(false)}
-                target={demoTab?undefined:chatTarget(local,activeTab)}
+                target={chatTarget(local,activeTab)}
                 task={(intent,target)=>local.startTask({
                   ...intent,target:intent.target??taskLink(target),
                   sourceCards:target?.kind==='cards'?target.cards:undefined
@@ -1415,6 +1392,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
 
       {/* Per-Module First-Visit Product Tour (reopen pill lives cleanly in TopBar) */}
       <ModuleTour
+        local={local}
         tab={activeTab}
         darkMode={darkMode}
         manualOpenNonce={tourOpenNonce}

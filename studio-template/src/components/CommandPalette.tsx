@@ -89,14 +89,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const items = useMemo<PaletteItem[]>(() => {
     const out: PaletteItem[] = [
       // Go to (Studio workspaces and Canvas tools)
-      { id: 'tab-kanban', label: ui('Tasks (Kanban & Studio Floor)'), sublabel: local?ui('Tasks, linked reviews and acceptance criteria'):ui('Live AI team floor, tasks & before/after review'), keywords: 'tasks kanban office bots review', group: 'Go to', tab: 'kanban' },
+      { id: 'tab-kanban', label: local?ui('Tasks'):ui('Tasks (Kanban & Studio Floor)'), sublabel: local?ui('Tasks, linked reviews and acceptance criteria'):ui('Live AI team floor, tasks & before/after review'), keywords: 'tasks kanban office bots review', group: 'Go to', tab: 'kanban' },
       { id: 'tab-canvas', label: ui('Canvas (Ideas & Boards)'), sublabel: ui('Multi-board whiteboard · Sketch ideas, pick & iterate with AI'), keywords: 'canvas whiteboard sketch sticky thariq boards', group: 'Go to', tab: 'canvas' },
       { id: 'tab-bible', label: 'Game Bible', sublabel: ui('Linked multi-doc vault · [[WikiLinks]], WYSIWYG & highlight-to-cite'), keywords: 'bible doc plan cite markdown obsidian vault wikilinks', group: 'Go to', tab: 'bible' },
-      { id: 'tab-gallery', label: ui('Assets & Character Dossier'), sublabel: ui('Browse 3D models, 2D art, Adjust Look & Compare'), keywords: 'assets gallery models characters 3d dossier', group: 'Go to', tab: 'gallery' },
-      { id: 'tab-ui-hud', label: ui('Game UI & HUD'), sublabel: ui('Drag HUD widgets, swipe themes, draw markup'), keywords: 'game ui hud menu preview', group: 'Go to', tab: 'ui-hud' },
+      { id: 'tab-gallery', label: local?ui('Assets'):ui('Assets & Character Dossier'), sublabel: local?ui('Asset library'):ui('Browse 3D models, 2D art, Adjust Look & Compare'), keywords: 'assets gallery models characters 3d dossier', group: 'Go to', tab: 'gallery' },
+      { id: 'tab-ui-hud', label: local?ui('Game UI'):ui('Game UI & HUD'), sublabel: local?ui(local.usesHudEditor?'Game UI screens and element layers':'Interface designs from Game Bible'):ui('Drag HUD widgets, swipe themes, draw markup'), keywords: 'game ui hud menu preview', group: 'Go to', tab: 'ui-hud' },
       { id: 'tab-systems', label: ui('Flow'), sublabel: ui('Canvas'),keywords:'story flow nodes',group:'Go to',tab:'systems',targetId:'story' },
-      { id: 'tab-mocap', label: ui('Animations & Mocap'), sublabel: local?ui('Sprite clips, timing and game preview'):ui('4-view mocap, multi-range timeline & character moves'), keywords: 'animations mocap timeline sprites moves', group: 'Go to', tab: 'anim-mocap' },
-      { id: 'tab-sounds', label: ui('Sounds Lab'), sublabel: local?ui('Mix, audition and export game sounds'):ui('Music, SFX, Play over music & Voice Cast'), keywords: 'sounds audio music sfx voice', group: 'Go to', tab: 'sounds' },
+      { id: 'tab-mocap', label: local?ui('Animations'):ui('Animations & Mocap'), sublabel: local?ui('Sprite clips, timing and game preview'):ui('4-view mocap, multi-range timeline & character moves'), keywords: 'animations mocap timeline sprites moves', group: 'Go to', tab: 'anim-mocap' },
+      { id: 'tab-sounds', label: local?ui('Sounds'):ui('Sounds Lab'), sublabel: local?local.usesSoundMix?ui('Mix, audition and export game sounds'):ui('Project audio'):ui('Music, SFX, Play over music & Voice Cast'), keywords: 'sounds audio music sfx voice', group: 'Go to', tab: 'sounds' },
       // Actions
       {
         id: 'act-theme',
@@ -254,16 +254,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           targetId: rule.id,
         });
       for(const task of local.plan.tasks??[])out.push({id:task.id,label:task.title||ui('Untitled task'),sublabel:ui('Tasks'),keywords:task.note+' '+task.criteria,group:'Kanban Tasks',tab:'kanban',targetId:task.id});
-      if(local.project.connection?.hud||local.plan.hud)for(const key of screens){
+      if(local.usesHudEditor)for(const key of screens){
         const catalog=local.plan.hud?.catalogs?.find(c=>c.screens.includes(key));
         out.push({id:'hud-'+key,label:ui(screenInfo[key].name),sublabel:[ui('Game UI'),catalog?.name??ui(screenInfo[key].area)].join(' · '),keywords:key+' '+(catalog?.name??''),group:'Go to',tab:'ui-hud',targetId:key});
       }
-      for(const asset of local.plan.assets??[])out.push({id:asset.id,label:asset.name,sublabel:ui('Asset library'),keywords:asset.brief,group:'3D & Assets',tab:'gallery',targetId:asset.id});
+      if(!local.usesHudEditor)for(const screen of local.interfaces)
+        out.push({id:'interface-'+screen.id,label:screen.title,sublabel:ui('Game UI'),keywords:sectionText(screen),group:'Go to',tab:'ui-hud',targetId:screen.id});
+      for(const asset of local.plan.assets??[]){
+        const audio=asset.kind==='audio'&&!local.usesSoundMix;
+        out.push({id:asset.id,label:asset.name,sublabel:ui(audio?'Sounds':'Asset library'),keywords:asset.brief,group:audio?'Sounds Lab':'3D & Assets',tab:audio?'sounds':'gallery',targetId:asset.id});
+      }
       for(const actor of local.plan.sprites?.characters??[]){
         out.push({id:actor.id,label:actor.name,sublabel:ui('Assets'),group:'3D & Assets',tab:'gallery',targetId:actor.id});
         out.push({id:'motion-'+actor.id,label:actor.name,sublabel:ui('Animations'),group:'3D & Assets',tab:'anim-mocap',targetId:actor.id});
       }
-      for(const id of events)out.push({id:'sound-'+id,label:ui(soundInfo[id].title),sublabel:ui('Sounds Lab'),keywords:id+' '+ui(soundInfo[id].category),group:'Sounds Lab',tab:'sounds',targetId:id});
+      if(local.usesSoundMix)for(const id of events)out.push({id:'sound-'+id,label:ui(soundInfo[id].title),sublabel:ui('Sounds Lab'),keywords:id+' '+ui(soundInfo[id].category),group:'Sounds Lab',tab:'sounds',targetId:id});
       for (const r of local.plan.reviews)
         out.push({
           id: r.id,

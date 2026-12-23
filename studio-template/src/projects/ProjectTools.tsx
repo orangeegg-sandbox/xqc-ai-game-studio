@@ -85,13 +85,7 @@ export function ProjectPicker({
               void run(async () => projectUrl(await api<Project>('projects', { name: name.trim() })));
           }}
         >
-          <Field
-            label={ui('Project name')}
-            value={name}
-            update={rename}
-            focus
-            hint={ui('e.g. The Last Ferry')}
-          />
+          <Field label={ui('Project name')} value={name} update={rename} focus />
           <p>{ui('Start with a blank local canvas. You can connect an engine and an agent later.')}</p>
           <div className="sf-line">
             <button type="button" className="sf-btn" onClick={() => create(false)}>
@@ -599,7 +593,7 @@ export function LocalReview({
         create={w.createReview}
         captureControls={(r) => (
           <>
-            {r.hudScreen && (w.project.connection?.hud || w.plan.hud) && (
+            {r.hudScreen && w.usesHudEditor && (
               <button
                 className="sf-btn"
                 onClick={() => {

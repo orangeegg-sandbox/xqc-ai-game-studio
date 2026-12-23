@@ -29,7 +29,7 @@ import { Dialog, Field, ImageInput, Picture } from './ui';
 import { Frame, blankPan, type Layout, type Geometry, type Tool } from './Frames';
 import './review.css';
 
-export type Origin = { section?: string; scene?: string };
+export type Origin = { section?: string; scene?: string; reference?: string };
 export type AttachmentSelection = { review: string; mark?: string; left?: string; right?: string };
 type Props = Editing & {
   project?: import('./api').Project;
@@ -49,16 +49,29 @@ type Props = Editing & {
 };
 function newReview(origin: Origin, plan: Plan): Review {
   const scene = plan.scenes.find((s) => s.id === origin.scene);
-  const title =
-    scene?.title || plan.sections.find((a) => a.id === origin.section)?.title || textNow('New review');
+  const section = plan.sections.find((s) => s.id === origin.section);
+  const title = scene?.title || section?.title || textNow('New review');
+  const screen = section?.object?.kind === 'interface';
+  const reference: Version | undefined =
+    screen && origin.reference
+      ? {
+          id: uid(),
+          blob: origin.reference,
+          side: 'A',
+          source: 'reference',
+          created: Date.now(),
+          label: section.media?.find((m) => m.blob === origin.reference)?.name || title,
+          captureId: null,
+        }
+      : undefined;
   return {
     id: uid(),
-    name: (title + textNow(' · Arrival')).slice(0, 160),
+    name: (screen ? title : title + textNow(' · Arrival')).slice(0, 160),
     route: 'arrival',
     sections: origin.section ? [origin.section] : [],
     scenes: origin.scene ? [origin.scene] : [],
-    versions: [],
-    target: null,
+    versions: reference ? [reference] : [],
+    target: reference?.id ?? null,
     active: null,
     approved: null,
     notes: [],
@@ -88,18 +101,20 @@ function ReviewSetup({
     <Dialog title={current ? ui('Edit review and links') : ui('New visual review')} close={close}>
       <div className="sf-stack">
         <Field label={ui('Review name')} value={v.name} update={(name) => set({ ...v, name })} focus />
-        <label className="sf-field">
-          {ui('Game camera')}
-          <select
-            aria-label={ui('Game camera')}
-            disabled={!!current?.hudScreen || !!current?.versions.some((a) => a.source === 'capture')}
-            value={v.route}
-            onChange={(e) => set({ ...v, route: e.target.value as Review['route'] })}
-          >
-            <option value="arrival">{ui('Arrival')}</option>
-            <option value="return">{ui('Return')}</option>
-          </select>
-        </label>
+        {!plan.sections.some((s) => s.object?.kind === 'interface' && v.sections.includes(s.id)) && (
+          <label className="sf-field">
+            {ui('Game camera')}
+            <select
+              aria-label={ui('Game camera')}
+              disabled={!!current?.hudScreen || !!current?.versions.some((a) => a.source === 'capture')}
+              value={v.route}
+              onChange={(e) => set({ ...v, route: e.target.value as Review['route'] })}
+            >
+              <option value="arrival">{ui('Arrival')}</option>
+              <option value="return">{ui('Return')}</option>
+            </select>
+          </label>
+        )}
         <p>
           {ui('Choose the design sections and story nodes for this scene. Both will open the same review.')}
         </p>

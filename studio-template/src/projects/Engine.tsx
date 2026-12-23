@@ -118,6 +118,7 @@ export function useEngine(
   const abort = useRef<AbortController | null>(null);
   const { project } = editor;
   const connection = project.connection;
+  const bound = !!(connection?.external || connection?.connected || connection?.savedScene);
   const enabled = connection?.connected && !connection.error;
   const [ticket, watch] = useState(() => previousTicket(project.id));
   useEffect(() => {
@@ -277,10 +278,17 @@ export function useEngine(
                 openDelivery();
               }}
             >
-              {ui('Engine files')} · {ui('Play story preview')}
+              {ui('Engine files')}
+              {project.plan.start && ' · ' + ui('Play story preview')}
             </button>
             <div className="sf-line spread">
-              <h3>{connection?.external ? ui('Hotaru Crossing · Three.js') : ui('Three.js · Ferry Gate')}</h3>
+              <h3>
+                {connection?.external
+                  ? ui('Hotaru Crossing · Three.js')
+                  : bound
+                    ? ui('Three.js · Ferry Gate')
+                    : ui('Game connection')}
+              </h3>
               <b className={enabled ? 'good' : ''}>
                 {enabled ? ui('Connected') : connection?.error ? ui('Needs attention') : ui('Not connected')}
               </b>
@@ -295,6 +303,8 @@ export function useEngine(
                   )}
                 </p>
               </Info>
+            ) : !bound ? (
+              <p>{ui('Use Engine files to choose an engine and prepare this project’s assets.')}</p>
             ) : (
               <>
                 <p>
@@ -334,24 +344,24 @@ export function useEngine(
                 {ui('Export scene settings')}
               </button>
             )}
-            <button className="sf-btn" onClick={() => run('connection')} disabled={working}>
-              {connection?.connected ? (
-                <>
-                  <LogOut />
-                  {ui('Disconnect and keep files')}
-                </>
-              ) : (
-                <>
-                  <Plug />
-                  {connection?.external
-                    ? ui('Reconnect Hotaru Crossing')
-                    : ui('Connect the local ferry example')}
-                </>
-              )}
-            </button>
-            {!connection?.connected && !connection?.external && (
+            {bound && (
+              <button className="sf-btn" onClick={() => run('connection')} disabled={working}>
+                {connection?.connected ? (
+                  <>
+                    <LogOut />
+                    {ui('Disconnect and keep files')}
+                  </>
+                ) : (
+                  <>
+                    <Plug />
+                    {connection?.external ? ui('Reconnect Hotaru Crossing') : ui('Reconnect saved scene')}
+                  </>
+                )}
+              </button>
+            )}
+            {!bound && (
               <label className="sf-field">
-                {ui('Or choose a compatible dock.scene.json for a new project')}
+                {ui('Import a compatible Three.js dock.scene.json')}
                 <input
                   type="file"
                   disabled={working}
@@ -364,11 +374,6 @@ export function useEngine(
                 />
               </label>
             )}
-            <small>
-              {ui(
-                'Tests run on manual capture or an authorized change. Godot, Unity and Unreal are not connected yet.',
-              )}
-            </small>
           </>
         )}
         {working && (

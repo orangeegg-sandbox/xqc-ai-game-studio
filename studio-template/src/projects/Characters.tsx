@@ -38,7 +38,7 @@ import {
 import type { Workspace } from './workspace';
 import './characters.css';
 
-type Props = { local: Workspace; demo: () => void; reference?: string; clearReference: () => void };
+type Props = { local: Workspace; reference?: string; clearReference: () => void };
 type Operation = 'create' | 'remix' | 'tools' | 'preview' | 'pack' | 'reset';
 type Work = { edited: boolean; pending: boolean; version?: string };
 type Saved = { project: Project; character: string; version: string };
@@ -226,11 +226,12 @@ function Animation({ id, item, v, source }: { id: string; item: Character; v: Ve
   );
 }
 
-export default function Characters({ local: w, demo, reference, clearReference }: Props) {
+export default function Characters({ local: w, reference, clearReference }: Props) {
   const ui = useText();
   const editor = w.editor,
     p = w.plan;
   const chars = p.sprites?.characters ?? [];
+  const starterArt = !!w.project.connection?.external;
   const starters = (['traveler', 'keeper'] as const).filter(
     (slot) => !chars.some((c) => c.slot === slot && c.versions.some((ver) => ver.layout === 'hotaru')),
   );
@@ -477,9 +478,6 @@ export default function Characters({ local: w, demo, reference, clearReference }
             {ui('Asset library')}
             {p.assets?.length ? ' · ' + p.assets.length : ''}
           </button>
-          <button className="sc-text sc-demo" onClick={demo}>
-            {ui('Demo Gallery')}
-          </button>
         </div>
         <div className="sf-line">
           <button className="sc-connector" onClick={() => dialog('tools')} title={ui('Aseprite plugin')}>
@@ -510,16 +508,22 @@ export default function Characters({ local: w, demo, reference, clearReference }
               <span>
                 <strong>{c.name}</strong>
                 <small>
-                  {ui(names[c.slot])} · {c.versions.length}{' '}
-                  {c.versions.length === 1 ? ui('version') : ui('versions')}
+                  {ui(
+                    starterArt ? names[c.slot] : c.slot === 'traveler' ? 'Four-way walk' : 'Idle animation',
+                  )}{' '}
+                  · {c.versions.length} {c.versions.length === 1 ? ui('version') : ui('versions')}
                 </small>
               </span>
               {p.sprites?.equipped[c.slot] &&
                 c.versions.some((r) => r.id === p.sprites?.equipped[c.slot]) && <Check className="good" />}
             </button>
           ))}
-          {!chars.length && <p>{ui('Start with an example, artwork or a concept image.')}</p>}
-          {chars.length > 0 && starters.length > 0 && (
+          {!chars.length && (
+            <p>
+              {ui(starterArt ? 'Start with an example, artwork or a concept image.' : 'No characters yet')}
+            </p>
+          )}
+          {starterArt && chars.length > 0 && starters.length > 0 && (
             <div className="sc-start">
               <h3>{ui('Hotaru · Starter art')}</h3>
               {starters.map((slot) => (
@@ -622,6 +626,15 @@ export default function Characters({ local: w, demo, reference, clearReference }
                 </small>
               )}
             </div>
+          ) : !starterArt ? (
+            <div className="sc-blank">
+              <ImagePlus />
+              <h2>{ui('Create your first character')}</h2>
+              <p>{ui('Import artwork, trace a reference or generate an original character.')}</p>
+              <button type="button" className="sf-btn" onClick={() => w.showAssetLibrary(true)}>
+                {ui('Open asset library')}
+              </button>
+            </div>
           ) : (
             <div className="sc-blank">
               <div className="sc-blank-art">
@@ -661,6 +674,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
           <div className="sf-stack">
             {(mode === 'create' || mode === 'remix') && (
               <CharacterDraft
+                starterArt={starterArt || (mode === 'remix' && v?.layout === 'hotaru')}
                 id={w.id}
                 plan={p}
                 tools={tools}

@@ -30,6 +30,7 @@ type Props = {
   tools?: Tools;
   character?: Character;
   base?: Version;
+  starterArt: boolean;
   initial: Slot;
   reference?: string;
   busy: string;
@@ -97,6 +98,7 @@ function draftHint(slot: Slot, photo?: string) {
 export function CharacterDraft({
   id,
   plan,
+  starterArt,
   tools,
   character,
   base,
@@ -108,7 +110,7 @@ export function CharacterDraft({
 }: Props) {
   const ui = useText();
   const [slot, setSlot] = useState(initial);
-  const [name, rename] = useState(character?.name ?? defaults[initial]);
+  const [name, rename] = useState(character?.name ?? (starterArt ? defaults[initial] : ''));
   const library = assetChoices(plan, 'png');
   const view = agentPlan(plan) as Plan;
   const policy = visibility(plan);
@@ -124,7 +126,13 @@ export function CharacterDraft({
   const ref = reference ?? base?.reference ?? options[0]?.key;
   const [photo, choose] = useState<string | undefined>(ref);
   const [mode, setMode] = useState<'hotaru' | 'custom' | 'trace' | 'ai'>(
-    base?.layout === 'custom' ? 'custom' : reference && reference !== concept ? 'trace' : 'hotaru',
+    base?.layout === 'custom'
+      ? 'custom'
+      : reference && (!starterArt || reference !== concept)
+        ? 'trace'
+        : starterArt
+          ? 'hotaru'
+          : 'custom',
   );
   const [traced, cutout] = useState<{ blob: string; reference?: string }>();
   const [custom, store] = useState(base?.layout === 'custom' ? base.art : undefined);
@@ -157,7 +165,7 @@ export function CharacterDraft({
             disabled={!!character}
             onChange={(e) => {
               const next = e.target.value as Slot;
-              if (name === defaults[slot]) rename(defaults[next]);
+              if (starterArt && name === defaults[slot]) rename(defaults[next]);
               if (prompt === draftHint(slot, photo)) describe(draftHint(next, photo));
               setSlot(next);
               store(undefined);
@@ -167,8 +175,8 @@ export function CharacterDraft({
               paint(null);
             }}
           >
-            <option value="traveler">{ui('Traveler · Four-way walk')}</option>
-            <option value="keeper">{ui('Keeper · Idle')}</option>
+            <option value="traveler">{ui(starterArt ? 'Traveler · Four-way walk' : 'Four-way walk')}</option>
+            <option value="keeper">{ui(starterArt ? 'Keeper · Idle' : 'Idle animation')}</option>
           </select>
         </label>
       </div>
@@ -187,11 +195,13 @@ export function CharacterDraft({
             ['custom', ui('Import artwork')],
             ['ai', ui('AI artwork')],
           ] as const
-        ).map(([key, label]) => (
-          <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>
-            {label}
-          </button>
-        ))}
+        )
+          .filter(([key]) => key !== 'hotaru' || starterArt)
+          .map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>
+              {label}
+            </button>
+          ))}
       </div>
       {tracing ? (
         <TraceCharacter
@@ -257,8 +267,7 @@ export function CharacterDraft({
             {direction.control}
             {blocked && <small className="problem">{ui('Human-only image excluded')}</small>}
             <small>
-              {ui('Transparent background.')}
-              {instruction}
+              {ui('Transparent background.')} {instruction}
             </small>
           </div>
         </div>
@@ -303,8 +312,7 @@ export function CharacterDraft({
             <div className="sf-line">
               <ImageInput id={id} label={ui('Upload artwork')} done={(v) => store(v)} />
               <small>
-                {instruction}
-                {ui('Use a transparent or solid background. Leave space between the poses.')}
+                {instruction} {ui('Use a transparent or solid background. Leave space between the poses.')}
               </small>
             </div>
           )}

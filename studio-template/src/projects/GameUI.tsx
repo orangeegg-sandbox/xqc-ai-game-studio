@@ -6,7 +6,6 @@ import {
   Check,
   Download,
   Ellipsis,
-  ExternalLink,
   Eye,
   EyeOff,
   FileUp,
@@ -58,12 +57,12 @@ import { Dialog } from './ui';
 import type { Workspace } from './workspace';
 import './game-ui.css';
 
-type Props = { local: Workspace; darkMode: boolean; demo: () => void };
+type Props = { local: Workspace; darkMode: boolean };
 type Problem = { screen: HudScreen; width: number; kind: string };
 const layoutFile = (design: GameLayout) =>
   download('ui.json', new Blob([JSON.stringify(design, null, 2) + '\n'], { type: 'application/json' }));
 
-export default function GameUI({ local: w, demo, darkMode }: Props) {
+export default function GameUI({ local: w, darkMode }: Props) {
   const ui = useText();
   const [container, space] = usePanelWidth();
   const [rail, setRail] = useState(206);
@@ -127,7 +126,7 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
       <div ref={container} className="workbench gu-empty">
         <Gamepad2 />
         <h2>{ui('Game UI')}</h2>
-        <p>{ui('Reconnect Hotaru Crossing or open its UI edition to preview this layout.')}</p>
+        <p>{ui('Connect a compatible game to preview this saved layout.')}</p>
         <div className="sf-line">
           {draft && (
             <button className="sf-btn" onClick={() => layoutFile(draft)}>
@@ -139,9 +138,6 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
               {ui('Project connections')}
             </button>
           )}
-          <button className="sf-btn" onClick={demo}>
-            {ui('Open demo screens')}
-          </button>
         </div>
       </div>
     );
@@ -356,10 +352,6 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
           </>
         )}
       </div>
-      <button className="gu-demo" onClick={demo}>
-        <ExternalLink />
-        {ui('Open demo screens')}
-      </button>
     </aside>
   );
 
@@ -792,12 +784,6 @@ export default function GameUI({ local: w, demo, darkMode }: Props) {
               <RotateCcw />
               {ui('Use game defaults')}
             </button>
-            {!sideOpen && (
-              <button className="sf-btn" onClick={demo}>
-                <ExternalLink />
-                {ui('Open demo screens')}
-              </button>
-            )}
           </div>
         </Dialog>
       )}

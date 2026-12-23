@@ -254,7 +254,7 @@ await fixture(
     assert.match(await button('Chat model', chat).innerText(), /Local planner/);
     await click('Close chat', chat);
     await nav('Assets');
-    await click('Asset library');
+    await page.getByRole('heading', { name: 'Asset library', exact: true }).waitFor();
     async function add(kind, name) {
       await click('New asset', page.locator('.as-root header'));
       await click(kind, dialog);
@@ -276,7 +276,7 @@ await fixture(
     assert.match(await button('Import GLB').getAttribute('class'), /primary/);
     await add('Audio', 'Signal');
     await click('Sounds Lab', page.locator('.as-actions'));
-    await set('Sound from draft', 'step', dialog);
+    await set('Sound preset', 'step', dialog);
     await click('Save audio candidate', dialog);
     await dialog.waitFor({ state: 'hidden' });
     await save();

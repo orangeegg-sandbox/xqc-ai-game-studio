@@ -9,6 +9,7 @@
     "preview": "vite preview --port 4173",
     "check:design-objects": "node scripts/check-design-objects.mjs",
     "check:guard-godot": "node scripts/check-guard-godot.mjs",
+    "check:blank-project": "node scripts/check-blank-project.mjs",
     "check:chat": "node scripts/check-chat.mjs",
     "check:providers": "node scripts/check-providers.mjs",
     "check:plugins": "node scripts/check-plugins.mjs",

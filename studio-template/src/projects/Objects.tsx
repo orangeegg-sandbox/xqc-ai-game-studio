@@ -20,7 +20,7 @@ import { Dialog, Field, Picture } from './ui';
 import type { DesignProps } from './Planning';
 
 export type ObjectAction =
-  | { mode: 'new'; board?: string; asset?: string; document?: string }
+  | { mode: 'new'; board?: string; asset?: string; document?: string; screen?: boolean }
   | { mode: 'edit'; id: string }
   | { mode: 'promote'; board: string; card: string }
   | { mode: 'pin'; board?: string; source?: string };
@@ -146,7 +146,8 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
   const section = action.mode === 'edit' ? p.sections.find((s) => s.id === action.id) : undefined;
   const board = action.mode === 'edit' ? undefined : p.boards.find((b) => b.id === action.board);
   const card = action.mode === 'promote' ? board?.cards.find((c) => c.id === action.card) : undefined;
-  const [kind, select] = useState<Category>(section?.object?.kind ?? 'character');
+  const screen = action.mode === 'new' && action.screen;
+  const [kind, select] = useState<Category>(section?.object?.kind ?? (screen ? 'interface' : 'character'));
   const [title, rename] = useState(section?.title ?? (card?.title || card?.text.slice(0, 90) || ''));
   const [body, write] = useState(card?.text ?? '');
   const [prepared] = useState(() => valueDraft(p));
@@ -206,7 +207,7 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
       w.change(next);
       close();
       if (instance) navigate('canvas', instance);
-      else if (action.mode === 'new') navigate('bible', id);
+      else if (action.mode === 'new') navigate(screen ? 'ui-hud' : 'bible', id);
     } catch (e) {
       fail(message(e));
     }
@@ -215,7 +216,9 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
     <Dialog
       title={ui(
         action.mode === 'new'
-          ? 'New design object'
+          ? screen
+            ? 'New screen'
+            : 'New design object'
           : action.mode === 'promote'
             ? 'Promote to Game Bible'
             : section?.object
@@ -232,12 +235,13 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
         }}
       >
         <div className="cx-form-name">
-          <Field focus label={ui('Object name')} value={title} update={rename} />
+          <Field focus label={ui(screen ? 'Screen name' : 'Object name')} value={title} update={rename} />
           <label className="sf-field">
             {ui('Object type')}
             <select
               aria-label={ui('Object type')}
               value={kind}
+              disabled={!!screen}
               onChange={(e) => select(e.target.value as Category)}
             >
               {(Object.keys(objectKinds) as Category[]).map((k) => (
@@ -289,7 +293,7 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
           </button>
           <button className="sf-btn primary" disabled={!ok}>
             <Check />
-            {ui(section ? 'Save changes' : 'Create object')}
+            {ui(section ? 'Save changes' : screen ? 'Create screen' : 'Create object')}
           </button>
         </div>
       </form>

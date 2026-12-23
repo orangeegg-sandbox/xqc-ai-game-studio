@@ -82,7 +82,7 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   await click('Close');
   await click('Project connections');
   await click('Disconnect and keep files');
-  await button('Connect the local ferry example').waitFor();
+  await button('Reconnect saved scene').waitFor();
   await click('Close');
   assert.equal(await button('Capture game').count(), 0);
   assert.equal(readFileSync(scene, 'utf8'), '{}');

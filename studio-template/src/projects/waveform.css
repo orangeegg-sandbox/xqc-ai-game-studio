@@ -1,0 +1,36 @@
+.so-wave {
+  height: 36px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.so-wave i {
+  flex: 1;
+  border-radius: 4px;
+  min-width: 0;
+  background: color-mix(in srgb, var(--muted) 43%, var(--paper));
+}
+
+.as-audio {
+  width: min(88%, 575px);
+  display: grid;
+  gap: 20px;
+  padding: 16px;
+  font-size: 12px;
+}
+.as-audio .so-wave {
+  height: 100px;
+  gap: 4px;
+}
+.as-audio .so-wave i {
+  background: color-mix(in srgb, var(--accent) 72%, var(--paper));
+}
+.as-audio small {
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+}
+.as-audio audio {
+  width: 100%;
+}

@@ -27,7 +27,7 @@ import { message, request, projectPath, download, type Project } from './api';
 import { currentActor, type Workspace } from './workspace';
 import './animations.css';
 
-type Props = { local: Workspace; assets: () => void; demo: () => void; darkMode: boolean };
+type Props = { local: Workspace; assets: () => void; darkMode: boolean };
 const directions = ['East', 'South', 'West', 'North'] as const;
 const actions = ['Idle', 'Walk', 'Carry · Idle', 'Carry · Walk'] as const;
 const composeTime = (ms: number) => Math.min(2000, Math.max(40, Math.round(ms)));
@@ -126,9 +126,6 @@ export default function Animations(props: Props) {
           <button className="sf-btn primary" onClick={props.assets}>
             {ui('Open Assets')}
           </button>
-          <button className="sf-btn" onClick={props.demo}>
-            {ui('Mocap demo')}
-          </button>
         </div>
       </div>
     );
@@ -140,7 +137,6 @@ function Timeline({
   version: v,
   darkMode,
   assets,
-  demo,
 }: Props & { actor: Character; version: Version }) {
   const ui = useText();
   const [container, space] = usePanelWidth();
@@ -477,9 +473,6 @@ function Timeline({
           <div className="an-header sf-line">
             <Film />
             <h2>{ui('Sprite animation')}</h2>
-            <button className="ic push" title={ui('Mocap demo')} aria-label={ui('Mocap demo')} onClick={demo}>
-              <ExternalLink />
-            </button>
           </div>
           <div className="an-list">
             <GameSprites w={w} />

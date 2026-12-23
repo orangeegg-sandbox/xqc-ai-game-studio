@@ -1,4 +1,5 @@
-import { useText } from '../language';
+import { useText, type Label } from '../language';
+import type { Workspace } from '../projects/workspace';
 import React, { useState, useEffect } from 'react';
 import { X, ArrowRight, ArrowLeft, Sparkles, HelpCircle, Check } from 'lucide-react';
 import type { StudioTab } from './TopBar';
@@ -11,7 +12,8 @@ export interface TourStep {
   imageCaption?: string;
 }
 
-const MODULE_TOURS: Partial<Record<StudioTab, { moduleTitle: string; steps: TourStep[] }>> = {
+type Tour = { moduleTitle: string; steps: TourStep[] };
+const MODULE_TOURS: Partial<Record<StudioTab, Tour>> = {
   kanban: {
     moduleTitle: 'Tasks & Pixel Studio Floor',
     steps: [
@@ -159,7 +161,76 @@ const MODULE_TOURS: Partial<Record<StudioTab, { moduleTitle: string; steps: Tour
   },
 };
 
+// The original tour describes tools and art specific to the sample games.
+type Guide = { moduleTitle: Label; title: Label; description: Label; tip?: Label };
+const PROJECT_GUIDES = {
+  'canvas': {
+    moduleTitle: 'Canvas', title: 'Start a board',
+    description: 'Use an Idea Card for a design, a Pink Note for a question and a Reference image for artwork.',
+    tip: 'Use + next to a board to create a child board. Drag a board to move it.',
+  },
+  'bible': {
+    moduleTitle: 'Game Bible', title: 'Add section',
+    description: 'Write a requirement and how to test it. Link the section to a board to keep the visual references beside the design.',
+  },
+  'gallery': {
+    moduleTitle: 'Assets', title: 'New asset',
+    description: 'Name an asset and describe what you need. Import a candidate and select the version to export. For animation, open Character sprites.',
+  },
+  'character': {
+    moduleTitle: 'Assets', title: 'Character sprites',
+    description: 'Import artwork, trace a reference or generate an original character.',
+    tip: 'Four-way walking needs three views. Choose Idle animation to use one pose.',
+  },
+  'ui-hud': {
+    moduleTitle: 'Game UI', title: 'New screen',
+    description: 'Name the screen and describe what the player can do. This creates an Interface in Game Bible. Add a reference and choose Compare to review it against a screenshot.',
+  },
+  'layout': {
+    moduleTitle: 'Game UI', title: 'Game UI draft',
+    description: 'Pick a screen and a layer. Add a reference, then use Compare & mark to check the draft before applying it.',
+  },
+  'saved': {
+    moduleTitle: 'Game UI', title: 'Download ui.json',
+    description: 'Connect a compatible game to preview this saved layout.',
+  },
+  'anim-mocap': {
+    moduleTitle: 'Animations', title: 'Compare timing',
+    description: 'Start with a character in Assets. Select a frame or Shift-click a range, adjust the duration and compare the result before saving a new version.',
+  },
+  'sounds': {
+    moduleTitle: 'Sounds', title: 'New sound',
+    description: 'Import a recording or preview a preset in Sounds Lab and save a WAV. Sounds and Assets share the same audio file and versions.',
+  },
+  'mix': {
+    moduleTitle: 'Sounds', title: 'Audition',
+    description: 'Play an event, adjust its sound and save a take. Export a WAV for one event or export the whole mix.',
+  },
+  'kanban': {
+    moduleTitle: 'Tasks', title: 'New task',
+    description: 'Write a clear acceptance check. Link the task to a project item, then move the card as work progresses.',
+  },
+  'systems': {
+    moduleTitle: 'Canvas', title: 'Project tools',
+    description: 'Use Flow to connect scenes, World Editor to lay out rooms and Rules to describe how the game reacts.',
+  },
+  'review': {
+    moduleTitle: 'Compare', title: 'Create review',
+    description: 'Choose a design section or story node to keep versions, marks and feedback together for one camera.',
+  },
+} satisfies Record<string, Guide>;
+
+function projectGuide(w: Workspace, tab: StudioTab): Guide {
+  if (w.reviewOpen) return PROJECT_GUIDES.review;
+  if (tab === 'gallery' && !w.assetLibrary) return PROJECT_GUIDES.character;
+  if (tab === 'ui-hud' && w.usesHudEditor)
+    return w.project.connection?.hud ? PROJECT_GUIDES.layout : PROJECT_GUIDES.saved;
+  if (tab === 'sounds' && w.usesSoundMix) return PROJECT_GUIDES.mix;
+  return PROJECT_GUIDES[tab === '3d-inspect' ? 'gallery' : tab];
+}
+
 interface ModuleTourProps {
+  local?: Workspace;
   tab: StudioTab;
   darkMode?: boolean;
   /** Incrementing nonce forces tour open manually (e.g., clicking ? Tour button) */
@@ -171,6 +242,7 @@ interface ModuleTourProps {
 }
 
 export const ModuleTour: React.FC<ModuleTourProps> = ({
+  local,
   tab,
   darkMode = false,
   manualOpenNonce = 0,
@@ -178,7 +250,14 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
   hideFloatingReopen = false,
 }) => {
   const ui = useText();
-  const tour = MODULE_TOURS[tab];
+  const guide = local && projectGuide(local, tab);
+  const tour = React.useMemo<Tour | undefined>(() => {
+    if (!guide) return MODULE_TOURS[tab];
+    return {
+      moduleTitle: ui(guide.moduleTitle),
+      steps: [{ title: ui(guide.title), description: ui(guide.description), tip: guide.tip && ui(guide.tip) }],
+    };
+  }, [guide, tab, ui]);
   const [open, setOpen] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
 
@@ -205,11 +284,11 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
   }, [tab, tour, autoShowOnFirstVisit]);
 
   useEffect(() => {
-    if (manualOpenNonce > 0 && tour) {
+    if (manualOpenNonce > 0) {
       setStepIdx(0);
       setOpen(true);
     }
-  }, [manualOpenNonce, tour]);
+  }, [manualOpenNonce]);
 
   const handleDismiss = () => {
     setOpen(false);
@@ -248,7 +327,7 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
         }`}
       >
         <HelpCircle className="w-3.5 h-3.5 text-indigo-500" />
-        <span>{tab === 'canvas' ? ui('Thariq Canvas Tour') : ui('Tour')}</span>
+        <span>{!guide && tab === 'canvas' ? ui('Thariq Canvas Tour') : ui('Tour')}</span>
       </button>
     );
   }
@@ -260,7 +339,7 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
     <div
       role="dialog"
       aria-modal="false"
-      aria-label={`${tour.moduleTitle} walkthrough`}
+      aria-label={guide ? `${tour.moduleTitle} · ${ui('Tour')}` : `${tour.moduleTitle} walkthrough`}
       className={`fixed bottom-5 left-5 z-40 w-[400px] max-w-[calc(100vw-32px)] rounded-2xl border shadow-2xl overflow-hidden ${
         darkMode
           ? 'bg-slate-900 border-slate-700 text-slate-100'
@@ -275,13 +354,13 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
           <span className="text-[11.5px] font-bold truncate">{tour.moduleTitle}</span>
-          <span
+          {!guide && <span
             className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums ${
               darkMode ? 'bg-slate-800 text-slate-300' : 'bg-white text-indigo-700 border border-indigo-200'
             }`}
           >
             {stepIdx + 1} / {tour.steps.length}
-          </span>
+          </span>}
         </div>
         <button
           type="button"
@@ -330,8 +409,8 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between pt-1">
-          <button
+        <div className={`flex items-center pt-1 ${guide ? 'justify-end' : 'justify-between'}`}>
+          {!guide && <button
             type="button"
             onClick={handleDismiss}
             className={`text-[11.5px] font-medium cursor-pointer ${
@@ -339,7 +418,7 @@ export const ModuleTour: React.FC<ModuleTourProps> = ({
             }`}
           >
             {ui('Skip tour')}
-          </button>
+          </button>}
 
           <div className="flex items-center gap-1.5">
             {stepIdx > 0 && (

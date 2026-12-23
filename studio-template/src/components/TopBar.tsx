@@ -149,25 +149,29 @@ export const TopBar: React.FC<TopBarProps> = ({
       label: ui('Assets'),
       icon: <Box className="w-3 h-3" />,
       badge: galleryNeedsLookCount > 0 ? galleryNeedsLookCount : undefined,
-      tooltip: ui('Assets, Characters & 3D/2D Dossier'),
+      tooltip: local ? ui('Asset library') : ui('Assets, Characters & 3D/2D Dossier'),
     },
     {
       id: 'ui-hud',
       label: ui('Game UI'),
       icon: <LayoutGrid className="w-3 h-3" />,
-      tooltip: ui('Game UI & HUD Previewer'),
+      tooltip: local
+        ? ui(local.usesHudEditor ? 'Game UI screens and element layers' : 'Interface designs from Game Bible')
+        : ui('Game UI & HUD Previewer'),
     },
     {
       id: 'anim-mocap',
       label: ui('Animations'),
       icon: <Film className="w-3 h-3" />,
-      tooltip: ui('Character Animations & Webcam Mocap'),
+      tooltip: local ? ui('Sprite animation') : ui('Character Animations & Webcam Mocap'),
     },
     {
       id: 'sounds',
       label: ui('Sounds'),
       icon: <Music className="w-3 h-3" />,
-      tooltip: ui('Sounds, Music & Voice Lab'),
+      tooltip: local
+        ? ui(local.usesSoundMix ? 'Mix, audition and export game sounds' : 'Project audio')
+        : ui('Sounds, Music & Voice Lab'),
     },
     {
       id: 'kanban',
@@ -513,11 +517,11 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onOpenModuleTour}
             title={
-              activeTab === 'canvas'
+              !local && activeTab === 'canvas'
                 ? ui('Open Thariq Canvas walkthrough')
                 : ui('Open quick walkthrough for this workspace')
             }
-            aria-label={activeTab === 'canvas' ? ui('Thariq Canvas Tour') : ui('Module Tour')}
+            aria-label={!local && activeTab === 'canvas' ? ui('Thariq Canvas Tour') : ui('Module Tour')}
             className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shadow-2xs shrink-0 ${utilBtnCls}`}
           >
             <Sparkles className="w-3 h-3 text-indigo-500 shrink-0" />
@@ -529,7 +533,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onToggleAskCodex}
-          title={local ? ui('Studio chat · Codex') : ui('Draft a question for the local review queue')}
+          title={local ? ui('Studio chat') : ui('Draft a question for the local review queue')}
           aria-label={local ? ui('Studio chat') : ui('Draft')}
           aria-pressed={askCodexOpen}
           className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shadow-2xs shrink-0 ${

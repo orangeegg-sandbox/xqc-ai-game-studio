@@ -3290,8 +3290,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 ? local.boardPanel({ board: activeBoardId, screen: 'example' })
                 : setShowThariqModal(true)
               }
-              title={ui('View a local canvas example')}
-              aria-label={ui('Canvas example')} style={panelWidth<960?{display:"none"}:undefined}
+              title={ui(local?'Canvas guide':'View a local canvas example')}
+              aria-label={ui(local?'Canvas guide':'Canvas example')} style={panelWidth<960?{display:"none"}:undefined}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xs text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 darkMode
                   ? 'bg-slate-900/90 border-slate-700/90 text-slate-300 hover:text-white hover:bg-slate-800'
@@ -3299,7 +3299,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               }`}
             >
               <HelpCircle className="w-3.5 h-3.5 opacity-80" />
-              <span>{ui('Canvas example')}</span>
+              <span>{ui(local?'Canvas guide':'Canvas example')}</span>
             </button>
           </div>
         </div>

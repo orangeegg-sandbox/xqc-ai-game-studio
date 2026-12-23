@@ -1,5 +1,5 @@
 import { EyeOff } from 'lucide-react';
-import {agentNames} from '../../projects/chat-models.mjs';
+import { agentNames } from '../../projects/chat-models.mjs';
 import { AudienceToggle, DirectionButton } from './DesignAccess';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -329,7 +329,11 @@ function Thread({
             <article key={c.id} data-author={c.author} data-resolved={c.resolved}>
               <div className="sf-line">
                 <strong>
-                  {c.author === 'user' ? ui('You') : c.author === 'local' ? ui('Local planner') : agentNames[c.author]}
+                  {c.author === 'user'
+                    ? ui('You')
+                    : c.author === 'local'
+                      ? ui('Local planner')
+                      : agentNames[c.author]}
                 </strong>
                 <small>
                   {new Date(c.created).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' })}
@@ -568,17 +572,13 @@ export default function CardActivity({ w, navigate }: Pick<DesignProps, 'w' | 'n
   });
   if (screen === 'example') {
     return (
-      <Dialog title={ui('Canvas example')} close={close}>
+      <Dialog title={ui('Canvas guide')} close={close}>
         <div className="sf-stack ca-example">
-          <h2>{ui('Plan a village')}</h2>
+          <h2>{ui('Start a board')}</h2>
+          <p>{ui('Use + next to a board to create a child board. Drag a board to move it.')}</p>
           <p>
             {ui(
-              'Use + beside World to add a child board for a village. Add a board under the village for each area.',
-            )}
-          </p>
-          <p>
-            {ui(
-              'Start with an Idea Card. Attach photos or sketch a path from the bridge to the shrine. Keep quick questions on Pink Notes.',
+              'Use an Idea Card for a design, a Pink Note for a question and a Reference image for artwork.',
             )}
           </p>
           <p>
@@ -594,9 +594,6 @@ export default function CardActivity({ w, navigate }: Pick<DesignProps, 'w' | 'n
             <PenLine />
             {ui('Open sketch tools')}
           </button>
-          <small>
-            {ui('Choose Village layout in the sketch editor or open Willowbank Village in My projects.')}
-          </small>
         </div>
       </Dialog>
     );

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { visibility } from '../../projects/audience.mjs';
+import { soundView } from '../../projects/sounds.mjs';
 import {
   type Plan,
   type Project,
@@ -46,7 +47,19 @@ export function useWorkspace(initial: Project) {
   const [brief, openBrief] = useState<import('./Brief').BriefStart>();
   const [staged, stageBrief] = useState<string>();
   const [libraryChoice, showAssetLibrary] = useState<boolean | undefined>(() => (asset ? true : undefined));
-  const assetLibrary = libraryChoice ?? !!plan.assets?.length;
+  const assetLibrary =
+    libraryChoice ??
+    (!!plan.assets?.length || (!plan.sprites?.characters.length && !project.connection?.actors?.traveler));
+  const [selectedScreen, selectScreenDesign] = useState(
+    () => new URLSearchParams(location.search).get('screen') ?? '',
+  );
+  const interfaces = plan.sections.filter((section) => section.object?.kind === 'interface');
+  const screenDesign = interfaces.find((section) => section.id === selectedScreen) ?? interfaces[0];
+  const contextPlan = useMemo(() => soundView(plan, project.connection) as Plan, [plan, project.connection]);
+  const usesSoundMix = !!contextPlan.sounds;
+  const [audioId, selectAudio] = useState(() => new URLSearchParams(location.search).get('audio') ?? '');
+  const audio = plan.assets?.filter((item) => item.kind === 'audio');
+  const audioAsset = audio?.find((item) => item.id === audioId) ?? audio?.[0];
   const [task, selectTask] = useState(() => new URLSearchParams(location.search).get('task') ?? '');
   const [taskIntent, startTask] = useState<TaskIntent>();
   const [sound, selectSound] = useState<SoundEvent>('talk');
@@ -132,14 +145,14 @@ export function useWorkspace(initial: Project) {
     }
     openReview(current.id);
   }
-  function compare(type: 'scene' | 'section', key: string, rid?: string) {
+  function compare(type: 'scene' | 'section', key: string, rid?: string, reference?: string) {
     const matches = plan.reviews.filter((r) =>
       type === 'scene' ? r.scenes.includes(key) : r.sections.includes(key),
     );
     const found = matches.find((r) => r.id === (rid || reviewId)) ?? matches[0];
     if (found) openReview(found.id);
     else {
-      createReview({ [type]: key });
+      createReview({ [type]: key, reference });
       review(true);
     }
   }
@@ -191,7 +204,15 @@ export function useWorkspace(initial: Project) {
     openBrief,
     staged,
     stageBrief,
+    contextPlan,
     assetLibrary,
+    interfaces,
+    screenDesign,
+    selectScreenDesign,
+    usesSoundMix,
+    usesHudEditor: !!(plan.hud || project.connection?.hud),
+    audioAsset,
+    selectAudio,
     showAssetLibrary,
     task,
     selectTask,
@@ -255,6 +276,8 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
     ? (w.plan.reviews.find((r) => r.id === w.reviewId) ?? w.plan.reviews[0])
     : undefined;
   if (w.reviewOpen && !review?.hudScreen) return;
+  if (!review && tab === 'ui-hud' && !w.usesHudEditor)
+    return w.screenDesign ? { kind: 'section', id: w.screenDesign.id } : undefined;
   if (review?.hudScreen || tab === 'ui-hud') {
     const screen = review?.hudScreen ?? w.hudScreen;
     const view = w.inGame && !review ? 'game' : 'draft';
@@ -301,7 +324,10 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
     return w.rule ? { kind: 'rule', id: w.rule } : undefined;
   if (tab === 'systems' && w.scene) return { kind: 'scene', id: w.scene };
   if (tab === 'kanban' && w.task) return { kind: 'task', id: w.task };
-  if (tab === 'sounds') return { kind: 'sound', id: w.sound };
+  if (tab === 'sounds') {
+    if (w.usesSoundMix) return { kind: 'sound', id: w.sound };
+    return w.audioAsset ? { kind: 'asset', id: w.audioAsset.id } : undefined;
+  }
   if (tab === 'anim-mocap') {
     const { actor, version } = currentActor(w);
     if (actor && version)
