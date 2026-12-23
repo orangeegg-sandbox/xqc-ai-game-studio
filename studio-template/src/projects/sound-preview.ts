@@ -27,6 +27,9 @@ export async function importAudio(project: string, file: File) {
     const channel = decoded.getChannelData(c);
     for (let i = 0; i < mono.length; i++) mono[i] += channel[i] / decoded.numberOfChannels;
   }
+  return saveSamples(project, mono);
+}
+export function saveSamples(project: string, mono: Float32Array) {
   const data = encodeWav(mono);
   let binary = '';
   for (let i = 0; i < data.length; i += 16384) binary += String.fromCharCode(...data.subarray(i, i + 16384));

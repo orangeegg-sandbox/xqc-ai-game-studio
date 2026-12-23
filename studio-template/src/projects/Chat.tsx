@@ -31,6 +31,7 @@ import {
   RotateCcw,
   ArrowUp,
   Ellipsis,
+  Settings2,
   X,
 } from 'lucide-react';
 import type { AttachmentSelection } from './Review';
@@ -42,13 +43,18 @@ import { HelpChoice } from './HelpChoice';
 import { Dialog, Field, Info, Picture } from './ui';
 import type { usePlan } from './usePlan';
 import './chat.css';
+import { agentNames } from '../../projects/chat-models.mjs';
+import { enabled } from '../../projects/connectors.mjs';
+import { useProviders, type Agent, type Capability, type Selection } from './ProviderState';
+import { ChatModel, generationName } from './ModelPicker';
 
 const WorldPreview = lazy(() => import('./WorldPreview'));
 type Mode = 'Plan' | 'Auto';
 type Job = {
   id: string;
   project: string;
-  agent: string;
+  agent: Agent;
+  generation?: Selection;
   mode: Mode;
   target?: ChatTarget;
   proposal?: Proposal;
@@ -84,7 +90,6 @@ type Job = {
   lastRevision?: string;
   saveFrom?: string;
 };
-type Capability = { version: string; name: string; images: boolean; transport: string };
 type Visual = { card: string; media: string; blob: string; title: string; sketch: boolean };
 const visualKey = (v: Visual) => [v.card, v.media, v.blob].join('/');
 type Props = {
@@ -272,8 +277,13 @@ export function Chat({
   );
   const reusable = (job: Job) => reusableExchange(job, stored.plan, policy);
   const base = projectPath(project.id) + '/agent';
-  const restricted = !!stored.plan.disabledTools?.includes('codex');
-  const [provider, setProvider] = useState<'codex' | 'local'>('codex');
+  const providers = useProviders();
+  const provider =
+    staged !== undefined && providers.prefs.agent === 'local' ? 'codex' : providers.prefs.agent;
+  const restricted = provider !== 'local' && !enabled(stored.plan, provider);
+  const model = providers.model(provider);
+  const selectionSettings = providers.selection(provider);
+  const setProvider = (agent: Agent) => providers.edit({ agent });
   const [scopeMode, setScopeMode] = useState<'smart' | 'project' | 'selection'>('smart');
   const [heldBrief, holdBrief] = useState<string>();
   const isolated = staged !== undefined;
@@ -308,8 +318,11 @@ export function Chat({
     isolated ? stage(value) : updateDrafts((old) => ({ ...old, [draftKey]: value }));
   const [jobs, replaceJobs] = useState<Job[]>([]);
   const [follow, link] = useState('');
-  const [capability, setCapability] = useState<Capability | null>(null);
-  const [installed, available] = useState<boolean>();
+  const connection = providers.connection;
+  const capability =
+    connection?.project === project.id && connection.agent === provider && !restricted ? connection : null;
+  const installed = provider === 'local' || providers.catalog?.agents[provider].available;
+  const needKey = provider === 'deepseek' && installed === false;
   const [problem, fail] = useState('');
   const [offline, disconnected] = useState(false),
     [retries, reconnect] = useState(0);
@@ -355,7 +368,7 @@ export function Chat({
   const [picks, setPicks] = useState<Record<string, Record<string, string | null>>>({});
   const offered: Visual[] =
     open && !isolated && !selection && target?.kind === 'cards' ? canvasImages(project.plan, target) : [];
-  const textConnection = local || capability?.images === false;
+  const textConnection = local || model?.images === false || capability?.images === false;
   const chosen = textConnection ? [] : offered.filter((v) => picks[draftKey]?.[v.media] === v.blob);
   const setChosen = (refs: Visual[]) =>
     setPicks((old) => ({
@@ -398,7 +411,6 @@ export function Chat({
       setDesign(false);
       link('');
       allow(false);
-      setProvider('codex');
       expand(true);
     }
   }, [isolated]);
@@ -430,7 +442,23 @@ export function Chat({
   );
   const assessed = !!index && 'assessment' in index;
   const recallNow = !!(memories.length && useMemory && !assessed);
-  const agentName = local ? ui('Local planner') : 'Codex';
+  const agentName = local ? ui('Local planner') : agentNames[provider];
+  const connectText =
+    provider === 'claude'
+      ? ui('Connect Claude')
+      : provider === 'agy'
+        ? ui('Connect AGY')
+        : provider === 'deepseek'
+          ? needKey
+            ? ui('Set API key')
+            : ui('Connect DeepSeek')
+          : ui('Connect Codex');
+  function resetAgentDraft() {
+    allow(false);
+    link('');
+    fail('');
+  }
+  useEffect(resetAgentDraft, [provider]);
   const current = useRef(editor);
   current.current = editor;
   const activeAttach = useRef(selection);
@@ -516,10 +544,10 @@ export function Chat({
       if (current.current.dirty && current.current.latest.current.plan.disabledTools)
         await current.current.flush();
       if (abort.signal.aborted) return;
+      const version = providers.change.current;
       const data = await api<{ jobs: Job[]; available: boolean; connected: Capability | null }>(base);
       if (abort.signal.aborted) return;
-      available(data.available);
-      setCapability(data.connected);
+      providers.observe(project.id, data.connected, version);
       replaceJobs(data.jobs);
       disconnected(false);
       const res = await request(base + '/events', undefined, abort.signal);
@@ -539,7 +567,7 @@ export function Chat({
       if (!abort.signal.aborted) disconnected(true);
     });
     return () => abort.abort();
-  }, [started, base, retries, project.id, restricted]);
+  }, [started, base, retries, project.id, stored.plan.disabledTools?.join('/')]);
 
   useEffect(() => {
     if (open && list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -558,8 +586,11 @@ export function Chat({
   }
   function connect() {
     void operate(async () => {
-      const info = await api<Capability>(base + '/connect', { enabled: !capability });
-      setCapability(capability ? null : info);
+      if (needKey) {
+        providers.show(true);
+        return;
+      }
+      if (provider !== 'local') await providers.connect(editor, provider, !capability);
       allow(false);
     });
   }
@@ -600,7 +631,8 @@ export function Chat({
       const payload = {
         id: uid(),
         revision: saved.revision,
-        agent: isolated ? 'codex' : provider,
+        agent: provider,
+        generation: local ? undefined : selectionSettings,
         projectScope,
         mode,
         prompt: intent,
@@ -665,7 +697,7 @@ export function Chat({
     const card = dest.kind === 'cards' ? dest.cards[0] : undefined;
     const item = card ? board?.cards.find((c) => c.id === card) : board;
     if (!item || (item.comments?.length ?? 0) >= maxComments) return null;
-    const author = job.agent === 'local' ? ('local' as const) : ('codex' as const);
+    const author = job.agent;
     const saved = item.comments?.some((c) => c.author === author && c.text === text);
     return (
       <button
@@ -732,7 +764,7 @@ export function Chat({
     images.every((i) => selection?.[i.kind] === i.version);
   const canSend =
     !blocked &&
-    (local || (!restricted && !!capability)) &&
+    (local || (!restricted && !!capability && !!model && !providers.connecting)) &&
     !posting &&
     !running &&
     !offline &&
@@ -753,41 +785,61 @@ export function Chat({
           <Bot />
           <select
             aria-label={ui('Agent')}
-            value={isolated ? 'codex' : provider}
-            disabled={isolated || !!running || posting}
-            onChange={(e) => {
-              setProvider(e.target.value as 'codex' | 'local');
-              allow(false);
-              link('');
-              fail('');
-            }}
+            value={provider}
+            disabled={!!running || posting || !!providers.connecting}
+            onChange={(e) => setProvider(e.target.value as Agent)}
           >
             <option value="codex">Codex</option>
-            <option value="local">{ui('Local planner')}</option>
+            <option value="claude">Claude Code</option>
+            <option value="agy">AGY</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="local" disabled={isolated}>
+              {ui('Local planner')}
+            </option>
           </select>
           {local ? (
             <small className="push">{ui('Offline')}</small>
           ) : (
             <button
               className={'chat-connect push' + (capability ? ' connected' : '')}
-              aria-label={capability ? ui('Disconnect') : ui('Connect Codex')}
+              aria-label={capability ? ui('Disconnect') : connectText}
               title={
                 capability
                   ? capability.version + ui(' · Click to disconnect')
-                  : ui('Use the local ChatGPT sign-in')
+                  : provider === 'codex'
+                    ? ui('Use the local ChatGPT sign-in')
+                    : connectText
               }
-              disabled={restricted || !!running || posting || offline || installed === false}
+              disabled={
+                restricted ||
+                !!running ||
+                posting ||
+                !!providers.connecting ||
+                offline ||
+                (!needKey && installed === false)
+              }
               onClick={connect}
             >
               {restricted
                 ? ui('Disabled in project')
                 : capability
                   ? ui('Connected')
-                  : installed === false
-                    ? ui('Not installed')
-                    : ui('Connect Codex')}
+                  : posting
+                    ? ui('Working')
+                    : !needKey && installed === false
+                      ? ui('Not installed')
+                      : connectText}
             </button>
           )}
+          <button
+            type="button"
+            className="ic"
+            aria-label={ui('Providers')}
+            title={ui('Providers')}
+            onClick={() => providers.show(true)}
+          >
+            <Settings2 />
+          </button>
           <button className="ic" aria-label={ui('Close chat')} onClick={close}>
             <X />
           </button>
@@ -831,7 +883,7 @@ export function Chat({
             {ui('Use current selection')}
           </button>
         )}
-        {!local && selection && capability?.images === false && (
+        {!local && selection && textConnection && (
           <small>{ui('This text-only connection receives mark numbers and relative positions.')}</small>
         )}
       </div>
@@ -930,7 +982,12 @@ export function Chat({
             </div>
             <div className="sf-line">
               <Bot />
-              <b>{job.agent === 'local' ? ui('Local planner') : 'Codex'}</b>
+              <b>{job.agent === 'local' ? ui('Local planner') : agentNames[job.agent]}</b>
+              {job.generation && (
+                <small className="pc-record" title={job.generation.model}>
+                  {generationName(job.generation, providers.rows(job.agent), ui)}
+                </small>
+              )}
               <small>{states[job.status] ? ui(states[job.status]) : job.status}</small>
             </div>
             {job.reply && <p>{job.reply}</p>}
@@ -1283,6 +1340,13 @@ export function Chat({
                 value={draft}
                 onChange={(e) => compose(e.target.value)}
               />
+              {!local && !model && providers.catalog && (
+                <small role="alert" className="problem">
+                  {provider === 'agy' && !capability
+                    ? ui('Connect AGY to load your models.')
+                    : ui('Choose an available model to continue.')}
+                </small>
+              )}
               <div className="sf-line chat-bottom">
                 <div className="mode sf-line">
                   {(['Plan', 'Auto'] as const).map((m) => (
@@ -1310,6 +1374,14 @@ export function Chat({
                 >
                   <Ellipsis />
                 </button>
+                {provider !== 'local' && (
+                  <ChatModel
+                    id={provider}
+                    disabled={!!running || posting || !!providers.connecting}
+                    plan={stored.plan}
+                    onSwitch={resetAgentDraft}
+                  />
+                )}
                 <button
                   type="button"
                   className="sf-btn primary push"
@@ -1318,17 +1390,17 @@ export function Chat({
                     local
                       ? ui('Local planner')
                       : !capability
-                        ? ui('Connect Codex first')
-                        : textual || chosen.length
-                          ? ui('Send to Codex')
-                          : hasImages
-                            ? ui('Send the comparison and all open marks to Codex')
-                            : ui('Preparing images')
+                        ? connectText
+                        : textual || chosen.length || hasImages
+                          ? ui('Send') + ' · ' + agentName
+                          : ui('Preparing images')
                   }
                   onClick={send}
                   disabled={!canSend}
                 >
-                  {posting ? ui('Working') : mode === 'Auto' && canEdit && edit ? ui('Run') : ui('Send')}
+                  <span>
+                    {posting ? ui('Working') : mode === 'Auto' && canEdit && edit ? ui('Run') : ui('Send')}
+                  </span>
                   <ArrowUp />
                 </button>
               </div>
@@ -1357,6 +1429,12 @@ export function Chat({
       {showContext && (
         <Dialog title={ui('This message')} close={() => previewContext(false)} wide={!textual}>
           <div className="sf-stack">
+            {!local && (
+              <div className="sf-line">
+                <b>{agentName}</b>
+                <small>{generationName(selectionSettings, providers.rows(provider), ui)}</small>
+              </div>
+            )}
             {policy.hidden.size > 0 && !isolated && <small>{ui('Human-only items excluded')}</small>}
             {scope && (
               <details className="chat-context">

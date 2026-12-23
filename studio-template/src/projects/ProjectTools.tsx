@@ -92,7 +92,7 @@ export function ProjectPicker({
             focus
             hint={ui('e.g. The Last Ferry')}
           />
-          <p>{ui('Start with a blank local canvas. You can connect an engine and Codex later.')}</p>
+          <p>{ui('Start with a blank local canvas. You can connect an engine and an agent later.')}</p>
           <div className="sf-line">
             <button type="button" className="sf-btn" onClick={() => create(false)}>
               {ui('Cancel')}

@@ -22,7 +22,6 @@ import {
   inspectValues,
   installPlugin,
   pluginManifest,
-  enabled,
 } from '../../projects/connectors.mjs';
 import { valueCatalog } from '../../projects/values.mjs';
 import { artGuide } from '../../projects/art-direction.mjs';
@@ -33,12 +32,12 @@ import { serviceText } from './serviceText';
 import { playerWindow, verifiedPlayer } from './Engine';
 import { valueDraft, finishDraft } from './ValueLinks';
 import './plugins.css';
+import { ToolSwitch, toolNames as apps, type Tool } from './Providers';
 
 type Connector = NonNullable<Plan['connectors']>[number];
 type CheckResult = Connector['checks'][number];
 type Spec = Connector['manifest'];
-type Tool = NonNullable<Plan['disabledTools']>[number];
-const apps = { codex: 'Codex', gemini: 'Gemini', agy: 'AGY', blender: 'Blender', aseprite: 'Aseprite' };
+
 const kinds = { data: 'Data file', source: 'Source constants', runtime: 'Runtime report' } as const;
 const results = {
   match: 'Matches',
@@ -142,33 +141,21 @@ export default function Plugins({ w }: { w: Workspace }) {
             <div className="vp-tools">
               {(Object.keys(apps) as Tool[]).map((key) => (
                 <label key={key} className="sf-line">
-                  <input
-                    type="checkbox"
-                    aria-label={apps[key]}
-                    checked={enabled(p, key)}
-                    disabled={w.agentBusy}
-                    onChange={(e) => {
-                      const active = e.target.checked;
-                      w.edit((plan) => {
-                        const list = new Set(plan.disabledTools);
-                        if (active) list.delete(key);
-                        else list.add(key);
-                        return { ...plan, disabledTools: [...list] };
-                      });
-                    }}
-                  />
+                  <ToolSwitch w={w} id={key} />
                   <b>{apps[key]}</b>
                   <small className="push">
                     {ui(
                       key === 'codex'
                         ? 'Chat and images'
-                        : key === 'gemini'
-                          ? 'Image generation'
-                          : key === 'agy'
-                            ? 'Prompt handoff'
-                            : key === 'blender'
-                              ? 'Models and FBX'
-                              : 'Sprite editing',
+                        : key === 'claude' || key === 'deepseek'
+                          ? 'Chat'
+                          : key === 'gemini'
+                            ? 'Image generation'
+                            : key === 'agy'
+                              ? 'Text chat and interactive image handoff'
+                              : key === 'blender'
+                                ? 'Models and FBX'
+                                : 'Sprite editing',
                     )}
                   </small>
                 </label>

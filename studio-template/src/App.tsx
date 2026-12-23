@@ -39,6 +39,8 @@ import { ModuleTour } from './components/ModuleTour';
 import { IdeasCanvasTab } from './tabs/IdeasCanvasTab';
 import Plugins from './projects/Plugins';
 import { Settings } from './components/Settings';
+import { Providers } from './projects/Providers';
+import { useProviders } from './projects/ProviderState';
 import { openHotaru } from './projects/Engine';
 import { GameBibleTab } from './tabs/GameBibleTab';
 
@@ -166,6 +168,7 @@ interface UndoToastState {
 export default function App({local,startupError}:{local?:Workspace; startupError?:string}) {
   const ui = useText();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const providers = useProviders();
   const [bibleTarget, setBibleTarget] = useState(() => ({ id: local?.chapter || '' }));
   const [projectsOpen, setProjectsOpen] = useState(
     () => !!startupError || new URLSearchParams(location.search).get('projects') === '1'
@@ -951,6 +954,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         kanbanReviewCount={local ? local.plan.tasks?.filter(t=>t.status==='review').length??0 : kanbanReviewCount}
       />
 
+      {providers.open && <Providers w={local} back={()=>{providers.show(false);setSettingsOpen(true)}}/>}
       {settingsOpen && (
         <Settings plugins={local ? () => local.showPlugins(true) : undefined} dark={darkMode} toggle={() => setDarkMode(v => !v)} close={() => setSettingsOpen(false)} />
       )}

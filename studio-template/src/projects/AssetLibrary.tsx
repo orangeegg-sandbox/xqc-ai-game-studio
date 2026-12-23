@@ -19,12 +19,12 @@ import {
 } from 'lucide-react';
 import { useText } from '../language';
 import { gameAssetPath } from '../../projects/design.mjs';
+import { enabled } from '../../projects/connectors.mjs';
 import { AudienceToggle, DirectionButton, useArtPrompt } from './DesignAccess';
 import { briefText } from '../../projects/brief.mjs';
 import { useLanguage } from '../language';
 import {
   uid,
-  api,
   request,
   projectPath,
   download,
@@ -33,7 +33,12 @@ import {
   type DesignAsset,
   type AssetVersion,
 } from './api';
-import { importAudio } from './sound-preview';
+import { importAudio, saveSamples, useAudition, useCues } from './sound-preview';
+import { events } from '../../projects/hotaru-audio.mjs';
+import { soundInfo, starterMix } from '../../projects/sounds.mjs';
+import type { SoundEvent } from './api';
+import { useProviders, imageChoice, type ImageProvider } from './ProviderState';
+import { ImageSelect, normaliseImage } from './ImageProvider';
 import { Dialog, Field, ImageInput, Picture } from './ui';
 import { projectImages } from './HudReference';
 import type { Workspace } from './workspace';
@@ -54,6 +59,69 @@ type Result = {
 };
 type Ticket = { ticket: string; folder: string };
 type Props = { w: Workspace; darkMode: boolean; demo: () => void };
+
+function SoundCandidate({
+  w,
+  busy,
+  close,
+  add,
+}: {
+  w: Workspace;
+  busy: boolean;
+  close: () => void;
+  add: (sound: Float32Array, name: string) => void;
+}) {
+  const ui = useText();
+  const mix = w.plan.sounds?.draft ?? starterMix;
+  const [key, change] = useState<SoundEvent>('light');
+  const [error, fail] = useState('');
+  const { tracks, failure } = useCues(w.id, mix);
+  const { playing, stop, audition } = useAudition(mix, tracks, fail);
+  const track = tracks[key];
+  return (
+    <Dialog title={ui('Sounds Lab')} close={close}>
+      <div className="sf-stack">
+        <label className="sf-field">
+          {ui('Sound from draft')}
+          <select
+            aria-label={ui('Sound from draft')}
+            value={key}
+            onChange={(e) => {
+              stop();
+              change(e.target.value as SoundEvent);
+            }}
+          >
+            {events.map((event) => (
+              <option key={event} value={event}>
+                {ui(soundInfo[event].title)} · {mix.events[event].instrument}
+              </option>
+            ))}
+          </select>
+        </label>
+        <small>{ui('Save a WAV copy of the selected cue. Changes to the mix stay in Sounds.')}</small>
+        {(failure || error) && (
+          <p role="alert" className="problem">
+            {failure || error}
+          </p>
+        )}
+        <div className="sf-line">
+          <button className="sf-btn" onClick={() => audition(key)} disabled={!track}>
+            {playing ? ui('Stop') : ui('Preview')}
+          </button>
+          <button
+            className="sf-btn primary push"
+            disabled={busy || !track}
+            onClick={() => {
+              if (track) add(track, ui(soundInfo[key].title));
+            }}
+          >
+            {ui('Save audio candidate')}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
 
 function NewAsset({ w, close }: { w: Workspace; close: () => void }) {
   const ui = useText();
@@ -121,20 +189,16 @@ export default function AssetLibrary({ w, darkMode, demo }: Props) {
   const ui = useText();
   const [adding, add] = useState(false),
     [query, filter] = useState('');
-  const [tools, available] = useState<Tools>();
+  const settings = useProviders();
+  const capabilities = settings.catalog?.tools;
+  const tools = capabilities && {
+    codex: capabilities.codex && enabled(w.plan, 'codex', 'image'),
+    agy: capabilities.agy && enabled(w.plan, 'agy', 'image'),
+    gemini: enabled(w.plan, 'gemini') ? capabilities.gemini : null,
+    blender: capabilities.blender && enabled(w.plan, 'blender'),
+  };
   const list = w.plan.assets ?? [];
   const current = list.find((a) => a.id === w.asset) ?? list[0];
-  useEffect(() => {
-    let live = true;
-    api<Tools>(projectPath(w.id) + '/assets')
-      .then((v) => {
-        if (live) available(v);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [w.id, w.plan.disabledTools?.join('/'), w.pluginsOpen]);
   return (
     <div className="workbench as-root">
       <header className="sf-line">
@@ -285,7 +349,9 @@ function AssetEditor({
     image = !models && !audio;
   const [picked, select] = useState(a.versions.at(-1)?.id ?? '');
   const version = a.versions.find((v) => v.id === picked) ?? a.versions.at(-1);
-  const [panel, open] = useState<'build' | 'handoff' | 'remove' | 'reference' | 'source' | 'compare'>();
+  const [panel, open] = useState<
+    'audio' | 'build' | 'handoff' | 'remove' | 'reference' | 'source' | 'compare'
+  >();
   const [busy, wait] = useState(false),
     [issue, fail] = useState(''),
     [status, tell] = useState('');
@@ -294,7 +360,14 @@ function AssetEditor({
   const [shape, setShape] = useState('lantern'),
     [palette, setPalette] = useState('cedar'),
     [height, size] = useState(1.7);
-  const [provider, choose] = useState<'manual' | 'codex' | 'gemini' | 'agy'>('manual');
+  const providers = useProviders();
+  const [override, choose] = useState<ImageProvider>();
+  const provider = image ? (override ?? imageChoice(providers.prefs.image, tools, w.plan)) : 'manual';
+  const importFirst = models
+    ? providers.prefs.model3d === 'manual' || !tools?.blender
+    : audio
+      ? providers.prefs.audio === 'manual'
+      : provider === 'manual';
   const [prompt, write] = useState(''),
     [include, attach] = useState(false);
   const direction = useArtPrompt(w.plan, prompt, !audio);
@@ -345,7 +418,7 @@ function AssetEditor({
       direction.reset();
       chooseGuidePhoto(false);
       attach(hasReference);
-      choose('manual');
+      choose(undefined);
     }
   }
   function candidate(
@@ -445,9 +518,7 @@ function AssetEditor({
       const result = await response.json();
       signal.throwIfAborted();
       if (result.encoded) {
-        const bytes = Uint8Array.from(atob(result.encoded), (c) => c.charCodeAt(0));
-        const file = new File([bytes], 'generated', { type: result.media });
-        result.blob = (await upload(w.id, file)).blob;
+        result.blob = (await normaliseImage(w.id, result, signal)).blob;
         signal.throwIfAborted();
       }
       if (result.ticket) {
@@ -567,12 +638,16 @@ function AssetEditor({
               e.target.value = '';
             }}
           />
-          <button className="sf-btn" disabled={busy || full} onClick={() => input.current?.click()}>
+          <button
+            className={'sf-btn' + (importFirst ? ' primary' : '')}
+            disabled={busy || full}
+            onClick={() => input.current?.click()}
+          >
             <Import />
             {ui('Import')} {models ? 'GLB' : audio ? ui('Audio') : ui('Image')}
           </button>
           <button
-            className="sf-btn"
+            className={'sf-btn' + (image && !importFirst && !hidden ? ' primary' : '')}
             disabled={busy || hidden}
             title={hidden ? ui('Human only') : undefined}
             onClick={() => change('handoff')}
@@ -580,9 +655,19 @@ function AssetEditor({
             <FileOutput />
             {ui('Prompt & handoff')}
           </button>
+          {audio && (
+            <button
+              className={'sf-btn' + (!importFirst ? ' primary' : '')}
+              disabled={busy || full}
+              onClick={() => change('audio')}
+            >
+              <Music />
+              {ui('Sounds Lab')}
+            </button>
+          )}
           {models && (
             <button
-              className="sf-btn"
+              className={'sf-btn' + (!importFirst ? ' primary' : '')}
               disabled={busy || !tools?.blender || full}
               onClick={() => change('build')}
             >
@@ -828,6 +913,20 @@ function AssetEditor({
           </div>
         </Dialog>
       )}
+      {panel === 'audio' && (
+        <SoundCandidate
+          w={w}
+          busy={busy}
+          close={() => change()}
+          add={(data, name) =>
+            void perform(async (signal) => {
+              const { sample } = await saveSamples(w.id, data);
+              signal.throwIfAborted();
+              candidate({ blob: sample }, 'local', name);
+            })
+          }
+        />
+      )}
       {panel === 'build' && (
         <Dialog title={ui('Build in Blender')} close={() => change()}>
           <div className="sf-stack">
@@ -884,21 +983,7 @@ function AssetEditor({
       {panel === 'handoff' && (
         <Dialog title={ui('Prompt & handoff')} close={() => change()} wide>
           <div className="sf-stack">
-            {image && (
-              <label className="sf-field">
-                {ui('Provider')}
-                <select
-                  aria-label={ui('Provider')}
-                  value={provider}
-                  onChange={(e) => choose(e.target.value as typeof provider)}
-                >
-                  <option value="manual">{ui('Copy or use web chat')}</option>
-                  <option value="agy">AGY · Gemini / Nano Banana</option>
-                  <option value="gemini">Gemini API · {tools?.gemini ?? 'Nano Banana'}</option>
-                  <option value="codex">Codex</option>
-                </select>
-              </label>
-            )}
+            {image && <ImageSelect value={provider} onChange={choose} tools={tools} disabled={busy} />}
             <Field label={ui('Generation prompt')} rows={6} max={8192} value={prompt} update={write} />
             {direction.control}
             {tooLong && (

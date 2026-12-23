@@ -1,4 +1,5 @@
 import { useArtPrompt } from './DesignAccess';
+import { useImageSource, type ImageRequest, type ImageResult } from './ImageProvider';
 import { agentPlan, visibility } from '../../projects/audience.mjs';
 import { textNow, useText } from '../language';
 import { useState } from 'react';
@@ -36,9 +37,10 @@ type Props = {
   generate: (
     slot: Slot,
     prompt: string,
+    source: ImageRequest,
     reference?: string,
     direction?: string,
-  ) => Promise<string | undefined>;
+  ) => Promise<ImageResult | undefined>;
 };
 
 const swatches = ['c51b2c', 'da7528', '027974', '345cbb', '9f396d'];
@@ -128,6 +130,7 @@ export function CharacterDraft({
   const [custom, store] = useState(base?.layout === 'custom' ? base.art : undefined);
   const [result, generated] = useState<string>();
   const resultUrl = useImage(id, result);
+  const source = useImageSource(id, plan, slot, generated);
   const [prompt, describe] = useState(base?.prompt ?? draftHint(initial, ref));
   const direction = useArtPrompt(plan, prompt);
   const blocked = !!photo && policy.media.has(photo);
@@ -242,6 +245,7 @@ export function CharacterDraft({
             />
           </div>
           <div className="sf-stack">
+            {source.control}
             <Field
               label={ui('Character description')}
               rows={5}
@@ -256,15 +260,6 @@ export function CharacterDraft({
               {ui('Transparent background.')}
               {instruction}
             </small>
-            <p className="sf-info">
-              {!tools
-                ? ui('Checking local tools…')
-                : tools.ai
-                  ? ui(
-                      'Experimental. Only the description and chosen image are sent. Some sessions may not return a PNG. No automatic retries.',
-                    )
-                  : ui('Codex image generation is unavailable on this device. Import artwork instead.')}
-            </p>
           </div>
         </div>
       ) : (
@@ -348,22 +343,25 @@ export function CharacterDraft({
         <div className="sf-line spread sc-generate">
           <small>
             {ai
-              ? ui('Codex · One image')
+              ? source.manual
+                ? ui('Manual import')
+                : ui('Review the artwork before using it.')
               : 'Aseprite · 64 × 64 · ' + (slot === 'traveler' ? '128' : '8') + ui(' frames · Local')}
           </small>
           {ai ? (
-            <button
-              type="button"
-              className="sf-btn primary"
-              disabled={blocked || !tools?.ai || !prompt.trim()}
-              onClick={async () => {
-                const output = await generate(slot, prompt, photo, direction.active?.id);
-                if (output) generated(output);
-              }}
-            >
-              <Sparkles />
-              {ui('Generate with Codex')}
-            </button>
+            !source.manual && (
+              <button
+                type="button"
+                className="sf-btn primary"
+                disabled={blocked || source.disabled || !prompt.trim()}
+                onClick={async () =>
+                  source.receive(await generate(slot, prompt, source.request, photo, direction.active?.id))
+                }
+              >
+                <Sparkles />
+                {source.action}
+              </button>
+            )
           ) : (
             <button
               type="button"

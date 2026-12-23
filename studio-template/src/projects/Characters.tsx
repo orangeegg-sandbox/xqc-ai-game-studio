@@ -1,4 +1,5 @@
 import { useText } from '../language';
+import { normaliseImage, type ImageRequest } from './ImageProvider';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
@@ -381,16 +382,23 @@ export default function Characters({ local: w, demo, reference, clearReference }
       },
     );
   }
-  function generate(slot: Slot, prompt: string, reference?: string, direction?: string) {
-    return perform(
-      ui('Codex is generating the artwork. You can review it before using it.'),
-      async (signal) => {
-        const result = await (
-          await op('art', { slot, prompt, reference, direction, requestId: uid(), consent: true }, signal)
-        ).json();
-        return result.art as string;
-      },
-    );
+  function generate(
+    slot: Slot,
+    prompt: string,
+    source: ImageRequest,
+    reference?: string,
+    direction?: string,
+  ) {
+    return perform(source.ticket ? ui('Collect PNG') : ui('Preparing artwork…'), async (signal) => {
+      const result = await (
+        await op(
+          'art',
+          { ...source, slot, prompt, reference, direction, requestId: uid(), consent: true },
+          signal,
+        )
+      ).json();
+      return normaliseImage(w.id, result, signal);
+    });
   }
   function openEditor() {
     void perform(ui('Opening Aseprite…'), async (signal) => {
@@ -543,8 +551,12 @@ export default function Characters({ local: w, demo, reference, clearReference }
                           ? ui('Animation timing')
                           : ver.origin === 'aseprite'
                             ? 'Aseprite'
-                            : ver.origin === 'codex'
-                              ? ui('AI art')
+                            : ver.origin !== 'local'
+                              ? ver.origin === 'gemini'
+                                ? 'Gemini'
+                                : ver.origin === 'agy'
+                                  ? 'AGY'
+                                  : 'Codex'
                               : ui('Local')}
                       </option>
                     ))}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useArtPrompt } from './DesignAccess';
+import { useImageSource, normaliseImage } from './ImageProvider';
 import { proposalFor } from '../../projects/hud-proposal.mjs';
 import { studyHash, teahouseStudy } from '../../projects/teahouse-study.mjs';
 import { Check, Images, LoaderCircle, ImagePlus, Sparkles } from 'lucide-react';
@@ -98,6 +99,18 @@ function SourcePicker({
   useEffect(() => () => active.current?.abort(), []);
   const direction = useArtPrompt(w.plan, prompt);
   const source = selection?.blob;
+  const generation = useImageSource(w.id, w.plan, screen, (blob) => {
+    const label =
+      generation.provider === 'codex'
+        ? 'Codex'
+        : generation.provider === 'gemini'
+          ? 'Gemini'
+          : generation.provider === 'agy'
+            ? 'AGY'
+            : ui('Manual');
+    select({ blob, name: label + ' · ' + ui('UI concept') });
+    tab('library');
+  });
   const path = projectPath(w.id);
   async function perform(work: (signal: AbortSignal) => Promise<void>) {
     if (active.current) return;
@@ -121,6 +134,7 @@ function SourcePicker({
       const response = await request(
         path + '/hud/art',
         {
+          ...generation.request,
           revision: saved.revision,
           build: saved.connection?.build,
           width,
@@ -132,10 +146,7 @@ function SourcePicker({
         },
         signal,
       );
-      const { blob } = await response.json();
-      signal.throwIfAborted();
-      select({ blob, name: ui('Codex · UI concept') });
-      tab('library');
+      generation.receive(await normaliseImage(w.id, await response.json(), signal));
     });
   }
   const isSample = screen === 'arrival' && (source === 'study' || source === studyHash);
@@ -219,18 +230,23 @@ function SourcePicker({
         </div>
         {mode === 'ai' ? (
           <>
+            {generation.control}
             <Field label={ui('Art direction')} rows={4} max={1800} value={prompt} update={write} />
             {direction.control}
             <div className="sf-line">
-              <small>{ui('Uses this screen in the current game as the visual input.')}</small>
-              <button
-                className="sf-btn primary push"
-                disabled={!prompt.trim() || w.agentBusy || w.plan.disabledTools?.includes('codex')}
-                onClick={generate}
-              >
-                <Sparkles />
-                {ui('Generate with Codex')}
-              </button>
+              {!generation.manual && (
+                <>
+                  <small>{ui('Uses this screen in the current game as the visual input.')}</small>
+                  <button
+                    className="sf-btn primary push"
+                    disabled={!prompt.trim() || w.agentBusy || generation.disabled}
+                    onClick={generate}
+                  >
+                    <Sparkles />
+                    {generation.action}
+                  </button>
+                </>
+              )}
             </div>
           </>
         ) : (

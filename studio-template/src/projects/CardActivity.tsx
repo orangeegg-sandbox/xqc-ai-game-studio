@@ -1,4 +1,5 @@
 import { EyeOff } from 'lucide-react';
+import {agentNames} from '../../projects/chat-models.mjs';
 import { AudienceToggle, DirectionButton } from './DesignAccess';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -328,7 +329,7 @@ function Thread({
             <article key={c.id} data-author={c.author} data-resolved={c.resolved}>
               <div className="sf-line">
                 <strong>
-                  {c.author === 'user' ? ui('You') : c.author === 'local' ? ui('Local planner') : 'Codex'}
+                  {c.author === 'user' ? ui('You') : c.author === 'local' ? ui('Local planner') : agentNames[c.author]}
                 </strong>
                 <small>
                   {new Date(c.created).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' })}

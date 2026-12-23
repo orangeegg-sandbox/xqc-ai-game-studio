@@ -1,6 +1,7 @@
-import { Globe2, Moon, Sun, Plug } from 'lucide-react';
+import { Globe2, Moon, Sun, Plug, SlidersHorizontal, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../language';
 import { Dialog } from '../projects/ui';
+import { useProviders } from '../projects/ProviderState';
 
 export function Settings({
   close,
@@ -14,6 +15,7 @@ export function Settings({
   plugins?: () => void;
 }) {
   const { language, setLanguage, saved, ui } = useLanguage();
+  const providers = useProviders();
   return (
     <Dialog title={ui('Studio settings')} close={close}>
       <div className="sf-stack studio-settings">
@@ -23,6 +25,7 @@ export function Settings({
             {ui('Interface language')}
           </span>
           <select
+            aria-label={ui('Interface language')}
             value={language}
             onChange={(e) => setLanguage(e.target.value === 'zh-Hant' ? 'zh-Hant' : 'en')}
           >
@@ -64,6 +67,17 @@ export function Settings({
         <small>
           {ui('Changes apply to Studio on this browser. Project content stays in its original language.')}
         </small>
+        <button
+          className="sf-btn"
+          onClick={() => {
+            close();
+            providers.show(true);
+          }}
+        >
+          <SlidersHorizontal />
+          {ui('Providers')}
+          <ChevronRight className="push" />
+        </button>
         {plugins && (
           <button
             className="sf-btn"
