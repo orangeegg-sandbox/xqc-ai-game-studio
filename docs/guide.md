@@ -14,11 +14,12 @@
 
 ## Start Studio
 
-Start with the [working branch](../README.md#run-studio). Use Node.js 22.12 or newer and npm. Review the [package manifest](../studio-template/package.json), [lockfile](../studio-template/package-lock.json) and [Vite configuration](../studio-template/vite.config.ts) before installing. Run these commands from a fresh checkout. `npm ci` replaces the local `node_modules` folder and can download packages from npm. The flags disable lifecycle scripts, audits and funding prompts.
+For a first install, follow [Run Studio](../README.md#run-studio). A normal clone opens the default branch, `main`. Use Node.js 22.12 or newer and npm. Review the [package manifest](../studio-template/package.json), [lockfile](../studio-template/package-lock.json) and [Vite configuration](../studio-template/vite.config.ts) before installing. `npm ci` replaces the local `node_modules` folder and can download packages from npm. The flags in the setup command disable lifecycle scripts, audits and funding prompts.
+
+To restart Studio after installation, run these commands from the repository root.
 
 ```sh
 cd studio-template
-npm ci --ignore-scripts --no-audit --no-fund
 npm run dev
 ```
 
@@ -27,6 +28,18 @@ On a configured Windows checkout, double-click [Studio.cmd](../Studio.cmd). It o
 Open [Studio](http://127.0.0.1:5173/). Use the numeric loopback address. Both the development and built preview need the local Node service. Copying `dist/` alone cannot provide project storage, engine controls or chat.
 
 Use the **Settings** gear to select **English** (default) or **繁體中文** and light or dark mode. Your browser saves these choices. Project text and existing chats keep their original language. **Settings → Credits and licences** opens [the attribution page](http://127.0.0.1:5173/?credits=1) in another tab. The licence texts are available locally. Following an external source link opens the corresponding website.
+
+### Update an existing checkout
+
+If you cloned an earlier development branch, keep your existing folder so Studio can find its local projects. Wait for **Saved**, stop the server and check `git status`. Save any local code changes before switching branches. Run these commands from the repository root if `origin` points to this fork.
+
+```sh
+git fetch origin
+git switch main
+git pull --ff-only origin main
+```
+
+If Git reports that the branches have diverged, stop and review the local commits. After a successful update, repeat the [installation and launch steps](../README.md#run-studio) from inside `studio-template`, starting with `npm ci`.
 
 ## Start a saved project
 

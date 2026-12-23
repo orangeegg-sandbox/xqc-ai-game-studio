@@ -4,7 +4,7 @@ This independent fork builds on the work of **teovg**, the authors of the refere
 
 ## Studio and upstream
 
-[orangeegg-sandbox/xqc-ai-game-studio](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/tree/codex/studio-projects) extends [teovg/xqc-ai-game-studio](https://github.com/teovg/xqc-ai-game-studio/tree/d1836f835ca475ff0a197e51583a58497780656e). The original project supplied the `OPEN_STUDIO` workbench, demonstration projects, visual references and game direction playbook. The fork adds saved local projects, linked design records, editing, agent integrations, offline references and engine handoffs.
+[orangeegg-sandbox/xqc-ai-game-studio](https://github.com/orangeegg-sandbox/xqc-ai-game-studio) extends [teovg/xqc-ai-game-studio](https://github.com/teovg/xqc-ai-game-studio/tree/d1836f835ca475ff0a197e51583a58497780656e). The original project supplied the `OPEN_STUDIO` workbench, demonstration projects, visual references and game direction playbook. The fork adds saved local projects, linked design records, editing, agent integrations, offline references and engine handoffs.
 
 The repository retains the [MIT licence](LICENSE) and its original copyright notice, **Copyright (c) 2026**. Keep that notice and the permission text with copies or substantial portions of the software. Separate terms apply to the collections, software, fonts and media credited below.
 

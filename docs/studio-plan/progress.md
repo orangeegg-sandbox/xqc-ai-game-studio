@@ -1,6 +1,8 @@
 # Studio 實作及驗收紀錄
 
-基準 `76d33b9` · 分支 `codex/studio-projects` · [工作單](persistent.zh-Hant.md) · [使用指南](guide.zh-Hant.md)
+[安裝及啟動](../../README.md#run-studio) · [工作單](persistent.zh-Hant.md) · [使用指南](guide.zh-Hant.md)
+
+原開發分支 `codex/studio-projects` 以 `76d33b9` 為基準，已於 2026 年 12 月 23 日合併至預設分支 `main`（`c0b7029`）。
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 

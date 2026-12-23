@@ -12,7 +12,9 @@
 
 ## 開啟和關閉
 
-首次使用請按[安裝步驟](../../README.md#run-studio)取得 `codex/studio-projects` 分支，裝好 Node.js 22.12 或以上版本及專案依賴。日後可在 Windows 雙擊根目錄的 [Studio.cmd](../../Studio.cmd)，或在 `studio-template` 執行 `npm run dev`。使用 [127.0.0.1:5173](http://127.0.0.1:5173/)，保留啟動視窗。工作完成並見到「已儲存」後，在該視窗按 Ctrl+C 關閉服務。
+首次使用請安裝 Node.js 22.12 或以上版本及 npm，然後跟隨[安裝步驟](../../README.md#run-studio)。普通的 `git clone` 會自動選用預設分支 `main`。日後可在 Windows 雙擊根目錄的 [Studio.cmd](../../Studio.cmd)，或在 `studio-template` 執行 `npm run dev`。使用 [127.0.0.1:5173](http://127.0.0.1:5173/)，保留啟動視窗。工作完成並見到「已儲存」後，在該視窗按 Ctrl+C 關閉服務。
+
+**已經下載過開發版？** 保留原有資料夾，讓 Studio 繼續讀取本機企劃。先儲存工作、關閉服務，執行 `git status` 並保存本機程式碼改動。若 `origin` 指向本專案，請在根目錄按[更新步驟](../guide.md#update-an-existing-checkout)切換到 `main`。如 Git 提示分支已分歧，請先核對本機提交。更新成功後，到 `studio-template` 從 `npm ci` 那一行開始執行[安裝及啟動指令](../../README.md#run-studio)。
 
 白板、故事圖、手動比較、離線規劃器和資料庫都可以在本機使用。自動擷取及瀏覽器測試需要已安裝的 Google Chrome 和 WebGL。
 

@@ -12,14 +12,16 @@ A local workspace for designing and testing a game plan. Write the rules in **Ga
 
 Install [Node.js](https://nodejs.org/) **22.12 or newer** with npm. Windows is the primary tested platform. Chrome with WebGL is needed for automated captures and browser checks. You can plan a game without an AI account, API key or game engine.
 
-For a fresh checkout of the working branch, run the following commands.
+Clone the repository and start Studio. Git checks out the default branch, `main`, automatically.
 
 ```sh
-git clone --branch codex/studio-projects https://github.com/orangeegg-sandbox/xqc-ai-game-studio.git
+git clone https://github.com/orangeegg-sandbox/xqc-ai-game-studio.git
 cd xqc-ai-game-studio/studio-template
 npm ci --ignore-scripts --no-audit --no-fund
 npm run dev
 ```
+
+Already have a checkout? [Update it in place](docs/guide.md#update-an-existing-checkout) to keep using the same local projects.
 
 Open [My projects](http://127.0.0.1:5173/?projects=1) and choose **New project**. The [Studio home page](http://127.0.0.1:5173/) opens the temporary demo workspace. Use **Studio ▾** to return to your saved projects.
 

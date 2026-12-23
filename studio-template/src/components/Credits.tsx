@@ -6,7 +6,7 @@ import { useLanguage } from '../language';
 import { markdownTokens, renderMarkdown } from '../projects/Markdown';
 import './credits.css';
 
-const repository = 'https://github.com/orangeegg-sandbox/xqc-ai-game-studio/blob/codex/studio-projects/';
+const repository = 'https://github.com/orangeegg-sandbox/xqc-ai-game-studio';
 const notices = ['third-party-licenses.txt', 'editor-licenses.txt'];
 
 // The repository page is the source for this view. Serve copies of licence
@@ -15,7 +15,7 @@ const content = credits.replace(/\]\(([^)]+)\)/g, (link, path: string) => {
   if (path.startsWith('https://')) return link;
   if (path === 'LICENSE') return '](' + location.origin + '/?credits=1#mit)';
   const local = notices.find((name) => path === 'studio-template/public/' + name);
-  return '](' + (local ? location.origin + '/' + local : repository + path) + ')';
+  return '](' + (local ? location.origin + '/' + local : repository + '/blob/main/' + path) + ')';
 });
 const [intro, ...chapters] = content.replace(/^# .+\r?\n/, '').split(/^## /m);
 const sections = chapters.map((chapter) => {
@@ -44,11 +44,7 @@ export default function Credits() {
             <Compass />
             Studio
           </a>
-          <a
-            href="https://github.com/orangeegg-sandbox/xqc-ai-game-studio/tree/codex/studio-projects"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href={repository} target="_blank" rel="noopener noreferrer">
             GitHub <ArrowUpRight />
           </a>
         </div>

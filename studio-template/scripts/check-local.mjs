@@ -41,6 +41,9 @@ async function checkCredits(page, origin) {
     items.map((a) => ({ href: a.href, safe: a.relList.contains('noopener') && a.relList.contains('noreferrer') })),
   );
   assert.ok(links.every((link) => link.safe));
+  const repository = 'https://github.com/orangeegg-sandbox/xqc-ai-game-studio';
+  assert.equal(await credits.locator('header a[target="_blank"]').getAttribute('href'), repository);
+  assert.ok(links.some((link) => link.href === repository + '/blob/main/studio-template/package-lock.json'));
   assert.ok(links.some((link) => link.href === origin + '/?credits=1#mit'));
   for (const file of ['third-party-licenses.txt', 'editor-licenses.txt']) {
     const url = origin + '/' + file;
