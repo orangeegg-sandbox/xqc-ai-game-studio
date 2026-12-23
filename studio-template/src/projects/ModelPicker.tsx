@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useChatMenu } from './ChatControls';
+import { usePopoverMenu } from './usePopoverMenu';
 import {
   Check,
   ChevronDown,
@@ -121,7 +121,7 @@ export function ChatModel({
 }) {
   const ui = useText(),
     p = useProviders(),
-    menu = useChatMenu(338);
+    menu = usePopoverMenu(338);
   const [all, browse] = useState(false),
     [query, type] = useState(''),
     [tab, filter] = useState<Remote | 'all'>('all');

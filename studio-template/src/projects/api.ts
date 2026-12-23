@@ -80,6 +80,8 @@ export type Project = {
 };
 export type Recent = {
   id: string;
+  revision?: string;
+  removed?: boolean;
   name: string;
   updated: number;
   scenes: number;

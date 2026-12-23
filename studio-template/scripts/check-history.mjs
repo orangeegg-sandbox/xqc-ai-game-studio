@@ -123,10 +123,13 @@ try {
       await click('Overview', header);
       await dialog.getByText(location, { exact: true }).waitFor();
       await button('Copy project path', dialog).waitFor();
-      const reveal = async (where, expected) => {
+      const reveal = async (where, expected, fromMenu = false) => {
         const count = folders.length;
         const response = page.waitForResponse((r) => r.url().endsWith('/open-folder'));
-        await click('Open in File Explorer', where);
+        if (fromMenu) {
+          await click('Project actions · ' + name, where);
+          await where.getByRole('menuitem', { name: 'Open in File Explorer' }).click();
+        } else await click('Open in File Explorer', where);
         assert.equal((await response).status(), 200);
         assert.equal(folders.length, count + 1);
         assert.equal(folders.at(-1), expected);
@@ -140,7 +143,7 @@ try {
       await click('My projects', header);
       await field('Search projects').fill('Station design');
       await dialog.getByText(location, { exact: true }).waitFor();
-      await reveal(dialog, location);
+      await reveal(dialog, location, true);
       await click('New project', dialog);
       await field('Project name').fill('Conflicting name');
       await field('Save in').fill(parent);

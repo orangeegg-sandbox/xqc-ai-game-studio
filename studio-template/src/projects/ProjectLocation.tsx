@@ -145,11 +145,11 @@ export function NewProjectForm({
 
 export function RevealProject({
   id,
-  compact,
+  closeMenu,
   fail,
 }: {
   id: string;
-  compact?: boolean;
+  closeMenu?: () => void;
   fail: (text: string) => void;
 }) {
   const ui = useText();
@@ -158,11 +158,14 @@ export function RevealProject({
   return (
     <button
       type="button"
-      className={compact ? 'ic sp-reveal' : 'sf-btn'}
+      className={closeMenu ? undefined : 'sf-btn'}
+      role={closeMenu ? 'menuitem' : undefined}
+      data-option={closeMenu ? '' : undefined}
       disabled={busy}
       title={title}
       aria-label={title}
       onClick={async () => {
+        closeMenu?.();
         fail('');
         wait(true);
         try {
@@ -175,7 +178,7 @@ export function RevealProject({
       }}
     >
       {busy ? <LoaderCircle className="animate-spin" /> : <FolderOpen />}
-      {!compact && title}
+      {title}
     </button>
   );
 }

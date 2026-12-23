@@ -25,7 +25,8 @@ import {
 } from 'lucide-react';
 import { api, message, projectPath, type Project, type Recent } from './api';
 import { Dialog, Field } from './ui';
-import { NewProjectForm, ProjectLocation, RevealProject } from './ProjectLocation';
+import { NewProjectForm, ProjectLocation } from './ProjectLocation';
+import { ProjectMenu, ProjectActionForm, type DeletePreview, type ProjectAction } from './ProjectActions';
 import { capture, Evidence, openHotaru } from './Engine';
 import { ReviewPage } from './Review';
 import type { Workspace } from './workspace';
@@ -45,15 +46,20 @@ export function ProjectPicker({
   const [recent, list] = useState<Recent[]>([]);
   const [query, search] = useState('');
   const [creating, create] = useState(false);
+  const [removed, viewRemoved] = useState(false);
+  const [action, selectAction] = useState<ProjectAction>();
+  const [undo, offerUndo] = useState<Recent>();
+  const [notice, notify] = useState('');
   const [busy, wait] = useState(false);
   const [error, fail] = useState(startupError || '');
   const input = useRef<HTMLInputElement>(null);
-  const refresh = () =>
-    api<Recent[]>('projects')
-      .then(list)
-      .catch((e) => fail(message(e)));
+  const noticeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    void refresh();
+    if (notice || error) noticeRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [notice, error]);
+  const refresh = () => api<Recent[]>('projects/all').then(list);
+  useEffect(() => {
+    void refresh().catch((e) => fail(message(e)));
   }, []);
   async function run(load: () => Promise<string>) {
     if (busy || local?.agentBusy) return;
@@ -68,21 +74,110 @@ export function ProjectPicker({
     }
   }
   const projectUrl = (p: Pick<Project, 'id'>, view = 'canvas') => '/?project=' + p.id + '&view=' + view;
-  const filtered = recent.filter((p) =>
-    (p.name + ' ' + (p.path ?? '')).toLowerCase().includes(query.trim().toLowerCase()),
+  const hiddenCount = recent.filter((p) => p.removed).length;
+  const filtered = recent.filter(
+    (p) =>
+      !!p.removed === removed &&
+      (p.name + ' ' + (p.path ?? '')).toLowerCase().includes(query.trim().toLowerCase()),
   );
+  function clearMessages() {
+    notify('');
+    offerUndo(undefined);
+    fail('');
+  }
+  async function manage(operation: () => Promise<void>) {
+    if (busy) return;
+    wait(true);
+    clearMessages();
+    try {
+      await operation();
+    } catch (e) {
+      fail(message(e));
+      selectAction(undefined);
+      await refresh().catch(() => {});
+    } finally {
+      wait(false);
+    }
+  }
+  function visibility(p: Recent, hide: boolean) {
+    void manage(async () => {
+      await api(projectPath(p.id) + '/visibility', { removed: hide });
+      if (hide) offerUndo(p);
+      notify(
+        ui(hide ? 'Removed from list. All files were kept.' : 'Restored to My projects.') + ' · ' + p.name,
+      );
+      await refresh();
+    });
+  }
+  function choose(p: Recent, kind: ProjectAction['kind'] | 'visibility') {
+    if (kind === 'visibility') return visibility(p, !p.removed);
+    void manage(async () => {
+      const live = p.id === local?.id ? await local.editor.flush() : undefined;
+      const project = live ? { ...p, name: live.plan.name, revision: live.revision } : p;
+      if (kind === 'rename') selectAction({ kind, project });
+      else {
+        const preview = await api<DeletePreview>(projectPath(p.id) + '/delete-preview', {
+          revision: project.revision,
+        });
+        selectAction({ kind, project, preview });
+      }
+    });
+  }
+  function apply(name: string) {
+    if (!action) return;
+    const p = action.project;
+    void manage(async () => {
+      if (action.kind === 'rename') {
+        if (local?.id === p.id) {
+          // Use the open editor's existing save queue and undo stack.
+          local.edit((plan) => ({ ...plan, name }));
+          await local.editor.flush();
+        } else await api(projectPath(p.id) + '/rename', { revision: p.revision, name });
+        search('');
+        notify(ui('Project renamed') + ' · ' + name);
+      } else {
+        if (local?.id === p.id) await local.editor.flush();
+        await api(projectPath(p.id) + '/delete', { ticket: action.preview.ticket, name });
+        try {
+          localStorage.removeItem('studio:chat:' + p.id);
+        } catch {}
+        if (local?.id === p.id) {
+          location.replace('/?projects=1');
+          return;
+        }
+        notify(ui('Project deleted') + ' · ' + name);
+      }
+      selectAction(undefined);
+      await refresh();
+    });
+  }
   const cancelCreation = () => {
     create(false);
     fail('');
   };
   return (
     <Dialog
-      title={creating ? ui('New project') : ui('Projects')}
+      title={
+        action
+          ? ui(action.kind === 'rename' ? 'Rename project' : 'Delete project and files')
+          : creating
+            ? ui('New project')
+            : ui('Projects')
+      }
       close={() => {
-        if (!busy) creating ? cancelCreation() : close();
+        if (!busy) action ? selectAction(undefined) : creating ? cancelCreation() : close();
       }}
     >
-      {creating ? (
+      <div ref={noticeRef}>
+        {error && (
+          <p className="sp-picker-error problem" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      {action ? (
+        <ProjectActionForm action={action} busy={busy} apply={apply} cancel={() => selectAction(undefined)} />
+      ) : creating ? (
         <NewProjectForm
           busy={busy}
           submit={(name, location) =>
@@ -127,7 +222,7 @@ export function ProjectPicker({
               className="sf-btn primary"
               disabled={busy}
               onClick={() => {
-                fail('');
+                clearMessages();
                 create(true);
               }}
             >
@@ -135,15 +230,61 @@ export function ProjectPicker({
               {ui('New project')}
             </button>
           </div>
+          {notice && (
+            <div className="sf-line sp-notice" role="status">
+              <span>{notice}</span>
+              {undo && (
+                <button
+                  type="button"
+                  className="sp-text push"
+                  disabled={busy}
+                  onClick={() => visibility(undo, false)}
+                >
+                  {ui('Undo')}
+                </button>
+              )}
+            </div>
+          )}
           <div className="sf-picker-list">
-            <h3>{ui('Local projects')}</h3>
+            <div className="sf-line spread sp-list-head">
+              <h3>{ui(removed ? 'Removed projects' : 'Local projects')}</h3>
+              {(removed || hiddenCount > 0) && (
+                <button
+                  type="button"
+                  className="sp-text"
+                  disabled={busy}
+                  aria-label={ui(removed ? 'Back to projects' : 'Removed projects')}
+                  onClick={() => {
+                    viewRemoved(!removed);
+                    search('');
+                    clearMessages();
+                  }}
+                >
+                  {removed ? (
+                    <>
+                      <ArrowLeft />
+                      {ui('Back to projects')}
+                    </>
+                  ) : (
+                    <>
+                      {ui('Removed projects')} · {hiddenCount}
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+            {removed && (
+              <small>{ui('These projects are hidden from My projects. Their folders are unchanged.')}</small>
+            )}
             {filtered.map((p) => (
               <div className="sp-project" key={p.id}>
                 <button
                   title={p.path ?? p.id}
+                  aria-label={removed ? ui('Restore to list') + ' · ' + p.name : undefined}
                   aria-current={local?.id === p.id ? 'true' : undefined}
-                  disabled={busy || (p.issue && !p.recoverable)}
+                  disabled={busy || (!removed && p.issue && !p.recoverable)}
                   onClick={() => {
+                    if (removed) return visibility(p, false);
                     if (local?.id === p.id && !p.issue) {
                       close();
                       return;
@@ -182,7 +323,9 @@ export function ProjectPicker({
                       </small>
                     )}
                   </span>
-                  {local?.id === p.id ? (
+                  {removed ? (
+                    <small className="push sp-restore">{ui('Restore to list')}</small>
+                  ) : local?.id === p.id ? (
                     <Check className="push good" />
                   ) : (
                     <small className="push">
@@ -190,163 +333,164 @@ export function ProjectPicker({
                     </small>
                   )}
                 </button>
-                {!p.issue && <RevealProject compact id={p.id} fail={fail} />}
+                <ProjectMenu project={p} busy={busy} act={(kind) => choose(p, kind)} fail={fail} />
               </div>
             ))}
             {!filtered.length && (
               <p>
                 {query
                   ? ui('No matching local projects.')
-                  : ui('No local projects yet. Try an example below.')}
+                  : removed
+                    ? ui('No removed projects.')
+                    : ui('No local projects yet. Try an example below.')}
               </p>
             )}
-            <button
-              className="sf-ferry-row"
-              disabled={busy}
-              aria-label={ui('Open Hotaru Crossing')}
-              onClick={() =>
-                run(async () => {
-                  const p = await openHotaru();
-                  return projectUrl(p, 'reviews') + '&review=' + p.plan.reviews[0].id;
-                })
-              }
-            >
-              <Columns2 />
-              <span>
-                <strong>{busy ? ui('Preparing…') : ui('Hotaru Crossing · HD-2D RPG')}</strong>
-                <small>{ui('External game · Play and compare with concept art')}</small>
-              </span>
-              <ChevronRight className="push" />
-            </button>
-            <button
-              className="sf-ferry-row"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  const p = await api<Project>('projects', { example: true });
-                  try {
-                    await capture(p, p.plan.reviews[0]);
-                    return projectUrl(p, 'reviews') + '&review=' + p.plan.reviews[0].id;
-                  } catch (e) {
-                    await refresh();
-                    throw Error(ui('Project created. Capture failed.') + message(e));
+            {!removed && (
+              <>
+                <button
+                  className="sf-ferry-row"
+                  disabled={busy}
+                  aria-label={ui('Open Hotaru Crossing')}
+                  onClick={() =>
+                    run(async () => {
+                      const p = await openHotaru();
+                      return projectUrl(p, 'reviews') + '&review=' + p.plan.reviews[0].id;
+                    })
                   }
-                })
-              }
-              aria-label={ui('Create example and capture')}
-            >
-              <Ship />
-              <span>
-                <strong>{busy ? ui('Preparing…') : ui('Create example and capture')}</strong>
-                <small>{ui('Three.js · Ferry Gate · New private copy')}</small>
-              </span>
-              <ChevronRight className="push" />
-            </button>
-            <button
-              className="sf-ferry-row"
-              disabled={busy}
-              aria-label={ui('Create world example')}
-              onClick={() =>
-                run(async () => projectUrl(await api<Project>('projects', { example: 'world' }), 'world'))
-              }
-            >
-              <Map />
-              <span>
-                <strong>Hotaru · Lantern paths</strong>
-                <small>{ui('World Editor · Six rooms and two endings · New copy')}</small>
-              </span>
-              <ChevronRight className="push" />
-            </button>
-            <button
-              className="sf-ferry-row"
-              disabled={busy}
-              aria-label={ui('Create racing example')}
-              onClick={() =>
-                run(async () => projectUrl(await api<Project>('projects', { example: 'sprint' })))
-              }
-            >
-              <Flag />
-              <span>
-                <strong>Harbour Sprint</strong>
-                <small>{ui('Time trial · Shared objects and seven boards · New copy')}</small>
-              </span>
-              <ChevronRight className="push" />
-            </button>
-            <button
-              className="sf-ferry-row"
-              disabled={busy}
-              aria-label={ui('Create village example')}
-              onClick={() =>
-                run(async () => {
-                  const { createVillage } = await import('./village');
-                  return projectUrl(await createVillage(language === 'zh-Hant'));
-                })
-              }
-            >
-              <House />
-              <span>
-                <strong>{ui('Willowbank Village')}</strong>
-                <small>{ui('Nested boards, sketches and comments · New copy')}</small>
-              </span>
-              <ChevronRight className="push" />
-            </button>
-            <button
-              className="sf-ferry-row"
-              disabled={busy}
-              aria-label={ui('Create Lantern Guard example')}
-              onClick={() =>
-                run(async () => projectUrl(await api<Project>('projects', { example: 'guard' })))
-              }
-            >
-              <Shield />
-              <span>
-                <strong>Hotaru · Lantern Guard</strong>
-                <small>{ui('Guard timing, private ideas and art direction · New copy')}</small>
-              </span>
-              <ChevronRight className="push" />
-            </button>
-            <button
-              className="sf-ferry-row"
-              disabled={busy}
-              aria-label={ui('Create linked workshop')}
-              onClick={() =>
-                run(async () => projectUrl(await api<Project>('projects', { example: 'workshop' })))
-              }
-            >
-              <Calculator />
-              <span>
-                <strong>Hotaru · Linked workshop</strong>
-                <small>{ui('Combat, crafting, palette and budgets · New copy')}</small>
-              </span>
-              <ChevronRight className="push" />
-            </button>
-            <h3>{ui('Demo projects · temporary')}</h3>
-            <div className="sf-line">
-              <button
-                className="sf-btn"
-                disabled={busy}
-                onClick={() => run(async () => demoUrl('last-lantern'))}
-              >
-                <Flame />
-                Last Lantern
-              </button>
-              <button
-                className="sf-btn"
-                disabled={busy}
-                onClick={() => run(async () => demoUrl('space-hoops'))}
-              >
-                <Orbit />
-                Space Hoops
-              </button>
-            </div>
+                >
+                  <Columns2 />
+                  <span>
+                    <strong>{busy ? ui('Preparing…') : ui('Hotaru Crossing · HD-2D RPG')}</strong>
+                    <small>{ui('External game · Play and compare with concept art')}</small>
+                  </span>
+                  <ChevronRight className="push" />
+                </button>
+                <button
+                  className="sf-ferry-row"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      const p = await api<Project>('projects', { example: true });
+                      try {
+                        await capture(p, p.plan.reviews[0]);
+                        return projectUrl(p, 'reviews') + '&review=' + p.plan.reviews[0].id;
+                      } catch (e) {
+                        await refresh();
+                        throw Error(ui('Project created. Capture failed.') + message(e));
+                      }
+                    })
+                  }
+                  aria-label={ui('Create example and capture')}
+                >
+                  <Ship />
+                  <span>
+                    <strong>{busy ? ui('Preparing…') : ui('Create example and capture')}</strong>
+                    <small>{ui('Three.js · Ferry Gate · New private copy')}</small>
+                  </span>
+                  <ChevronRight className="push" />
+                </button>
+                <button
+                  className="sf-ferry-row"
+                  disabled={busy}
+                  aria-label={ui('Create world example')}
+                  onClick={() =>
+                    run(async () => projectUrl(await api<Project>('projects', { example: 'world' }), 'world'))
+                  }
+                >
+                  <Map />
+                  <span>
+                    <strong>Hotaru · Lantern paths</strong>
+                    <small>{ui('World Editor · Six rooms and two endings · New copy')}</small>
+                  </span>
+                  <ChevronRight className="push" />
+                </button>
+                <button
+                  className="sf-ferry-row"
+                  disabled={busy}
+                  aria-label={ui('Create racing example')}
+                  onClick={() =>
+                    run(async () => projectUrl(await api<Project>('projects', { example: 'sprint' })))
+                  }
+                >
+                  <Flag />
+                  <span>
+                    <strong>Harbour Sprint</strong>
+                    <small>{ui('Time trial · Shared objects and seven boards · New copy')}</small>
+                  </span>
+                  <ChevronRight className="push" />
+                </button>
+                <button
+                  className="sf-ferry-row"
+                  disabled={busy}
+                  aria-label={ui('Create village example')}
+                  onClick={() =>
+                    run(async () => {
+                      const { createVillage } = await import('./village');
+                      return projectUrl(await createVillage(language === 'zh-Hant'));
+                    })
+                  }
+                >
+                  <House />
+                  <span>
+                    <strong>{ui('Willowbank Village')}</strong>
+                    <small>{ui('Nested boards, sketches and comments · New copy')}</small>
+                  </span>
+                  <ChevronRight className="push" />
+                </button>
+                <button
+                  className="sf-ferry-row"
+                  disabled={busy}
+                  aria-label={ui('Create Lantern Guard example')}
+                  onClick={() =>
+                    run(async () => projectUrl(await api<Project>('projects', { example: 'guard' })))
+                  }
+                >
+                  <Shield />
+                  <span>
+                    <strong>Hotaru · Lantern Guard</strong>
+                    <small>{ui('Guard timing, private ideas and art direction · New copy')}</small>
+                  </span>
+                  <ChevronRight className="push" />
+                </button>
+                <button
+                  className="sf-ferry-row"
+                  disabled={busy}
+                  aria-label={ui('Create linked workshop')}
+                  onClick={() =>
+                    run(async () => projectUrl(await api<Project>('projects', { example: 'workshop' })))
+                  }
+                >
+                  <Calculator />
+                  <span>
+                    <strong>Hotaru · Linked workshop</strong>
+                    <small>{ui('Combat, crafting, palette and budgets · New copy')}</small>
+                  </span>
+                  <ChevronRight className="push" />
+                </button>
+                <h3>{ui('Demo projects · temporary')}</h3>
+                <div className="sf-line">
+                  <button
+                    className="sf-btn"
+                    disabled={busy}
+                    onClick={() => run(async () => demoUrl('last-lantern'))}
+                  >
+                    <Flame />
+                    Last Lantern
+                  </button>
+                  <button
+                    className="sf-btn"
+                    disabled={busy}
+                    onClick={() => run(async () => demoUrl('space-hoops'))}
+                  >
+                    <Orbit />
+                    Space Hoops
+                  </button>
+                </div>
+              </>
+            )}
           </div>
-          <small>{ui('Imports create separate copies in Studio storage.')}</small>
+          {!removed && <small>{ui('Imports create separate copies in Studio storage.')}</small>}
         </>
-      )}
-      {error && (
-        <p className="problem" role="alert">
-          {error}
-        </p>
       )}
     </Dialog>
   );

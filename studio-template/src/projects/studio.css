@@ -295,9 +295,91 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sp-project .sp-reveal {
-  flex: none;
+.sp-project .sp-more {
   color: var(--sub);
+  width: 30px;
+  height: 30px;
+}
+.sp-project .sp-more[aria-expanded='true'],
+.sp-project > button:first-child > .sp-restore {
+  color: var(--accent);
+  background: var(--pale);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+.sp-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
+  box-shadow: 0 8px 30px #080e2725, 0 1px 4px #18254210;
+}
+.sp-menu button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+.sp-menu button:hover, .sp-menu button:focus-visible {
+  background: var(--wash);
+}
+.sp-menu .danger:hover, .sp-menu .danger:focus-visible {
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+}
+.sp-menu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px;
+}
+.sf-picker-list .sp-list-head h3 { margin: 0; }
+.sp-list-head { margin: 12px 0 6px; }
+.sp-picker-error { margin-bottom: 10px; }
+.sp-notice {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--wash);
+  overflow-wrap: anywhere;
+}
+.sp-text {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--accent);
+  font-weight: 500;
+  gap: 4px;
+}
+.sp-text:hover { text-decoration: underline; }
+.sp-delete-summary {
+  display: grid;
+  gap: 5px;
+}
+.sp-delete-summary strong { font-size: 15px; }
+.sp-action-form code {
+  display: block;
+  background: var(--wash);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font: 11.5px/1.5 var(--font-mono, monospace);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.sp-action-form .sf-btn.sp-delete {
+  background: #be123c;
+  border-color: #be123c;
+  color: #fff;
+}
+.sp-action-form .sf-btn.sp-delete:not(:disabled):hover {
+  background: #9f1239;
 }
 .sp-destination {
   display: grid;
@@ -315,7 +397,7 @@
   user-select: all;
 }
 @media (max-width: 560px) {
-  .sp-project > button:first-child > small { display: none; }
+  .sp-project > button:first-child > small:not(.sp-restore) { display: none; }
 }
 .sf-picker-list > button,
 .sp-project > button:first-child {
