@@ -6,6 +6,16 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 23 日 · 刪除 Game Bible 文件
+
+[右鍵選單](evidence/bible-document-menu.png) · [確認視窗](evidence/bible-document-confirm.png) · [保留連結和權限](evidence/bible-document-linked.png) · [操作指南](guide.zh-Hant.md#刪除遊戲設計文件)
+
+原本只能刪除個別段落。現在可以從文件清單、側欄或關係圖移除文件。若段落仍被其他功能引用，會保留段落識別碼並移至首頁。僅供人員查閱的文件移除後，原本由文件繼承的限制會直接保存在段落上。
+
+[`check:documents`](../../studio-template/scripts/check-documents.mjs) 在獨立測試企劃核對滑鼠與鍵盤、取消、刪除、復原、重做、重開企劃、繁中窄視窗和原版示範。[資料測試](../../studio-template/tests/bible-documents.test.mjs)涵蓋同名文件、空文件、確認後資料變動、助理可見範圍及已連結的玩法數值。
+
+實作 `f9daaf1` 通過正式建置、嚴格型別檢查、154 項自動測試及 14 組瀏覽器流程。另在開發伺服器完成文件操作測試，並核對收起文件清單後的操作選單與 Esc 焦點。沒有改動使用者的企劃。
+
 ## 2026 年 12 月 23 日 · 清單縮排與對話排版
 
 [編輯示範](evidence/outlines-chat.png) · [重新開啟對話](evidence/outlines-history.png) · [操作指南](providers.zh-Hant.md#在對話中編輯-markdown)

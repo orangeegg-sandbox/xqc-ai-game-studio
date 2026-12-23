@@ -8,7 +8,7 @@
 | 畫出遊戲全貌 | [柳岸村草圖](willowbank.zh-Hant.md) · [共用物件和七種白板](canvas.zh-Hant.md) · [世界編輯器和企劃分析](world.zh-Hant.md) |
 | 討論及測試設計 | [模型及對話紀錄](providers.zh-Hant.md) · [美術方向和 AI 閱讀範圍](lantern-guard.zh-Hant.md) · [實測格擋時機](linked-workshop.zh-Hant.md) |
 | 將設計帶入遊戲 | [素材及引擎](project-agent.zh-Hant.md) · [角色與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [動畫、聲音和任務](creative.zh-Hant.md) |
-| 保留或整理資料 | [備份和復原](#儲存搬移及復原資料) · [移除或改名](#移除或重新命名專案) · [離線資料庫](../offline-library.zh-Hant.md) |
+| 保留或整理資料 | [刪除文件](#刪除遊戲設計文件) · [備份和復原](#儲存搬移及復原資料) · [移除或重新命名專案](#移除或重新命名專案) · [離線資料庫](../offline-library.zh-Hant.md) |
 
 ## 開啟和關閉
 
@@ -103,6 +103,14 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 在 **Canvas** 直接點[構思卡或粉紅便條](evidence/canvas-typography.png)便能輸入。便條與一般文字使用相同的 Inter 和繁中後備字型。卡片會隨內容增高，連線也會移動。白板的[助理留言](evidence/canvas-agent-notes.png)、釘選內容和 Inspector 都會顯示 Markdown 排版。
 
 在 **Chat** 也可直接輸入排版後的標題和清單。按 **Shift+Enter** 換行，按 **Enter** 送出。詳見[在對話中編輯 Markdown](providers.zh-Hant.md#在對話中編輯-markdown)。
+
+## 刪除遊戲設計文件
+
+在 **Game Bible** 以滑鼠右鍵按文件名稱，或按旁邊的 **⋯**，選擇[刪除文件](evidence/bible-document-menu.png)。用鍵盤選取文件後可按 **Shift+F10**。側欄及關係圖的文件也有相同選單。「總覽與核心玩法」是固定首頁，會一直保留。
+
+在[確認視窗](evidence/bible-document-confirm.png)核對文件名稱和段落數目。刪除未被引用的文件時，預設會一併刪除段落。想保留內容，可勾選「將段落保留在『總覽與核心玩法』」。如果其他地方仍在使用段落，Studio 會提供[移動段落並刪除文件](evidence/bible-document-linked.png)，保留所有段落、原有連結和私隱設定。其他文件內指向原文件的雙中括號連結會保留為文字。
+
+在已儲存的企劃內，按 **Ctrl+Z** 可復原整份文件及段落，按 **Ctrl+Shift+Z** 可重做。重新整理頁面會清除復原紀錄。
 
 ## 將白板連到設計段落
 

@@ -5,7 +5,7 @@
 | I want to… | Start here |
 | --- | --- |
 | Make my first plan | [Start Studio](#start-studio) · [Saved projects](#start-a-saved-project) · [Write and format](#write-directly-in-game-bible-and-canvas) |
-| Find previous work | [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Rename, remove or delete](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
+| Organise my work | [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
 | Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
 | Test an idea | [Combat and art direction](#test-one-game-mechanic-and-its-art-direction) · [Linked workshop](#take-one-design-change-into-a-playable-test) · [Ferry comparison](#try-an-authorised-scene-edit) |
 | Work with an agent | [Models and permissions](#choose-a-model-and-asset-providers) · [Design briefs and engine files](#plan-a-scene-and-hand-it-to-another-agent) · [Offline guides](#offline-reference-library) |
@@ -74,6 +74,14 @@ Open a saved project's **Game Bible**. [Edit](studio-plan/evidence/bible-rich-ed
 - Click an [Idea Card or Pink Note](studio-plan/evidence/canvas-typography.png) to type directly into formatted text. For a numbered list, **Enter** continues the list. The card and its connectors adjust to the text. [Agent comments](studio-plan/evidence/canvas-agent-notes.png) and pinned designs use the same reading styles.
 - Existing sections stay intact when switching views. A visual edit saves the body as Markdown and can normalise list formatting, whitespace and escaping. Structured tables, attached images, links between boards and sections, and access settings remain project data. Use **Export backup** to keep those alongside the text.
 - The editor uses Tiptap and ProseMirror. Inter and Noto Sans TC cover interface text and notes, with JetBrains Mono for code. [Editor and font licences](../studio-template/public/editor-licenses.txt) are bundled locally. Remote Markdown images are represented by their labels. Use **Insert Media** for project images.
+
+## Delete a Game Bible document
+
+Right-click the document name or click **⋯** beside it, then choose [Delete document](studio-plan/evidence/bible-document-menu.png). You can also press **Shift+F10** on a focused document. The same menu works in the docked Game Bible and on document nodes in **Map**. **Overview & Core Loop** is the permanent home document.
+
+Check the document name and section count in the [confirmation](studio-plan/evidence/bible-document-confirm.png). By default, deleting an unlinked document removes its sections. Select **Keep sections in Overview & Core Loop** to retain them. If another part of the project uses any section, Studio offers **Move sections and delete document** to preserve all the sections, links and privacy settings. Wiki links to the deleted document remain in the original text.
+
+In a saved project, **Ctrl+Z** restores the document and its sections during the same session. **Ctrl+Shift+Z** reapplies the change. Reloading clears the undo history.
 
 ## Write a formatted chat message
 
