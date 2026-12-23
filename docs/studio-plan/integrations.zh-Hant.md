@@ -4,6 +4,12 @@
 
 **第一輪實作**　React 工作台由本機 Node 服務管理專案、權限和工作。內置[遊戲連接管理](../../studio-template/projects/games.mjs)和[Codex 接駁](../../studio-template/projects/codex.mjs)已可使用。渡輪使用指定格式的私人副本，螢火橋使用已核對的外部遊戲目錄。下圖含後續構想。Godot 及 Unity 現可讀取獨立試走專案。跨引擎重拍、修改和回傳證據的公開插件介面仍在規劃中。[使用指南](guide.zh-Hant.md) · [驗收紀錄](progress.md)
 
+## 專案插件和數值交接
+
+在 **Canvas → Plugins** 或設定內的 **Project plugins** 可限制本企劃可使用的內置工具。伺服器按已儲存的企劃檢查要求。另可安裝只含欄位的 JSON，逐項配對 Game Bible 屬性，再啟用。檔案寫入沿用 Engine files 的目錄選擇、差異預覽和復原流程。
+
+[提燈守衛的可玩範例](linked-workshop.zh-Hant.md)包含 Three.js 和 Godot 兩個啟動方式。Studio 分開顯示設計值、遊戲資料、原始碼常數和執行期回報。核對結果只代表所選的檔案，沒有在背景監察專案。Godot 附帶可復原的編輯器工具。其他引擎可按[數值交換規格](../../studio-template/engines/guard/plugins.md)實作讀取及回報。現有 JSON 只用於資料配對，後文的任意引擎建置及重拍能力仍屬規劃。
+
 ## 交給助理的範圍和美術來源
 
 [對外資料篩選](../../studio-template/projects/audience.mjs)從完整專案按識別碼整理可供助理使用的資料，包含子白板、分鏡的同步副本、引用卡、圖片和連結到受限來源的討論與任務。人工瀏覽的搜尋、Inspector 及整份專案備份仍使用完整版。伺服器會從已保存版本重新核對選項、引用、圖片和本次訊息摘要。受限的資料不會交給模型或離線規劃器。
@@ -112,7 +118,7 @@ flowchart LR
 
 ## 第一個 Agent 插件
 
-**現行方式**　驗收時的 `codex-cli 0.172.0` 在 app-server 模式下無法使用 `--ignore-user-config`。為了隔離既有組態，本版以 `codex exec` 在獨立臨時資料夾開啟唯讀工作，透過標準輸入交接指定內容，讀取 JSON 事件、進度和最終結構化回覆。Studio 保存問答，下一次只附上使用者明確引用的一組問答。取消時停止該程序，檔案操作由 Studio 驗證和執行。
+**現行方式**　驗收時的 `codex-cli 0.172.0` 在 app-server 模式下無法使用 `--ignore-user-config`。為了隔離既有組態，本版以 `codex exec` 在獨立臨時資料夾開啟唯讀工作，透過標準輸入交接指定內容，讀取 JSON 事件、進度和最終結構化回覆。Studio 保存問答，對話歷史只附上使用者明確引用的一組問答。另可在企劃內保存設計決定，由 Project memory 最多選出六條相關記錄，送出前可檢查或排除。取消時停止該程序，檔案操作由 Studio 驗證和執行。
 
 **後續通訊方案**　[Codex App Server](https://developers.openai.com/codex/app-server/) 和官方 [SDK 說明](https://developers.openai.com/codex/sdk/)可供日後評估。以下 thread、turn 和逐字串流的描述屬設計目標。
 

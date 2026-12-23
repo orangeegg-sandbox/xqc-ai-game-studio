@@ -2,7 +2,9 @@
 
 2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[開始使用](guide.zh-Hant.md) · [驗收紀錄及限制](progress.md) · [實機前後對照](evidence/real-comparison.png)
 
-**2026 年 12 月 23 日 · 同一個工作區測試玩法和美術**　[提燈守衛](lantern-guard.zh-Hant.md)用四張白板檢查預警、玩家反應、時間軸及視覺要求。Human only 保留舊構思供人參考。Art direction 從一個共用段落整理視覺提示。試改格擋窗口後發現時間軸長度和規則文字仍要分開核對。
+**2026 年 12 月 23 日 · 從數值改動到遊戲實測**　[Linked workshop](linked-workshop.zh-Hant.md) 用同一套公式、時間軸和規則處理格擋、製作成本及美術預算。助理可引用已核准的設計決定。透過[數值插件](../../studio-template/engines/guard/plugins.md)可下載 Three.js 和 Godot 練習，帶回遊戲報告及截圖。
+
+**2026 年 12 月 23 日 · 同一個工作區測試玩法和美術**　[提燈守衛](lantern-guard.zh-Hant.md)用四張白板檢查預警、玩家反應、時間軸及視覺要求。Human only 保留舊構思供人參考。Art direction 從一個共用段落整理視覺提示。早期實測找到時間軸和規則不同步的問題，新建範例已把兩者連回同一個數值。
 
 **2026 年 12 月 22 日 · 共用物件和七種白板**　[Harbour Sprint](evidence/sprint-live-main.png) 以沒有劇情的計時賽示範共用設計、混合卡片、循環分支及時間軸。**Game Bible** 和 **Canvas** 為主要設計入口，流程、房間和規則為可選工具。見[繁中指南](canvas.zh-Hant.md)。
 

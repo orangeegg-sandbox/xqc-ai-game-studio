@@ -4,6 +4,29 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 23 日 · 共用數值、專案記憶及遊戲核對
+
+[工作坊圖解](linked-workshop.zh-Hant.md) · [修改計劃](evidence/values-guard-plan.png) · [三維練習](evidence/guard-three-win.png) · [Godot 畫面](evidence/guard-godot-500.png) · [欄位規格與自訂範例](../../studio-template/engines/guard/plugins.md)
+
+用 **Hotaru · Linked workshop** 重做上一輪找到的時間軸問題。先在獨立範例修改數值，然後在兩種引擎檢查玩家可按鍵的時間。既有專案沿用原設定。另核對六份原有企劃的修訂識別碼和設計內容摘要，沒有變更。
+
+| 項目 | 驗收結果 |
+| --- | --- |
+| [設計關係](../../studio-template/tests/values.test.mjs) | 格擋 160 → 200 ms，開始點 440 → 400 ms，命中維持 600 ms。連結的觸發規則和時間軸同步，獨立筆記仍有 160 ms 時只提醒。Plan 可預覽，批准後可整組復原。舊備份、循環、單位、除零、過期結果及來源移除都有檢查。 |
+| [跨白板計算](../../studio-template/scripts/check-values.mjs) | 木料從 12 加到 20 coins，每批利潤從 56 變為 −40。六盞燈比三角形預算多 1,200。顏色沿用同一個美術來源，傷害由 80 HP 和 25% 護甲算出 60 HP。 |
+| 記憶及範圍 | 保留作者明確選定的決定與修訂。來源末段改動、停用、隱藏和間接引用已測。直接查詢記憶也使用本次勾選的範圍。取消一次後重新查詢可恢復。實際工作台只讀檢查也核對了送出前的預覽。 |
+| [資料插件](../../studio-template/tests/connectors.test.mjs) | 映射、支持的欄位、檔案差異、停用工具、原始碼常數和五種引擎匯出格式通過。以 Merchant 清單驗證三個欄位、格式範例、讀取及回報。匯入備份保留映射，清除其他專案的核對狀態，拒絕來自不同專案、引擎或版本的報告。 |
+| [瀏覽器及報告](../../studio-template/scripts/check-plugins.mjs) | 從插件啟動 Three.js。以鍵盤進行防守和反擊，帶回報告、畫面及手動對照。套用舊報告後再改窗口，變成 5/7 相符。已驗證新的遊戲資料在指定資料夾的交付和衝突保護。 |
+| [原生 Godot](../../studio-template/scripts/check-guard-godot.mjs) | Godot 4.7.2 測試 160 和 200 ms，兩組各檢查過早、第一個有效毫秒、最後一個有效毫秒和命中一刻，結果依序為普通防守、反擊成功、反擊成功和失誤。原生顯示卡擷取四張 1280 × 720 畫面。另在獨立的編輯器測試副本驗證選取、預覽、套用、Undo 和拒絕過期改動。 |
+
+**最後一次驗收**　正式建置、TypeScript 未使用宣告檢查、126 項自動測試及 28 組瀏覽器流程全部通過。另從 Git 匯出程式碼到空目錄，離線安裝鎖定依賴，再次通過建置、126 項測試、兩組新瀏覽器流程及原生 Godot 測試。建置仍有 Vite 大檔案及 Zod 註解警告。另從最終程式重新產生兩個遊戲，26 個檔案均與交付版逐一吻合。
+
+**重跑方式**　在 `studio-template` 執行 `npm run build`、`npm test`、`npm run check:values`、`npm run check:plugins`。原生測試另設 `STUDIO_TEST_GODOT` 為本機 Godot 主程式的絕對路徑，設 `STUDIO_TEST_RENDER=1` 後執行 `npm run check:guard-godot`。瀏覽器測試使用已安裝的 Chrome 及隔離的臨時企劃。本輪沒有向雲端模型發出要求。
+
+**本機交付**　`HotaruLinkedWorkshop.zip` 共 51 個檔案、9,832,494 bytes，SHA-256 為 `ff05f058d6900ba28c301d59c49cd7e539e1f4e8b5a8a9e941b8a2febd7e3483`。壓縮檔、錄影及本機專案沒有加入 Git。每個檔案已和來源比對。已在獨立目錄還原六張白板的備份。隨附兩個遊戲的執行期報告與原企劃七項數值全部吻合，另錄下瀏覽器正常速度和四分之一速度的鍵盤測試。
+
+**範圍**　這些測試可以核對數值及按鍵結果。玩家能否單靠提燈讀懂動作仍需真人試玩。執行期報告由遊戲提供，手動截圖由作者選取。Unity、Unreal 及自訂引擎在這個練習僅驗證資料交換，沒有在其編輯器執行守橋遊戲。
+
 ## 2026 年 12 月 23 日 · 提燈守衛的兩個設計練習
 
 [操作和觀察結果](lantern-guard.zh-Hant.md) · [玩法](evidence/guard-system-live.png) · [美術來源](evidence/guard-art-live.png) · [提示預覽](evidence/guard-prompt-live.png) · [實際工作稿](evidence/guard-lantern.md)

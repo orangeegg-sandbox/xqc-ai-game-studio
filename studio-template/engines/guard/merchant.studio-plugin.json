@@ -1,0 +1,32 @@
+{
+  "format": "studio-values-plugin-1",
+  "id": "merchant",
+  "version": 1,
+  "name": "Merchant",
+  "engines": [
+    "custom",
+    "three",
+    "godot",
+    "unity",
+    "unreal"
+  ],
+  "fields": [
+    {
+      "key": "price",
+      "label": "Sale price",
+      "type": "number",
+      "unit": "coins"
+    },
+    {
+      "key": "cost",
+      "label": "Material cost",
+      "type": "number",
+      "unit": "coins"
+    },
+    {
+      "key": "batch",
+      "label": "Batch size",
+      "type": "number"
+    }
+  ]
+}

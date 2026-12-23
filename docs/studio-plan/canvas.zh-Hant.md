@@ -4,6 +4,8 @@
 
 在 **Game Bible** 記錄已決定的設計，在 **Canvas** 嘗試組合和取捨。設計物件是一個有類型、屬性和主要素材的 Game Bible 段落。同一艘船可以出現在玩法、美術和時間軸三張白板，各有自己的批註和位置，仍然共用船名、抓地力和現行圖片。自由便條和未定案的草圖可以一直保留在白板。
 
+想讓同一個設計值控制其他物件、時間軸和規則，可在 **Inspect → Edit properties** 按計算機，從 **Link or calculate** 選擇來源。箭嘴用來解釋關係，計算和連動只會按已設定的欄位執行。見[格擋時間、製作成本和美術預算](linked-workshop.zh-Hant.md)。
+
 想先畫出地點的輪廓，可從 **My projects → Willowbank Village** 試起。在 **World → River valley → Willowbank** 點選村莊構思卡，按 **Edit sketch** 修改路徑，或按 **Ask agent** 由目前選取項目開始。詳見[從一張草圖開始設計柳岸村](willowbank.zh-Hant.md)。
 
 ![Harbour Sprint 的操控白板。三個上方物件分別是船、出彎條件和加速機制。下方有賽道和一張未定案的試玩便條。](evidence/sprint-live-main.png)

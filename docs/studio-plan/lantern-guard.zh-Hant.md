@@ -4,6 +4,8 @@
 
 在 **My projects → Hotaru · Lantern Guard** 建立獨立副本，或用 **Import backup** 匯入 `LanternGuard.studio.json`。這個設計練習沿用《螢火橋》的茶屋與角色參考圖，新增一場守橋對決。原遊戲的關卡和程式保持原狀。下列步驟只需本機 Studio，可以一直用 **Copy or use web chat** 檢查提示，毋須連接雲端。
 
+**版本差異**　這頁保留初版發現的問題和當時的畫面。現在從選單新建的 Lantern Guard 已將時間軸及規則連到 Window。早期備份和既有企劃保留手動輸入的值。要試玩或逐步替自己的企劃加入連結，請看[從格擋時機到遊戲實測](linked-workshop.zh-Hant.md)。
+
 **設計問題**　初次遊玩的玩家看見守衛提燈，能否在沒有按鍵提示的情況下掌握格擋時機？如果手袖蓋住燈，或者背景每盞燈都一樣亮，就很難分辨甚麼時候要按鍵。因此同一個問題需要同時看玩法規則和美術要求。
 
 ![守衛、格擋、反擊與提燈之間的關係。下方兩張有閉眼標記的舊構思仍可供人查閱。](evidence/guard-system-live.png)
@@ -13,7 +15,7 @@
 | 實測 | 看到的結果 | 建議 |
 | --- | --- | --- |
 | 檢查兩種玩家反應 | 沿箭嘴可分別試走成功反擊及過早防守。三張白板共用同一份格擋設計 | 用 System、Flowchart 及 Timeline 看同一件事的規則、選擇與節奏 |
-| 將格擋窗口從 160 改為 200 ms | 三張卡片的 Window 都更新。時間軸的 Duration 及獨立規則文字仍為 160 ms | 下一步值得做的是讓時間軸選擇綁定哪個數值屬性，並提示尚未核對的規則 |
+| 將格擋窗口從 160 改為 200 ms | 初版三張卡片的 Window 都更新，但時間軸和規則仍為 160 ms | 新版將開始時間設為 Wind-up 減 Window，並以 Window 連結長度和規則。獨立筆記可保留試玩時的原值 |
 | 在舊版劃掉棄用方案，再按 Check project | 送到測試助理的資料和整板工作稿仍有舊招式。加上 Human only 後，閉眼卡仍在畫面，訊息和工作稿均沒有其內容 | 將「能否交給 AI」和「是否已實作」分開。暫停實驗時保留原稿及留言 |
 | 把燈籠素材連到美術段落，再開啟生成提示 | 舊版只帶入燈籠需求。選定 Art direction 後，燈光、輪廓和色碼進入提示，同一張板上的棄用配色沒有加入 | 每個專案維持一份使用中的美術規格。候選圖保留在各自的參考卡上 |
 
@@ -24,10 +26,12 @@
 1. 打開 **Guard & counter**。先看最上方三張共用卡。守衛提燈 600 ms，最後 160 ms 可作出完美格擋，成功後有 420 ms 的反擊機會。下方的 **Guard lantern · prop** 是需要製作的素材。
 2. 展開左邊的子白板 **Try both responses**，按 **Follow flow → Read cue → Too soon**。返回上一步，再選 **Last beat**。比較兩次的結果和玩家能獲得的資訊。[查看兩個選擇](evidence/guard-rehearse-live.png)
 3. 在 **Attack timing → Edit timeline** 選 **Perfect guard**，把播放位置移到 440 ms。這是守衛仍在蓄力、玩家已可格擋的第一刻。按 **Play** 檢查各軌道在甚麼時候重疊。[查看時間軸](evidence/guard-timing-live.png)
-4. 在另一個副本試改數值。選 **Perfect guard → Inspect → Edit properties**，將 Window 改為 `200 ms`。若仍要在 600 ms 命中，應把輸入軌改為從 400 ms 開始，長度 200 ms，並核對 Rules 中的文字。
+4. 在另一個副本試改數值。選 **Perfect guard → Inspect → Edit properties**，將 Window 改為 `200 ms`。新建範例的輸入軌會從 400 ms 開始，長度變為 200 ms，Rules 的觸發條件亦會同步。舊備份可以手動建立相同連結。
 5. 在遊戲裡實際驗證玩家能否看清預警，以及按鍵、碰撞、音效和停頓是否一致。現有時間軸播放的是設計提示卡，流程試走由人選分支。
 
-![刻意製造的不同步例子。共用設計已是 200 ms，獨立輸入軌仍為 160 ms。交付的範例保持 160 ms。](evidence/guard-timing-gap.png)
+[新版連結後的時間軸](evidence/values-guard-time.png)可與下方初版畫面比較。
+
+![初版不同步的例子。共用設計已是 200 ms，獨立輸入軌仍為 160 ms。](evidence/guard-timing-gap.png)
 
 ## 保留想法並排除 AI
 

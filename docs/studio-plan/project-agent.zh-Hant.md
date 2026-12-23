@@ -6,6 +6,8 @@
 
 ![從茶屋走到供桌的四幕。第二至第四幕顯示選定模型的本機縮圖。](evidence/cx-flow-new.png)
 
+若要保留助理建議的理由，在已回答的訊息按 **Save as decision**，核對來源後勾選 **Use in project memory**。以後在 **Review message** 可檢查或暫停本次引用。參閱[試算改動、記住決定及核對遊戲](linked-workshop.zh-Hant.md)。
+
 ## 先選一個起點
 
 - **已有神殿範例**　在專案選單打開 **Hotaru · Temple study**。也可以解壓 `HotaruTempleStudy.zip`，從 **Import backup** 選 `Hotaru-Temple.studio.json`，建立可修改的新副本。右上角 **Preview → Play story preview** 在獨立視窗試走。按 **1** 選第一個出口，**Backspace** 回退，**R** 重來。直接開啟 `three/Play.cmd` 也能獨立執行，需已安裝 Node.js。
