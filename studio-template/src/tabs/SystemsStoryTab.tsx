@@ -37,6 +37,7 @@ type AddToReviewQueueFn = (entry: {
 }) => void;
 
 import {useSceneArt}from '../projects/useSceneArt';
+import { RuleLinks } from '../projects/ValueLinks';
 import { SceneProperties, types } from '../projects/SceneProperties';
 import { uid, type Plan, type Scene } from '../projects/api';
 import { useImageUrls } from '../projects/ui';
@@ -737,6 +738,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
       (p) => ({
         ...p,
         rules: update(projectRules(p, ui)).map((r) => ({
+          ...p.rules.find(prior=>prior.id===r.id),
           id: r.id,
           when: r.when,
           then: r.then,
@@ -2470,6 +2472,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                 const selected = rule.id === selectedRuleId;
                 const shaking = shakingRuleId === rule.id;
                 const isEditingRule = editingRuleId === rule.id;
+                const linkedRule = local?.plan.rules.find(r => r.id === rule.id);
 
                 return (
                   <div
@@ -2481,7 +2484,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                       setJustQueued(false);
                     }}
                     onKeyDown={(e) => {
-                      if (isEditingRule) return;
+                      if (isEditingRule || e.target !== e.currentTarget) return;
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         setSelectedRuleId(rule.id);
@@ -2513,6 +2516,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         {isEditingRule ? (
                           <input
                             autoFocus
+                            readOnly={!!linkedRule?.whenBinding}
                             aria-label={ui('When · Trigger')} maxLength={8192} value={rule.when}
                             placeholder={ui('When this happens in-game...')}
                             onClick={(e) => e.stopPropagation()}
@@ -2569,6 +2573,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                         {isEditingRule ? (
                           <div className="flex-1 flex items-center gap-1.5 min-w-0">
                             <input
+                              readOnly={!!linkedRule?.thenBinding}
                               aria-label={ui('Then · Response')} maxLength={8192} value={rule.then}
                               placeholder={ui('Then trigger hit-pause, VFX, SFX...')}
                               onClick={(e) => e.stopPropagation()}
@@ -2623,6 +2628,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
                     </div>
 
                     <div className="space-y-2.5 pt-1">
+                      {local && linkedRule && <RuleLinks w={local} rule={linkedRule} />}
                       <div className="flex flex-wrap items-center gap-1.5">
                         {rule.pieces.map((piece) => {
                           const firing = activePieceKey === `${rule.id}:${piece.id}`;

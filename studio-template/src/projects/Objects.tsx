@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Box, Check, FileText, Link2, MapPin, Plus, Search, Trash2 } from 'lucide-react';
+import { Box, Check, FileText, Link2, MapPin, Plus, Search, Calculator } from 'lucide-react';
 import {
   createObject,
   objectInfo,
@@ -13,7 +13,8 @@ import { linkedImage } from '../../projects/board-data.mjs';
 export { linkedImage };
 import { areas, sources } from '../../projects/project-context.mjs';
 import { useText } from '../language';
-import { type Section, type ObjectDetails, type Plan, type Card, message } from './api';
+import { Calculations, valueDraft, finishDraft, resolveEditor } from './ValueLinks';
+import { uid, type Section, type ObjectDetails, type Plan, type Card, message } from './api';
 import type { Workspace } from './workspace';
 import { Dialog, Field, Picture } from './ui';
 import type { DesignProps } from './Planning';
@@ -98,7 +99,10 @@ export function ObjectBadge({
           <dl className="cx-properties">
             {object.properties.map((row) => (
               <div key={row.name}>
-                <dt>{row.name}</dt>
+                <dt>
+                  {row.formula && <Calculator className="vl-indicator" aria-label={ui('Formula')} />}
+                  {row.name}
+                </dt>
                 <dd>{row.value}</dd>
               </div>
             ))}
@@ -145,7 +149,9 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
   const [kind, select] = useState<Category>(section?.object?.kind ?? 'character');
   const [title, rename] = useState(section?.title ?? (card?.title || card?.text.slice(0, 90) || ''));
   const [body, write] = useState(card?.text ?? '');
-  const [rows, edit] = useState(section?.object?.properties ?? []);
+  const [prepared] = useState(() => valueDraft(p));
+  const [previewId] = useState(() => section?.id ?? uid());
+  const [rows, edit] = useState(prepared.sections.find((s) => s.id === previewId)?.object?.properties ?? []);
   const [asset, attach] = useState(
     section?.object?.asset ?? (action.mode === 'new' ? (action.asset ?? '') : ''),
   );
@@ -153,31 +159,46 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
   const start = useState(p)[0];
   const stale = start !== p;
   const info = objectSchema.safeParse({ kind, asset: asset || null, properties: rows });
-  const ok = title.trim() && info.success && !stale;
+  const record = {
+    id: previewId,
+    title,
+    text: section?.text ?? body,
+    object: info.success ? info.data : { kind, asset: asset || null, properties: rows },
+  };
+  const sections = section
+    ? prepared.sections.map((s) => (s.id === previewId ? { ...s, ...record } : s))
+    : [...prepared.sections, record];
+  const evaluation = useMemo(() => resolveEditor(p, sections), [p, title, kind, asset, rows, body]);
+  const ok = title.trim() && info.success && !stale && !evaluation.error;
   function close() {
     w.editObject(undefined);
   }
   function commit() {
     if (!ok || !info.success) return;
     try {
-      const next = structuredClone(p);
+      const resolved = finishDraft(p, evaluation.view);
+      const data = resolved.sections.find((s) => s.id === previewId)!.object!;
+      const next = structuredClone({
+        ...p,
+        sections: resolved.sections.filter((s) => section || s.id !== previewId),
+      });
       const page = board && next.boards.find((b) => b.id === board.id);
       let id: string, instance: string | undefined;
       if (action.mode === 'edit' && section) {
         const s = next.sections.find((r) => r.id === section.id)!;
         s.title = title.trim();
-        s.object = info.data;
+        s.object = data;
         id = section.id;
       } else if (action.mode === 'promote' && card && page) {
         const note = page.cards.find((c) => c.id === card.id)!;
         note.title = title.trim();
         note.text = body;
         const s = promoteCard(next, page, note, kind);
-        s.object = info.data;
+        s.object = data;
         id = s.id;
         instance = note.id;
       } else if (action.mode === 'new') {
-        const s = createObject(next, { title, body, ...info.data });
+        const s = createObject(next, { title, body, ...data });
         id = s.id;
         if (action.document) next.sections.at(-1)!.document = action.document;
         if (page) instance = placeReference(next, page, id).id;
@@ -189,9 +210,6 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
     } catch (e) {
       fail(message(e));
     }
-  }
-  function field(i: number, patch: Partial<ObjectDetails['properties'][number]>) {
-    edit(rows.map((row, k) => (k === i ? { ...row, ...patch } : row)));
   }
   return (
     <Dialog
@@ -248,47 +266,8 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
             ))}
           </select>
         </label>
-        <div className="sf-line spread">
-          <b>{ui('Properties')}</b>
-          <button
-            className="pl-link"
-            type="button"
-            disabled={rows.length >= 40}
-            onClick={() => edit([...rows, { name: '', value: '' }])}
-          >
-            <Plus />
-            {ui('Add property')}
-          </button>
-        </div>
-        {rows.map((row, i) => (
-          <div key={i} className="cx-field-row">
-            <input
-              type="text"
-              maxLength={64}
-              aria-label={ui('Property name') + ' ' + (i + 1)}
-              value={row.name}
-              placeholder={ui('Property name')}
-              onChange={(e) => field(i, { name: e.target.value })}
-            />
-            <input
-              type="text"
-              maxLength={500}
-              aria-label={ui('Value') + ' ' + (i + 1)}
-              value={row.value}
-              placeholder={ui('Value')}
-              onChange={(e) => field(i, { value: e.target.value })}
-            />
-            <button
-              type="button"
-              className="ic danger"
-              aria-label={ui('Remove property') + ' ' + (i + 1)}
-              onClick={() => edit(rows.filter((_, j) => j !== i))}
-            >
-              <Trash2 />
-            </button>
-          </div>
-        ))}
-        {!info.success && rows.every((r) => r.name.trim()) && (
+        <Calculations rows={rows} edit={edit} section={previewId} {...evaluation} />
+        {!info.success && !evaluation.error && rows.every((r) => r.name.trim()) && (
           <p className="problem">{ui('Use unique property names.')}</p>
         )}
         {stale && <p className="problem">{ui('The project changed. Reopen the latest version.')}</p>}

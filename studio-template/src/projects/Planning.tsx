@@ -78,6 +78,7 @@ export function NumberField({
   value,
   min = 0,
   max = 10000,
+  disabled = false,
   update,
 }: {
   label: string;
@@ -85,6 +86,7 @@ export function NumberField({
   min?: number;
   max?: number;
   update: (n: number) => void;
+  disabled?: boolean;
 }) {
   const [draft, write] = useState<string>();
   return (
@@ -94,6 +96,7 @@ export function NumberField({
         type="number"
         min={min}
         max={max}
+        disabled={disabled}
         value={draft ?? value}
         onChange={(e) => write(e.target.value)}
         onBlur={(e) => {

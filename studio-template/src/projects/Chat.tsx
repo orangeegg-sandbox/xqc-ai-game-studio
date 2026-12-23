@@ -7,6 +7,7 @@ import {
   reusableExchange,
   visibility,
 } from '../../projects/audience.mjs';
+import { recall } from '../../projects/recall.mjs';
 import { artGuide, visualRequest } from '../../projects/art-direction.mjs';
 import { defaultProjectScope } from '../../projects/project-context.mjs';
 import { playerWindow, verifiedPlayer } from './Engine';
@@ -89,6 +90,7 @@ const visualKey = (v: Visual) => [v.card, v.media, v.blob].join('/');
 type Props = {
   canvasRequest?: CanvasRequest;
   clearCanvasRequest: () => void;
+  remember: (title: string, note: string, target?: ChatTarget, review?: string) => void;
   staged?: string;
   stage: (text?: string) => void;
   brief: (reply?: string, checks?: string[]) => void;
@@ -245,6 +247,7 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
 export function Chat({
   canvasRequest,
   clearCanvasRequest,
+  remember,
   staged,
   stage,
   brief,
@@ -269,6 +272,7 @@ export function Chat({
   );
   const reusable = (job: Job) => reusableExchange(job, stored.plan, policy);
   const base = projectPath(project.id) + '/agent';
+  const restricted = !!stored.plan.disabledTools?.includes('codex');
   const [provider, setProvider] = useState<'codex' | 'local'>('codex');
   const [scopeMode, setScopeMode] = useState<'smart' | 'project' | 'selection'>('smart');
   const [heldBrief, holdBrief] = useState<string>();
@@ -398,6 +402,34 @@ export function Chat({
       expand(true);
     }
   }, [isolated]);
+  const [useMemory, rememberForMessage] = useState(true);
+  const memories = useMemo(
+    () =>
+      open &&
+      !isolated &&
+      !blocked &&
+      !edit &&
+      (target || tied || projectScope) &&
+      (local || scopeMode !== 'selection')
+        ? recall(project.plan, intent, target, tied)
+        : [],
+    [
+      project.plan,
+      open,
+      blocked,
+      isolated,
+      edit,
+      intent,
+      targetKey,
+      detached,
+      tied,
+      projectScope,
+      local,
+      scopeMode,
+    ],
+  );
+  const assessed = !!index && 'assessment' in index;
+  const recallNow = !!(memories.length && useMemory && !assessed);
   const agentName = local ? ui('Local planner') : 'Codex';
   const current = useRef(editor);
   current.current = editor;
@@ -481,6 +513,9 @@ export function Chat({
       } else fail(ui('The game frame changed. Export your draft before reopening the project.'));
     };
     const watch = async () => {
+      if (current.current.dirty && current.current.latest.current.plan.disabledTools)
+        await current.current.flush();
+      if (abort.signal.aborted) return;
       const data = await api<{ jobs: Job[]; available: boolean; connected: Capability | null }>(base);
       if (abort.signal.aborted) return;
       available(data.available);
@@ -504,7 +539,7 @@ export function Chat({
       if (!abort.signal.aborted) disconnected(true);
     });
     return () => abort.abort();
-  }, [started, base, retries, project.id]);
+  }, [started, base, retries, project.id, restricted]);
 
   useEffect(() => {
     if (open && list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -573,6 +608,7 @@ export function Chat({
         consent: true,
         design: includeDesign,
         direction: guidance?.id,
+        recall: recallNow,
         target,
         reviewed: JSON.stringify(
           selectedText(
@@ -585,6 +621,7 @@ export function Chat({
             projectScope ? { prompt: intent, target } : undefined,
             chosen,
             guidance?.id,
+            recallNow ? { prompt: intent, target } : undefined,
           ),
         ),
         edit: !local && !!canEdit && edit,
@@ -596,6 +633,7 @@ export function Chat({
         canvasImages: chosen.map(({ card, media, blob }) => ({ card, media, blob })),
       };
       await api<Job>(base + '/tasks', payload);
+      rememberForMessage(true);
       if (isolated) stage(undefined);
       else {
         compose('');
@@ -694,7 +732,7 @@ export function Chat({
     images.every((i) => selection?.[i.kind] === i.version);
   const canSend =
     !blocked &&
-    (local || !!capability) &&
+    (local || (!restricted && !!capability)) &&
     !posting &&
     !running &&
     !offline &&
@@ -738,10 +776,16 @@ export function Chat({
                   ? capability.version + ui(' · Click to disconnect')
                   : ui('Use the local ChatGPT sign-in')
               }
-              disabled={!!running || posting || offline || installed === false}
+              disabled={restricted || !!running || posting || offline || installed === false}
               onClick={connect}
             >
-              {capability ? ui('Connected') : installed === false ? ui('Not installed') : ui('Connect Codex')}
+              {restricted
+                ? ui('Disabled in project')
+                : capability
+                  ? ui('Connected')
+                  : installed === false
+                    ? ui('Not installed')
+                    : ui('Connect Codex')}
             </button>
           )}
           <button className="ic" aria-label={ui('Close chat')} onClick={close}>
@@ -1035,6 +1079,22 @@ export function Chat({
               </button>
             )}
             {reusable(job) && commentAction(job)}
+            {job.reply && job.status === 'answered' && reusable(job) && (
+              <button
+                type="button"
+                className="chat-link"
+                onClick={() =>
+                  remember(
+                    job.prompt.slice(0, 150),
+                    job.reply!.slice(0, 1600),
+                    job.target,
+                    job.reference?.review,
+                  )
+                }
+              >
+                {ui('Save as decision')}
+              </button>
+            )}
             {job.reply && !ongoing(job) && reusable(job) && (
               <button type="button" className="chat-link" onClick={() => brief(job.reply, job.checks)}>
                 {ui('Use reply as brief')}
@@ -1129,6 +1189,11 @@ export function Chat({
                     })}
                   </div>
                 ))}
+              {memories.length > 0 && !assessed && (
+                <button type="button" className="chat-link vl-memory" onClick={() => previewContext(true)}>
+                  {ui('Project memory')} · {recallNow ? memories.length : ui('Off')}
+                </button>
+              )}
               {previous && (
                 <div className="sf-line sf-quoted">
                   <span className="truncate">
@@ -1301,6 +1366,34 @@ export function Chat({
                 <pre>{JSON.stringify(scope, null, 2)}</pre>
               </details>
             )}
+            {memories.length > 0 && !assessed && (
+              <div className="vl-box">
+                <label className="sf-line">
+                  <input
+                    type="checkbox"
+                    checked={useMemory}
+                    onChange={(e) => rememberForMessage(e.target.checked)}
+                  />
+                  {ui('Use project memory')}
+                </label>
+                {useMemory &&
+                  memories.map((m) => (
+                    <div key={m.id}>
+                      <b>{m.title}</b>{' '}
+                      <small>
+                        v{m.revision}
+                        {m.source ? ' · ' + m.source : ''}
+                      </small>
+                      <p>{m.note}</p>
+                      {m.terms && (
+                        <small>
+                          {m.policy} · {m.terms}
+                        </small>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            )}
             {guidance && (
               <details className="chat-context">
                 <summary>
@@ -1321,6 +1414,7 @@ export function Chat({
                       <small>{index.artDirection === row.id ? ui('Art direction') : row.kind}</small>{' '}
                       <b>{row.title}</b>
                       {row.summary && <p>{row.summary}</p>}
+                      {row.formulas && <p>{row.formulas}</p>}
                     </div>
                   ))}
                 </div>

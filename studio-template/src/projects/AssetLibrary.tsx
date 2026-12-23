@@ -134,7 +134,7 @@ export default function AssetLibrary({ w, darkMode, demo }: Props) {
     return () => {
       live = false;
     };
-  }, [w.id]);
+  }, [w.id, w.plan.disabledTools?.join('/'), w.pluginsOpen]);
   return (
     <div className="workbench as-root">
       <header className="sf-line">

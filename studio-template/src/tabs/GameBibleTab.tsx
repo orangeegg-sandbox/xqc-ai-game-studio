@@ -49,6 +49,7 @@ import { Eye as PreviewIcon, Trash2 as DeleteSectionIcon } from 'lucide-react';
 import { useSceneArt } from '../projects/useSceneArt';
 import { ObjectBadge, usesOf } from '../projects/Objects';
 import { BoardLinks } from '../projects/BoardLinks';
+import { hasValueUses } from '../projects/ValueLinks';
 import { AudienceToggle, DirectionButton } from '../projects/DesignAccess';
 import { useText } from '../language';
 import { useImageUrls } from '../projects/ui';
@@ -2830,9 +2831,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                     {isEditing && (
                       <button
                         className="studio-text-link text-red-500"
-                        title={usesOf(local.plan,section.id).length?ui('Unlink the object before deleting it.'):local.plan.reviews.some(r=>r.sections.includes(section.id)) ? ui('Unlink the review before deleting this section') : ui('Delete section')}
+                        title={usesOf(local.plan,section.id).length||hasValueUses(local.plan,section.id)?ui('Unlink the object before deleting it.'):local.plan.reviews.some(r=>r.sections.includes(section.id)) ? ui('Unlink the review before deleting this section') : ui('Delete section')}
                         aria-label={ui('Delete section')}
-                        disabled={local.plan.reviews.some((r) => r.sections.includes(section.id))||usesOf(local.plan,section.id).length>0}
+                        disabled={local.plan.reviews.some((r) => r.sections.includes(section.id))||usesOf(local.plan,section.id).length>0||hasValueUses(local.plan,section.id)}
                         onClick={() => {
                           const hasBoards=local.plan.boards.some(b=>b.sections?.includes(section.id));
                           if (confirm(hasBoards ? ui('Unlink this section from its boards and delete it?') : ui('Delete this section?')))

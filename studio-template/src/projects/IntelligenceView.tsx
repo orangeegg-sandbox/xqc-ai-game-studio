@@ -44,6 +44,9 @@ function Checks(props: IntelligenceProps) {
   const details = (i: Problem) => describe(i, report, w.plan, ui);
   function open(i: Problem) {
     switch (i.code) {
+      case 'fileValue':
+        return w.showPlugins(true);
+      case 'memoryChanged':
       case 'changed':
       case 'detached':
         return openInsights(w, 'decisions', i.subject);
@@ -83,7 +86,10 @@ function Checks(props: IntelligenceProps) {
     return [d.title, d.where, d.hint, d.path].filter(Boolean).join('\n');
   }
   function handoff() {
-    w.openBrief({ ids: [], purpose: 'review', passage: filtered.map(text).join('\n\n') });
+    const visible = filtered.filter(
+      (issue) => ![issue.subject, issue.other, issue.detail].some((id) => id && w.policy.hidden.has(id)),
+    );
+    w.openBrief({ ids: [], purpose: 'review', passage: visible.map(text).join('\n\n') });
   }
   const order = ['error', 'warning', 'note'] as const;
   return (
@@ -149,6 +155,21 @@ function Checks(props: IntelligenceProps) {
                         {ui('Record decision')}
                       </button>
                     </>
+                  )}
+                  {i.code === 'oldValue' && (
+                    <button
+                      className="pl-link"
+                      onClick={() =>
+                        w.edit((p) => ({
+                          ...p,
+                          valueReviews: p.valueReviews?.filter(
+                            (r) => r.target !== i.subject || r.property !== i.detail,
+                          ),
+                        }))
+                      }
+                    >
+                      {ui('Keep wording')}
+                    </button>
                   )}
                   {decision && (
                     <button className="pl-link" onClick={() => openInsights(w, 'decisions', i.other)}>

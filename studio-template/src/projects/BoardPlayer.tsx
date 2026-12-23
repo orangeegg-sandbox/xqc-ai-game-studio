@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw } from 'lucide-react';
 import { useText } from '../language';
 import { Dialog, Picture } from './ui';
+import { EventLinks } from './ValueLinks';
 import { NumberField } from './Planning';
 import { displayedCard, linkedImage } from './Objects';
 import type { Board, Card } from './api';
@@ -222,6 +223,7 @@ export function TimeEditor({ w, board, close }: Props) {
             <NumberField
               label={ui('Start (ms)')}
               max={3600000}
+              disabled={!!current.bindings?.start}
               value={current.timing.start}
               update={(start) => change({ start })}
             />
@@ -229,10 +231,18 @@ export function TimeEditor({ w, board, close }: Props) {
               label={ui('Duration (ms)')}
               min={1}
               max={3600000}
+              disabled={!!current.bindings?.duration}
               value={current.timing.duration}
               update={(duration) => change({ duration })}
             />
           </div>
+          <EventLinks
+            key={'links-' + current.id}
+            card={current}
+            w={w}
+            board={board.id}
+            stop={() => run(false)}
+          />
           <div className="cx-live-cues">
             {active.map((c) => (
               <Slide key={c.id} w={w} card={c} />

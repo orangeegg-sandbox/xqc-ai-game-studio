@@ -1,0 +1,110 @@
+.vl-fields,
+.vl-row,
+.vl-box,
+.vl-event,
+.vl-effects,
+.vl-inputs {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.vl-fields:empty {
+  display: none;
+}
+.vl-cells {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.01fr) 26px 26px;
+  gap: 6px;
+  align-items: center;
+}
+.vl-cells input[readonly],
+.vl-event select:not(:has(option:first-child:checked)),
+.vl-cells button.ic[aria-pressed='true'] {
+  background: var(--pale);
+  color: var(--accent);
+  font-weight: 550;
+}
+.vl-cells input[readonly] {
+  cursor: pointer;
+}
+.vl-cells .ic {
+  padding: 4px;
+}
+.vl-box,
+.vl-effects {
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--wash);
+}
+.vl-row .vl-box {
+  border-left: 3px solid var(--accent);
+}
+.vl-inputs b {
+  width: 15px;
+  flex: none;
+  font-family: monospace;
+  font-size: 13px;
+}
+.vl-box .pl-link,
+.vl-rule .pl-link,
+.vl-event .pl-link {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  width: fit-content;
+}
+.vl-effects > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.vl-effects > div span {
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+}
+.vl-event {
+  border-block: 1px solid var(--line);
+  padding-block: 9px;
+}
+.vl-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.vl-pair .sf-field {
+  min-width: 0;
+}
+.vl-box label input[spellcheck='false'] {
+  font-family: monospace;
+  font-size: 13.5px;
+}
+.vl-rule {
+  flex: none;
+}
+.vl-rule .pl-link {
+  font-size: 11px;
+}
+.vl-result {
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+.vl-indicator.lucide {
+  display: inline-block;
+  vertical-align: -2px;
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+  margin-right: 3px;
+}
+@media (max-width: 560px) {
+  .vl-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

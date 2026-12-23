@@ -39,6 +39,7 @@ function Delivery({ w, last, remember }: Props & { last?: Run; remember: (r?: Ru
     [rooms, includeRooms] = useState(false),
     [mix, includeMix] = useState(false),
     [hud, includeHud] = useState(false);
+  const [plugins, setPlugins] = useState<string[]>([]);
   const [picks, include] = useState(new Set(w.plan.assets?.filter((a) => a.selected).map((a) => a.id)));
   const [characters, choose] = useState<Record<string, string>>({});
   const [busy, wait] = useState(false),
@@ -56,7 +57,8 @@ function Delivery({ w, last, remember }: Props & { last?: Run; remember: (r?: Ru
   const blocked = !!dirty || preview.some((r) => r.status === 'conflict');
   const updates = preview.filter((r) => r.status === 'new' || r.status === 'update');
   const disabled =
-    !schema.success || (!picks.size && !Object.values(characters).some(Boolean) && !mix && !hud && !story);
+    !schema.success ||
+    (!picks.size && !Object.values(characters).some(Boolean) && !mix && !hud && !story && !plugins.length);
   const close = () => {
     if (!busy) w.deliveryPanel(false);
   };
@@ -114,6 +116,7 @@ function Delivery({ w, last, remember }: Props & { last?: Run; remember: (r?: Ru
             mix,
             hud,
             assets: [...picks],
+            plugins: play ? [] : plugins,
             characters: Object.values(characters).filter(Boolean),
           },
           signal,
@@ -183,6 +186,7 @@ function Delivery({ w, last, remember }: Props & { last?: Run; remember: (r?: Ru
             disabled={!!pack}
             onChange={(e) => {
               configure(defaultEngine(e.target.value));
+              setPlugins([]);
               clear();
             }}
           >
@@ -253,7 +257,30 @@ function Delivery({ w, last, remember }: Props & { last?: Run; remember: (r?: Ru
               </small>
             </section>
             <section className="sf-stack">
-              <b>{ui('Include in export')}</b>
+              <div className="sf-line spread">
+                <b>{ui('Include in export')}</b>
+                <button type="button" className="chat-link" onClick={() => w.showPlugins(true)}>
+                  {ui('Plugins')}
+                </button>
+              </div>
+              {w.plan.connectors
+                ?.filter((c) => c.enabled && c.manifest.engines.includes(profile))
+                .map((c) => (
+                  <label className="sf-line" key={c.manifest.id}>
+                    <input
+                      type="checkbox"
+                      checked={plugins.includes(c.manifest.id)}
+                      onChange={(e) =>
+                        setPlugins(
+                          e.target.checked
+                            ? [...plugins, c.manifest.id]
+                            : plugins.filter((id) => id !== c.manifest.id),
+                        )
+                      }
+                    />
+                    {ui('Game values')} · {c.manifest.name}
+                  </label>
+                ))}
               <label className="sf-line">
                 <input
                   type="checkbox"

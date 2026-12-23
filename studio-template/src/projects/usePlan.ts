@@ -29,13 +29,20 @@ export function usePlan(initial: Project) {
   const change: Change = useCallback((plan, key = '') => {
     const current = latest.current;
     if (plan === current.plan) return;
+    let next: Plan;
+    try {
+      next = retainLinks(plan, current.plan);
+    } catch (e) {
+      setError(message(e));
+      return;
+    }
     setError('');
     if (!key || key !== group.current.key || Date.now() - group.current.time > 1000) {
       past.current = [...past.current.slice(-59), current.plan];
     }
     group.current = { key, time: Date.now() };
     future.current = [];
-    show({ ...current, plan: retainLinks(plan, current.plan) });
+    show({ ...current, plan: next });
   }, []);
   function step(back: boolean) {
     const from = back ? past : future,

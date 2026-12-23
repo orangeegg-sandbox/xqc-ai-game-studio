@@ -290,7 +290,7 @@ export default function Characters({ local: w, demo, reference, clearReference }
       controller.abort();
       abort.current?.abort();
     };
-  }, [root]);
+  }, [root, w.plan.disabledTools?.join('/'), w.pluginsOpen]);
   useEffect(() => {
     mark(undefined);
     if (!v) return;

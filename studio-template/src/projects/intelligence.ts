@@ -4,6 +4,7 @@ import { openInsights, openWorld } from './Planning';
 import type { Workspace } from './workspace';
 import { emptyIntelligence } from '../../projects/design.mjs';
 import { areas } from '../../projects/project-context.mjs';
+import { issueValue } from '../../projects/values.mjs';
 import { findings } from '../../projects/findings.mjs';
 import { useText } from '../language';
 
@@ -130,6 +131,12 @@ export function describe(issue: Problem, report: Report, plan: Plan, ui: ReturnT
   const names = [where(row), where(source)].filter((s, i, list) => !!s && list.indexOf(s) === i);
   const edge = plan.links.find((e) => e.id === detail);
   if (edge && edge.requires.trim()) names.push(ui('Requires') + ' · ' + edge.requires.trim());
+  if (code === 'fileValue' && typeof detail === 'string') names.push(detail);
+  if ((code === 'oldValue' || code === 'valueLimit') && typeof detail === 'string') {
+    const spec = issueValue(plan, detail, subject);
+    const prior = names.at(-1);
+    names.push(prior && spec.startsWith(prior + ' · ') ? spec.slice(prior.length + 3) : spec);
+  }
   if (code === 'budget') names.push(report.total + ' / ' + report.budget + ' h');
   if (code === 'estimate')
     names.push((plan.intelligence?.estimates.find((a) => a.subject === detail)?.hours ?? 0) + ' h');

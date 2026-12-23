@@ -13,6 +13,7 @@ import {
   MousePointer2,
   Network,
   PanelLeft,
+  Plug,
   PanelLeftClose,
   Play,
   Plus,
@@ -233,6 +234,24 @@ export function CanvasNav({
               </button>
             );
           })}
+          <button
+            type="button"
+            className="pl-item"
+            aria-label={ui('Project plugins')}
+            title={ui('Project plugins')}
+            onClick={() => {
+              setShow(false);
+              w.showPlugins(true);
+            }}
+          >
+            <Plug />
+            {full && (
+              <>
+                <span className="cx-cut">{ui('Plugins')}</span>
+                {!!p.connectors?.length && <small className="push">{p.connectors.length}</small>}
+              </>
+            )}
+          </button>
           {!cards && (
             <button
               className="pl-item"

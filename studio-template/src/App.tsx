@@ -37,6 +37,7 @@ import { MediaLightbox } from './components/MediaLightbox';
 import { ResizeHandle, usePanelWidth } from './components/ResizeHandle';
 import { ModuleTour } from './components/ModuleTour';
 import { IdeasCanvasTab } from './tabs/IdeasCanvasTab';
+import Plugins from './projects/Plugins';
 import { Settings } from './components/Settings';
 import { openHotaru } from './projects/Engine';
 import { GameBibleTab } from './tabs/GameBibleTab';
@@ -951,7 +952,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       />
 
       {settingsOpen && (
-        <Settings dark={darkMode} toggle={() => setDarkMode(v => !v)} close={() => setSettingsOpen(false)} />
+        <Settings plugins={local ? () => local.showPlugins(true) : undefined} dark={darkMode} toggle={() => setDarkMode(v => !v)} close={() => setSettingsOpen(false)} />
       )}
       {projectsOpen && (
         <ProjectPicker local={local} close={() => setProjectsOpen(false)} startupError={startupError} />
@@ -967,6 +968,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           {local.author&&<ObjectDialog w={local} navigate={navigate}/>}
 
           <EngineDelivery w={local}/>
+          {local.pluginsOpen && <Plugins w={local}/>}
           {local.deciding && (
             <RecordDecision
               w={local}
@@ -1250,6 +1252,12 @@ export default function App({local,startupError}:{local?:Workspace; startupError
               <Chat
                 canvasRequest={local.canvasRequest}
                 clearCanvasRequest={() => local.requestCanvasChat(undefined)}
+                remember={(title,note,subject,review)=>{
+                  const first=subject?.kind==='cards'&&subject.cards.length===1?local.plan.boards.find(b=>b.id===subject.id)?.cards.find(c=>c.id===subject.cards[0]):undefined;
+                  const section=subject?.kind==='section'?subject.id:local.plan.sections.find(s=>s.id===first?.reference)?.id;
+                  const sources=subject?.kind==='cards'?subject.cards:subject&&['board','asset','task'].includes(subject.kind)&&'id' in subject?[subject.id]:[];
+                  local.decide({section,scene:subject?.kind==='scene'?subject.id:undefined,remember:{title,note,sources:review?[...sources,review]:sources}});
+                }}
                 staged={local.staged}
                 stage={local.stageBrief}
                 brief={(reply,checks)=>local.openBrief(reply?{ids:[],passage:reply,criteria:checks?.join('\n')}:{ids:focusedIds(chatTarget(local,activeTab),local.reviewOpen?local.plan.reviews.find(r=>r.id===local.reviewId):undefined)})}

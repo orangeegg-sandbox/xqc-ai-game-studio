@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { ArrowUpRight, FileClock, Plus, Pencil, BookOpen, History, Undo2, Search } from 'lucide-react';
 import { useLanguage, useText } from '../language';
+import { AudienceToggle } from './DesignAccess';
+import { memoryState } from '../../projects/recall.mjs';
 import { sectionText } from '../../projects/project-context.mjs';
 import { decisionRevision } from '../../projects/design.mjs';
 import { Dialog, Field } from './ui';
@@ -30,8 +32,9 @@ export function RecordDecision({ w, show }: { w: Workspace; show: (id: string) =
   const old = current?.revisions.at(-1);
   const start = p.sections.find((s) => s.id === data.section);
   const suggestion = start && !old ? suggestExclusion(p, start) : undefined;
-  const [title, name] = useState(old?.title ?? start?.title ?? '');
-  const [reason, explain] = useState(old?.reason ?? '');
+  const [title, name] = useState(old?.title ?? data.remember?.title ?? start?.title ?? '');
+  const [remember, keep] = useState(old?.remember ?? !!data.remember);
+  const [reason, explain] = useState(old?.reason ?? data.remember?.note ?? '');
   const [terms, match] = useState(old?.terms ?? suggestion?.terms ?? '');
   const [policy, choose] = useState<Revision['policy']>(old?.policy ?? (suggestion ? 'avoid' : 'note'));
   const [scene, place] = useState(old?.scene ?? data.scene ?? suggestion?.scene ?? '');
@@ -55,6 +58,8 @@ export function RecordDecision({ w, show }: { w: Workspace; show: (id: string) =
     basis,
     date: Date.now(),
     active,
+    remember,
+    sources: old?.sources ?? data.remember?.sources,
   });
   const close = () => w.decide(undefined);
   const full = current ? current.revisions.length >= 100 : (p.intelligence?.decisions.length ?? 0) >= 300;
@@ -142,6 +147,15 @@ export function RecordDecision({ w, show }: { w: Workspace; show: (id: string) =
             </label>
           )}
         </div>
+        <label className="sf-line">
+          <input type="checkbox" checked={remember} onChange={(e) => keep(e.target.checked)} />
+          {ui('Use in project memory')}
+        </label>
+        {remember && (
+          <small>
+            {ui('Only this saved decision is recalled. Linked decisions pause if the source changes.')}
+          </small>
+        )}
         {policy !== 'note' && (
           <>
             <div className="pl-pair">
@@ -213,12 +227,27 @@ function DecisionView(props: IntelligenceProps & { entry: Decision }) {
         <small>
           v{versions.length} · {when(current)}
         </small>
+        <AudienceToggle w={w} id={entry.id} compact />
         <button className="sf-btn push" disabled={full} onClick={() => w.decide({ id: entry.id })}>
           <Pencil />
           {ui('Revise')}
         </button>
       </div>
       <h2>{current.title}</h2>
+      {current.remember && (
+        <small className="vl-memory" data-memory={memoryState(w.plan, current)}>
+          {ui('Project memory')} ·{' '}
+          {ui(
+            !current.active
+              ? 'Retired'
+              : w.policy.hidden.has(entry.id)
+                ? 'Human only'
+                : memoryState(w.plan, current) === 'current'
+                  ? 'Active'
+                  : 'Review source',
+          )}
+        </small>
+      )}
       {current.reason && <p className="pi-excerpt">{current.reason}</p>}
       <div className="pl-actions">
         {!current.scene && <span className="pl-chip">{ui('Whole project')}</span>}

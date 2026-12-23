@@ -1,8 +1,18 @@
-import { Globe2, Moon, Sun } from 'lucide-react';
+import { Globe2, Moon, Sun, Plug } from 'lucide-react';
 import { useLanguage } from '../language';
 import { Dialog } from '../projects/ui';
 
-export function Settings({ close, dark, toggle }: { close: () => void; dark: boolean; toggle: () => void }) {
+export function Settings({
+  close,
+  dark,
+  toggle,
+  plugins,
+}: {
+  close: () => void;
+  dark: boolean;
+  toggle: () => void;
+  plugins?: () => void;
+}) {
   const { language, setLanguage, saved, ui } = useLanguage();
   return (
     <Dialog title={ui('Studio settings')} close={close}>
@@ -54,6 +64,18 @@ export function Settings({ close, dark, toggle }: { close: () => void; dark: boo
         <small>
           {ui('Changes apply to Studio on this browser. Project content stays in its original language.')}
         </small>
+        {plugins && (
+          <button
+            className="sf-btn"
+            onClick={() => {
+              close();
+              plugins();
+            }}
+          >
+            <Plug />
+            {ui('Project plugins')}
+          </button>
+        )}
         {!saved && (
           <small role="alert">
             {ui('Language will reset when you close this page. Browser storage is unavailable.')}

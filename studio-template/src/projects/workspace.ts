@@ -40,6 +40,7 @@ export function useWorkspace(initial: Project) {
   const [boardPanelState, boardPanel] = useState<import('./CardActivity').PanelState>();
   const [canvasRequest, requestCanvasChat] = useState<import('./CardActivity').CanvasRequest>();
   const [cardAction, startCard] = useState<{ kind: 'idea' | 'note' | 'image'; seq: number }>();
+  const [pluginsOpen, showPlugins] = useState(false);
   const [deliveryOpen, deliveryPanel] = useState(false);
   const [asset, selectAsset] = useState(() => new URLSearchParams(location.search).get('asset') ?? '');
   const [brief, openBrief] = useState<import('./Brief').BriefStart>();
@@ -74,7 +75,12 @@ export function useWorkspace(initial: Project) {
     return tab === 'impact' || tab === 'decisions' || tab === 'scope' ? tab : 'checks';
   });
   const [subject, selectSubject] = useState(() => view.get('subject') ?? '');
-  const [deciding, decide] = useState<{ section?: string; scene?: string; id?: string }>();
+  const [deciding, decide] = useState<{
+    section?: string;
+    scene?: string;
+    id?: string;
+    remember?: { title: string; note: string; sources: string[] };
+  }>();
   const [selectedBoard, selectBoard] = useState(() => {
     const key = new URLSearchParams(location.search).get('board');
     return plan.boards.find((b) => b.id === key)?.id ?? plan.boards[0].id;
@@ -175,6 +181,8 @@ export function useWorkspace(initial: Project) {
     frameBoard,
     imageRequest,
     requestImage,
+    pluginsOpen,
+    showPlugins,
     deliveryOpen,
     deliveryPanel,
     asset,
