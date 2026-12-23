@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, readdirSync, mkdirSync, unlinkSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { projectLocations } from './locations.mjs';
+import { publishMarkdown } from './markdown-files.mjs';
 import { removeFiles, reviewRemoval } from './project-removal.mjs';
 import { randomUUID } from 'node:crypto';
 import { assetBlobs } from './design.mjs';
@@ -118,7 +119,20 @@ export function createStore(storageRoot) {
     if (location === undefined) return make(plan);
     const item = newRecord(plan);
     locations.create(item.id, location, encode(item));
-    return item;
+    return published(item);
+  }
+  // The structured record and its media are the recovery source. A failed
+  // mirror must never make an already committed game change appear to fail.
+  function published(item, accepted) {
+    try {
+      publishMarkdown(folder(item.id), item, accepted);
+      return item;
+    } catch (error) {
+      return {
+        ...item,
+        markdownWarning: error instanceof StudioError ? error.message : 'Check the Markdown workspace.',
+      };
+    }
   }
   function make(plan, images = new Map(), sources = new Map(), clips = new Map(), models = new Map()) {
     const item = newRecord(plan);
@@ -159,7 +173,7 @@ export function createStore(storageRoot) {
     for (const bytes of models.values()) saveModel(dir, bytes);
     for (const [key, slot] of expected) putSource(dir, slot, sources.get(key));
     writeAtomic(join(dir, 'project.json'), data);
-    return item;
+    return published(item);
   }
   function get(projectId, previous = false) {
     const path = join(folder(projectId), previous ? 'previous.json' : 'project.json');
@@ -256,7 +270,7 @@ export function createStore(storageRoot) {
       })
       .sort((a, b) => b.updated - a.updated);
   }
-  function save(projectId, revision, plan, publish) {
+  function save(projectId, revision, plan, publish, accepted) {
     const dir = folder(projectId);
     return locked(dir, () => {
       const prior = get(projectId);
@@ -314,7 +328,7 @@ export function createStore(storageRoot) {
       const commit = () => writeAtomic(join(dir, 'project.json'), bytes);
       if (publish) publish(commit, next.revision);
       else commit();
-      return next;
+      return published(next, accepted);
     });
   }
   function backup(projectId, plan) {

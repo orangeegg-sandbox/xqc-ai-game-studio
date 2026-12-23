@@ -22,6 +22,7 @@ import { soundView } from './sounds.mjs';
 import { loadSample, saveSample, decodeSample, encodeMix, importMix, soundLimit } from './audio-files.mjs';
 import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
+import { syncMarkdown } from './markdown-files.mjs';
 import { createGames } from './games.mjs';
 import { characterService } from './characters.mjs';
 import { createJobs } from './jobs.mjs';
@@ -295,6 +296,15 @@ export function studioHandler(storageRoot, options = {}) {
           if (/^images\/[a-f0-9]{64}$/.test(action)) return send(store.image(id, action.slice(7)), 200, true);
         }
         if (req.method === 'POST') {
+          if (action === 'markdown') {
+            const data = await readBody(req, 2048);
+            if (jobs.active.has(id) || preparing.has(id)) {
+              if (data?.automatic === true && !data.resolve) return send({ busy: true });
+              throw new StudioError('A project operation is in progress.', 409);
+            }
+            const result = syncMarkdown(store, id, data);
+            return send({ ...result, item: result.item ? games.describe(result.item) : undefined });
+          }
           if (action === 'visibility') {
             const { removed } = z.strictObject({ removed: z.boolean() }).parse(await readBody(req, 128));
             return send(store.setRemoved(id, removed));
@@ -592,7 +602,11 @@ export function studioHandler(storageRoot, options = {}) {
             for (const session of sessions.values())
               for (const [agent, grant] of session.grants)
                 if (grant.project === id && !enabled(saved.plan, agent)) session.grants.delete(agent);
-            return send({ revision: saved.revision, updated: saved.updated });
+            return send({
+              revision: saved.revision,
+              updated: saved.updated,
+              markdownWarning: saved.markdownWarning,
+            });
           }
         }
       }

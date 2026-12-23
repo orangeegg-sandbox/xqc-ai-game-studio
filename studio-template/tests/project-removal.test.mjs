@@ -78,7 +78,9 @@ test('only the reviewed default or custom project is erased. External game outpu
     writeFileSync(join(dir, 'work', 'history.json'), 'Earlier messages');
     store.setRemoved(item.id, true);
     const info = store.reviewDelete(item.id, item.revision);
-    assert.equal(info.files, 2);
+    // The plan and the history file plus the two agent entry points, the
+    // Markdown index, its state, Overview and the initial Canvas board.
+    assert.equal(info.files, 8);
     assert.equal(info.path, dir);
     assert.equal(info.name, 'Same');
     assert.ok(info.bytes > 0);
