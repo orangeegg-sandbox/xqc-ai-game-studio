@@ -1,0 +1,113 @@
+# Work on a design in Studio and in files
+
+[Studio guide](guide.md) · [繁體中文](studio-plan/project-files.zh-Hant.md)
+
+## Open a saved project
+
+Click the file icon beside **Documents** in Game Bible or choose **Project overview → Markdown files**. Use **Open in File Explorer** to reach the project folder. Hand an outside coding agent the project folder and ask it to start at `AGENTS.md`. You can read the Markdown in any editor with Studio closed.
+
+```text
+My game/
+  AGENTS.md
+  CLAUDE.md
+  .gamestudio/
+    README.md
+    game-bible/
+      Overview & Core Loop.md
+      Battle.md
+    canvas/
+      World.md
+    .state.json
+  project.json
+  previous.json
+  work/
+```
+
+- **AGENTS.md** and **CLAUDE.md** point to the design index. Studio creates missing guides. Existing files with these names are left alone. If you have your own guide, link it to `.gamestudio/README.md`.
+- **.gamestudio/README.md** lists the visible Game Bible pages, sections, boards and tags. The exact filenames depend on the project. Reserved characters are replaced, and duplicate names get a suffix.
+- **game-bible/** is editable. Each page is a UTF-8 Markdown file. Studio comments identify documents and sections across saves. Keep these lines intact when editing prose. Use Studio to move or delete sections, change structured fields and manage attachments.
+- **canvas/** contains generated reference pages with board hierarchy, card text, coordinates, connections and links. Edit boards in Canvas. A drawing or export still requires its referenced media.
+- **project.json** holds the full structured design, IDs, relationships and settings. **previous.json** holds the preceding saved revision when available. **.state.json** tracks sync hashes. Leave these to Studio. **work/** can contain private conversations, attachments, change records and recovery copies.
+
+New projects get their pages at creation. Opening an existing project starts sync. For a complete backup, keep the whole project folder and Studio's location registrations. A portable Studio backup includes saved tags and design data. Resolve external edits before exporting one.
+
+## Create a page from another editor
+
+Create `.gamestudio/game-bible/Battle.md` with the following contents. No tool installation or model call is required.
+
+```markdown
+# Battle
+<!-- studio:tags ["Core"] -->
+
+## Goal
+
+Protect the lantern until the ferry docks. See [[Overview & Core Loop]].
+
+## Guard timing
+
+- Watch the red flash.
+- Guard within 160 ms.
+```
+
+The top heading names the page. A new file can omit the tag line. The first import treats level-two headings as sections and adds stable IDs. The tag line accepts a JSON array of names. A new tag starts in red. Set its color in Studio.
+
+On a managed page, keep existing identity and tag comments. You can add a section by appending this block.
+
+```markdown
+<!-- studio:section new -->
+## First playtest
+
+Check whether players notice the flash without a tutorial.
+```
+
+An ordinary heading inside an existing section stays part of its Markdown body. A block starting with `<!-- studio:reference -->` is generated from structured project data. Edit those properties, tables and media in Studio. Legacy rich text is preserved until you edit the section in Studio.
+
+## Sync and recovery
+
+Studio publishes pages when it saves the plan. An active project checks for outside edits on open, when Studio regains focus and about every five seconds. **Sync now** requests a full scan. The check waits for local edits to save. When Studio is closed, changes remain on disk until the project opens again.
+
+Studio can merge independent edits to different sections. For simultaneous edits to the same section, choose [Review files](studio-plan/evidence/organize-conflict.png). Compare the text and select **Keep Studio version** or **Use Markdown version**. Studio checks the file and project version again before applying. The preview is an excerpt. Inspect the file directly for long changes. Replaced external content is preserved in `work/markdown-recovery/`.
+
+Removing a file in Explorer never deletes its Game Bible document. Restore the Studio copy or use [Delete document](guide.md#delete-a-game-bible-document) in Studio. Restore lost ID lines, move duplicate files outside the workspace, or correct the format before syncing again. A file rename retains the page identity if its original path disappeared and the ID is unique.
+
+## Split a long Overview
+
+In **Chat → Local planner → Plan**, try this with an Overview that has at least six visible sections.
+
+```text
+Split sections 3–6 into separate documents and link them from Overview & Core Loop.
+```
+
+Check the [proposal](studio-plan/evidence/organize-split.png) before approving. Studio keeps the first two sections, moves the four complete sections into their own pages, and adds a list of links in Overview. Existing section IDs stay the same. Use **Undo this change** to restore the group while the revision still matches. The offline command handles up to six consecutive visible sections at once.
+
+Other examples include `Create document "Weather" and link it to Overview` and `Move section "Wind" to "Weather"`. The built-in planner recognises specific phrases. Connected agents can use normal language in **Project** scope. They get a bounded list of visible pages, section positions, reviewed excerpts and tags.
+
+The [structured operations](../studio-template/projects/project-tools.mjs) below run through Studio's proposal validator. They are useful when implementing a provider. A coding agent outside Studio can use the Markdown format above.
+
+| Operation | Fields and effect |
+| --- | --- |
+| `document` | `title`, `linkFrom` (a visible page ID or null). Creates a page and optionally links it from another. |
+| `moveSection` | `section`, `document`. Moves a reviewed section by ID, retaining its text and relationships. |
+| `writeSection` | `document`, `title`, `text`. Adds a Markdown section to a named page by ID. |
+| `linkDocument` | `from`, `to`. Adds a wiki link to a related-documents list. |
+| `tag` | `subject`, `name`, `color` (hex or null), `enabled`. Attach, create and attach, or detach a tag. |
+
+Use `overview` for the home page, `@document` for the last new page and `@section` for a section just written or moved. Each proposal accepts up to 12 operations. Ask remains read-only. Studio validates the reviewed scope, IDs and current revision before applying.
+
+## Organise with tags
+
+Use the tag icon next to a document or section in Game Bible. On [Canvas](studio-plan/evidence/organize-canvas.png), clear the selection to tag the board, or select one or more cards to tag them together. Enter a name, pick a swatch or custom color and choose **Create and apply**. Click an existing tag to toggle it. Editing a tag updates its name and color everywhere. Deleting a tag removes that label from every item after confirmation.
+
+Use **Filter by tag** in the sidebars or **Ctrl+K** for [project-wide search](studio-plan/evidence/organize-search.png). Try `#Core` or combine it with words. In Chat, `Tag this "Core" #dc2626` applies a named tag to the selection. `List #Core` limits project results to tagged items, including sections in tagged documents. The selection and attachments shown in Chat remain explicit inputs. Check **… → Project context** before sending. A project can have 100 tags, with up to 16 on an item.
+
+## Resume in Claude Code
+
+New Claude Code messages in Studio normally use a named native session for that project and chat. Click the terminal icon in Chat or type `/resume` in Studio for the command. In a terminal opened at the Studio project folder, start Claude Code and use `/resume`, or run the exact `claude --resume <session-id>` command Studio displays. The CLI may ask whether you trust the directory. Finish one client before continuing in the other.
+
+Claude Code stores its own transcript outside the Studio backup. Later Claude messages in the same saved session can use its earlier turns. External terminal exchanges do not become Studio history entries. The CLI has its own permissions outside Studio. Studio's provider continues to run in restricted safe mode with file and command tools disabled.
+
+Use **Chat → … → Keep this chat in Claude Code** to turn persistence off for future messages in this project and browser. **Selection only** and isolated handoff briefs run separately. Changing privacy or tag scope starts a new session. Removing a Studio project does not remove Claude's transcripts. Older Studio-only conversations have no native session ID. Use **Quote this exchange** to carry one permitted exchange into a new Claude message.
+
+## Privacy boundary
+
+The Markdown view and the planner omit **Human only** sources. An external agent with file access can still read other files if you grant it the entire project folder. A guide is not an access control. For a strict handoff, share only the reviewed Markdown and any permitted supporting files. Previously copied text, cloud submissions and Claude transcripts cannot be recalled by hiding a record later.

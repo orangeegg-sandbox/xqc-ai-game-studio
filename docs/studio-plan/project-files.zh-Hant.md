@@ -1,0 +1,85 @@
+# 用檔案、標籤和助理整理企劃
+
+[使用指南](guide.zh-Hant.md) · [英文版及操作格式](../project-files.md) · [模型供應商](providers.zh-Hant.md)
+
+## 在 Studio 以外閱讀遊戲設計
+
+按 Game Bible 左欄「文件」旁的檔案圖示，或從 **Project overview → Markdown files** 開啟同步面板。按 **Open in File Explorer** 就會到達企劃根目錄。想交給另一個編程助理，可請它先讀 `AGENTS.md` 和 `.gamestudio/README.md`。
+
+| 位置 | 用途 |
+| --- | --- |
+| `AGENTS.md`、`CLAUDE.md` | 指向企劃索引，說明助理可以怎樣工作。原有的同名檔案會保留。 |
+| `.gamestudio/README.md` | 企劃摘要、文件、段落、白板和標籤索引。 |
+| `.gamestudio/game-bible/Overview & Core Loop.md` | 首頁。每份額外文件都有自己的 Markdown 檔案。可直接編輯。 |
+| `.gamestudio/canvas/` | 每張白板的文字、位置、連線和相關設計，供閱讀及交接。請在 Studio 內編輯白板。 |
+| `project.json`、`previous.json` | 目前及上一版的完整結構化企劃。Studio 會管理這些檔案及同步狀態 `.gamestudio/.state.json`。 |
+| `work/` | 私人對話、附件、工作紀錄及復原資料。毋須交給編程助理。 |
+
+建立企劃時會產生這些設計文件。舊企劃在開啟後開始同步。未啟動 Studio 也可以用任何文字編輯器閱讀設計。文件名稱會避開系統保留字及重複檔名。
+
+## 讓另一個助理建立文件
+
+在 `.gamestudio/game-bible/` 新增 UTF-8 格式的 `Battle.md`，便可按以下格式起草。
+
+```markdown
+# 戰鬥
+<!-- studio:tags ["Core"] -->
+
+## 玩家目標
+
+保護提燈，直到渡輪靠岸。參考 [[Overview & Core Loop]]。
+
+## 格擋時機
+
+- 留意紅光。
+- 在 160 毫秒內格擋。
+```
+
+新文件的第一行是文件名稱。標籤註解可省略。首次匯入時，二級標題會分成不同段落，Studio 會自動補上識別碼。編輯現有文件請保留 `studio:document`、`studio:section` 和 `studio:tags` 註解。現有段落內的二級標題仍屬於內文。想加一段新的設計，可在檔案末端加入以下內容。
+
+```markdown
+<!-- studio:section new -->
+## 第一次試玩
+
+玩家能否在沒有文字提示的情況下看見紅光？
+```
+
+從 `studio:reference` 開始的內容由結構化資料產生。請在 Studio 改動屬性、附圖和原有表格。舊版圖文段落需先在 Studio 編輯一次，轉為 Markdown 後才可由外部修改內文。
+
+## 自動同步與衝突
+
+儲存企劃時 Studio 會更新 Markdown。開啟舊企劃、切回分頁及使用期間約每五秒會檢查外部改動。也可按 **Sync now**。Studio 關閉期間的改動會在下次開啟時匯入。
+
+兩邊改動同一份文件的不同段落時，Studio 可合併互不影響的改動。同一段落有兩個版本時，按[檢閱檔案](evidence/organize-conflict.png)比較差異，再決定保留 Studio 版本或使用 Markdown 版本。預覽只顯示部分文字，長篇改動請核對原檔。被取代的外部內容會備份到 `work/markdown-recovery/`。
+
+直接在檔案總管刪檔不會刪除企劃內的文件。可還原 Studio 版本，或在 [Game Bible 內刪除文件](guide.zh-Hant.md#刪除遊戲設計文件)。移動段落也請使用 Studio，以保留原有識別碼及白板連結。
+
+## 將總覽拆成多份文件
+
+假設首頁有六段設計，想保留介紹和原型簡介，把第三至第六段移到獨立文件。在 **Chat → Local planner → Plan** 輸入以下要求。
+
+> 將總覽第 3 至 6 段拆分為獨立文件，並在總覽加入連結。
+
+核對[改動清單](evidence/organize-split.png)後再按 **Approve plan**。助理會搬移整個段落，保留全文及原有引用，並在首頁建立連結。若版本仍然符合，可按 **Undo this change** 一次復原。離線規劃器一次可處理同一份文件最多六個連續可見段落。
+
+可另試 `建立文件「天氣」並連結總覽` 或 `移動段落「風向」至「天氣」`。使用其他模型時可選 **Project** 範圍，讓助理看到本次可用的文件、段落次序及節錄。詳見[助理操作格式](../project-files.md#split-a-long-overview)。
+
+## 共用標籤
+
+在文件或段落按標籤圖示。在白板清除選取後可標記整張白板，也可選取一張或多張卡片一起標記。輸入名稱，選擇預設或自訂顏色，按「建立並套用」。按現有標籤可切換是否套用。鉛筆修改整份企劃共用的名稱及顏色，垃圾桶會在確認後移除所有相同標籤。
+
+![繁中視窗內的必備與可選標籤](evidence/organize-tags-zh.png)
+
+左右工作區可用「按標籤篩選」。按 **Ctrl+K** 搜尋 `#Core` 可[跨工作區尋找](evidence/organize-search.png)。在 Chat 試用 `標籤「Core」 #dc2626` 或 `列出 #Core`。文件標籤亦可用來尋找內含的段落。標籤篩選針對企劃索引，另行選取的內容及附圖仍可隨訊息送出，請在 **…** 核對。每個項目最多有 16 個標籤，每份企劃最多 100 個。
+
+## 在 Claude Code 繼續對話
+
+新的 Claude Code 對話預設會在本機保留原生會話。按 Chat 的終端機圖示，或在 Studio 輸入 `/resume`，可取得正確的指令。到顯示的企劃資料夾開啟 Claude Code，輸入 `/resume` 選擇 Studio 會話，也可在終端機執行畫面提供的 `claude --resume <session-id>`。請先完成另一邊進行中的工作。Claude Code 可能會要求確認資料夾是否可信任。
+
+Claude 會另存原生對話，後續訊息可沿用該會話的內容。終端機的問答不會自動加進 Studio 的對話清單。可在 **Chat → …** 關閉「在 Claude Code 保留這段對話」。只選取目前範圍及獨立工作稿會分開處理。切換私隱範圍或標籤條件會建立新會話。舊版沒有儲存 Claude 原生會話，可用 **Quote this exchange** 將允許引用的問答帶到新訊息。
+
+## 私隱及備份
+
+「僅供人員參考」的內容會從同步文件及 Studio 的助理範圍排除。助理指引無法限制外部工具的檔案權限。若只想分享部分資料，請另交已核對的 Markdown 和必要素材。已複製或已送出的內容無法追溯收回。移除 Studio 企劃不會刪除 Claude 在其他位置儲存的原生對話。
+
+匯出企劃備份前請先完成同步。要完整保留本機資料，請另備份原有企劃資料夾和 Studio 的位置登記。

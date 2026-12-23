@@ -51,7 +51,13 @@ Open **My projects** to create a local copy of an example. The first six work wi
 
 ## Agents and engine support
 
+Every saved project has [editable Markdown files](docs/project-files.md) in `.gamestudio/game-bible/`. Open `.gamestudio/README.md` for the design index and Canvas references. An outside coding agent can start with `AGENTS.md` or `CLAUDE.md`. Studio imports compatible edits automatically and shows conflicts for review.
+
+Use **Ctrl+K** with `#Core` to [find tagged decisions](docs/project-files.md#organise-with-tags) across the Game Bible and Canvas. In Chat, the planner can [split a long document](docs/project-files.md#split-a-long-overview) into linked pages while retaining the original sections.
+
 **Settings → Providers** configures Codex, Claude Code, Antigravity (AGY), DeepSeek API and asset tools. Choose a model in Chat. **Ask** is read-only, **Plan** waits for approval and **Auto** applies supported changes after validation. Provider requests may use your account allowance. [Provider setup](docs/guide.md#choose-a-model-and-asset-providers)
+
+New Claude Code conversations normally keep a separate native transcript. Use the terminal icon in Chat for the [resume command and opt-out](docs/project-files.md#resume-in-claude-code).
 
 Use **Engine files** to export selected assets and data. [Three.js, Godot and Unity](docs/guide.md#plan-a-scene-and-hand-it-to-another-agent) have starter projects. Unreal has an optional importer. Custom engines can read the exported files. Direct changes to game scene files currently cover the ferry example's crate. [Original demo screens](docs/upstream-gallery.md) illustrate additional concepts.
 

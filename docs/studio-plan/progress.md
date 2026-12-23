@@ -6,6 +6,21 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 24 日 · Markdown 企劃資料夾、跨文件操作、原生對話和標籤
+
+[繁中指南](project-files.zh-Hant.md) · [英文指南及操作格式](../project-files.md) · [拆分文件](evidence/organize-split.png) · [同步衝突](evidence/organize-conflict.png) · [標籤搜尋](evidence/organize-search.png)
+
+工作台把可供助理參考的文件及白板匯出到企劃的 `.gamestudio/`。完整企劃和私人工作紀錄保持原有格式。外部 Markdown 可新增文件、編輯內文及套用標籤。白板檔案供閱讀，圖卡與連線仍由 Studio 編輯。
+
+| 驗收 | 結果 |
+| --- | --- |
+| [檔案及復原](../../studio-template/tests/markdown-files.test.mjs) | 核對新舊企劃、原有指引、同名文件、外部改名、遺失檔案、不同段落同時修改、同一段落衝突、復原副本、路徑及私隱限制。 |
+| [助理與標籤](../../studio-template/tests/studio-organization.test.mjs) | 用六個段落建立四份相連的文件。保留完整內文及識別碼。核對隱藏來源、空文件、標籤改名、未知標籤和會話分隔。 |
+| [瀏覽器](../../studio-template/scripts/check-design-workspace.mjs) | 在開發及正式預覽伺服器測試批准、復原、檔案匯入與衝突、白板、跨工作區搜尋、繁中窄視窗、Claude 原生會話指令和停用選項。使用獨立企劃及模擬供應商。 |
+| Claude Code 2.1.357 | 在獨立的臨時資料夾做一次純文字測試。回傳的會話識別碼相符，原生紀錄有自訂名稱、問題及回答。以該識別碼啟動恢復流程，沒有再發出模型訊息。互動模式要求信任資料夾，沒有接受或修改信任設定，亦沒有實測第二輪對話。 |
+
+正式建置、嚴格型別檢查及 169 項自動測試通過。完整回歸涵蓋 25 組瀏覽器流程，最後另重跑受標籤篩選影響的流程。畫面例子使用獨立測試資料。
+
 ## 2026 年 12 月 23 日 · 刪除 Game Bible 文件
 
 [右鍵選單](evidence/bible-document-menu.png) · [確認視窗](evidence/bible-document-confirm.png) · [保留連結和權限](evidence/bible-document-linked.png) · [操作指南](guide.zh-Hant.md#刪除遊戲設計文件)

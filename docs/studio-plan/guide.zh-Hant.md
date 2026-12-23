@@ -9,6 +9,7 @@
 | 討論及測試設計 | [模型及對話紀錄](providers.zh-Hant.md) · [美術方向和 AI 閱讀範圍](lantern-guard.zh-Hant.md) · [實測格擋時機](linked-workshop.zh-Hant.md) |
 | 將設計帶入遊戲 | [素材及引擎](project-agent.zh-Hant.md) · [角色與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [動畫、聲音和任務](creative.zh-Hant.md) |
 | 保留或整理資料 | [刪除文件](#刪除遊戲設計文件) · [備份和復原](#儲存搬移及復原資料) · [移除或重新命名專案](#移除或重新命名專案) · [離線資料庫](../offline-library.zh-Hant.md) |
+| 在其他工具繼續工作 | [Markdown 檔案](project-files.zh-Hant.md) · [拆分總覽](project-files.zh-Hant.md#將總覽拆成多份文件) · [共用標籤](project-files.zh-Hant.md#共用標籤) · [Claude Code 會話](project-files.zh-Hant.md#在-claude-code-繼續對話) |
 
 ## 開啟和關閉
 
@@ -39,6 +40,8 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 - 想先看一條完整流程，可匯入 **Hotaru · Temple study**，在 **Preview** 試走，再用 **Chat → Local planner → Plan** 加入場景。用 **Export brief** 選取一段設計，交給另一個 Agent。見[四幕範例與交接步驟](project-agent.zh-Hant.md)。
 
 ## 選擇和開啟專案資料夾
+
+在 **Project overview → Markdown files** 可檢查同步及處理衝突。企劃根目錄的 `AGENTS.md` 和 `CLAUDE.md` 指向 `.gamestudio/README.md`。另一個編程助理可以直接閱讀 Game Bible 或新增 Markdown 文件。詳見[檔案格式及使用方法](project-files.zh-Hant.md)。
 
 在[專案選單](http://127.0.0.1:5173/?projects=1)按 **New project**。如果只需要預設位置，填寫 **Project name** 即可。
 

@@ -6,6 +6,7 @@
 | --- | --- |
 | Make my first plan | [Start Studio](#start-studio) · [Saved projects](#start-a-saved-project) · [Write and format](#write-directly-in-game-bible-and-canvas) |
 | Organise my work | [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
+| Work outside Studio | [Markdown files](project-files.md) · [Split a page](project-files.md#split-a-long-overview) · [Tags](project-files.md#organise-with-tags) · [Claude Code sessions](project-files.md#resume-in-claude-code) |
 | Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
 | Test an idea | [Combat and art direction](#test-one-game-mechanic-and-its-art-direction) · [Linked workshop](#take-one-design-change-into-a-playable-test) · [Ferry comparison](#try-an-authorised-scene-edit) |
 | Work with an agent | [Models and permissions](#choose-a-model-and-asset-providers) · [Design briefs and engine files](#plan-a-scene-and-hand-it-to-another-agent) · [Offline guides](#offline-reference-library) |
@@ -93,8 +94,11 @@ Use **Ctrl+B**, **Ctrl+I** and **Ctrl+K** for bold, italic and a link. The **`</
 
 ## Find a conversation or a project folder
 
+Use **Project overview → Markdown files** to open the design index and check sync status. Outside agents can follow the project's `AGENTS.md` or `CLAUDE.md`. See [file structure, automatic imports and recovery](project-files.md).
+
 - Click the title at the top of **Chat** to open [Chat history](studio-plan/evidence/chat-catalogue.png). Search messages or attachment names, filter by workspace, pin a conversation or use the pencil to edit its title and category. **New chat** starts a separate conversation. Earlier Studio messages remain together in the original conversation.
 - Reopening a chat only reads local records. Use **Quote this exchange** to include one earlier question and reply in a new request. The selection under the title shows the current workspace context. Each past message retains its own original context.
+- **Claude Code** also retains a native conversation by default for new chats. The terminal icon shows its name, project folder and resume command. Turn this off in **Chat → … → Keep this chat in Claude Code**. See [what the CLI remembers](project-files.md#resume-in-claude-code).
 - In [New project](studio-plan/evidence/locations-preview.png), leave **Save in** empty for the default folder, or paste an existing local parent path. **Browse** opens the Windows picker. Adjust **Folder name** and check the destination before creating. Studio creates a fresh folder and refuses to overwrite an existing one.
 - Click the project name to see **Project overview → Project folder**. Copy the path or choose **Open in File Explorer**. The **⋯** menu beside a saved project in **My projects** also opens the folder. This folder holds the Studio plan, assets, private communications and attachments. Choose an engine output folder separately under **Engine files**.
 
@@ -261,6 +265,8 @@ From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` 
 | Design, shared objects, board links, timings, world data, decisions, assets and task links | Sync your edits and use **Export backup**. Importing a `.studio.json` creates a new copy. |
 | Character sources, audio clips, saved drafts and selected UI layouts and mixes | These are part of the portable backup. Save working copies and sync external edits first. |
 | Chat, attachments, execution history, connections and unsynced working files | Preserve the private project folder. These stay outside the portable backup. |
+| External Markdown and tags | Resolve pending file conflicts before backing up. Studio recreates pages from the saved design when you import a backup. Save unimported edits separately. |
+| Native Claude Code sessions | Claude Code manages its own transcripts. They remain outside Studio backups and project deletion. |
 | Ferry Gate and other game files | Use **Export scene settings** in Connections for the ferry and back up your game folder separately. |
 
 For a complete backup, stop the service and copy the private `.studio/` directory and any custom project folders. The default location is `.studio/projects/<id>/`. A custom location is registered in `.studio/projects/<id>.location.json`. Preserve the original locations. Studio refuses to write through a missing or replaced directory. Keep these folders outside published builds and shared repositories. Studio does not encrypt them or manage access per user.
