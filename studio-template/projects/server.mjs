@@ -202,6 +202,7 @@ export function studioHandler(storageRoot, options = {}) {
           picking = false;
         }
       }
+      if (path === 'projects/all' && req.method === 'GET') return send(store.list({ includeRemoved: true }));
       if (path === 'projects' && req.method === 'GET') return send(store.list());
       if (path === 'projects' && req.method === 'POST') {
         const data = await readBody(req, 24000);
@@ -294,6 +295,67 @@ export function studioHandler(storageRoot, options = {}) {
           if (/^images\/[a-f0-9]{64}$/.test(action)) return send(store.image(id, action.slice(7)), 200, true);
         }
         if (req.method === 'POST') {
+          if (action === 'visibility') {
+            const { removed } = z.strictObject({ removed: z.boolean() }).parse(await readBody(req, 128));
+            return send(store.setRemoved(id, removed));
+          }
+          if (action === 'rename') {
+            const { name, revision } = z
+              .strictObject({
+                name: z.string().trim().min(1).max(160),
+                revision: z.uuid(),
+              })
+              .parse(await readBody(req, 2048));
+            const saved = store.rename(id, revision, name);
+            return send({ revision: saved.revision, updated: saved.updated, name: saved.plan.name });
+          }
+          if (action === 'delete-preview' || action === 'delete') {
+            const body = await readBody(req, 2048);
+            requireThat(
+              !jobs.active.has(id) &&
+                !preparing.has(id) &&
+                !games.busy(id) &&
+                !assets.busy(id) &&
+                !characters.busy(id),
+              'A project operation is in progress. Wait for it to finish before deleting.',
+              409,
+            );
+            if (action === 'delete-preview') {
+              const { revision } = z.strictObject({ revision: z.uuid() }).parse(body);
+              const review = store.reviewDelete(id, revision);
+              const ticket = randomBytes(24).toString('hex');
+              session.deletion = { review, ticket, expires: Date.now() + 5 * 60000 };
+              const { name, path, files, bytes } = review;
+              return send({ name, path, files, bytes, ticket });
+            }
+            const { ticket, name } = z
+              .strictObject({
+                ticket: z.string().length(48),
+                name: z.string().min(1).max(160),
+              })
+              .parse(body);
+            const pending = session.deletion;
+            requireThat(
+              pending &&
+                pending.ticket === ticket &&
+                pending.review.project === id &&
+                pending.expires > Date.now() &&
+                pending.review.name === name,
+              'Reopen the delete confirmation and enter the exact project name.',
+              409,
+            );
+            delete session.deletion;
+            const result = store.deleteProject(pending.review);
+            games.closeProject(id);
+            closeStory(id);
+            jobs.closeProject(id);
+            for (const client of sessions.values()) {
+              if (client.deletion?.review.project === id) delete client.deletion;
+              for (const [agent, grant] of client.grants)
+                if (grant.project === id) client.grants.delete(agent);
+            }
+            return send(result);
+          }
           if (action === 'agent/history/search')
             return send(jobs.history.catalogue(id, await readBody(req, 2048)));
           const thread = /^agent\/history\/([a-f0-9-]{36})$/.exec(action ?? '');

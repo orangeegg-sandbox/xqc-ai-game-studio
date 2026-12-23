@@ -417,6 +417,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     const push = (r) => {
       if (!res.destroyed) res.write(JSON.stringify(r) + '\n');
     };
+    push.close = () => res.end();
     const list = listeners.get(project) ?? new Set();
     list.add(push);
     listeners.set(project, list);
@@ -429,7 +430,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     res.once('close', () => {
       clearInterval(pulse);
       list.delete(push);
-      if (!list.size) listeners.delete(project);
+      if (!list.size && listeners.get(project) === list) listeners.delete(project);
     });
   }
   return {
@@ -439,6 +440,10 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     start,
     control,
     watch,
+    closeProject(project) {
+      for (const push of listeners.get(project) ?? []) push.close();
+      listeners.delete(project);
+    },
     projectJobs,
     history,
     preview(project, key, revision, hash) {

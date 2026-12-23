@@ -251,9 +251,12 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       }
       writeAtomic(setting(project), JSON.stringify({ plugin: enabled ? plugin.id : null }));
     });
+    closeProject(project);
+    return status(project);
+  }
+  function closeProject(project) {
     close(project);
     for (const [ticket, preview] of editors) if (preview.project === project) closeHud(project, ticket);
-    return status(project);
   }
   function example() {
     const { plan, images } = exampleData();
@@ -659,6 +662,8 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     capture,
     describe,
     close,
+    closeProject,
+    busy: (project) => runs.has(project),
     addCapture,
     checkClaims,
     openHud,

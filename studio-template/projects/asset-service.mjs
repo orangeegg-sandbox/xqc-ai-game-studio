@@ -259,5 +259,5 @@ export function assetService(
       busy.delete(project);
     }
   }
-  return { run, status, image };
+  return { run, status, image, busy: (project) => busy.has(project) };
 }

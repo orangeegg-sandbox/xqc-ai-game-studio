@@ -303,5 +303,5 @@ export function characterService(
       );
     return media[kind];
   }
-  return { status, inspect, operate, download, extension };
+  return { status, inspect, operate, download, extension, busy: (project) => working.has(project) };
 }

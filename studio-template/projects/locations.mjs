@@ -59,7 +59,7 @@ export function projectLocations(base) {
   const storage = realpathSync(dirname(base));
   function allowed(path) {
     requireThat(
-      !within(appRoot, path) && !within(storage, path),
+      !within(appRoot, path) && !within(storage, path) && !within(path, appRoot) && !within(path, storage),
       'Choose a folder outside the Studio application and its private storage.',
     );
   }
@@ -141,5 +141,5 @@ export function projectLocations(base) {
       throw error;
     }
   }
-  return { lookup, create, reference };
+  return { lookup, create, reference, pointer };
 }

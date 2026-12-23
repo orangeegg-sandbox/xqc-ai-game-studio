@@ -1,6 +1,7 @@
-import { existsSync, lstatSync, readdirSync, mkdirSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, mkdirSync, unlinkSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { projectLocations } from './locations.mjs';
+import { removeFiles, reviewRemoval } from './project-removal.mjs';
 import { randomUUID } from 'node:crypto';
 import { assetBlobs } from './design.mjs';
 import { inspectModel, loadModel, saveModel, modelLimit } from './models.mjs';
@@ -172,7 +173,38 @@ export function createStore(storageRoot) {
     requireThat(item.id === projectId, 'Project identity mismatch.', 422);
     return item;
   }
-  function list() {
+  // Visibility belongs to this Studio library, independent of the game
+  // plan and even of the drive that holds a custom project.
+  const marker = (key) => join(base, id.parse(key) + '.removed');
+  function setRemoved(key, removed) {
+    const file = marker(key);
+    requireThat(typeof removed === 'boolean', 'Choose a project action.');
+    requireThat(
+      existsSync(join(base, key)) || existsSync(locations.pointer(key)),
+      'Project no longer exists.',
+      404,
+    );
+    if (removed) writeAtomic(file, key);
+    else if (existsSync(file)) unlinkSync(file);
+    return { removed };
+  }
+  function rename(key, revision, name) {
+    const next = z.string().trim().min(1).max(160).parse(name);
+    const current = get(key);
+    return save(key, revision, { ...current.plan, name: next });
+  }
+  function reviewDelete(key, revision) {
+    return reviewRemoval({ get, folder }, key, revision);
+  }
+  function deleteProject(review) {
+    const key = id.parse(review.project);
+    return locked(base, () => {
+      removeFiles({ get, folder }, review);
+      for (const file of [locations.pointer(key), marker(key)]) if (existsSync(file)) unlinkSync(file);
+      return { deleted: true };
+    });
+  }
+  function list({ includeRemoved = false } = {}) {
     const keys = new Set();
     for (const d of readdirSync(base, { withFileTypes: true })) {
       const key = d.isDirectory()
@@ -183,14 +215,18 @@ export function createStore(storageRoot) {
       if (id.safeParse(key).success) keys.add(key);
     }
     return [...keys]
+      .filter((key) => includeRemoved || !existsSync(marker(key)))
       .map((key) => {
+        const removed = existsSync(marker(key));
         try {
-          const { id, updated, plan } = get(key);
+          const { id, updated, plan, revision } = get(key);
           return {
             id,
             updated,
             name: plan.name,
             path: folder(key),
+            revision,
+            removed,
             scenes: plan.scenes.length,
             reviews: plan.reviews.length,
             pitch: plan.pitch.slice(0, 260),
@@ -198,6 +234,7 @@ export function createStore(storageRoot) {
         } catch (error) {
           const result = {
             id: key,
+            removed,
             ...(error instanceof StudioError && error.status === 409 ? { unavailable: true } : {}),
             name: 'Unreadable project',
             updated: 0,
@@ -373,6 +410,10 @@ export function createStore(storageRoot) {
     create,
     get,
     list,
+    setRemoved,
+    rename,
+    reviewDelete,
+    deleteProject,
     save,
     putImage,
     image,
