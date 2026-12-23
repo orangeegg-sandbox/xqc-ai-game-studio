@@ -26,15 +26,19 @@ await fixture(
       const start = AudioBufferSourceNode.prototype.start;
       window.started = [];
       AudioBufferSourceNode.prototype.start = function (...args) {
+        // Measure at the scheduling call, before the test spends time scanning
+        // samples on the main thread. Keep the real audio clock and tolerance.
+        const delay = args[0] - this.context.currentTime;
+        const result = start.apply(this, args);
         const pcm = this.buffer.getChannelData(0);
         const peak = pcm.reduce((p, n) => Math.max(p, Math.abs(n)), 0);
         window.started.push({
           loop: this.loop,
           peak,
           size: pcm.length,
-          delay: args[0] - this.context.currentTime,
+          delay,
         });
-        return start.apply(this, args);
+        return result;
       };
     });
     await click('My projects');

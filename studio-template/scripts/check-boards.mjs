@@ -22,6 +22,8 @@ await fixture(
     const read = () => JSON.parse(readFileSync(join(root, 'projects', id, 'project.json'), 'utf8'));
     await click('My projects');
     await click('Create racing example');
+    // The temporary demo also has an Ideas canvas while navigation is pending.
+    await page.waitForURL((u) => u.searchParams.has('project'));
     await label('Ideas canvas').waitFor();
     const id = new URL(page.url()).searchParams.get('project');
     const original = read();
