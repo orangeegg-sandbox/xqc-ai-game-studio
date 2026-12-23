@@ -27,6 +27,7 @@ const requestSchema = z.strictObject({
   id,
   revision: id,
   agent: agents,
+  persistClaude: z.boolean().default(false),
   generation: choice.optional(),
   projectScope: z.boolean().default(false),
   placement: z
@@ -72,6 +73,7 @@ const requestSchema = z.strictObject({
 
 export function parseRequest(store, ferry, project, input, lastExchange, models) {
   const req = requestSchema.parse(input);
+  requireThat(!req.persistClaude || req.agent === 'claude', 'Only Claude Code can save a native session.');
   requireThat(req.mode !== 'Ask' || !req.edit, 'Ask mode is read-only.');
   requireThat(!req.files.length || req.agent !== 'local', 'Choose a chat model for attachments.');
   requireThat(!req.projectScope || !req.edit, 'Choose either project planning or a game edit.');

@@ -78,7 +78,7 @@ export function agyModels(stdout) {
   return [...builtInModels.agy, ...groups.values()];
 }
 
-export function cliTurn(id, input, rows = builtInModels[id]) {
+export function cliTurn(id, input, rows = builtInModels[id], session) {
   const model = findModel(rows, input);
   requireThat(
     model && (model.images || !input.images.length),
@@ -115,7 +115,15 @@ export function cliTurn(id, input, rows = builtInModels[id]) {
     '--print',
     ...stream,
     '--verbose',
-    '--no-session-persistence',
+    ...(session
+      ? [
+          '--system-prompt-snapshot',
+          'off',
+          ...(session.resume
+            ? ['--resume', session.id]
+            : ['--session-id', session.id, '--name', session.name]),
+        ]
+      : ['--no-session-persistence']),
     '--disable-slash-commands',
     '--permission-mode',
     'dontAsk',
@@ -154,10 +162,12 @@ export function cliResult(id, e) {
   requireThat(!e.is_error && e.subtype === 'success', 'Claude Code could not complete this request.', 502);
   return e.structured_output ?? JSON.parse(e.result);
 }
-async function runCLI(id, exe, rows, input, { signal, emit, reportModel }) {
+async function runCLI(id, exe, rows, input, { signal, emit, reportModel, nativeClaude }) {
   signal.throwIfAborted();
-  const { args, message, schema } = cliTurn(id, input, rows);
-  const root = mkdtempSync(join(tmpdir(), 'studio-' + id + '-'));
+  const session = id === 'claude' ? nativeClaude : undefined;
+  const { args, message, schema } = cliTurn(id, input, rows, session);
+  const temporary = session ? undefined : mkdtempSync(join(tmpdir(), 'studio-' + id + '-'));
+  const root = session?.cwd ?? temporary;
   const name = id === 'agy' ? 'AGY' : 'Claude Code';
   try {
     if (schema) writeFileSync(join(root, 'answer.json'), schema, { flag: 'wx', mode: 0o600 });
@@ -181,7 +191,8 @@ async function runCLI(id, exe, rows, input, { signal, emit, reportModel }) {
     try {
       emit('turn', 'Analyzing the selected context');
       child.stdin.end(JSON.stringify(message) + '\n', 'utf8');
-      let length = 0,
+      let savedSession,
+        length = 0,
         result;
       for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
         signal.throwIfAborted();
@@ -195,6 +206,7 @@ async function runCLI(id, exe, rows, input, { signal, emit, reportModel }) {
         if (final !== undefined) {
           requireThat(!result, 'Unexpected additional agent response.', 502);
           result = final;
+          if (session) savedSession = packet.session_id;
         }
       }
       const code = await closed;
@@ -204,6 +216,7 @@ async function runCLI(id, exe, rows, input, { signal, emit, reportModel }) {
         name + ' did not return a complete reply. Check the sign-in and model.',
         502,
       );
+      if (session) session.confirm(savedSession);
       return result;
     } finally {
       clearTimeout(timer);
@@ -215,7 +228,7 @@ async function runCLI(id, exe, rows, input, { signal, emit, reportModel }) {
     if (e instanceof StudioError) throw e;
     throw new StudioError(name + ' did not return a complete reply. Check the sign-in and model.', 502);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    if (temporary) rmSync(temporary, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   }
 }
 
@@ -333,6 +346,10 @@ export const claude = {
           '--disable-slash-commands',
           '--tools',
           '--no-session-persistence',
+          '--session-id',
+          '--system-prompt-snapshot',
+          '--resume',
+          '--name',
           '--input-format',
           '--json-schema',
           '--effort',

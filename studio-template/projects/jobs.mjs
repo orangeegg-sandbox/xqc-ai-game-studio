@@ -15,6 +15,7 @@ import { agents, modelId } from './chat-models.mjs';
 import { maxChatFiles } from './chat-files.mjs';
 import { executeChange } from './changes.mjs';
 import { chatHistory } from './chat-history.mjs';
+import { claudeSession, forgetClaudeSessions } from './claude-sessions.mjs';
 
 const busy = (status) => ['thinking', 'checking', 'applying', 'restoring'].includes(status);
 export const planDigest = (r) =>
@@ -242,6 +243,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     dispatch(r, async (control) => {
       const proposing = r.target?.kind === 'hud' && r.target.view === 'draft';
       if (files.length) control.emit('attachments', 'Prepared selected files');
+      if (r.agent === 'claude') control.nativeClaude = claudeSession(store, r, body.persistClaude === true);
       const response = r.agent === 'local' ? localPlan(input) : await selected.run(input, control);
       control.signal.throwIfAborted();
       control.emit('review', 'Checking the response');
@@ -443,6 +445,11 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     closeProject(project) {
       for (const push of listeners.get(project) ?? []) push.close();
       listeners.delete(project);
+      // A locked or unavailable session cache must not make an already
+      // completed project deletion appear to have failed.
+      try {
+        forgetClaudeSessions(store, project);
+      } catch {}
     },
     projectJobs,
     history,
