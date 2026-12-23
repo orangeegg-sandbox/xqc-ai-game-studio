@@ -311,6 +311,25 @@ const chinese = new Map<string, string>(
     'Deletion did not finish. Check the project folder before trying again.': '刪除未能完成。請先核對專案資料夾。',
     'Reopen the delete confirmation and enter the exact project name.': '請重新開啟刪除確認畫面並輸入完整專案名稱。',
     'Studio request failed.': 'Studio 操作失敗。',
+    'Both versions changed': '兩個版本都有改動',
+    'An unrecognised file replaced a Studio page. Move it out of the Markdown folder and sync again.':
+      'Studio 文件被無法識別的檔案取代。請先移走該檔案，然後重新同步。',
+    'Missing file': '找不到檔案',
+    'Generated reference': '自動整理的參考文件',
+    'Use a local Markdown workspace without links or reserved names.':
+      '請使用本機 Markdown 資料夾，勿使用捷徑或保留名稱。',
+    'Keep the document ID and header.': '請保留文件識別碼和標題格式。',
+    'Keep the section ID and heading.': '請保留段落識別碼和標題。',
+    'Move or remove sections inside Studio.': '請在 Studio 內移動或刪除段落。',
+    'A section is missing. Restore its ID or remove it in Studio.':
+      '缺少段落。請還原識別碼或在 Studio 內移除該段落。',
+    'Markdown changed again. Refresh the list before choosing a version.':
+      'Markdown 又有變更。請重新同步後再選擇版本。',
+    'Check the Markdown workspace.': '請檢查 Markdown 資料夾。',
+    'Project changed. Refresh before importing Markdown.': '企劃已有變動，請先重新載入再匯入 Markdown。',
+    'Write a heading or some text before importing this page.': '請輸入標題或內文後再匯入文件。',
+    'A project operation is in progress.': '正在處理企劃，請稍後再試。',
+    'Choose a unique document title.': '請使用不同的文件名稱。',
     'Session unavailable.': '暫時無法連接 Studio。',
     'Scene changed while capturing. No new image was published.': '擷取期間場景有變。未加入新圖片。',
     'Reopen the local Studio session.': '請重新開啟本機 Studio。',

@@ -1,4 +1,6 @@
 import { boardPath } from '../../projects/board-data.mjs';
+import { tagQuery, tagsOf } from '../../projects/tags.mjs';
+import { TagFilter, TagPills } from '../projects/DesignTags';
 import { objectInfo, sectionText, resolvedFeature } from '../../projects/objects.mjs';
 import {screens,screenInfo} from '../../projects/hud-screens.mjs';
 import {events} from '../../projects/hotaru-audio.mjs';
@@ -75,6 +77,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 }) => {
   const ui = useText();
   const [query, setQuery] = useState('');
+  const [tag, filterBy] = useState('');
+  const selectedTag = local?.plan.tags?.find((t) => t.id === tag);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showAllGames, setShowAllGames] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -82,6 +86,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   useEffect(() => {
     if (!open) {
       setQuery('');
+      filterBy('');
       setSelectedIndex(0);
     }
   }, [open]);
@@ -220,6 +225,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             targetId: c.id,
           });
       }
+      for (const doc of [{ id: 'overview', title: ui('Overview & Core Loop') }, ...(local.plan.documents ?? [])])
+        out.push({
+          id: doc.id,
+          label: doc.title,
+          sublabel: ui('Documents'),
+          group: 'Game Bible',
+          tab: 'bible',
+          targetId: doc.id,
+        });
       for (const s of local.plan.sections)
         out.push({
           id: s.id,
@@ -338,13 +352,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [dataset, local, onNavigate, darkMode, onToggleDarkMode, onToggleQueue, onOpenWelcome, ui]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const search = local && tagQuery(local.plan, (selectedTag ? '#' + selectedTag.name + ' ' : '') + query);
+    const q = (search?.text ?? query).trim().toLowerCase();
     const gameScoped = items.filter(
-      (i) => showAllGames || !i.game || i.game === activeGame
+      (i) => (showAllGames || !i.game || i.game === activeGame) && (!search || search.matches(i.id))
     );
     if (!q) {
       // Show Go to + Actions + top active-game items
-      return gameScoped.slice(0, 14);
+      return search?.tags.length ? gameScoped : gameScoped.slice(0, 14);
     }
     return gameScoped
       .filter(
@@ -352,14 +367,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           i.label.toLowerCase().includes(q) ||
           i.sublabel.toLowerCase().includes(q) ||
           i.group.toLowerCase().includes(q) ||
-          (i.keywords && i.keywords.toLowerCase().includes(q))
+          (i.keywords && i.keywords.toLowerCase().includes(q)) ||
+          (local && tagsOf(local.plan, i.id).some((t: { name: string }) => t.name.toLowerCase().includes(q)))
       )
-      .slice(0, 16);
-  }, [items, query, activeGame, showAllGames]);
+      .slice(0, search?.tags.length ? undefined : 16);
+  }, [items, query, activeGame, showAllGames, local, selectedTag]);
 
   useEffect(() => {
     setSelectedIndex(0);
-  }, [query, showAllGames]);
+  }, [query, showAllGames, tag]);
 
   const executeItem = (item: PaletteItem) => {
     if (item.action) {
@@ -375,6 +391,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.target as HTMLElement).tagName === 'SELECT') return;
     if (e.key === 'Escape') {
       e.preventDefault();
       onClose();
@@ -453,7 +470,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 : 'text-slate-900 placeholder:text-slate-400'
             }`}
           />
-          <button
+          {local?.plan.tags?.length ? <div className="dt-search">
+            <TagFilter plan={local.plan} value={selectedTag?.id ?? ''} change={filterBy} />
+          </div> : <button
             type="button"
             disabled={!!local}
             onClick={() => setShowAllGames((v) => !v)}
@@ -464,7 +483,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             }`}
           >
             {local?ui('This project'):showAllGames ? ui('All games') : activeGame === 'last-lantern' ? 'Last Lantern' : 'Space Hoops'}
-          </button>
+          </button>}
           <button
             type="button"
             onClick={onClose}
@@ -525,7 +544,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         {renderIcon(item)}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[12.5px] font-semibold truncate">{item.label}</div>
+                        <div className="flex items-center gap-2 text-[12.5px] font-semibold truncate">
+                          <span className="truncate">{item.label}</span>
+                          {local && <TagPills plan={local.plan} id={item.id}/>}
+                        </div>
                         <div className={`text-[11px] truncate ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
                           {item.sublabel}
                         </div>

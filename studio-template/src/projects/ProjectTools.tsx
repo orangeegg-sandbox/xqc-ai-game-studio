@@ -26,6 +26,7 @@ import {
 import { api, message, projectPath, type Project, type Recent } from './api';
 import { Dialog, Field } from './ui';
 import { NewProjectForm, ProjectLocation } from './ProjectLocation';
+import { MarkdownFiles } from './MarkdownFiles';
 import { ProjectMenu, ProjectActionForm, type DeletePreview, type ProjectAction } from './ProjectActions';
 import { capture, Evidence, openHotaru } from './Engine';
 import { ReviewPage } from './Review';
@@ -561,6 +562,7 @@ export function Overview({
         <button className="sf-btn" onClick={() => openPlanning('intelligence')}>
           {ui('Project Intelligence')}
         </button>
+        <MarkdownFiles w={w} />
       </div>
       <ProjectLocation id={w.id} />
       <div className="sf-fields">
@@ -657,7 +659,7 @@ export function SaveIssue({ local: w }: { local: Workspace }) {
   const ui = useText();
   const { editor, notice, notify } = w;
   const { error, flush } = editor;
-  if (!notice && !error) return null;
+  if (!notice && !error) return <MarkdownFiles w={w} alert />;
   return (
     <div className="workbench">
       <div className="sf-error sf-line" role="alert">

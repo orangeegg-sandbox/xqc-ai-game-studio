@@ -41,6 +41,7 @@ import {
   Plus,
   Quote,
   Settings2,
+  Terminal,
   X,
 } from 'lucide-react';
 import type { AttachmentSelection } from './Review';
@@ -62,6 +63,7 @@ import { ChatFiles, useChatFiles, type FileMeta } from './ChatFiles';
 import { ChatMarkdown, ChatActivity } from './ChatReply';
 import { ChatComposer } from './ChatComposer';
 import { CopyText } from './Markdown';
+import { ProjectLocation } from './ProjectLocation';
 import { ModePicker, type Mode } from './ChatControls';
 import { maxChatImages } from '../../projects/chat-files.mjs';
 import './conversation.css';
@@ -71,6 +73,7 @@ import { useChatHistory } from './useChatHistory';
 const WorldPreview = lazy(() => import('./WorldPreview'));
 export type Job = {
   id: string;
+  claudeSession?: { id: string; name: string; continued: boolean };
   thread?: string;
   project: string;
   agent: Agent;
@@ -346,6 +349,23 @@ export function Chat({
   const compose = (value: string) =>
     isolated ? stage(value) : updateDrafts((old) => ({ ...old, [draftKey]: value }));
   const jobs = history.jobs;
+  const sessionKey = 'studio:claude-sessions:' + project.id;
+  const [retainClaude, retainSession] = useState(() => {
+    try {
+      return localStorage.getItem(sessionKey) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const persistClaude = provider === 'claude' && retainClaude && !isolated && scopeMode !== 'selection';
+  const [resume, showResume] = useState<Job['claudeSession'] | null>();
+  const latestClaude = [...jobs]
+    .reverse()
+    .find((j) => j.agent === 'claude' && j.claudeSession)?.claudeSession;
+  const resumeCommand =
+    resume && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(resume.id)
+      ? 'claude --resume ' + resume.id
+      : undefined;
   const [running, setRunning] = useState<Job>();
   const [quoted, link] = useState<Job>();
   const follow = quoted?.id;
@@ -743,6 +763,11 @@ export function Chat({
     });
   }
   function send() {
+    if (draft.trim() === '/resume') {
+      showResume(latestClaude ?? null);
+      compose('');
+      return;
+    }
     if (!canSend) return;
     void operate(async () => {
       const saved = await flush();
@@ -762,6 +787,7 @@ export function Chat({
         workspace: isolated ? 'general' : workspace,
         revision: saved.revision,
         agent: provider,
+        ...(persistClaude ? { persistClaude: true } : {}),
         generation: local ? undefined : selectionSettings,
         projectScope,
         mode,
@@ -978,6 +1004,17 @@ export function Chat({
           >
             <Settings2 />
           </button>
+          {(provider === 'claude' || latestClaude) && (
+            <button
+              type="button"
+              className="ic"
+              title={ui('Resume in Claude Code')}
+              aria-label={ui('Resume in Claude Code')}
+              onClick={() => showResume(latestClaude ?? null)}
+            >
+              <Terminal />
+            </button>
+          )}
           <button
             type="button"
             className="ic"
@@ -1279,6 +1316,17 @@ export function Chat({
             )}
             {!ongoing(job) && (
               <div className="ct-actions" role="group" aria-label={ui('Reply actions')}>
+                {job.claudeSession && (
+                  <button
+                    type="button"
+                    className="ic"
+                    aria-label={ui('Resume this Claude session')}
+                    title={ui('Resume this Claude session')}
+                    onClick={() => showResume(job.claudeSession)}
+                  >
+                    <Terminal />
+                  </button>
+                )}
                 {job.reply && <CopyText text={job.reply} label={ui('Copy reply')} />}
                 {reusable(job) && (
                   <button
@@ -1621,7 +1669,7 @@ export function Chat({
                       mode === 'Plan' ? 'Send plan' : mode === 'Auto' ? 'Run Auto' : 'Send question',
                     )}
                     title={ui('Send') + ' · ' + agentName + ' (Enter)'}
-                    disabled={!canSend}
+                    disabled={!canSend && draft.trim() !== '/resume'}
                     onClick={send}
                   >
                     <ArrowUp />
@@ -1632,6 +1680,41 @@ export function Chat({
           </>
         )}
       </div>
+      {resume !== undefined && (
+        <Dialog title={ui('Resume in Claude Code')} close={() => showResume(undefined)}>
+          <div className="sf-stack">
+            {resumeCommand ? (
+              <>
+                <strong>{resume?.name}</strong>
+                <p>
+                  {ui(
+                    'Open Claude Code in this project folder and use /resume, or run this command there. Close the other session before continuing.',
+                  )}
+                </p>
+                <ProjectLocation id={project.id} />
+                <div className="sf-line">
+                  <code>{resumeCommand}</code>
+                  <CopyText text={resumeCommand} label={ui('Copy resume command')} />
+                </div>
+                <small>
+                  {ui(
+                    'Claude Code keeps a separate local transcript. Terminal work does not automatically appear in Studio chat history.',
+                  )}
+                </small>
+              </>
+            ) : (
+              <p>
+                {ui(
+                  'No native Claude session is available for this chat. Only new saved Claude Code turns can be resumed.',
+                )}
+              </p>
+            )}
+            <button type="button" className="sf-btn push" onClick={() => showResume(undefined)}>
+              {ui('Done')}
+            </button>
+          </div>
+        </Dialog>
+      )}
       {showContext && (
         <Dialog title={ui('This message')} close={() => previewContext(false)} wide={!textual}>
           <div className="sf-stack">
@@ -1664,6 +1747,28 @@ export function Chat({
                 </button>
               )}
             </div>
+            {provider === 'claude' && !isolated && scopeMode !== 'selection' && (
+              <div>
+                <label className="sf-line">
+                  <input
+                    type="checkbox"
+                    checked={retainClaude}
+                    onChange={(e) => {
+                      retainSession(e.target.checked);
+                      try {
+                        localStorage.setItem(sessionKey, e.target.checked ? 'on' : 'off');
+                      } catch {}
+                    }}
+                  />
+                  {ui('Keep this chat in Claude Code')}
+                </label>
+                <small>
+                  {ui(
+                    'Future Claude turns in this chat use its native history. Selection only and isolated briefs stay separate.',
+                  )}
+                </small>
+              </div>
+            )}
             <div className="ct-message-info">
               <b>{mode}</b>
               <span>
@@ -1737,11 +1842,37 @@ export function Chat({
                   {ui('Project context')} · {index.rows.length}
                 </summary>
                 {'assessment' in index && <pre>{String(index.assessment)}</pre>}
+                {!!index.filter?.length && (
+                  <p>
+                    {ui('Filter by tag')} · {index.filter.map((name: string) => '#' + name).join(' ')}
+                  </p>
+                )}
+                <details>
+                  <summary>
+                    {ui('Documents')} · {index.documents.length}
+                  </summary>
+                  <ul>
+                    {index.documents.map((d) => (
+                      <li key={d.id}>
+                        {d.title} · {d.count}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
                 <div className="cp-index">
                   {index.rows.map((row) => (
                     <div key={row.id}>
-                      <small>{index.artDirection === row.id ? ui('Art direction') : row.kind}</small>{' '}
+                      <small>
+                        {index.artDirection === row.id
+                          ? ui('Art direction')
+                          : row.document
+                            ? (index.documents.find((d) => d.id === row.document)?.title ?? row.kind)
+                            : row.kind}
+                      </small>{' '}
                       <b>{row.title}</b>
+                      {row.tags?.length ? (
+                        <small> · {row.tags.map((t: string) => '#' + t).join(' ')}</small>
+                      ) : null}
                       {row.summary && <p>{row.summary}</p>}
                       {row.formulas && <p>{row.formulas}</p>}
                     </div>

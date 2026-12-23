@@ -1,0 +1,132 @@
+.dt-pills,
+.dt-button,
+.dt-pill,
+.dt-filter,
+.dt-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.dt-pills {
+  max-width: 100%;
+  font: 500 11px/1.5 var(--font-sans);
+}
+.dt-button {
+  border-radius: 6px;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.dt-button:hover,
+.dt-pick:hover {
+  background: var(--surface-3);
+  color: var(--text-primary);
+}
+.dt-button > svg,
+.dt-filter > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.dt-pill {
+  font: 550 11px/1.4 var(--font-sans);
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--tag-color) 14%, var(--surface-1));
+  max-width: 116px;
+  overflow: hidden;
+}
+.dt-pill i {
+  background: var(--tag-color);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.dt-filter {
+  width: 100%;
+  padding: 2px 5px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.dt-filter select,
+.workbench .dt-filter select {
+  max-width: 100%;
+  min-width: 0;
+  flex: 1;
+  border: none;
+  padding: 4px;
+  font-size: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.dt-filter option {
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+.dt-list {
+  display: grid;
+  gap: 5px;
+  max-height: 35vh;
+  overflow: auto;
+}
+.dt-pick {
+  flex: 1;
+  padding: 4px;
+  border-radius: 6px;
+  gap: 10px;
+  color: var(--accent);
+}
+.dt-pick .dt-pill {
+  max-width: 100%;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dt-colors button[aria-pressed],
+.dt-colors input[type='color'] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--tag-color);
+  border: 0;
+  color: white;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.dt-colors button[aria-pressed='true'] {
+  outline: 2px solid var(--tag-color);
+  outline-offset: 2px;
+}
+.dt-list .dt-pick svg {
+  margin-left: auto;
+  flex: none;
+}
+.dt-card {
+  display: flex;
+  min-width: 0;
+  pointer-events: none;
+  margin: 4px 0 5px;
+}
+.dt-card:empty {
+  display: none;
+}
+.dt-card .dt-pill {
+  max-width: 97px;
+}
+.dt-nav > .dt-pill,
+.dt-nav .dt-pill {
+  font-size: 10px;
+  max-width: 76px;
+}
+.dt-search {
+  width: min(30%, 170px);
+  flex: none;
+}

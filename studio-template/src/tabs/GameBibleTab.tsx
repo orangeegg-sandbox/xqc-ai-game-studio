@@ -51,6 +51,8 @@ import { uid, message, upload, type Plan } from '../projects/api';
 import { Trash2 as DeleteSectionIcon } from 'lucide-react';
 import { BibleMarkdown, BibleModes, type BibleMode } from '../projects/BibleMarkdown';
 import { useBibleDocuments } from '../projects/BibleDocuments';
+import { TagButton, TagFilter, TagPills } from '../projects/DesignTags';
+import { MarkdownFiles } from '../projects/MarkdownFiles';
 import type { RichControls } from '../projects/RichEditor';
 import { bibleText, formatMarkdown, type BibleText, type MarkdownCommand } from '../projects/markdownEditing';
 import { useSceneArt } from '../projects/useSceneArt';
@@ -917,6 +919,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   const [hoveredMapDocId, setHoveredMapDocId] = useState<string | null>(null);
 
   const vaultDocs = vaultByGame[activeGame];
+  const [tagFilter, filterTags] = useState('');
+  const filterId = local?.plan.tags?.find((tag) => tag.id === tagFilter)?.id;
+  const matchingTag = (id: string) => !filterId || local?.plan.tagged?.[id]?.includes(filterId);
+  const filteredDocuments = filterId
+    ? vaultDocs.filter((doc) => matchingTag(doc.id) || doc.sections.some((s) => matchingTag(s.id)))
+    : vaultDocs;
   const activeDocId =
     vaultDocs.find((d) => d.id === activeDocIdByGame[activeGame])?.id ?? vaultDocs[0]?.id ?? '';
   const activeDoc = useMemo(
@@ -1238,6 +1246,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       ? 'sec-' + highlightSectionId.slice(3)
       : highlightSectionId;
     const docs = vaultByGameRef.current[activeGame] || [];
+    const page = docs.find((doc) => doc.id === targetId);
+    if (page) {
+      handleOpenDoc(page.id);
+      setViewMode('doc');
+      return;
+    }
     const owningDoc = docs.find((doc) => doc.sections.some((sec) => sec.id === targetId));
     if (!owningDoc) return;
 
@@ -2748,6 +2762,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 {local ? activeProject?.name : activeDoc.fileName}
               </span>
               {local && activeDoc.id !== 'overview' && <AudienceToggle w={local} id={activeDoc.id} scope="document"/>}
+              {local && <TagButton w={local} targets={[activeDoc.id]} label={ui('Document tags')} />}
               {!dockedMode && tocCollapsed && <span className="bm-doc-row">{documentActions.more(activeDoc)}</span>}
             </div>
             <h1
@@ -2947,6 +2962,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   <div className="flex gap-2 max-w-full flex-wrap items-center bible-section-actions">
                     {!linked && isEditing && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
                     <AudienceToggle w={local} id={section.id} scope="source" compact/>
+                    <TagButton w={local} targets={[section.id]} label={ui('Section tags') + ' · ' + section.title} />
                     <DirectionButton w={local} section={section.id} compact/>
                     {local.plan.reviews
                       .filter((r) => r.sections.includes(section.id))
@@ -4152,6 +4168,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   <span className={`text-[10.5px] font-semibold uppercase tracking-[0.06em] ${inkMuted}`}>
                     {local ? ui('Documents') : ui('Vault Docs')} ({vaultDocs.length})
                   </span>
+                  {local && <MarkdownFiles w={local} compact />}
                   <button
                     type="button"
                     onClick={() => setCreatingDoc((v) => !v)}
@@ -4193,8 +4210,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   </div>
                 )}
 
+                {local && <TagFilter plan={local.plan} value={filterId ?? ''} change={filterTags} />}
                 <nav aria-label={ui('Vault documents')} className="space-y-0.5">
-                  {vaultDocs.map((doc) => {
+                  {filteredDocuments.map((doc) => {
                     const isDocActive = doc.id === activeDoc.id;
                     return (
                       <div className="bm-doc-row" key={doc.id}>
@@ -4214,6 +4232,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                         >
                           <FileText className="w-3.5 h-3.5 shrink-0 opacity-75" />
                           <span className="truncate">{displayTitle(doc)}</span>
+                          {local && <span className="dt-nav"><TagPills plan={local.plan} id={doc.id} max={1} /></span>}
                         </button>
                         {documentActions.more(doc)}
                       </div>
@@ -4230,7 +4249,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
               {/* Document outline links */}
               <nav aria-label={ui('Document sections')} className="space-y-0.5">
-                {sections.map((item) => {
+                  {sections.filter((s) => matchingTag(activeDoc.id) || matchingTag(s.id)).map((item) => {
                   const isActive = activeSectionId === item.id;
                   const isEdited = editedSectionIds.includes(item.id);
                   return (

@@ -13,6 +13,7 @@ import { useText } from '../language';
 import type { Board } from './api';
 import type { Workspace } from './workspace';
 import { displayedCard } from './Objects';
+import { tagQuery } from '../../projects/tags.mjs';
 import { EyeOff } from 'lucide-react';
 import { StatusIcon } from './CardActivity';
 import type { templateIcons } from './CanvasHub';
@@ -88,26 +89,31 @@ export function BoardTree({ w, cards, full, icons, query, go, child }: Props) {
     } catch {}
   }, [folded, w.id]);
   const q = full ? query.trim().toLowerCase() : '';
+  const filter = tagQuery(w.plan, q);
   const visible = new Set<string>();
   const matched = rows
     .map(({ board: b, ...rest }) => {
       const hits = q
         ? b.cards.filter((c) => {
             const d = displayedCard(w.plan, c);
-            return [d.title, d.body, c.text, ...(c.attachments?.map((a) => a.title) ?? [])]
-              .join(' ')
-              .toLowerCase()
-              .includes(q);
+            return (
+              filter.matches(c.id) &&
+              [d.title, d.body, c.text, ...(c.attachments?.map((a) => a.title) ?? [])]
+                .join(' ')
+                .toLowerCase()
+                .includes(filter.text)
+            );
           })
         : [];
       const chain = boardChain(boards, b.id);
       if (
         q &&
         (hits.length ||
-          b.title.toLowerCase().includes(q) ||
-          ui(boardKinds[b.kind ?? 'freeform'])
-            .toLowerCase()
-            .includes(q))
+          (filter.matches(b.id) &&
+            (b.title.toLowerCase().includes(filter.text) ||
+              ui(boardKinds[b.kind ?? 'freeform'])
+                .toLowerCase()
+                .includes(filter.text))))
       ) {
         chain.forEach((r) => visible.add(r.id));
       }
@@ -251,7 +257,7 @@ export function BoardTree({ w, cards, full, icons, query, go, child }: Props) {
               )}
             </div>
             {full &&
-              hits.slice(0, 12).map((c) => (
+              hits.slice(0, filter.tags.length ? undefined : 12).map((c) => (
                 <button key={c.id} className="cx-hit cx-cut" onClick={() => go(c.id)}>
                   {displayedCard(w.plan, c).title || c.text || ui('Untitled')}
                 </button>

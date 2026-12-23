@@ -33,6 +33,7 @@ import { ResizeHandle } from '../components/ResizeHandle';
 import type { DesignProps } from './Planning';
 import { BoardPlayer, TimeEditor } from './BoardPlayer';
 import { BoardTree, ParentChoice } from './BoardTree';
+import { TagFilter } from './DesignTags';
 import { boardPath, removeBoard, moveBoard } from '../../projects/board-data.mjs';
 import { AudienceToggle } from './DesignAccess';
 import { BoardCommands } from './CardActivity';
@@ -69,6 +70,8 @@ export function CanvasNav({
 }: Props & { cards: boolean; width: number; dark: boolean }) {
   const ui = useText();
   const [query, search] = useState('');
+  const [tag, filterTag] = useState('');
+  const chosenTag = w.plan.tags?.find((t) => t.id === tag);
   const [narrow, shrink] = useState(false);
   const [size, resize] = useState(224);
   const [show, setShow] = useState(false);
@@ -161,6 +164,7 @@ export function CanvasNav({
             />
           </label>
         )}
+        {full && <TagFilter plan={w.plan} value={chosenTag?.id ?? ''} change={filterTag} />}
         <div className="cx-boards sf-scroll">
           {full && (
             <div className="cx-category">
@@ -172,7 +176,7 @@ export function CanvasNav({
             w={w}
             full={full}
             cards={cards}
-            query={query}
+            query={chosenTag ? '#' + chosenTag.name + ' ' + query : query}
             icons={templateIcons}
             go={go}
             child={(id) => {

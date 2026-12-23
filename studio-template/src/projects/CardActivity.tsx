@@ -1,6 +1,7 @@
 import { EyeOff } from 'lucide-react';
 import { agentNames } from '../../projects/chat-models.mjs';
 import { AudienceToggle, DirectionButton } from './DesignAccess';
+import { TagButton, TagPills } from './DesignTags';
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -107,36 +108,41 @@ export function ActivityBadge({ w, card, active }: { w: Workspace; card: Card; a
   const status = ui(progressNames[card.status ?? 'todo']);
   const hidden = w.policy.hidden.has(card.id);
   return (
-    <button
-      type="button"
-      className={'ca-badge' + (active ? ' active' : '')}
-      aria-description={status + ' · ' + count + ' ' + ui('Open comments')}
-      aria-label={ui('Status and comments') + ' · ' + title}
-      title={(hidden ? ui('Human only') + ' · ' : '') + status + ' · ' + count + ' ' + ui('Open comments')}
-      data-human-only={hidden}
-      data-progress={card.status ?? 'todo'}
-      onMouseDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        w.setSelectedCards([card.id]);
-        w.boardPanel({ board: w.board, card: card.id });
-      }}
-    >
-      {hidden && <EyeOff aria-label={ui('Human only')} />}
-      <StatusIcon value={card.status} />
-      {count > 0 && (
-        <>
-          <MessageCircle />
-          <span>{count}</span>
-        </>
-      )}
-      {!!card.attachments?.length && (
-        <>
-          <Paperclip />
-          <span>{card.attachments.length}</span>
-        </>
-      )}
-    </button>
+    <>
+      <span className="dt-card">
+        <TagPills plan={w.plan} id={card.id} />
+      </span>
+      <button
+        type="button"
+        className={'ca-badge' + (active ? ' active' : '')}
+        aria-description={status + ' · ' + count + ' ' + ui('Open comments')}
+        aria-label={ui('Status and comments') + ' · ' + title}
+        title={(hidden ? ui('Human only') + ' · ' : '') + status + ' · ' + count + ' ' + ui('Open comments')}
+        data-human-only={hidden}
+        data-progress={card.status ?? 'todo'}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          w.setSelectedCards([card.id]);
+          w.boardPanel({ board: w.board, card: card.id });
+        }}
+      >
+        {hidden && <EyeOff aria-label={ui('Human only')} />}
+        <StatusIcon value={card.status} />
+        {count > 0 && (
+          <>
+            <MessageCircle />
+            <span>{count}</span>
+          </>
+        )}
+        {!!card.attachments?.length && (
+          <>
+            <Paperclip />
+            <span>{card.attachments.length}</span>
+          </>
+        )}
+      </button>
+    </>
   );
 }
 export function CardPictures({ w, card, board = w.board }: { w: Workspace; card: Card; board?: string }) {
@@ -235,6 +241,11 @@ export function BoardCommands({ w, board, selected }: { w: Workspace; board: Boa
         <Send />
         {ui('Ask agent')}
       </button>
+      <TagButton
+        w={w}
+        targets={selected.length ? selected.map((c) => c.id) : [board.id]}
+        label={selected.length ? ui('Card tags') : ui('Board tags')}
+      />
       <DirectionButton w={w} board={board.id} card={card?.id} compact />
     </>
   );

@@ -34,6 +34,7 @@
     "check:markdown": "node scripts/check-markdown.mjs",
     "check:bible": "node scripts/check-bible.mjs",
     "check:documents": "node scripts/check-documents.mjs",
+    "check:design-workspace": "node scripts/check-design-workspace.mjs",
     "check:review": "node scripts/check-review.mjs",
     "check:ferry": "node scripts/check-ferry.mjs",
     "pack:temple": "node scripts/pack-temple.mjs",
