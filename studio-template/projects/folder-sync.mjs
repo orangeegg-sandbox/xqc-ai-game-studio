@@ -89,7 +89,10 @@ export async function checkPackage(project, profile, files) {
   const paths = new Set([manifest.toLowerCase()]);
   for (const f of meta.files) {
     const { parts } = split(f.path);
-    const target = config.folders[f.kind === 'hud' ? 'story' : f.kind === 'timings' ? 'sprite' : f.kind];
+    const target =
+      config.folders[
+        f.kind === 'hud' || f.kind === 'values' ? 'story' : f.kind === 'timings' ? 'sprite' : f.kind
+      ];
     check(
       target === parts.join('/') && !paths.has(f.path.toLowerCase()),
       'Unexpected or duplicate asset path.',

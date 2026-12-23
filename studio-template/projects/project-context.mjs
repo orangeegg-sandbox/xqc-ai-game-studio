@@ -1,4 +1,6 @@
 import { artGuide, visualRequest } from './art-direction.mjs';
+import { memoryQuery, memoryState, valueQuestion, valueSummary } from './recall.mjs';
+import { valueLinks } from './values.mjs';
 import { agentPlan } from './audience.mjs';
 import { boardChain, openComments } from './board-data.mjs';
 import { sectionText, objectInfo, resolvedFeature, checksFor } from './objects.mjs';
@@ -112,8 +114,13 @@ export function sources(plan, hud) {
       d.id,
       v.title,
       block(v.active ? v.policy : 'Retired', v.terms, v.reason),
-      [v.section, v.scene, v.rule],
-      { state: v.active ? 'active' : 'retired', scene: v.scene },
+      [v.section, v.scene, v.rule, ...(v.sources ?? [])],
+      {
+        state: v.active ? 'active' : 'retired',
+        scene: v.scene,
+        remembered: v.remember,
+        memoryState: memoryState(plan, v),
+      },
     );
   }
   for (const r of plan.rules) add('rule', r.id, r.when, block(r.chapter, 'When ' + r.when, 'Then ' + r.then));
@@ -257,6 +264,7 @@ export function sources(plan, hud) {
     if (row.kind === 'feature') use(row.scene, row.id);
   }
   for (const edge of plan.intelligence?.dependencies ?? []) use(edge.subject, edge.depends);
+  for (const link of valueLinks(plan)) use(link.target, link.source);
   const nearby = new Map(rows.map((row) => [row.id, new Set(row.related)]));
   for (const row of rows) for (const k of row.related) nearby.get(k)?.add(row.id);
   for (const row of rows) {
@@ -318,6 +326,9 @@ export function projectContext(plan, prompt, target, review) {
   };
   const ranked = all
     .filter((r) => r.kind !== 'overview' && r.kind !== 'review')
+    .filter(
+      (r) => r.kind !== 'decision' || focus.includes(r.id) || (!r.remembered && r.memoryState === 'normal'),
+    )
     .map((r) => ({ r, score: score(r) }))
     .sort((a, b) => b.score - a.score);
   const rows = [],
@@ -344,6 +355,11 @@ export function projectContext(plan, prompt, target, review) {
     )
       continue;
     const { id, kind, title, body, state, status, type, board } = r;
+    const props = kind === 'section' && score >= 30 ? valueSummary(plan, id).filter((v) => v.formula) : [];
+    const formulas = props
+      .map((f) => f.name + ' = ' + f.formula)
+      .join('\n')
+      .slice(0, 640);
     const summary =
       guide?.id === id
         ? guide.body
@@ -355,6 +371,7 @@ export function projectContext(plan, prompt, target, review) {
       kind,
       title: shorten(title, 160),
       summary,
+      ...(formulas ? { formulas } : {}),
       screen: r.screen,
       unresolved: r.unresolved,
       media: r.media,
@@ -368,7 +385,7 @@ export function projectContext(plan, prompt, target, review) {
     });
     counts[kind] = (counts[kind] ?? 0) + 1;
     included.add(id);
-    budget -= title.length + summary.length + 80;
+    budget -= title.length + summary.length + formulas.length + 80;
   }
   for (const r of rows) {
     r.related = [...new Set(r.related.filter((k) => included.has(k)))].slice(0, 8);
@@ -411,6 +428,16 @@ export function projectContext(plan, prompt, target, review) {
   };
 }
 export function defaultProjectScope(target, reference, prompt) {
+  if (
+    !reference &&
+    (/^(?:what(?: is|'s) implemented|check game values|show implementation|which tools can I use|show tools|show plugins|可用工具|哪些工具可以使用|顯示插件|檢查遊戲數值|已實作甚麼)/iu.test(
+      prompt,
+    ) ||
+      memoryQuery(prompt) ||
+      valueQuestion(prompt) ||
+      /^(?:set .{1,64} to |設定.+為|calculate |計算|連結)/iu.test(prompt))
+  )
+    return true;
   if (
     /^(?:what depends on|show impact|check (?:project|world|routes)|檢查|哪些項目依賴)/i.test(prompt.trim())
   )

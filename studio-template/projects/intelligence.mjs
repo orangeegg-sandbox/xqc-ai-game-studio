@@ -1,3 +1,5 @@
+import { connectorChecks } from './connectors.mjs';
+import { valueIssues } from './values.mjs';
 import { checksFor } from './objects.mjs';
 import { layoutOf, floorOf } from './world.mjs';
 import { sources, sectionText } from './project-context.mjs';
@@ -192,7 +194,9 @@ function decisionConflicts(plan, index, report) {
       report('detached', 'warning', d.id);
       continue;
     }
-    if (v.section && v.basis !== undefined && index.byId.get(v.section).body.slice(0, 1200) !== v.basis)
+    if (d.pending === d.revisions.length)
+      report('memoryChanged', 'warning', d.id, v.section ?? v.scene ?? v.rule);
+    else if (v.section && v.basis !== undefined && index.byId.get(v.section).body.slice(0, 1200) !== v.basis)
       report('changed', 'warning', d.id, v.section);
     if (v.policy === 'note') continue;
     const terms = v.terms
@@ -319,7 +323,9 @@ export function checkDesign(plan, hud) {
   }
   for (const board of plan.boards)
     for (const card of board.cards) if (card.reference) used.add(card.reference);
-  for (const r of plan.rules) if (!used.has(r.id)) report(flow ? 'unused' : 'unlinkedRule', 'note', r.id);
+  for (const r of plan.rules)
+    if (!r.whenBinding && !r.thenBinding && !used.has(r.id))
+      report(flow ? 'unused' : 'unlinkedRule', 'note', r.id);
   for (const a of plan.assets ?? [])
     if (!a.selected && (a.scenes.length || a.sections.length || index.users.get(a.id)?.length))
       report('asset', 'note', a.id);
@@ -337,6 +343,8 @@ export function checkDesign(plan, hud) {
   const budget = settings?.capacity ?? 0;
   if (budget && total > budget) report('budget', 'warning', 'overview');
   decisionConflicts(plan, index, report);
+  valueIssues(plan, report);
+  connectorChecks(plan, report);
   const priority = { error: 0, warning: 1, note: 2 };
   issues.sort((a, b) => priority[a.level] - priority[b.level]);
   return { index, routes, issues, total, costs, budget, profile };

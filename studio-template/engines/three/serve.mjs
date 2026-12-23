@@ -18,7 +18,13 @@ for (const name of [
 ]) {
   content.set(name, readFileSync(join(root, name)));
 }
-for (const file of JSON.parse(content.get('studio-game.json')).files) {
+const manifest = JSON.parse(content.get('studio-game.json'));
+if (manifest.files.some((f) => f.plugin === 'lantern-guard') && !manifest.story) {
+  const trial = join(root, 'trial.mjs');
+  if (!lstatSync(trial).isFile()) throw Error('Missing guard test script.');
+  content.set('trial.mjs', readFileSync(trial));
+}
+for (const file of manifest.files) {
   const path = file.path;
   if (!/^(?:[\p{L}\p{N}_ -]+\/)+studio-[\p{L}\p{N}_-]+\.(png|glb|json|wav)$/u.test(path))
     throw Error('Unknown asset path.');

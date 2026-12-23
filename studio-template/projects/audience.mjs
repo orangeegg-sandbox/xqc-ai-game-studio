@@ -1,3 +1,4 @@
+import { valueLinks } from './values.mjs';
 // This is an outbound view, never a draft to save. Human browsing, backups
 // and local search always use the complete plan. Identity, not a title match,
 // determines which items and linked copies belong to the same design.
@@ -11,6 +12,7 @@ export function audienceItems(p) {
     ...p.rules,
     ...(p.assets ?? []),
     ...(p.tasks ?? []),
+    ...(p.intelligence?.decisions ?? []),
   ];
 }
 
@@ -36,17 +38,22 @@ export function visibility(p) {
     for (const c of b.cards) inherit(c.id, b.id);
   }
   for (const s of p.sections) inherit(s.id, s.document);
-  // A storyboard can mirror the same words into three different records.
-  // More than one mapped scene can share a section. Determine the
-  // protected sections before visiting the scenes, independent of row order.
-  for (const { card, section, scene } of p.storyboard ?? []) {
-    inherit(section, card);
-    inherit(section, scene);
+  // A storyboard can mirror the same words into a card, a scene and a section.
+  // A visible cache must never disclose a private input. Follow real data
+  // links (including transitive formulas), not unrelated visual arrows.
+  const uses = new Map();
+  function derived(source, target) {
+    if (!uses.has(source)) uses.set(source, []);
+    uses.get(source).push(target);
   }
+  for (const link of valueLinks(p)) derived(link.source, link.target);
   for (const { card, section, scene } of p.storyboard ?? []) {
-    inherit(card, section);
-    inherit(scene, section);
+    derived(card, section);
+    derived(section, card);
+    derived(section, scene);
+    derived(scene, section);
   }
+  for (const source of hidden) for (const target of uses.get(source) ?? []) inherit(target, source);
   for (const a of p.assets ?? []) {
     if (a.scenes.length && a.scenes.every((id) => hidden.has(id))) inherit(a.id, a.scenes[0]);
   }
@@ -99,6 +106,8 @@ export function visibility(p) {
     inherit(t.id, t.target?.id);
     for (const id of t.sourceCards ?? []) inherit(t.id, id);
   }
+  for (const d of p.intelligence?.decisions ?? [])
+    for (const key of d.revisions.at(-1)?.sources ?? []) inherit(d.id, key);
   return policy;
 }
 export function privateTarget(policy, target) {
@@ -125,55 +134,50 @@ export function agentPlan(p, policy = visibility(p)) {
   const routes = new Set(links.map((l) => l.id));
   const art = (key) => (media.has(key) ? null : key);
   const { humanOnly, ...base } = p;
+  const allowedValues = new Set(
+    p.sections.filter(keep).flatMap((s) => (s.object?.properties ?? []).map((f) => f.id)),
+  );
   return {
     ...base,
     artDirection: visible(p.artDirection) ? p.artDirection : undefined,
     documents: p.documents?.filter(keep),
-    sections: p.sections
-      .filter(keep)
-      .map((s) => ({
-        ...s,
-        media: s.media?.filter((m) => !media.has(m.blob)),
-        object: s.object && !visible(s.object.asset) ? { ...s.object, asset: null } : s.object,
+    connectors: p.connectors?.filter((c) => Object.values(c.links).every((id) => allowedValues.has(id))),
+    valueReviews: p.valueReviews?.filter((r) => visible(r.source) && visible(r.target)),
+    sections: p.sections.filter(keep).map((s) => ({
+      ...s,
+      media: s.media?.filter((m) => !media.has(m.blob)),
+      object: s.object && !visible(s.object.asset) ? { ...s.object, asset: null } : s.object,
+    })),
+    boards: p.boards.filter(keep).map((b) => ({
+      ...b,
+      sections: b.sections?.filter(visible),
+      cards: b.cards.filter(keep).map((c) => ({
+        ...c,
+        image: art(c.image),
+        attachments: c.attachments?.filter((a) => !media.has(a.blob) && !media.has(a.base)),
       })),
-    boards: p.boards
-      .filter(keep)
-      .map((b) => ({
-        ...b,
-        sections: b.sections?.filter(visible),
-        cards: b.cards
-          .filter(keep)
-          .map((c) => ({
-            ...c,
-            image: art(c.image),
-            attachments: c.attachments?.filter((a) => !media.has(a.blob) && !media.has(a.base)),
-          })),
-        edges: b.edges.filter((e) => visible(e.from) && visible(e.to) && (!e.route || routes.has(e.route))),
-      })),
+      edges: b.edges.filter((e) => visible(e.from) && visible(e.to) && (!e.route || routes.has(e.route))),
+    })),
     rules: p.rules.filter(keep),
-    scenes: p.scenes
-      .filter(keep)
-      .map((s) => ({
-        ...s,
-        image: art(s.image),
-        room: s.room && {
-          ...s.room,
-          doors: s.room.doors.filter((d) => routes.has(d.link)),
-          features: s.room.features.filter(keep),
-        },
-      })),
+    scenes: p.scenes.filter(keep).map((s) => ({
+      ...s,
+      image: art(s.image),
+      room: s.room && {
+        ...s.room,
+        doors: s.room.doors.filter((d) => routes.has(d.link)),
+        features: s.room.features.filter(keep),
+      },
+    })),
     start: visible(p.start) ? p.start : null,
     links,
     storyboard: p.storyboard?.filter((l) => visible(l.card)),
-    assets: p.assets
-      ?.filter(keep)
-      .map((a) => ({
-        ...a,
-        reference: art(a.reference) ?? undefined,
-        sections: a.sections.filter(visible),
-        scenes: a.scenes.filter(visible),
-        versions: a.versions.filter((v) => !media.has(v.blob)),
-      })),
+    assets: p.assets?.filter(keep).map((a) => ({
+      ...a,
+      reference: art(a.reference) ?? undefined,
+      sections: a.sections.filter(visible),
+      scenes: a.scenes.filter(visible),
+      versions: a.versions.filter((v) => !media.has(v.blob)),
+    })),
     reviews: p.reviews.filter(keep).map((r) => {
       const versions = r.versions.filter((v) => !media.has(v.blob));
       if (versions.length === r.versions.length) return r;
@@ -245,13 +249,15 @@ export function reusableExchange(job, plan, policy = visibility(plan)) {
   if (
     !job.audience ||
     job.audience.length !== plan.humanOnly?.length ||
-    !job.audience.every((id) => plan.humanOnly.includes(id))
+    !job.audience.every((id, i) => plan.humanOnly[i] === id)
   )
     return false;
   return (
     !privateTarget(policy, job.target) &&
     !policy.hidden.has(job.reference?.review) &&
     !job.context?.project?.rows?.some((row) => policy.hidden.has(row.id)) &&
+    !policy.hidden.has(job.context?.artDirection?.id) &&
+    !job.context?.memory?.some((row) => policy.hidden.has(row.id)) &&
     !job.images?.some((v) => policy.media.has(v.blob))
   );
 }

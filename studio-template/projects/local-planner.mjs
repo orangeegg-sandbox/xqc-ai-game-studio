@@ -1,5 +1,7 @@
 // An explicitly selected, deterministic offline planner. It never calls a model.
 // Unrecognised requests are clarification prompts, not guesses at a target.
+import { inputWithUnit } from './values.mjs';
+import { memoryQuery } from './recall.mjs';
 import { progressNames } from './board-data.mjs';
 import { parseOutline } from './outline.mjs';
 const isZh = (s) => /[\p{Script=Han}]/u.test(s);
@@ -39,6 +41,16 @@ export function localPlan({ prompt, context, placement }) {
     return { decision: 'answer', reply: project.assessment, checks: [], operations: null };
   if (!project) return ask('Choose Project to plan across tabs.', '選擇「企劃」即可跨分頁規劃。');
   if (!placement) {
+    // Even a direct question can only use memories included in this reviewed message.
+    if (memoryQuery(prompt)) {
+      const reply = context.memory?.length
+        ? context.memory
+            .map((v) => '• ' + v.title + ' · ' + v.note)
+            .join('\n')
+            .slice(0, 3000)
+        : say('No project memories included in this message.', '這則訊息未包含專案記憶。');
+      return { decision: 'answer', reply, checks: [], operations: null };
+    }
     const targets = project.rows.filter((r) => project.selected.includes(r.id));
     const focus = targets.length === 1 ? targets[0] : null;
     const child = prompt.match(
@@ -268,11 +280,70 @@ export function localPlan({ prompt, context, placement }) {
       one?.kind === 'section'
         ? one
         : project.rows.find((r) => one?.reference === r.id && r.kind === 'section');
-    if (field && owner?.type && owner.kind === 'section')
-      return answer(
-        { tool: 'property', object: owner.id, name: field[1].trim(), value: field[2].trim() },
-        owner.title + ' · ' + field[1] + ' → ' + field[2],
+    const calc = prompt.match(/^(?:calculate |計算)([^=]{1,64})=(.+)$/iu);
+    const bind = prompt.match(/^(?:link (duration|start) to |連結(時長|起點)至)\[([^\]]+)\]$/iu);
+    if (calc || bind) {
+      const inputs = [];
+      const parse = (label) => {
+        const dot = label.lastIndexOf('.');
+        const options =
+          dot < 0
+            ? [owner].filter(Boolean)
+            : project.rows.filter(
+                (r) =>
+                  r.kind === 'section' && r.title.toLowerCase() === label.slice(0, dot).trim().toLowerCase(),
+              );
+        if (options.length !== 1) return;
+        return { object: options[0].id, name: label.slice(dot + 1).trim() };
+      };
+      if (bind && one?.kind === 'card') {
+        const input = parse(bind[3]);
+        if (input)
+          return answer(
+            {
+              tool: 'linkTime',
+              card: one.id,
+              part: /start|起點/i.test(bind[1] || bind[2]) ? 'start' : 'duration',
+              input,
+            },
+            prompt,
+          );
+      }
+      if (calc && owner?.type) {
+        let ok = true;
+        const expression = calc[2]
+          .replace(/\[([^\]]+)\]/gu, (_, label) => {
+            const input = parse(label);
+            if (!input) {
+              ok = false;
+              return '?';
+            }
+            inputs.push(input);
+            return String.fromCharCode(64 + inputs.length);
+          })
+          .trim();
+        if (ok && inputs.length && inputs.length <= 8 && expression.length <= 200)
+          return answer(
+            { tool: 'formula', object: owner.id, name: calc[1].trim(), expression, inputs },
+            prompt,
+          );
+      }
+      return ask(
+        'Choose one object and reference [Object.Property] or [Property].',
+        '請選取一個物件，並使用 [物件.屬性] 或 [屬性]。',
       );
+    }
+    if (field && owner?.type && owner.kind === 'section') {
+      const name = field[1].trim();
+      const prior = owner.summary
+        .split('\n')
+        .find((line) => line.toLowerCase().startsWith(name.toLowerCase() + ' — '));
+      const value = inputWithUnit(field[2].trim(), prior?.slice(name.length + 3));
+      return answer(
+        { tool: 'property', object: owner.id, name, value },
+        owner.title + ' · ' + name + ' → ' + value,
+      );
+    }
     const pin = prompt.match(
       /^(?:pin |放置)[“"「『]([^”"」』\n]{1,140})[”"」』](?: (?:on|to) this board|到這張白板)?[.!。]?$/iu,
     );

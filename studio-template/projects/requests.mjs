@@ -31,6 +31,7 @@ const requestSchema = z.strictObject({
   textOnly: z.boolean(),
   design: z.boolean().default(false),
   direction: id.optional(),
+  recall: z.boolean().default(false),
   target: selectionSchema.optional(),
   reviewed: z.string().max(220000),
   reference: z
@@ -57,6 +58,11 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     'Choose a matching scene in local Plan mode.',
   );
   const item = store.get(project);
+  requireThat(
+    req.agent !== 'codex' || !item.plan.disabledTools?.includes('codex'),
+    'Codex is disabled in this project.',
+    403,
+  );
   requireThat(item.revision === req.revision, '企劃已更新。請重新核對畫面和要求。', 409);
   const link = req.reference;
   const policy = visibility(item.plan);
@@ -159,6 +165,11 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     'The art direction changed. Reopen the prompt.',
     409,
   );
+  requireThat(
+    !req.recall || (!req.edit && (req.target || req.projectScope || link)),
+    'Choose a context for memory.',
+    409,
+  );
   const selection = selectedText(
     visible,
     review,
@@ -169,6 +180,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     req.projectScope ? { prompt: req.prompt, target: req.target } : undefined,
     visuals,
     req.direction,
+    req.recall ? { prompt: req.prompt, target: req.target } : undefined,
   );
   requireThat(
     Buffer.byteLength(JSON.stringify(selection)) <= 150000,

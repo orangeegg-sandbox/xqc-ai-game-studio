@@ -1,3 +1,4 @@
+import { propertyField } from './values.mjs';
 import { z } from 'zod';
 
 // A formal design object is a Game Bible section, with the same ID and rich
@@ -25,11 +26,10 @@ export const boardKinds = /** @type {const} */ ({
 });
 export const boardKind = z.enum(/** @type {(keyof typeof boardKinds)[]} */ (Object.keys(boardKinds)));
 export const objectKind = z.enum(/** @type {(keyof typeof objectKinds)[]} */ (Object.keys(objectKinds)));
-const field = z.strictObject({ name: z.string().trim().min(1).max(64), value: z.string().max(500) });
 export const objectSchema = z
   .strictObject({
     kind: objectKind,
-    properties: z.array(field).max(40),
+    properties: z.array(propertyField).max(40),
     asset: z.uuid().nullable(),
   })
   .refine(

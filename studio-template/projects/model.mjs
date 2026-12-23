@@ -1,3 +1,5 @@
+import { connectors, externalTools } from './connectors.mjs';
+import { resolveValues, timeBinding, textBinding, reviewSchema } from './values.mjs';
 import { audienceItems } from './audience.mjs';
 import { boardChain, feedback, attachment, attachmentLimit } from './board-data.mjs';
 import { objectSchema, checksSchema, boardKind, timing } from './objects.mjs';
@@ -23,6 +25,7 @@ const card = z.strictObject({
   image: hash.nullable(),
   reference: id.optional(),
   timing: timing.optional(),
+  bindings: timeBinding.optional(),
   color: z.enum(['ink', 'lilac', 'mint', 'apricot', 'rose']),
   kind: z.enum(['idea_card', 'sticky_note', 'image_ref']).optional(),
   picked: z.boolean().optional(),
@@ -109,7 +112,14 @@ const link = edge.extend({
   both: z.boolean(),
   port: z.enum(['right', 'bottom']).optional(),
 });
-const rule = z.strictObject({ id, when: text, then: text, chapter: title.optional() });
+const rule = z.strictObject({
+  id,
+  when: text,
+  then: text,
+  chapter: title.optional(),
+  whenBinding: textBinding.optional(),
+  thenBinding: textBinding.optional(),
+});
 const imageVersion = z.strictObject({
   id,
   blob: hash,
@@ -194,6 +204,7 @@ export const planSchema = z
       .optional(),
     sections: z.array(section).max(200),
     artDirection: id.optional(),
+    valueReviews: z.array(reviewSchema).max(8000).optional(),
     humanOnly: z.array(id).max(33000).optional(),
     scenes: z.array(scene).max(500),
     start: id.nullable(),
@@ -205,6 +216,12 @@ export const planSchema = z
     assets: z.array(assetSchema).max(300).optional(),
     storyboard: z.array(storyboardSchema).max(500).optional(),
     delivery: engineSchema.optional(),
+    connectors: connectors.optional(),
+    disabledTools: z
+      .array(externalTools)
+      .max(5)
+      .refine((v) => new Set(v).size === v.length)
+      .optional(),
     intelligence: intelligenceSchema.optional(),
     checks: checksSchema.optional(),
     tasks: z.array(taskSchema).max(500).optional(),
@@ -278,6 +295,12 @@ export const planSchema = z
     for (const section of p.sections) {
       check(!section.document || docs.has(section.document), 'Missing document');
       ids(section.media ?? []);
+      ids(section.object?.properties.filter((f) => f.id) ?? []);
+    }
+    try {
+      check(resolveValues(p) === p, 'A linked value is stale. Recalculate before saving.');
+    } catch (e) {
+      check(false, e.message);
     }
     const sections = ids(p.sections),
       scenes = ids(p.scenes);
@@ -350,6 +373,28 @@ export const planSchema = z
     ids(p.rules);
     check(!p.start || scenes.has(p.start), 'Missing start');
     ids(p.reviews);
+    if (p.connectors?.length) {
+      const fields = new Set(
+        p.sections.flatMap((s) => (s.object?.properties ?? []).flatMap((f) => (f.id ? [f.id] : []))),
+      );
+      for (const plugin of p.connectors)
+        for (const id of Object.values(plugin.links))
+          check(fields.has(id), 'Missing property in engine plugin.');
+    }
+    if (p.valueReviews?.length) {
+      const lookup = new Map(
+        p.sections.flatMap((s) => (s.object?.properties ?? []).map((f) => [f.id, s.id])),
+      );
+      const keys = new Set();
+      for (const r of p.valueReviews) {
+        const pair = r.property + '/' + r.target;
+        check(
+          !keys.has(pair) && lookup.get(r.property) === r.source && used.has(r.target),
+          'Invalid value review',
+        );
+        keys.add(pair);
+      }
+    }
     const uiScreens = new Set();
     for (const r of p.reviews) {
       check(!!r.hudScreen === !!r.hudWidth, 'Incomplete UI view');

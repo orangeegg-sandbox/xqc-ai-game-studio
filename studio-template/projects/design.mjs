@@ -1,3 +1,5 @@
+import { reviewMemory } from './recall.mjs';
+import { resolveValues, reviewValues } from './values.mjs';
 import { retainAudience } from './audience.mjs';
 import { objectInfo, syncStoryboard } from './objects.mjs';
 import { z } from 'zod';
@@ -131,6 +133,8 @@ export const decisionRevision = z
     section: id.nullable(),
     rule: id.nullable(),
     active: z.boolean(),
+    remember: z.boolean().optional(),
+    sources: z.array(id).max(14).optional(),
     basis: z.string().max(1200).optional(),
     date: z.int().nonnegative().max(8640000000000000),
   })
@@ -140,7 +144,15 @@ export const decisionRevision = z
   );
 export const intelligenceSchema = z
   .strictObject({
-    decisions: z.array(z.strictObject({ id, revisions: z.array(decisionRevision).min(1).max(100) })).max(300),
+    decisions: z
+      .array(
+        z.strictObject({
+          id,
+          pending: z.int().min(1).max(100).optional(),
+          revisions: z.array(decisionRevision).min(1).max(100),
+        }),
+      )
+      .max(300),
     dependencies: z
       .array(z.strictObject({ subject, depends: subject, reason: z.string().max(300) }))
       .max(2000),
@@ -210,7 +222,7 @@ export function retainLinks(plan, previous) {
         ),
       };
   }
-  plan = retainAudience(plan, previous);
+  plan = retainAudience(reviewMemory(reviewValues(resolveValues(plan), previous), previous), previous);
   if (plan.boards.some((b) => b.edges.some((e) => e.route))) {
     const routes = new Map(plan.links.map((l) => [l.id, l]));
     const boards = plan.boards.map((b) => {

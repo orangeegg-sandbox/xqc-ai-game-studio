@@ -1,5 +1,9 @@
 // The same findings are used for the inspector, exported review and local chat.
 export const findings = /** @type {const} */ ({
+  memoryChanged:['Project memory paused','Review the linked design and save a revision before recalling this decision.'],
+  fileValue:['Game value needs review','A checked file or runtime report differs from the design. Check a fresh file to update the result.'],
+  oldValue:['Review an older value','A linked note still mentions the previous value. Update the text or confirm the wording.'],
+  valueLimit:['Outside the expected range','Check the inputs and the expected range for this property.'],
   unlinkedRule:['Rule has no design link','Add the rule to a board or link it to a design object.'],
   changed: [
     'Linked Bible text changed',
@@ -61,6 +65,9 @@ export const findings = /** @type {const} */ ({
 });
 
 export const traditionalFindings = /** @type {const} */ ({
+  'Project memory paused':'專案記憶已暫停',
+  'Game value needs review':'遊戲數值需要核對',
+  'Review an older value':'核對舊數值','Outside the expected range':'超出預期範圍',
   'Rule has no design link':'規則未有設計連結',
   'Choose a starting room': '選定起始房間',
   'No ending defined': '尚未指定結局',

@@ -8,6 +8,7 @@ import { proposeProject } from './project-tools.mjs';
 const fingerprint = (p) => digest(JSON.stringify(p));
 const fields = [
   'sections',
+  'valueReviews',
   'scenes',
   'links',
   'start',
@@ -89,7 +90,9 @@ export function prepareProject(store, games, r, ops) {
   r.proposal.playable = !!result.plan.start && !!r.proposal.world;
   const before = checkDesign(item.plan),
     after = checkDesign(result.plan);
-  const modified = new Set(result.changes.filter((c) => c.action === 'edit').map((c) => c.id));
+  const modified = new Set(
+    result.changes.filter((c) => c.action === 'edit' || c.action === 'calculate').map((c) => c.id),
+  );
   const affected = new Set();
   for (const board of result.plan.boards)
     if (board.cards.some((c) => modified.has(c.reference))) affected.add(board.title);

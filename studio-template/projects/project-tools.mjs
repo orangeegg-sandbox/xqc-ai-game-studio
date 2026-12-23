@@ -9,6 +9,8 @@ import {
   promoteCard,
 } from './objects.mjs';
 import { z } from 'zod';
+import { reviewMemory } from './recall.mjs';
+import { valueChanges, reviewValues } from './values.mjs';
 import { visibility } from './audience.mjs';
 import { progress, progressNames, moveBoard, boardPath } from './board-data.mjs';
 import { newRoom, defaultRoom, propKinds, makeFeature, inside, floorOf, interactable } from './world.mjs';
@@ -25,7 +27,29 @@ const name = z.string().trim().min(1).max(150);
 const text = z.string().trim().max(2200);
 const ref = z.string().max(40);
 const sceneKind = z.enum(['story', 'explore', 'choice', 'rest', 'combat', 'ending']);
+const propertyInput = z.strictObject({ object: ref, name: z.string().trim().min(1).max(64) });
+const valueInputs = z.array(propertyInput).min(1).max(8);
 const operation = z.union([
+  z.strictObject({
+    tool: z.literal('formula'),
+    object: ref,
+    name: z.string().trim().min(1).max(64),
+    expression: z.string().trim().min(1).max(200),
+    inputs: valueInputs,
+  }),
+  z.strictObject({
+    tool: z.literal('linkTime'),
+    card: ref,
+    part: z.enum(['start', 'duration']),
+    input: propertyInput,
+  }),
+  z.strictObject({
+    tool: z.literal('linkRule'),
+    rule: ref,
+    part: z.enum(['when', 'then']),
+    template: z.string().trim().min(1).max(2400),
+    inputs: valueInputs,
+  }),
   z.strictObject({
     tool: z.literal('feedback'),
     subject: ref,
@@ -186,6 +210,8 @@ export const projectPrompt = [
   'When project.assessment is provided, the user requested a read-only analysis. Explain the findings and propose next steps without changing anything. Use decision=answer and operations=null.',
   'Use decision=project and the smallest appropriate operations for a clear change request. For a question use answer with operations=null. When an anchor is ambiguous, use clarify with operations=null. Never claim actions have already run. Use only exact ids in project.rows. The special reference @new means the last scene created earlier in this response. Never invent an id.',
   'The scene tool updates Story & Rules, adds a Game Bible section, draws a connected visual on the Canvas and links them as one change. Do not duplicate those steps. Use the selected board when appropriate, otherwise null. Use first only for the first scene. After splices an unambiguous route, transferring an ending to the new scene. Before preserves the old ending. Branch adds an alternative. If the user explicitly wants a scene after a terminal scene, mention the change of ending. Preserve language, gates and other branches.',
+  'To create a calculated property use formula with a new name. Inputs are ordered existing object id + property name pairs. A, B, ... H represent those inputs. A alone copies text or colour. Arithmetic supports + - * / ( ) min max floor ceil round. Do not infer units or use code. For an unlinked timeline field use linkTime with an existing time in ms or s. For a rule use linkRule and a text template with {A}, {B} etc. Never bind an existing link a second time.',
+  'Linked properties, rule templates and event times are calculated by Studio. Use property to change a visible input only. Never replace an output with a literal or duplicate automatic updates. Do not treat a design change as proof that the game uses the result.',
   'Game Bible and Canvas share design records. An object is a section with a type, properties and optional asset. Each reference card points to the source ID, with its own text as a local annotation. Use board to create a typed Canvas board, object to add a Bible record optionally shown on a board, pin to reuse an existing section, rule, scene or asset, promote to turn a plain card into a shared object. Use property for a named attribute and instance to link a room placement to an object. @board and @object mean the most recently created board and object in this response. Never clone an existing object to show it twice. Check project.checks before suggesting gameplay. Many projects have no story, ending or rooms.',
   'Board arrows are visual connections. Use wire for two reviewed cards on the same board. Use depend only to record an explicit design dependency. Use cue on a timeline card with start and duration in ms and a 1-based lane. @card identifies the most recent card added by pin, object or card in this proposal.',
   'For a new project with no scenes you can draft an outline using a pitch and one route per line: Start | player action > Explore | player action > End | player action. Begin every line with the same room. A repeated name joins routes. Never replace existing scenes with an outline.',
@@ -305,6 +331,16 @@ export function proposeProject(
     const row = collection(plan, type).find((v) => v.id === id);
     requireEdit(row, 'The selected item is no longer available.');
     return row;
+  }
+  function inputValue(input) {
+    const source = resolve(input.object, 'section');
+    const f = source.object?.properties.find((r) => r.name.toLowerCase() === input.name.toLowerCase());
+    const seen = scope.rows.find((r) => r.id === source.id);
+    requireEdit(
+      f && seen?.summary.includes(f.name + ' — ' + f.value),
+      'Choose a visible property with its exact name.',
+    );
+    return (f.id ??= makeId());
   }
   const change = (kind, id, title, detail, action = 'add') =>
     changes.push({
@@ -529,6 +565,9 @@ export function proposeProject(
     const kind = allowed.get(row.id);
     const id = row.id;
     const protectedItem =
+      row.whenBinding ||
+      row.thenBinding ||
+      row.bindings ||
       id === plan.artDirection ||
       (kind === 'card' && (row.attachments?.length || row.comments?.length || row.status)) ||
       plan.boards.some((b) => b.cards.some((c) => c.reference === id)) ||
@@ -663,6 +702,10 @@ export function proposeProject(
           board.kind === 'timeline' && op.timing.lane <= (board.lanes?.length || 3),
           'Choose a timeline card and an existing lane.',
         );
+        requireEdit(
+          !c.bindings,
+          'This event follows a property. Edit the input or unlink it in the timeline.',
+        );
         c.timing = op.timing;
         const label = c.reference ? objectInfo(plan, c.reference).title : c.title;
         change(
@@ -753,12 +796,66 @@ export function proposeProject(
         change('card', c.id, item.title, b.title + ' · ' + op.kind, 'connect');
         break;
       }
+      case 'formula': {
+        const item = resolve(op.object, 'section');
+        requireEdit(
+          item.object && !item.object.properties.some((f) => f.name.toLowerCase() === op.name.toLowerCase()),
+          'Choose a new property name.',
+        );
+        const inputs = op.inputs.map(inputValue);
+        item.object.properties.push({
+          id: makeId(),
+          name: op.name,
+          value: '',
+          formula: { expression: op.expression, inputs },
+        });
+        change(
+          'section',
+          item.id,
+          item.title,
+          op.name + ' = ' + op.expression + ' · ' + op.inputs.map((v) => v.name).join(', '),
+          'edit',
+        );
+        break;
+      }
+      case 'linkTime': {
+        const c = resolve(op.card, 'card');
+        requireEdit(c.timing && !c.bindings?.[op.part], 'Choose a manual timeline field first.');
+        c.bindings = { ...c.bindings, [op.part]: inputValue(op.input) };
+        change(
+          'card',
+          c.id,
+          c.title || objectInfo(plan, c.reference)?.title || 'Timeline',
+          op.part + ' ← ' + op.input.name,
+          'connect',
+        );
+        break;
+      }
+      case 'linkRule': {
+        const rule = resolve(op.rule, 'rule'),
+          key = op.part + 'Binding';
+        const shown = scope.rows.find((r) => r.id === rule.id);
+        requireEdit(
+          !rule[key] && shown?.summary.includes(rule[op.part]),
+          'Choose a visible rule with a manual value.',
+        );
+        rule[key] = { template: op.template, inputs: op.inputs.map(inputValue) };
+        change(
+          'rule',
+          rule.id,
+          rule.when,
+          op.template + ' · ' + op.inputs.map((v) => v.name).join(', '),
+          'connect',
+        );
+        break;
+      }
       case 'property': {
         const item = resolve(op.object, 'section');
         requireEdit(item.object, 'Choose a shared design object.');
         const prior = item.object.properties.find((f) => f.name.toLowerCase() === op.name.toLowerCase());
         const old = prior?.value;
         if (prior) {
+          requireEdit(!prior.formula, 'This is a calculated value. Edit its inputs instead.');
           const shown = scope.rows.find((r) => r.id === item.id);
           requireEdit(
             item.id === latestObject || shown?.summary.includes(prior.name + ' — ' + old),
@@ -922,6 +1019,7 @@ export function proposeProject(
         const item = resolve(op.subject);
         const type = allowed.get(item.id);
         requireEdit(textFields[type]?.includes(op.field), 'This field is not editable for that item.');
+        requireEdit(!item[op.field + 'Binding'], 'Edit the rule template or its linked properties.');
         requireEdit(
           !(
             op.field === 'title' &&
@@ -1021,7 +1119,10 @@ export function proposeProject(
       });
     }
   }
-  const next = planSchema.parse(retainLinks(aligned));
+  const next = planSchema.parse(reviewMemory(reviewValues(retainLinks(aligned), original), original));
+  for (const entry of valueChanges(original, next)) {
+    if (!policy.hidden.has(entry.id)) change(entry.kind, entry.id, entry.title, entry.detail, 'calculate');
+  }
   requireEdit(
     JSON.stringify(next) !== JSON.stringify(original),
     'The proposed design already matches this project.',

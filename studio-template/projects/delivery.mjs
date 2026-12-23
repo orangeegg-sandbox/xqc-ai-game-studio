@@ -1,3 +1,4 @@
+import { enabled, exportValues } from './connectors.mjs';
 import { resolvedFeature } from './objects.mjs';
 import { layoutOf } from './world.mjs';
 import { zipSync } from 'fflate';
@@ -20,6 +21,11 @@ const keys = z
 const contract = z.strictObject({
   revision: id,
   assets: keys,
+  plugins: z
+    .array(z.string().max(40))
+    .max(24)
+    .refine((ids) => new Set(ids).size === ids.length)
+    .default([]),
   characters: keys,
   story: z.boolean(),
   rooms: z.boolean().default(false),
@@ -28,6 +34,25 @@ const contract = z.strictObject({
   target: z.enum(['files', 'three', 'godot', 'unity', 'unreal']).default('files'),
 });
 const json = (data) => Buffer.from(JSON.stringify(data, null, 2) + '\n');
+export function gameManifest(project, engine, files, story) {
+  const manifest = { format: 'studio-game-1', project, engine, files, story };
+  return json({ ...manifest, contentHash: digest(json(manifest)) });
+}
+export function threeLibrary(bundle) {
+  for (const name of ['three.module.min.js', 'three.core.min.js']) {
+    bundle['vendor/' + name] = readFileSync(new URL('../node_modules/three/build/' + name, import.meta.url));
+  }
+  for (const file of ['loaders/GLTFLoader.js', 'utils/BufferGeometryUtils.js']) {
+    const source = readFileSync(
+      new URL('../node_modules/three/examples/jsm/' + file, import.meta.url),
+      'utf8',
+    );
+    bundle['vendor/' + file] = Buffer.from(
+      source.replaceAll("from 'three';", "from '../three.module.min.js';"),
+    );
+  }
+  bundle['vendor/LICENSE'] = readFileSync(new URL('../node_modules/three/LICENSE', import.meta.url));
+}
 async function fbxFor(folder, key, data, signal) {
   const cache = directory(join(folder, 'conversions')),
     file = join(cache, key + '-v1.fbx');
@@ -111,6 +136,7 @@ export async function packageProject(store, project, body, signal, preview = fal
       v = candidateFor(asset);
     requireThat(v, 'Select a version for each game asset.', 409);
     const convert = v.format === 'glb' && ['unity', 'unreal'].includes(engine.kind);
+    requireThat(!convert || enabled(plan, 'blender'), 'Blender is disabled in this project.', 403);
     const type = convert ? 'fbx' : v.format;
     // File names are independent of revisions so engine-generated metadata
     // and prefab references stay intact when the selected version changes.
@@ -178,16 +204,24 @@ export async function packageProject(store, project, body, signal, preview = fal
     requireThat(plan.hud?.draft, 'Save a UI draft first.');
     add(folders.story + '/studio-' + project.slice(0, 8) + '-ui.json', json(plan.hud.draft), { kind: 'hud' });
   }
+  for (const plugin of config.plugins) {
+    let payload;
+    try {
+      payload = exportValues(plan, project, plugin, engine.kind);
+    } catch (e) {
+      requireThat(false, e.message, 409);
+    }
+    add(folders.story + '/studio-values-' + plugin + '.json', json(payload), { kind: 'values', plugin });
+  }
   const story = config.story ? storyData(plan, files, config.rooms) : undefined;
   if (starter && config.target !== 'unreal')
     requireThat(story?.start && story.scenes.length, 'Choose a start scene in Story & Rules.', 409);
   requireThat(files.length || story?.scenes.length, 'Choose assets or a story to export.');
-  const manifest = { format: 'studio-game-1', project, engine: engine.kind, files, story };
   const file =
     starter && (config.target === 'three' || config.target === 'godot')
       ? 'studio-game.json'
       : folders.story + '/studio-' + project.slice(0, 8) + '.json';
-  bundle[file] = json({ ...manifest, contentHash: digest(json(manifest)) });
+  bundle[file] = gameManifest(project, engine.kind, files, story);
   if (config.target === 'unreal') {
     bundle['import_studio.py'] = readFileSync(new URL('../engines/unreal/import_studio.py', import.meta.url));
   } else if (config.target === 'unity') {
@@ -211,21 +245,7 @@ export async function packageProject(store, project, body, signal, preview = fal
       bundle['Play.cmd'] = Buffer.from(
         '@echo off\r\ncd /d "%~dp0"\r\nnode serve.mjs --open\r\nif errorlevel 1 pause\r\n',
       );
-      for (const name of ['three.module.min.js', 'three.core.min.js']) {
-        bundle['vendor/' + name] = readFileSync(
-          new URL('../node_modules/three/build/' + name, import.meta.url),
-        );
-      }
-      for (const file of ['loaders/GLTFLoader.js', 'utils/BufferGeometryUtils.js']) {
-        const source = readFileSync(
-          new URL('../node_modules/three/examples/jsm/' + file, import.meta.url),
-          'utf8',
-        );
-        bundle['vendor/' + file] = Buffer.from(
-          source.replaceAll("from 'three';", "from '../three.module.min.js';"),
-        );
-      }
-      bundle['vendor/LICENSE'] = readFileSync(new URL('../node_modules/three/LICENSE', import.meta.url));
+      threeLibrary(bundle);
     }
   }
   signal.throwIfAborted();

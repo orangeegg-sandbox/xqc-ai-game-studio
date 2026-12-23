@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lantern Guard · Hotaru</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <div id="stage"></div>
+      <header>
+        <div>
+          <small>HOTARU &nbsp; / &nbsp; TRAINING</small>
+          <h1>Lantern Guard</h1>
+        </div>
+        <div class="options">
+          <button id="speed" aria-label="Practice speed">1× speed</button
+          ><button id="audio" aria-pressed="false">Sound off</button> <button id="photo">Capture</button
+          ><button id="report">Save report</button>
+        </div>
+      </header>
+      <div id="cue" aria-live="polite"><b id="result">Lighting the bridge…</b><span id="tip"></span></div>
+      <footer>
+        <div class="metrics">
+          <span id="phase">Ready</span><span id="numbers"></span><span id="score"></span>
+        </div>
+        <div id="rail"><i id="zone"></i><i id="hand"></i><i id="press" hidden></i></div>
+        <div class="buttons">
+          <button id="guard"><kbd>Space</kbd> <span id="action">Start drill</span></button>
+          <button id="counter"><kbd>J</kbd> Counter</button><button id="restart"><kbd>R</kbd> Reset</button>
+        </div>
+      </footer>
+    </main>
+    <script type="module" src="main.mjs"></script>
+  </body>
+</html>

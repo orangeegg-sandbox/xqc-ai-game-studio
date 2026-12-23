@@ -6,6 +6,7 @@ import { existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import { zipSync } from 'fflate';
 import { artGuide, artPrompt } from './art-direction.mjs';
 import { visibility } from './audience.mjs';
+import { enabled } from './connectors.mjs';
 import { assetOf } from './design.mjs';
 import { createGemini, agyAvailable, openAgy } from './generators.mjs';
 import { blenderAvailable, buildModel, openModel, shapeSchema } from './blender.mjs';
@@ -42,12 +43,12 @@ export function assetService(
     join(directory(join(store.folder(project), 'asset-work')), id.parse(ticket) + '.json');
   const pathFor = (token) => join(tmpdir(), 'studio-asset-' + id.parse(token));
   function status(project) {
-    store.folder(project);
+    const plan = store.get(project).plan;
     return {
-      blender: blenderAvailable(),
-      codex: !!jobs.agent.artwork && jobs.agent.available(),
-      gemini: gemini.model,
-      agy: agyAvailable(),
+      blender: enabled(plan, 'blender') && blenderAvailable(),
+      codex: enabled(plan, 'codex') && !!jobs.agent.artwork && jobs.agent.available(),
+      gemini: enabled(plan, 'gemini') ? gemini.model : null,
+      agy: enabled(plan, 'agy') && agyAvailable(),
     };
   }
   function lookup(project, req) {
@@ -65,6 +66,9 @@ export function assetService(
     busy.add(project);
     try {
       signal.throwIfAborted();
+      const tool =
+        action === 'generate' ? req.provider : ['build', 'edit'].includes(action) ? 'blender' : null;
+      requireThat(!tool || enabled(plan, tool), 'Turn on this tool in project plugins before using it.', 403);
       const isModel = asset.kind === 'model';
       const picture = asset.kind === 'image' || asset.kind === 'sprite';
       const policy = visibility(plan);

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID as uid } from 'node:crypto';
+import { resolveValues } from './values.mjs';
 import { emptyPlan, planSchema } from './model.mjs';
 import { createObject, placeReference } from './objects.mjs';
 import { digest } from './files.mjs';
@@ -62,6 +63,17 @@ export function lanternGuard() {
     'Strike during recovery or back away. A missed parry costs one heart.',
     { Recovery: '420 ms', Input: 'J' },
   );
+  const windUp = foe.object.properties[0],
+    window = guard.object.properties[0],
+    recovery = counter.object.properties[0];
+  for (const field of [windUp, window, recovery]) field.id = uid();
+  const start = {
+    name: 'Opens at',
+    id: uid(),
+    value: '440 ms',
+    formula: { expression: 'A - B', inputs: [windUp.id, window.id] },
+  };
+  guard.object.properties.push(start);
   const old = design(
     combatDoc,
     'mechanic',
@@ -179,6 +191,9 @@ export function lanternGuard() {
   ]) {
     pin(timing, s, x, y).timing = { start, duration, lane };
   }
+  timing.cards[0].bindings = { duration: windUp.id };
+  timing.cards[1].bindings = { start: start.id, duration: window.id };
+  timing.cards[2].bindings = { start: windUp.id, duration: recovery.id };
   const hero = pin(look, silhouette, 0, 20),
     core = pin(look, art, 394, 20, 'One amber signal against cool water.'),
     brief = pin(look, lamp, 788, 20, 'Prepare a prop concept.');
@@ -191,6 +206,7 @@ export function lanternGuard() {
   p.rules.push({
     id: uid(),
     when: 'The player taps guard in the last 160 ms before impact',
+    whenBinding: { template: 'The player taps guard in the last {A} before impact', inputs: [window.id] },
     then: 'Deflect the swing, reveal the counter opening and play a bell once.',
   });
   p.intelligence = {
@@ -198,15 +214,10 @@ export function lanternGuard() {
     estimates: [],
     decisions: [],
     dependencies: [
-      {
-        subject: guard.id,
-        depends: p.rules[0].id,
-        reason: 'The input must fall in the final part of the wind-up.',
-      },
       { subject: guard.id, depends: foe.id, reason: 'The guard pose communicates the timing.' },
       { subject: counter.id, depends: guard.id, reason: 'A deflection creates the opening.' },
       { subject: lamp.id, depends: art.id, reason: 'Preserve the amber signal against the dark water.' },
     ],
   };
-  return { plan: planSchema.parse(p), images };
+  return { plan: planSchema.parse(resolveValues(p)), images };
 }

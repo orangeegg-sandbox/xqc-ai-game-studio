@@ -1,12 +1,15 @@
+import { enabled } from './connectors.mjs';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { ZodError } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { workshop } from './workshop.mjs';
 import { lanternGuard } from './lantern-guard.mjs';
 import { harbourSprint } from './harbour.mjs';
 import { lanternPaths } from './lantern-paths.mjs';
 import { serveBundle } from './preview-host.mjs';
+import { guardBundle } from './guard-bundle.mjs';
 import { packageProject } from './delivery.mjs';
 import { assetService } from './asset-service.mjs';
 import { loadModel, saveModel, modelLimit } from './models.mjs';
@@ -121,6 +124,10 @@ export function studioHandler(storageRoot, options = {}) {
       if (path === 'projects' && req.method === 'GET') return send(store.list());
       if (path === 'projects' && req.method === 'POST') {
         const data = await readBody(req, 4096);
+        if (data.example === 'workshop') {
+          const { plan, images } = workshop();
+          return send(games.describe(store.make(plan, images)), 201);
+        }
         if (data.example === 'sprint' || data.example === 'guard') {
           const { plan, images } = data.example === 'guard' ? lanternGuard() : harbourSprint();
           return send(games.describe(store.make(plan, images)), 201);
@@ -151,7 +158,13 @@ export function studioHandler(storageRoot, options = {}) {
           if (action === 'assets') return send(assets.status(id));
           if (/^models\/[a-f0-9]{64}$/.test(action))
             return download('asset.glb', loadModel(store.folder(id), action.slice(7)));
-          if (action === 'characters') return send(await characters.status());
+          if (action === 'characters') {
+            const plan = store.get(id).plan;
+            const tools = enabled(plan, 'aseprite')
+              ? await characters.status()
+              : { available: false, ai: !!jobs.agent.artwork && jobs.agent.available() };
+            return send({ ...tools, ai: tools.ai && enabled(plan, 'codex') });
+          }
           const asset = /^characters\/([a-f0-9-]{36})\/(png|json|aseprite|zip|status)$/.exec(action ?? '');
           if (asset) {
             if (asset[2] === 'status') return send(characters.inspect(id, asset[1]));
@@ -160,12 +173,14 @@ export function studioHandler(storageRoot, options = {}) {
           if (/^samples\/[a-f0-9]{64}$/.test(action))
             return download('clip.wav', loadSample(store.folder(id), action.slice(8)));
           if (action === 'scene') return send(games.base(id).level);
-          if (action === 'agent')
+          if (action === 'agent') {
+            const allowed = enabled(store.get(id).plan, 'codex');
             return send({
-              available: jobs.agent.available(),
-              connected: authorised.get(token)?.project === id ? authorised.get(token).info : null,
+              available: allowed && jobs.agent.available(),
+              connected: allowed && authorised.get(token)?.project === id ? authorised.get(token).info : null,
               jobs: jobs.projectJobs(id),
             });
+          }
           if (action === 'agent/events') {
             store.folder(id);
             return jobs.watch(id, res);
@@ -174,10 +189,11 @@ export function studioHandler(storageRoot, options = {}) {
         }
         if (req.method === 'POST') {
           const rehearsal = /^agent\/([a-f0-9-]{36})\/preview$/.exec(action ?? '');
-          if (action === 'delivery' || action === 'delivery/play' || rehearsal) {
+          const testGame = action === 'plugins/play' || action === 'plugins/starter';
+          if (testGame || action === 'delivery' || action === 'delivery/play' || rehearsal) {
             const controller = new AbortController();
             res.once('close', () => controller.abort());
-            const playing = action === 'delivery/play' || !!rehearsal;
+            const playing = action === 'plugins/play' || action === 'delivery/play' || !!rehearsal;
             let data = await readBody(req, 32000),
               proposal;
             if (rehearsal) {
@@ -203,7 +219,9 @@ export function studioHandler(storageRoot, options = {}) {
             requireThat(!preparing.has(id) && preparing.size < 2, 'Another export is running.', 409);
             preparing.add(id);
             try {
-              const result = await packageProject(store, id, data, controller.signal, playing, proposal);
+              const result = testGame
+                ? guardBundle(store, id, data, playing)
+                : await packageProject(store, id, data, controller.signal, playing, proposal);
               if (!playing) return download('studio-game.zip', result);
               requireThat(stories.has(id) || stories.size < 6, 'Close other story previews first.', 409);
               const host = await serveBundle(result);
@@ -261,6 +279,7 @@ export function studioHandler(storageRoot, options = {}) {
             return send({ ok: true });
           }
           if (action === 'hud/art') {
+            requireThat(enabled(store.get(id).plan, 'codex'), 'Codex is disabled in this project.', 403);
             const data = await readBody(req, 16000);
             const controller = new AbortController();
             res.once('close', () => controller.abort());
@@ -282,6 +301,18 @@ export function studioHandler(storageRoot, options = {}) {
             action ?? '',
           );
           if (sprite) {
+            const tool =
+              sprite[1] === 'art'
+                ? 'codex'
+                : ['generate', 'edit', 'sync'].includes(sprite[1])
+                  ? 'aseprite'
+                  : undefined;
+            if (tool)
+              requireThat(
+                enabled(store.get(id).plan, tool),
+                'Turn on this tool in project plugins before using it.',
+                403,
+              );
             const data = await readBody(req, 16000);
             const controller = new AbortController();
             res.once('close', () => controller.abort());
@@ -293,6 +324,11 @@ export function studioHandler(storageRoot, options = {}) {
             const { enabled } = await readBody(req, 2048);
             authorised.delete(token);
             if (!enabled) return send({ connected: false });
+            requireThat(
+              !store.get(id).plan.disabledTools?.includes('codex'),
+              'Codex is disabled in this project.',
+              403,
+            );
             const info = await jobs.agent.check();
             authorised.set(token, { project: id, info });
             return send(info);
@@ -359,6 +395,10 @@ export function studioHandler(storageRoot, options = {}) {
             );
             games.checkClaims(id, valid);
             const saved = store.save(id, revision, plan);
+            if (!enabled(saved.plan, 'codex')) {
+              for (const [session, access] of authorised)
+                if (access.project === id) authorised.delete(session);
+            }
             return send({ revision: saved.revision, updated: saved.updated });
           }
         }

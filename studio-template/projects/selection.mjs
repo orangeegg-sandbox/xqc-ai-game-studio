@@ -1,3 +1,5 @@
+import { enabled, implementationSummary } from './connectors.mjs';
+import { recall, valueQuestion, valueAnswer } from './recall.mjs';
 import { artGuide } from './art-direction.mjs';
 import { agentPlan } from './audience.mjs';
 import { boardPath, canvasSummary } from './board-data.mjs';
@@ -253,6 +255,91 @@ export function messageContext(plan, prompt, target, review) {
   const text = prompt.trim(),
     zh = /[\p{Script=Han}]/u.test(text);
   const say = (en, tc) => (zh ? tc : en);
+  if (
+    /^(?:which tools can I use|show tools|show plugins|可用工具|哪些工具可以使用|顯示插件)[.?!。？！]?$/iu.test(
+      text,
+    )
+  ) {
+    const apps = ['codex', 'agy', 'gemini', 'blender', 'aseprite'].filter((k) => enabled(plan, k));
+    const bridges =
+      plan.connectors
+        ?.filter((c) => c.enabled)
+        .map((c) => c.manifest.name + ' · ' + c.manifest.engines.join(', ')) ?? [];
+    return {
+      ...context,
+      assessment: [
+        say('Local planner · offline', '離線規劃'),
+        say('Allowed tools · ', '已允許的工具 · ') + apps.join(', '),
+        ...bridges,
+        say(
+          'Project permissions only. Availability depends on local setup.',
+          '僅列出專案授權。實際可用性取決於本機設定。',
+        ),
+      ]
+        .join('\n')
+        .slice(0, 3000),
+    };
+  }
+  if (
+    /^(?:what(?: is|'s) implemented|check game values|show implementation|檢查遊戲數值|已實作甚麼)[.?!。？！]?$/iu.test(
+      text,
+    )
+  ) {
+    const records = implementationSummary(plan);
+    const lines = records.map(
+      (r) =>
+        r.plugin +
+        ' · ' +
+        r.engine +
+        ' · ' +
+        r.file +
+        ' (' +
+        r.kind +
+        ') — ' +
+        r.matched +
+        '/' +
+        r.fields +
+        say(' match', ' 相符') +
+        (r.changed.length ? ' · ' + say('Changed: ', '有變更：') + r.changed.join(', ') : ''),
+    );
+    const claims = plan.boards
+      .flatMap((b) => [b, ...b.cards])
+      .filter((c) => c.status === 'done' || c.status === 'partial');
+    const reported = claims.length
+      ? [
+          say('Reported on boards', '白板紀錄') +
+            ' · ' +
+            claims.filter((c) => c.status === 'done').length +
+            say(' implemented, ', ' 已實作，') +
+            claims.filter((c) => c.status === 'partial').length +
+            say(' partial', ' 部分完成'),
+        ]
+      : [];
+    return {
+      ...context,
+      assessment: [
+        ...reported,
+        ...(lines.length
+          ? [
+              ...lines,
+              say(
+                'Saved observations only. Recheck after a game change.',
+                '根據上次核對紀錄。遊戲更新後請重新檢查。',
+              ),
+            ]
+          : [
+              say(
+                'No saved game checks. Use Plugins → Check game file.',
+                '未有核對紀錄，請到插件檢查遊戲檔案。',
+              ),
+            ]),
+      ]
+        .join('\n')
+        .slice(0, 3000),
+    };
+  }
+  const property = valueQuestion(text);
+  if (property) return { ...context, assessment: valueAnswer(plan, property, target, zh) };
   const query =
     /^(?:(?:please )?(?:check|review|analyze) (?:the |this |my )?(?:project|world|routes)|檢查(?:這個|目前的)?(?:企劃|專案|世界|路線))[.?!。？！]?$/iu.test(
       text,
@@ -338,8 +425,13 @@ export function selectedText(
   project,
   visuals = [],
   direction,
+  remember,
 ) {
   const context = {};
+  if (remember) {
+    const entries = recall(plan, remember.prompt, remember.target, review);
+    if (entries.length) context.memory = entries;
+  }
   if (direction && !project) {
     const guide = artGuide(plan);
     if (guide?.id === direction)

@@ -319,6 +319,8 @@ export function createStore(storageRoot) {
       blobs.set(key, Buffer.from(raw, 'base64'));
     }
     // Imported files cannot establish engine provenance, project bindings or permission to run.
+    // Keep the field mappings, but a new project must check its own game files.
+    for (const connector of plan.connectors ?? []) connector.checks = [];
     for (const review of plan.reviews)
       for (const v of review.versions) {
         if (v.source === 'capture') {
