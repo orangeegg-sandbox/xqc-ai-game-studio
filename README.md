@@ -19,7 +19,15 @@ Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last L
 - Click the title at the top of **Chat** to open [Chat history](docs/studio-plan/evidence/chat-catalogue.png). Search messages or attachment names, filter by workspace, pin a conversation or use the pencil to edit its title and category. **New chat** starts a separate conversation. Earlier Studio messages remain together in the original conversation.
 - Reopening a chat only reads local records. Use **Quote this exchange** to include one earlier question and reply in a new request. The selection under the title shows the current workspace context. Each past message retains its own original context.
 - In [New project](docs/studio-plan/evidence/locations-preview.png), leave **Save in** empty for the default folder, or paste an existing local parent path. **Browse** opens the Windows picker. Adjust **Folder name** and check the destination before creating. Studio creates a fresh folder and refuses to overwrite an existing one.
-- Click the project name to see **Project overview → Project folder**. Copy the path or choose **Open in File Explorer**. The folder icon beside a project in **My projects** does the same. This folder holds the Studio plan, assets, private communications and attachments. Choose an engine output folder separately under **Engine files**.
+- Click the project name to see **Project overview → Project folder**. Copy the path or choose **Open in File Explorer**. The **⋯** menu beside a saved project in **My projects** also opens the folder. This folder holds the Studio plan, assets, private communications and attachments. Choose an engine output folder separately under **Engine files**.
+
+## Remove or rename a project
+
+Open [My projects](http://127.0.0.1:5173/?projects=1) and choose [⋯ beside the saved project](docs/studio-plan/evidence/project-actions.png).
+
+- **Rename project** changes the name shown in Studio. The project ID, folder and conversation history stay in place.
+- **Remove from list** hides the entry and keeps the entire folder. Use **Undo** immediately, or open **Removed projects → ⋯ → Restore to list** later. A project already open in an editor remains usable.
+- **Delete project and files** permanently deletes the displayed folder and everything inside it, including chat history, attachments and manually added files. Check the full path, type the exact name and press **Delete permanently**. Game files and exports outside that folder stay in place. If another tab changes the project, review the files again before confirming.
 
 ## Choose a model and asset providers
 
@@ -240,7 +248,7 @@ These upstream screenshots illustrate the intended workflow. Some original image
 - [Design and production guidance](skills/stream-game-studio/SKILL.md) covers starting points, scene comparisons and playtest notes.
 - [Studio and playtest reference](skills/stream-game-studio/references/studio-and-playtest.md) distinguishes interface ideas from implemented behavior.
 - For a production build run `npm run build` from `studio-template`, then `npm run preview` and open [the built preview](http://127.0.0.1:4173). Keep the security headers in the Vite config if using a different local server.
-- After building, run `npm run check:history`, `npm run check:blank-project`, `npm run check:local` and `npm run check:workspace` with installed Chrome. The checks use disposable browser storage, intercept external requests and exercise both demo and saved views. See [the full test list](docs/studio-plan/progress.md).
+- After building, run `npm run check:project-menu`, `npm run check:history`, `npm run check:blank-project`, `npm run check:local` and `npm run check:workspace` with installed Chrome. The checks use disposable browser storage, intercept external requests and exercise both demo and saved views. See [the full test list](docs/studio-plan/progress.md).
 
 The historic links below are credits only. The demo does not require any of these external services.
 

@@ -24,10 +24,25 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 
 1. 想自行指定位置，可在 **Save in** 貼上現有的本機上層資料夾路徑，或在 Windows 按 **Browse**。若選擇器沒有回應，可按 **Cancel picker** 再貼上路徑，已填寫的名稱和位置會保留。
 2. **Folder name** 預設沿用遊戲名稱，亦可另填。例如上層選 `D:\Game Plans`，資料夾名填 `Night Express`，下方會顯示 [完整路徑](evidence/locations-preview.png)。按 **Create project** 會建立新資料夾。若已存在同名資料夾，請更改名稱。返回箭嘴會改用 Studio 預設位置。
-3. 進入企劃後，點左上角專案名稱，在 **Project overview → Project folder** 複製路徑或按 **Open in File Explorer**。在 **My projects** 可搜尋名稱或路徑，也可以按該列右側的資料夾圖示。
+3. 進入企劃後，點左上角專案名稱，在 **Project overview → Project folder** 複製路徑或按 **Open in File Explorer**。在 **My projects** 可搜尋名稱或路徑，也可以在該列右側按 **⋯ → Open in File Explorer**。
 4. 這是 Studio 存放設計、素材、對話及附件的位置。請選私人資料夾，避免放進公開版本庫或遊戲發佈目錄。要交付給 Unity、Godot 或其他引擎，另用 **Engine files** 選擇遊戲目錄。
 
 現有企劃不會自動搬移。改遊戲名稱也不會改動資料夾名稱。暫時拔除磁碟時，**My projects** 會保留原來路徑。接回原磁碟再開啟專案選單，Studio 會重新核對資料夾。
+
+## 移除或重新命名專案
+
+打開[我的專案](http://127.0.0.1:5173/?projects=1)，按已儲存專案右側的 **⋯**。如果只想整理清單，請選 **Remove from list**。
+
+![專案操作選單](evidence/project-actions.png)
+
+| 操作 | 作用 |
+| --- | --- |
+| Rename project | 更改專案顯示名稱。資料夾、原本的網址和對話紀錄保持不變。 |
+| Open in File Explorer | 在 Windows 檔案總管開啟專案資料夾。 |
+| Remove from list | 從清單隱藏專案。所有檔案仍在原位，已開啟的專案也可以繼續編輯。按 **Undo** 可立即復原，日後可在 **Removed projects** 按 **⋯ → Restore to list**。 |
+| Delete project and files | 永久刪除確認畫面所列資料夾內的所有檔案，包括聊天紀錄、附件和自行加入的檔案。此操作無法復原。資料夾以外的遊戲和匯出檔案會保留。 |
+
+永久刪除前，請核對完整路徑、檔案數量和大小，尤其是有多個同名專案時。輸入完整專案名稱，按 **Delete permanently**。若專案仍在處理工作或另一個分頁剛儲存了修改，請先核對最新內容。暫時無法存取的專案仍可從清單移除。詳見[儲存及備份範圍](guide.zh-Hant.md#儲存搬移及復原資料)。
 
 ## 從空白企劃開始
 

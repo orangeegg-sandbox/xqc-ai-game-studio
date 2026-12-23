@@ -4,6 +4,18 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 23 日 · 專案清單操作和刪除確認
+
+[操作指南](guide.zh-Hant.md#移除或重新命名專案) · [選單畫面](evidence/project-actions.png)
+
+**Remove from list** 只在本機專案清單留下 `<專案 ID>.removed` 標記。還原會移除此標記。**Delete project and files** 會列出完整路徑、檔案數和大小。只有建立確認畫面的工作階段，才可在五分鐘內使用一次確認憑證，並須輸入完整專案名稱。伺服器會核對已登記的路徑、資料夾身分、專案版本、檔案清單及時間等資料。刪除請求不能提供自訂路徑。
+
+- [儲存和權限測試](../../studio-template/tests/project-removal.test.mjs)涵蓋同名專案、預設和自訂位置、磁碟中斷、連結、巢狀專案、檔案替換、跨工作階段、聊天進行中、失效及重複使用確認憑證，以及保留外部遊戲資料夾。
+- [瀏覽器測試](../../studio-template/scripts/check-project-menu.mjs)用鍵盤及滑鼠操作選單，檢查重新命名、復原、重新開啟後還原、取消、確認名稱、其他分頁儲存、檔案變更、刪除後返回清單及繁中深色小視窗。
+- 建置、嚴格 TypeScript、149 個單元及整合測試和 13 組瀏覽器流程通過。所有刪除驗收均在臨時測試專案內完成。現有企劃只用獨立瀏覽器檢查選單，限本機 GET。原企劃及對話檔案雜湊均未改變。
+
+在 `studio-template` 執行 `npm run build`、`npm test` 和 `npm run check:project-menu` 可重現主要檢查。
+
 ## 2026 年 12 月 23 日 · 對話紀錄和專案位置
 
 [對話分類](providers.zh-Hant.md#查找及分類對話) · [專案資料夾](guide.zh-Hant.md#選擇和開啟專案資料夾) · [繁中版面](evidence/chat-catalogue-zh.png)
