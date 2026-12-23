@@ -34,6 +34,8 @@
 | **Sketch** | 在新卡上畫平面圖、介面線框或路線 | 空白繪圖區按 **Village layout**，再修改範例 |
 | **Pin existing** | 放入現有的 Game Bible 段落、素材、場景或規則 | **The red gate** 在世界、村莊及神社三張白板共用同一筆設計 |
 
+點[構思卡或粉紅便條](evidence/canvas-typography.png)可以直接編輯已排版的文字。用 `-` 或 `1.` 加空格開始清單。**Status and comments** 也會顯示[助理回覆中的標題和編號](evidence/canvas-agent-notes.png)。見[文字編輯和 Markdown](guide.zh-Hant.md#直接編輯排版後的文字)。
+
 已有構思卡時，選取卡片再按 **Attach image**，可貼上、拖放、選取多張 PNG、JPEG 或 WebP，或選用素材庫的 PNG。這些圖會跟卡一起移動。每張卡最多附加 12 項。獨立圖片卡的主圖和共用來源仍由原本的位置管理。
 
 ## 在卡片上畫圖

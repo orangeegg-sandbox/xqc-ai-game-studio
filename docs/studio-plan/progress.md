@@ -4,6 +4,21 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 23 日 · 直接編輯文件和白板文字
+
+[操作指南](guide.zh-Hant.md#直接編輯排版後的文字) · [編輯](evidence/bible-rich-edit.png) · [原文和預覽](evidence/bible-md-source.png) · [白板](evidence/canvas-typography.png)
+
+**Edit** 使用 Tiptap 和 ProseMirror。在標題、段落、清單及表格內輸入時，排版保持可見。**Markdown** 顯示原文，**Preview** 供閱讀和引用。舊版 HTML 只會在實際修改該段內文時轉為 Markdown。圖卡、故事連接、原有結構化項目、檔案和權限繼續使用原本的企劃資料。引用卡片、側欄和[助理留言](evidence/canvas-agent-notes.png)用相同的 Markdown 閱讀元件。字型和[授權文件](../../studio-template/public/editor-licenses.txt)由本機提供。
+
+| 驗收 | 結果 |
+| --- | --- |
+| [直接編輯及白板](../../studio-template/scripts/check-writing.mjs) | 實際按鍵建立標題、粗體、程式碼、網頁連結及編號清單。核對編號與第一行的高度、加行後的連線位置、切換卡片的焦點、粉紅便條字體、儲存及重開。測試白板留言將單獨一行的編號放回下一行文字旁。 |
+| [Markdown 編輯和檢閱](../../studio-template/scripts/check-markdown.mjs) | 貼上多段文字，核對巢狀清單、工作清單、引文、表格、程式碼區塊、內部文件連結、插入檔案、下載、復原及繁中小視窗。測試時沒有執行 HTML 或載入外部圖片。只供人員查閱的原文未進入交接稿。 |
+| 長文件 | 以 140 個段落測試。首屏附近載入 3 個編輯器，仍可從大綱跳至第 140 段。企劃分析測試也改為明確選取引用的章節，核對修改後的提示。 |
+| 既有企劃 | 以獨立瀏覽器限制本機 GET，將游標放在現有清單，核對編輯及預覽的標題和清單數目一致。切換原文、開關對話及縮小畫面後，該次檢查前後的企劃版本和內容雜湊相同。上方截圖取自獨立測試企劃。 |
+
+建置、嚴格 TypeScript、149 個單元及整合測試和 21 組瀏覽器流程通過。沒有要求外部模型生成內容。可在 `studio-template` 執行 `npm run build`、`npm test`、`npm run check:writing`、`npm run check:markdown`、`npm run check:bible` 和 `npm run check:intelligence` 重現主要檢查。
+
 ## 2026 年 12 月 23 日 · 專案清單操作和刪除確認
 
 [操作指南](guide.zh-Hant.md#移除或重新命名專案) · [選單畫面](evidence/project-actions.png)

@@ -59,15 +59,36 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 
 [Canvas](evidence/workbench-canvas.png) · [螢火橋對照](evidence/hotaru-review.png) · [專注工作版面](evidence/tasks-focus.png)
 
+## 直接編輯排版後的文字
+
+打開已儲存專案的 **Game Bible**，在 **Edit** 模式點內文即可輸入。游標會留在標題、清單或儲存格內。貼上 Markdown 時，畫面會直接顯示排版結果。
+
+![在編輯模式撰寫車站企劃](evidence/bible-rich-edit.png)
+
+| 想做甚麼 | 操作 |
+| --- | --- |
+| 把「隊伍」一行改成標題 | 將游標放在該行，按 **Heading**。新標題會出現在左側大綱。也可在新行輸入 `##` 再按空格。 |
+| 加入步驟 | 輸入 `1.` 再按空格或 Enter。每次 Enter 會繼續編號。在空項目再按一次 Enter 可結束清單。 |
+| 強調文字和變數 | 選取文字後按 **Ctrl+B**、**Ctrl+I** 或工具列的程式碼圖示。行內程式碼和 Markdown 原文使用 JetBrains Mono。 |
+| 加入網頁或文件連結 | 內文按 **Ctrl+K** 設定 HTTP 或 HTTPS 網址。用 **Link Doc** 或 `[[文件名]]` 連結同一專案的其他文件。 |
+| 編輯表格 | 按 **Table** 插入表格。點儲存格編輯，工具列會提供增刪行和欄的操作。 |
+| 閱讀或引用 | 按 [Preview](evidence/bible-md-preview.png) 隱藏格式工具列，選取段落內的文字即可引用。 |
+
+**Markdown** 提供[原文及即時預覽](evidence/bible-md-source.png)。螢幕較窄時，預覽會移到原文下方。按 **Live preview** 可暫時收起預覽。原文旁的按鈕可在游標位置插入 UTF-8 的 `.md`、`.markdown` 或 `.txt` 檔、下載該段內文或複製 Markdown。選取文字時，插入檔案會取代選取範圍。切回 **Edit** 可繼續直接編輯。[繁中小視窗](evidence/bible-md-zh.png)
+
+來自舊版的圖文段落只在實際編輯內文後轉存 Markdown。視覺編輯器儲存時可能會調整空格、清單符號及跳脫字元。下載的 Markdown 只包含該段內文。舊版獨立表格、結構化項目、附圖、白板關係及權限會繼續保存在企劃。需要全部資料時請[匯出專案備份](guide.zh-Hant.md#儲存搬移及復原資料)。外部 Markdown 圖片只顯示標籤。要保存圖片，請用 **Insert Media**。
+
+在 **Canvas** 直接點[構思卡或粉紅便條](evidence/canvas-typography.png)便能輸入。便條與一般文字使用相同的 Inter 和繁中後備字型。卡片會隨內容增高，連線也會移動。白板的[助理留言](evidence/canvas-agent-notes.png)、釘選內容和 Inspector 都會顯示 Markdown 排版。
+
 ## 將白板連到設計段落
 
 一個設計決定只需寫一次。以「旅人入場時，視線要從茶屋移到朱橋」為例，**Game Bible** 記錄要看見甚麼和怎樣驗收，**Canvas** 放構圖和不同方案，**Compare** 用固定鏡頭核對實機結果。
 
 1. 打開本機企劃的 **Canvas**。在《螢火橋》的 **山驛 · Art direction** 旁，按 **Game Bible · 螢火橋 · 入場構圖**。右邊開啟對應段落，藍線標示閱讀位置。[小視窗範例](evidence/canvas-section-small.png)
-2. 按頂欄最左邊的 **Game Bible** 直接進入[全頁編輯器](evidence/bible-editor.png)。左側有文件和大綱。點標題或內文即可輸入。選 **Preview** 進入閱讀模式。要繼續編輯，按 **Edit Document**。
+2. 按頂欄最左邊的 **Game Bible** 直接進入[全頁編輯器](evidence/bible-rich-edit.png)。左側有文件和大綱。點標題或內文即可輸入。選 **Preview** 進入閱讀模式。要繼續編輯，按 **Edit**。
 3. 點段落的白板縮圖即可返回對應的畫布。要在其他工作區查閱文件，按 **Game Bible** 旁的分割面板圖示。顯示空間不足時，標籤會改為打開全頁段落。
 4. 新白板按 **Link to Game Bible**，或在章節按 **Link a board**。勾選一項或多項再按 **Save links**。如需從頭開始，選 **New linked section** 或 **New linked board**。已連結的標籤旁有[鏈結圖示](evidence/board-links.png)，可查看其餘關聯、加入連結或取消勾選。按列尾箭頭可以直接前往。
-5. **Ctrl+K** 可以搜尋相連的白板和段落。重新命名會即時更新兩邊的標籤，移除連結會保留文字和圖卡。刪除有白板連結的段落需要確認，仍有審閱引用的段落須先調整審閱。匯出備份會保留這些關係。
+5. 離開文字編輯區後，按 **Ctrl+K** 可搜尋相連的白板和段落。重新命名會即時更新兩邊的標籤，移除連結會保留文字和圖卡。刪除有白板連結的段落需要確認，仍有審閱引用的段落須先調整審閱。匯出備份會保留這些關係。
 
 ![山驛白板和螢火橋入場構圖並排](evidence/canvas-section.png)
 

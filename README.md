@@ -14,6 +14,16 @@ Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last L
 - **Tasks** saves a four-column board with links to reviews, UI layers, designs, scenes, clips and sounds. **Queue → Copy notes to Tasks** keeps the text in the project. Attachment previews and the manual queue stay in the browser session.
 - **Chat** shows the selection and project excerpts for each message. Use **Local planner** offline or choose **Codex**, **Claude Code**, **Antigravity (AGY)** or **DeepSeek API** for a model response. Review linked changes across tabs, rehearse a route before approval, or use Auto for supported edits. Chat can also propose Hotaru UI drafts and a specific change to the ferry crate.
 
+## Write directly in Game Bible and Canvas
+
+Open a saved project's **Game Bible**. [Edit](docs/studio-plan/evidence/bible-rich-edit.png) keeps headings, bold text, tables and lists rendered while the cursor is in the page. Type `##` and a space for a heading or `1.` and a space for an ordered list. The outline includes headings inside sections. Select a short line and choose **Heading** to promote it without formatting the following text.
+
+- Use **Ctrl+B** or **Ctrl+I** for emphasis. **Ctrl+K** inside a Game Bible paragraph edits a web link. Use **Link Doc** or `[[Balance]]` to reference another document.
+- [Markdown](docs/studio-plan/evidence/bible-md-source.png) opens the section source with a live preview. Insert a UTF-8 Markdown file at the caret, copy the source or download that section as `.md`. [Preview](docs/studio-plan/evidence/bible-md-preview.png) hides the toolbar for reading and citing.
+- Click an [Idea Card or Pink Note](docs/studio-plan/evidence/canvas-typography.png) to type directly into formatted text. For a numbered list, **Enter** continues the list. The card and its connectors adjust to the text. [Agent comments](docs/studio-plan/evidence/canvas-agent-notes.png) and pinned designs use the same reading styles.
+- Existing sections stay intact when switching views. A visual edit saves the body as Markdown and can normalise list formatting, whitespace and escaping. Structured tables, attached images, links between boards and sections, and access settings remain project data. Use **Export backup** to keep those alongside the text.
+- The editor uses Tiptap and ProseMirror. Inter and Noto Sans TC cover interface text and notes, with JetBrains Mono for code. [Editor and font licences](studio-template/public/editor-licenses.txt) are bundled locally. Remote Markdown images are represented by their labels. Use **Insert Media** for project images.
+
 ## Find a conversation or a project folder
 
 - Click the title at the top of **Chat** to open [Chat history](docs/studio-plan/evidence/chat-catalogue.png). Search messages or attachment names, filter by workspace, pin a conversation or use the pencil to edit its title and category. **New chat** starts a separate conversation. Earlier Studio messages remain together in the original conversation.
@@ -108,7 +118,7 @@ Import the separate `Hotaru-Temple.studio.json` backup to try the [four-scene ex
 4. In **Chat → …**, hover over the question mark, focus it, tap it or press **?** on the checkbox for details. **Esc** closes the hint first. Changing an option does not send a message.
 5. Use the **Settings** gear to select **English** (default) or **繁體中文** and light or dark mode. Preferences are saved in this browser. Project text, game content and existing conversations keep their original language.
 
-[Board and section](docs/studio-plan/evidence/canvas-section.png) · [Full editor](docs/studio-plan/evidence/bible-editor.png) · [Settings](docs/studio-plan/evidence/settings.png) · [Visual Review](docs/studio-plan/evidence/workbench-review.png)
+[Board and section](docs/studio-plan/evidence/canvas-section.png) · [Full editor](docs/studio-plan/evidence/bible-rich-edit.png) · [Settings](docs/studio-plan/evidence/settings.png) · [Visual Review](docs/studio-plan/evidence/workbench-review.png)
 
 ## Start Studio
 
@@ -248,7 +258,7 @@ These upstream screenshots illustrate the intended workflow. Some original image
 - [Design and production guidance](skills/stream-game-studio/SKILL.md) covers starting points, scene comparisons and playtest notes.
 - [Studio and playtest reference](skills/stream-game-studio/references/studio-and-playtest.md) distinguishes interface ideas from implemented behavior.
 - For a production build run `npm run build` from `studio-template`, then `npm run preview` and open [the built preview](http://127.0.0.1:4173). Keep the security headers in the Vite config if using a different local server.
-- After building, run `npm run check:project-menu`, `npm run check:history`, `npm run check:blank-project`, `npm run check:local` and `npm run check:workspace` with installed Chrome. The checks use disposable browser storage, intercept external requests and exercise both demo and saved views. See [the full test list](docs/studio-plan/progress.md).
+- After building, run `npm run check:writing`, `npm run check:markdown`, `npm run check:project-menu`, `npm run check:history`, `npm run check:blank-project`, `npm run check:local` and `npm run check:workspace` with installed Chrome. The checks use disposable browser storage, intercept external requests and exercise both demo and saved views. See [the full test list](docs/studio-plan/progress.md).
 
 The historic links below are credits only. The demo does not require any of these external services.
 
