@@ -1,0 +1,257 @@
+// This is an outbound view, never a draft to save. Human browsing, backups
+// and local search always use the complete plan. Identity, not a title match,
+// determines which items and linked copies belong to the same design.
+export function audienceItems(p) {
+  return [
+    ...(p.documents ?? []),
+    ...p.sections,
+    ...p.boards,
+    ...p.boards.flatMap((b) => b.cards),
+    ...p.scenes,
+    ...p.rules,
+    ...(p.assets ?? []),
+    ...(p.tasks ?? []),
+  ];
+}
+
+export function visibility(p) {
+  const owners = new Map(),
+    hidden = new Set(p.humanOnly ?? []),
+    media = new Set();
+  const policy = { hidden, media, owners };
+  if (!hidden.size) return policy;
+  const inherit = (id, from) => {
+    if (!hidden.has(id) && hidden.has(from)) {
+      hidden.add(id);
+      owners.set(id, owners.get(from) ?? from);
+    }
+  };
+  // Storage order has no connection to ancestry.
+  const boards = new Map(p.boards.map((b) => [b.id, b]));
+  for (const b of p.boards) {
+    let parent = b.parent;
+    for (let remaining = boards.size; parent && !hidden.has(parent) && remaining > 0; remaining--)
+      parent = boards.get(parent)?.parent;
+    inherit(b.id, parent);
+    for (const c of b.cards) inherit(c.id, b.id);
+  }
+  for (const s of p.sections) inherit(s.id, s.document);
+  // A storyboard can mirror the same words into three different records.
+  // More than one mapped scene can share a section. Determine the
+  // protected sections before visiting the scenes, independent of row order.
+  for (const { card, section, scene } of p.storyboard ?? []) {
+    inherit(section, card);
+    inherit(section, scene);
+  }
+  for (const { card, section, scene } of p.storyboard ?? []) {
+    inherit(card, section);
+    inherit(scene, section);
+  }
+  for (const a of p.assets ?? []) {
+    if (a.scenes.length && a.scenes.every((id) => hidden.has(id))) inherit(a.id, a.scenes[0]);
+  }
+  for (const s of p.scenes) {
+    for (const f of s.room?.features ?? []) {
+      for (const ref of [s.id, f.object, f.rule, f.asset]) inherit(f.id, ref);
+    }
+  }
+  for (const d of p.intelligence?.decisions ?? []) {
+    const v = d.revisions.at(-1);
+    for (const ref of [v.section, v.scene, v.rule]) inherit(d.id, ref);
+  }
+  const protect = (blob) => {
+    if (blob) media.add(blob);
+  };
+  for (const b of p.boards)
+    for (const c of b.cards) {
+      inherit(c.id, c.reference);
+      if (hidden.has(c.id)) {
+        protect(c.image);
+        for (const a of c.attachments ?? []) {
+          protect(a.blob);
+          protect(a.base);
+        }
+      }
+    }
+  for (const s of p.sections) if (hidden.has(s.id)) for (const m of s.media ?? []) protect(m.blob);
+  for (const s of p.scenes) if (hidden.has(s.id)) protect(s.image);
+  for (const a of p.assets ?? [])
+    if (hidden.has(a.id)) {
+      protect(a.reference);
+      for (const v of a.versions) protect(v.blob);
+    }
+  for (const r of p.reviews) {
+    for (const id of [...r.sections, ...r.scenes]) inherit(r.id, id);
+    if (hidden.has(r.id)) for (const v of r.versions) protect(v.blob);
+  }
+  // Do not offer an annotated copy as an alternative way to send a
+  // protected original through the library.
+  const layers = p.boards.flatMap((b) => b.cards.flatMap((c) => (c.attachments ?? []).filter((a) => a.base)));
+  if (media.size && layers.length) {
+    const copies = new Map();
+    for (const a of layers) {
+      if (!copies.has(a.base)) copies.set(a.base, []);
+      copies.get(a.base).push(a.blob);
+    }
+    for (const key of media) for (const copy of copies.get(key) ?? []) protect(copy);
+  }
+  for (const t of p.tasks ?? []) {
+    inherit(t.id, t.target?.id);
+    for (const id of t.sourceCards ?? []) inherit(t.id, id);
+  }
+  return policy;
+}
+export function privateTarget(policy, target) {
+  return (
+    !!target &&
+    (policy.hidden.has(target.id) ||
+      (target.kind === 'cards' && target.cards.some((id) => policy.hidden.has(id))))
+  );
+}
+export function privateReview(policy, review, ref) {
+  return (
+    !!review &&
+    (policy.hidden.has(review.id) ||
+      review.versions.some((v) => (v.id === ref?.left || v.id === ref?.right) && policy.media.has(v.blob)))
+  );
+}
+
+export function agentPlan(p, policy = visibility(p)) {
+  const { hidden, media } = policy;
+  if (!hidden.size) return p;
+  const visible = (id) => !hidden.has(id);
+  const keep = (row) => visible(row.id);
+  const links = p.links.filter((l) => visible(l.from) && visible(l.to));
+  const routes = new Set(links.map((l) => l.id));
+  const art = (key) => (media.has(key) ? null : key);
+  const { humanOnly, ...base } = p;
+  return {
+    ...base,
+    artDirection: visible(p.artDirection) ? p.artDirection : undefined,
+    documents: p.documents?.filter(keep),
+    sections: p.sections
+      .filter(keep)
+      .map((s) => ({
+        ...s,
+        media: s.media?.filter((m) => !media.has(m.blob)),
+        object: s.object && !visible(s.object.asset) ? { ...s.object, asset: null } : s.object,
+      })),
+    boards: p.boards
+      .filter(keep)
+      .map((b) => ({
+        ...b,
+        sections: b.sections?.filter(visible),
+        cards: b.cards
+          .filter(keep)
+          .map((c) => ({
+            ...c,
+            image: art(c.image),
+            attachments: c.attachments?.filter((a) => !media.has(a.blob) && !media.has(a.base)),
+          })),
+        edges: b.edges.filter((e) => visible(e.from) && visible(e.to) && (!e.route || routes.has(e.route))),
+      })),
+    rules: p.rules.filter(keep),
+    scenes: p.scenes
+      .filter(keep)
+      .map((s) => ({
+        ...s,
+        image: art(s.image),
+        room: s.room && {
+          ...s.room,
+          doors: s.room.doors.filter((d) => routes.has(d.link)),
+          features: s.room.features.filter(keep),
+        },
+      })),
+    start: visible(p.start) ? p.start : null,
+    links,
+    storyboard: p.storyboard?.filter((l) => visible(l.card)),
+    assets: p.assets
+      ?.filter(keep)
+      .map((a) => ({
+        ...a,
+        reference: art(a.reference) ?? undefined,
+        sections: a.sections.filter(visible),
+        scenes: a.scenes.filter(visible),
+        versions: a.versions.filter((v) => !media.has(v.blob)),
+      })),
+    reviews: p.reviews.filter(keep).map((r) => {
+      const versions = r.versions.filter((v) => !media.has(v.blob));
+      if (versions.length === r.versions.length) return r;
+      const allowed = new Set(versions.map((v) => v.id));
+      return { ...r, versions, notes: r.notes.filter((n) => allowed.has(n.version)) };
+    }),
+    tasks: p.tasks?.filter(keep),
+    intelligence: p.intelligence && {
+      ...p.intelligence,
+      decisions: p.intelligence.decisions.filter(keep),
+      dependencies: p.intelligence.dependencies.filter((e) => visible(e.subject) && visible(e.depends)),
+      estimates: p.intelligence.estimates.filter((e) => visible(e.subject)),
+    },
+  };
+}
+export function setHumanOnly(p, id, enabled) {
+  const keys = new Set(p.humanOnly);
+  if (enabled) keys.add(id);
+  else keys.delete(id);
+  const { humanOnly, ...rest } = p;
+  return keys.size ? { ...rest, humanOnly: [...keys] } : rest;
+}
+// Changing a parent, deleting it or promoting an idea must not silently
+// publish the branch or a copy of a previously private idea.
+export function retainAudience(p, previous) {
+  if (p.artDirection && !p.sections.some((s) => s.id === p.artDirection)) {
+    const { artDirection, ...rest } = p;
+    p = rest;
+  }
+  if (!p.humanOnly?.length) return p;
+  const live = new Set(audienceItems(p).map((r) => r.id));
+  const next = new Set(p.humanOnly.filter((id) => live.has(id)));
+  if (previous?.humanOnly?.length) {
+    const old = visibility(previous),
+      priorBoards = new Map(previous.boards.map((b) => [b.id, b]));
+    const priorSections = new Set(previous.sections.map((s) => s.id));
+    const created = new Set(p.sections.filter((s) => !priorSections.has(s.id)).map((s) => s.id));
+    for (const task of p.tasks ?? []) {
+      const original = old.owners.get(task.id);
+      if (original && !live.has(original) && previous.humanOnly.includes(original)) next.add(task.id);
+    }
+    for (const b of p.boards) {
+      const prior = priorBoards.get(b.id);
+      if (prior && prior.parent !== b.parent && old.hidden.has(prior.parent)) next.add(b.id);
+      if (!old.hidden.size) continue;
+      for (const c of b.cards) {
+        if (created.has(c.reference) && (old.hidden.has(b.id) || old.hidden.has(c.id))) {
+          next.add(c.reference);
+          next.delete(c.id);
+        }
+        if (
+          !c.reference &&
+          old.hidden.has(c.id) &&
+          prior?.cards.some((v) => v.id === c.id && v.reference && old.hidden.has(v.reference))
+        )
+          next.add(c.id);
+      }
+    }
+  }
+  if (next.size === p.humanOnly.length && p.humanOnly.every((id) => next.has(id))) return p;
+  const { humanOnly, ...rest } = p;
+  return next.size ? { ...rest, humanOnly: [...next] } : rest;
+}
+// Prior exchanges stay readable to the author. A quote must not reintroduce
+// a previous, broader set of permissions into a new model request.
+export function reusableExchange(job, plan, policy = visibility(plan)) {
+  if (!job) return false;
+  if (!policy.hidden.size) return true;
+  if (
+    !job.audience ||
+    job.audience.length !== plan.humanOnly?.length ||
+    !job.audience.every((id) => plan.humanOnly.includes(id))
+  )
+    return false;
+  return (
+    !privateTarget(policy, job.target) &&
+    !policy.hidden.has(job.reference?.review) &&
+    !job.context?.project?.rows?.some((row) => policy.hidden.has(row.id)) &&
+    !job.images?.some((v) => policy.media.has(v.blob))
+  );
+}

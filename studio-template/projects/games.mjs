@@ -14,6 +14,7 @@ import {
   playHotaru,
 } from './hotaru.mjs';
 import { hudRenderRequest, filled } from './hud.mjs';
+import { artGuide, artPrompt } from './art-direction.mjs';
 import { hudReview, referenceOf, screenInfo } from './hud-screens.mjs';
 import { serveBundle } from './preview-host.mjs';
 import { findVersion, sheetMeta } from './sprite-sheet.mjs';
@@ -476,12 +477,13 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
   // Generation takes the selected game screen as a visual input. A request ID
   // is consumed before any model dispatch, including a failed turn.
   async function designArt(project, body, jobs, signal) {
-    const { revision, screen, build, width, requestId, prompt } = hudRenderRequest
+    const { revision, screen, build, width, requestId, prompt, direction } = hudRenderRequest
       .omit({ against: true })
       .extend({
         requestId: id,
         consent: z.literal(true),
         prompt: z.string().trim().min(1).max(1800),
+        direction: z.uuid().optional(),
       })
       .parse(body);
     const item = store.get(project);
@@ -513,10 +515,12 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
         409,
       );
     check();
+    const guide = direction ? artGuide(item.plan) : undefined;
+    requireThat(!direction || guide?.id === direction, 'The art direction changed. Reopen the prompt.', 409);
     const bytes = await jobs.artwork(
       project,
       requestId,
-      { screen: screenInfo[screen].name, prompt, images: [{ bytes: png }] },
+      { screen: screenInfo[screen].name, prompt: artPrompt(prompt, guide), images: [{ bytes: png }] },
       signal,
     );
     signal.throwIfAborted();

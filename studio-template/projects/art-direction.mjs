@@ -1,0 +1,53 @@
+import { sectionText } from './objects.mjs';
+import { agentPlan } from './audience.mjs';
+import { linkedImage } from './board-data.mjs';
+
+// Pinning is presentation. Only this explicit Game Bible selection can add
+// art guidance to an outgoing request. Do not traverse the surrounding board.
+export function artGuide(plan) {
+  if (!plan.artDirection) return;
+  const visible = agentPlan(plan);
+  const source = visible.sections.find((s) => s.id === visible.artDirection);
+  if (!source) return;
+  // Keep structured colours and dimensions before long prose.
+  const properties = source.object?.properties.map((f) => f.name + ' — ' + f.value) ?? [];
+  const raw = [...properties, sectionText({ ...source, object: undefined })]
+    .filter(Boolean)
+    .join('\n')
+    .trim();
+  const limit = 1400;
+  const shortened = raw.length > limit;
+  return {
+    id: source.id,
+    title: source.title.trim() || 'Art direction',
+    body: shortened ? raw.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/u, '') + '…' : raw,
+    shortened,
+    blob: linkedImage(visible, source.id) ?? undefined,
+  };
+}
+export function artPrompt(text, guide) {
+  if (!guide) return text;
+  return [text.trim(), '## Art direction · ' + guide.title, guide.body].filter(Boolean).join('\n\n');
+}
+export function visualRequest(plan, goal, target) {
+  if (!plan.artDirection) return false;
+  if (target?.kind === 'asset') return plan.assets?.some((a) => a.id === target.id && a.kind !== 'audio');
+  if (['character', 'hud'].includes(target?.kind)) return true;
+  if (target?.kind === 'board' || target?.kind === 'cards') {
+    const b = plan.boards.find((b) => b.id === target.id);
+    if (b?.kind === 'moodboard' || b?.sections?.includes(plan.artDirection)) return true;
+    if (
+      target.kind === 'cards' &&
+      b?.cards.some(
+        (c) =>
+          target.cards.includes(c.id) &&
+          (c.reference === plan.artDirection ||
+            plan.assets?.some((a) => a.id === c.reference && a.kind !== 'audio')),
+      )
+    )
+      return true;
+  }
+  return /\b(art|artwork|style|palette|illustration|image|sprite|concept art|texture|material|lighting|outfit|visuals?)\b|插畫|畫風|美術|配色|造型|立繪|角色圖|視覺|圖片|貼圖|打光/iu.test(
+    goal,
+  );
+}

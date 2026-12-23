@@ -47,4 +47,5 @@ export const taskSchema = z.strictObject({
   criteria: z.string().max(3000),
   status: z.enum(['queued', 'progress', 'review', 'done']),
   target: taskTarget.optional(),
+  sourceCards: z.array(id).max(12).optional(),
 });

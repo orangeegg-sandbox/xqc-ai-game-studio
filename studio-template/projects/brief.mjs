@@ -1,3 +1,4 @@
+import { agentPlan, visibility } from './audience.mjs';
 import { resolvedFeature } from './objects.mjs';
 import { layoutOf } from './world.mjs';
 import { engineNames, gameAssetPath } from './design.mjs';
@@ -34,6 +35,7 @@ const chinese = {
 // Inventory for an explicit room / world handoff. Skip unrelated notes,
 // archived decisions, task discussions and unused art by default.
 export function worldBriefIds(plan, only) {
+  plan = agentPlan(plan);
   const ids = new Set();
   const roomIds = new Set();
   for (const scene of plan.scenes) {
@@ -67,6 +69,9 @@ export function worldBriefIds(plan, only) {
 // Explicit board handoff. References follow the selected cards, not
 // neighbouring boards, linked chats or previous asset candidates.
 export function boardBriefIds(plan, board, selection = []) {
+  plan = agentPlan(plan);
+  board = plan.boards.find((b) => b.id === board.id);
+  if (!board) return [];
   const ids = new Set([board.id]);
   const picked = new Set(selection);
   for (const card of board.cards) {
@@ -89,6 +94,11 @@ export function boardBriefIds(plan, board, selection = []) {
 // Include routes only when both endpoints were explicitly selected. Never
 // infer links from titles or include another asset's source prompt.
 export function implementationRows(plan, selected, engine, language = 'en') {
+  const policy = visibility(plan);
+  if (policy.hidden.size) {
+    plan = agentPlan(plan, policy);
+    selected = selected.filter((s) => !policy.hidden.has(s.id));
+  }
   const rows = selected.map((row) => ({ ...row })),
     byId = new Map(rows.map((row) => [row.id, row]));
   if (engine)

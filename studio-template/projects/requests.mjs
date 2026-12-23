@@ -1,3 +1,4 @@
+import { agentPlan, visibility, privateReview, privateTarget, reusableExchange } from './audience.mjs';
 import { imagePicks, selectedImages } from './board-data.mjs';
 import { z } from 'zod';
 import { digest, pngInfo, requireThat } from './files.mjs';
@@ -29,6 +30,7 @@ const requestSchema = z.strictObject({
   edit: z.boolean(),
   textOnly: z.boolean(),
   design: z.boolean().default(false),
+  direction: id.optional(),
   target: selectionSchema.optional(),
   reviewed: z.string().max(220000),
   reference: z
@@ -57,7 +59,14 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
   const item = store.get(project);
   requireThat(item.revision === req.revision, '企劃已更新。請重新核對畫面和要求。', 409);
   const link = req.reference;
+  const policy = visibility(item.plan);
+  const visible = agentPlan(item.plan, policy);
   const review = link ? item.plan.reviews.find((r) => r.id === link.review) : null;
+  requireThat(
+    !privateTarget(policy, req.target) && !privateReview(policy, review, link),
+    'Human-only items cannot be sent to an agent.',
+    403,
+  );
   const version = (key) => review?.versions.find((v) => v.id === key);
   const mark = review?.notes.find((n) => n.id === link?.mark);
   requireThat(
@@ -108,7 +117,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     const info = pngInfo(bytes);
     return { kind, bytes, version: key, blob: digest(bytes), ...info };
   });
-  const visuals = selectedImages(item.plan, req.target, refs);
+  const visuals = selectedImages(visible, req.target, refs);
   requireThat(
     new Set(refs.map((i) => i.blob)).size === refs.length && visuals.every(Boolean),
     'The selected Canvas reference changed. Reopen the card.',
@@ -130,21 +139,28 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     });
   }
   const previous = req.follow ? lastExchange(req.follow) : null;
+  requireThat(
+    !previous || reusableExchange(previous, item.plan, policy),
+    'This earlier reply may contain human-only context.',
+    403,
+  );
   requireThat(!req.follow || previous?.reply, 'Previous exchange unavailable.', 409);
   const hud = req.target?.kind === 'hud';
-  const selected = selectionContext(
-    item.plan,
-    req.target,
-    hud ? ferry.status(project, item.plan) : undefined,
-  );
+  const selected = selectionContext(visible, req.target, hud ? ferry.status(project, item.plan) : undefined);
   requireThat(!req.target || selected, 'This selection changed. Reopen it before sending.', 409);
   requireThat(
     !hud || (!req.edit && (!review || review.hudScreen === req.target.screen)),
     'Choose the matching UI screen.',
     409,
   );
+  requireThat(
+    !req.direction ||
+      (!req.projectScope && req.target && !req.edit && visible.artDirection === req.direction),
+    'The art direction changed. Reopen the prompt.',
+    409,
+  );
   const selection = selectedText(
-    item.plan,
+    visible,
     review,
     link,
     req.design,
@@ -152,6 +168,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
     selected,
     req.projectScope ? { prompt: req.prompt, target: req.target } : undefined,
     visuals,
+    req.direction,
   );
   requireThat(
     Buffer.byteLength(JSON.stringify(selection)) <= 150000,
@@ -216,6 +233,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
       project,
       revision: item.revision,
       planContent: digest(JSON.stringify(item.plan)),
+      ...(item.plan.humanOnly?.length ? { audience: item.plan.humanOnly } : {}),
       agent: req.agent,
       mode: req.mode,
       prompt: req.prompt,

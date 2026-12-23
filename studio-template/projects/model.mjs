@@ -1,3 +1,4 @@
+import { audienceItems } from './audience.mjs';
 import { boardChain, feedback, attachment, attachmentLimit } from './board-data.mjs';
 import { objectSchema, checksSchema, boardKind, timing } from './objects.mjs';
 import { roomSchema } from './world.mjs';
@@ -192,6 +193,8 @@ export const planSchema = z
       .max(200)
       .optional(),
     sections: z.array(section).max(200),
+    artDirection: id.optional(),
+    humanOnly: z.array(id).max(33000).optional(),
     scenes: z.array(scene).max(500),
     start: id.nullable(),
     links: z.array(link).max(2000),
@@ -278,6 +281,14 @@ export const planSchema = z
     }
     const sections = ids(p.sections),
       scenes = ids(p.scenes);
+    check(!p.artDirection || sections.has(p.artDirection), 'Missing art direction section');
+    if (p.humanOnly) {
+      const available = new Set(audienceItems(p).map((item) => item.id));
+      check(
+        new Set(p.humanOnly).size === p.humanOnly.length && p.humanOnly.every((id) => available.has(id)),
+        'Invalid human-only source',
+      );
+    }
     for (const b of p.boards) {
       const refs = b.sections ?? [];
       check(

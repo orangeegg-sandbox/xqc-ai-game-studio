@@ -1,3 +1,5 @@
+import { artGuide } from './art-direction.mjs';
+import { agentPlan } from './audience.mjs';
 import { boardPath, canvasSummary } from './board-data.mjs';
 import { starterMix, soundInfo } from './sounds.mjs';
 import { objectInfo, resolvedFeature, sectionText, checksFor } from './objects.mjs';
@@ -11,6 +13,7 @@ import { contentKeys, layerIds, layerName, screenInfo } from './hud-screens.mjs'
 // identifiers, never its own filenames, markup or a model-provided layout.
 export function selectionContext(plan, target, connection) {
   if (!target) return;
+  plan = agentPlan(plan);
   if (target.kind === 'hud') {
     const { screen, layer, view } = target;
     const layout = (view === 'draft' && plan.hud?.draft) || plan.hud?.applied || connection?.hud;
@@ -214,6 +217,7 @@ export function selectionContext(plan, target, connection) {
 // Shared by the consent preview and the authoritative server-side request.
 // The server rebuilds it from the same saved revision, never from client-supplied prose.
 export function designExcerpt(plan, review) {
+  plan = agentPlan(plan);
   const sections = plan.sections.filter((item) => review?.sections.includes(item.id)).slice(0, 3);
   const scenes = plan.scenes.filter((item) => review?.scenes.includes(item.id)).slice(0, 3);
   const cut = (raw) => (raw.length > 900 ? raw.slice(0, 899) + '…' : raw);
@@ -244,6 +248,7 @@ export function comparisonNotes(review, reference) {
 // Summaries are present only for explicit read-only requests. Both ends
 // rebuild the same selection, including the exact compact reply.
 export function messageContext(plan, prompt, target, review) {
+  plan = agentPlan(plan);
   const context = projectContext(plan, prompt, target, review);
   const text = prompt.trim(),
     zh = /[\p{Script=Han}]/u.test(text);
@@ -323,8 +328,23 @@ export function messageContext(plan, prompt, target, review) {
   };
 }
 
-export function selectedText(plan, review, reference, design, previous, selection, project, visuals = []) {
+export function selectedText(
+  plan,
+  review,
+  reference,
+  design,
+  previous,
+  selection,
+  project,
+  visuals = [],
+  direction,
+) {
   const context = {};
+  if (direction && !project) {
+    const guide = artGuide(plan);
+    if (guide?.id === direction)
+      context.artDirection = { id: guide.id, title: guide.title, text: guide.body };
+  }
   if (selection) context.selection = selection;
   if (visuals.length)
     context.visuals = visuals.map(({ card, media, title, sketch }) => ({ card, media, title, sketch }));

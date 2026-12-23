@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import { zipSync } from 'fflate';
+import { artGuide, artPrompt } from './art-direction.mjs';
+import { visibility } from './audience.mjs';
 import { assetOf } from './design.mjs';
 import { createGemini, agyAvailable, openAgy } from './generators.mjs';
 import { blenderAvailable, buildModel, openModel, shapeSchema } from './blender.mjs';
@@ -12,7 +14,12 @@ import { id } from './model.mjs';
 import { directory, requireThat, readFile, imageLimit, writeAtomic } from './files.mjs';
 
 const base = z.strictObject({ asset: id, revision: id });
-const brief = base.extend({ prompt: z.string().trim().min(1).max(8192), includeImage: z.boolean() });
+const brief = base.extend({
+  prompt: z.string().trim().min(1).max(8192),
+  includeImage: z.boolean(),
+  direction: id.optional(),
+  directionImage: z.boolean().optional(),
+});
 const schemas = {
   build: base.extend({ model: shapeSchema }),
   edit: base.extend({ version: id }),
@@ -48,20 +55,46 @@ export function assetService(
     requireThat(current.revision === req.revision, 'The project changed. Reopen the latest version.', 409);
     const asset = assetOf(current.plan, req.asset);
     requireThat(asset, 'Choose an existing asset.', 404);
-    return asset;
+    return { asset, plan: current.plan };
   }
   async function run(project, action, body, signal) {
     requireThat(Object.hasOwn(schemas, action), 'Unknown asset operation.');
     const req = schemas[action].parse(body),
-      asset = lookup(project, req);
+      { asset, plan } = lookup(project, req);
     requireThat(!busy.has(project), 'Another asset operation is running.', 409);
     busy.add(project);
     try {
       signal.throwIfAborted();
       const isModel = asset.kind === 'model';
       const picture = asset.kind === 'image' || asset.kind === 'sprite';
-      const image = req.includeImage && asset.reference ? store.image(project, asset.reference) : undefined;
-      const files = { 'BRIEF.md': Buffer.from(req.prompt ?? '') };
+      const policy = visibility(plan);
+      const sending = action === 'generate' || action === 'handoff';
+      requireThat(
+        !sending || !policy.hidden.has(asset.id),
+        'Human-only items cannot be sent to an agent.',
+        403,
+      );
+      const guide = req.direction ? artGuide(plan) : undefined;
+      requireThat(
+        !req.direction || (asset.kind !== 'audio' && guide?.id === req.direction),
+        'The art direction changed. Reopen the prompt.',
+        409,
+      );
+      requireThat(
+        !req.directionImage || (guide?.blob && !req.includeImage),
+        'Choose one available reference.',
+        409,
+      );
+      const reference = req.directionImage ? guide.blob : req.includeImage ? asset.reference : undefined;
+      requireThat(
+        !reference || !policy.media.has(reference),
+        'Human-only images cannot be sent to an agent.',
+        403,
+      );
+      const prompt = artPrompt(req.prompt ?? '', guide);
+      requireThat(prompt.length <= 8192, 'Shorten the prompt or disable the art direction.', 413);
+      const image = reference ? store.image(project, reference) : undefined;
+      const files = { 'BRIEF.md': Buffer.from(prompt) };
       if (image) files['reference.png'] = image;
       if (action === 'handoff') {
         files['asset.json'] = Buffer.from(
@@ -137,15 +170,15 @@ export function assetService(
             ticket,
             asset: asset.id,
             provider,
-            prompt: req.prompt ?? asset.brief,
-            reference: image ? asset.reference : undefined,
+            prompt: prompt || asset.brief,
+            reference,
           }),
         );
         return { ticket, folder: root };
       };
       if (action === 'edit') return await launch('blender');
       requireThat(picture, 'Choose an image or sprite asset.');
-      const input = { purpose: asset.kind, prompt: req.prompt, images: image ? [{ bytes: image }] : [] };
+      const input = { purpose: asset.kind, prompt, images: image ? [{ bytes: image }] : [] };
       const provider =
         req.provider === 'gemini'
           ? gemini

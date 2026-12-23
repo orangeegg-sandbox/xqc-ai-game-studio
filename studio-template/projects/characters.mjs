@@ -7,6 +7,8 @@ import { aseprite, extension } from './aseprite.mjs';
 import { findVersion, sheetMeta } from './sprite-sheet.mjs';
 import { retimeSource, checkAtlas, nativeBytes, putSource, sourceLimit } from './sprite-files.mjs';
 import { digest, directory, pngInfo, readFile, requireThat, writeAtomic } from './files.mjs';
+import { artGuide, artPrompt } from './art-direction.mjs';
+import { visibility } from './audience.mjs';
 import { hash, id, slotSchema } from './model.mjs';
 
 const reference = readFileSync(new URL('../public/hotaru-poses.png', import.meta.url));
@@ -32,6 +34,7 @@ const author = z.strictObject({
   consent: z.literal(true),
   reference: hash.optional(),
   prompt: z.string().trim().min(1).max(1800),
+  direction: id.optional(),
 });
 const versionAction = z.strictObject({ revision: id, version: id });
 const equip = z.strictObject({ revision: id, slot: slotSchema, version: id.nullable(), reviewId: id });
@@ -85,12 +88,23 @@ export function characterService(store, games, jobs, { spriteTool = aseprite } =
     join(directory(join(store.folder(project), 'character-art')), hash.parse(key) + '.json');
   async function generateArt(project, body, signal) {
     const req = author.parse(body);
-    get(project, req.revision);
+    const { plan } = get(project, req.revision);
+    const guide = req.direction ? artGuide(plan) : undefined;
+    requireThat(
+      !req.direction || guide?.id === req.direction,
+      'The art direction changed. Reopen the prompt.',
+      409,
+    );
+    requireThat(
+      !req.reference || !visibility(plan).media.has(req.reference),
+      'Human-only images cannot be sent to an agent.',
+      403,
+    );
     const images = req.reference ? [{ bytes: store.image(project, req.reference) }] : [];
     const bytes = await jobs.artwork(
       project,
       req.requestId,
-      { slot: req.slot, prompt: req.prompt, images },
+      { slot: req.slot, prompt: artPrompt(req.prompt, guide), images },
       signal,
     );
     signal.throwIfAborted();

@@ -1,3 +1,4 @@
+import { agentPlan } from './audience.mjs';
 import { z } from 'zod';
 import { objectInfo } from './objects.mjs';
 import { candidateFor } from './design.mjs';
@@ -175,6 +176,7 @@ export function cardCover(plan, card) {
 // A sketch replaces its base in the outgoing list, never in the saved artwork.
 export function canvasImages(plan, target) {
   if (target?.kind !== 'cards') return [];
+  plan = agentPlan(plan);
   const board = plan.boards.find((b) => b.id === target.id);
   if (!board) return [];
   const refs = [],

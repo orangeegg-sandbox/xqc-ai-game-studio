@@ -1,3 +1,4 @@
+import { retainAudience } from './audience.mjs';
 import { objectInfo, syncStoryboard } from './objects.mjs';
 import { z } from 'zod';
 
@@ -209,6 +210,7 @@ export function retainLinks(plan, previous) {
         ),
       };
   }
+  plan = retainAudience(plan, previous);
   if (plan.boards.some((b) => b.edges.some((e) => e.route))) {
     const routes = new Map(plan.links.map((l) => [l.id, l]));
     const boards = plan.boards.map((b) => {

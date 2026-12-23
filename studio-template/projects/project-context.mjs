@@ -1,3 +1,5 @@
+import { artGuide, visualRequest } from './art-direction.mjs';
+import { agentPlan } from './audience.mjs';
 import { boardChain, openComments } from './board-data.mjs';
 import { sectionText, objectInfo, resolvedFeature, checksFor } from './objects.mjs';
 export { sectionText } from './objects.mjs';
@@ -283,7 +285,9 @@ const aliases = [
 // Prioritise the focus, named subjects and immediate neighbours. Long projects
 // remain bounded. The exact data is shared by the preview and server check.
 export function projectContext(plan, prompt, target, review) {
+  plan = agentPlan(plan);
   const all = sources(plan);
+  const guide = visualRequest(plan, prompt, target) ? artGuide(plan) : undefined;
   const focus = focusedIds(target, review);
   const q = prompt.toLowerCase();
   const hints = [
@@ -293,8 +297,11 @@ export function projectContext(plan, prompt, target, review) {
     ]),
   ];
   const near = new Set(all.filter((r) => focus.includes(r.id)).flatMap((r) => r.related));
-  const board = target?.kind === 'board' || target?.kind === 'cards' ? target.id : undefined;
-  const path = board && plan.boards.some((b) => b.id === board) ? boardChain(plan.boards, board) : [];
+  const board =
+    (target?.kind === 'board' || target?.kind === 'cards') && plan.boards.some((b) => b.id === target.id)
+      ? target.id
+      : undefined;
+  const path = board ? boardChain(plan.boards, board) : [];
   for (const b of path) near.add(b.id);
   if (board) for (const b of plan.boards) if (b.parent === board) near.add(b.id);
   const score = (row) => {
@@ -302,6 +309,7 @@ export function projectContext(plan, prompt, target, review) {
       text = row.body.slice(0, 1500).toLowerCase();
     return (
       (focus.includes(row.id) ? 500 : 0) +
+      (guide?.id === row.id ? 440 : 0) +
       (title && q.includes(title) ? 140 : 0) +
       (near.has(row.id) ? 30 : 0) +
       hints.reduce((n, h) => n + (title.includes(h) ? 10 : text.includes(h) ? 3 : 0), 0) +
@@ -337,7 +345,11 @@ export function projectContext(plan, prompt, target, review) {
       continue;
     const { id, kind, title, body, state, status, type, board } = r;
     const summary =
-      score >= 30 || kind === 'scene' || kind === 'sound' ? shorten(body, score >= 30 ? 680 : 240) : '';
+      guide?.id === id
+        ? guide.body
+        : score >= 30 || kind === 'scene' || kind === 'sound'
+          ? shorten(body, score >= 30 ? 680 : 240)
+          : '';
     rows.push({
       id,
       kind,
@@ -384,6 +396,7 @@ export function projectContext(plan, prompt, target, review) {
     engine: plan.delivery?.kind,
     start: included.has(plan.start) ? plan.start : null,
     selected: focus.filter((id) => included.has(id)),
+    ...(guide && included.has(guide.id) ? { artDirection: guide.id } : {}),
     boardPath: path.length
       ? path
           .map((b) => b.title)
