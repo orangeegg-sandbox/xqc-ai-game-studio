@@ -1,5 +1,7 @@
 import { Box, X, ArrowUpRight, Clock, Palette } from 'lucide-react';
 import { useText } from '../language';
+import { CanvasText } from './CanvasText';
+import { pinnedText } from './markdownEditing';
 import type { Card } from './api';
 import type { Workspace } from './workspace';
 import { useImage } from './ui';
@@ -71,13 +73,12 @@ export function ObjectCard({ w, source, image, preview, timing, note, select, up
         {src.title || ui('Untitled')}
         <ArrowUpRight />
       </button>
-      <p>
-        {src.body
-          .split('\n')
-          .filter((s: string) => !records.some((r: { name: string }) => s.startsWith(r.name + ' — ')))
-          .join(' ')
-          .slice(0, 280)}
-      </p>
+      <CanvasText
+        text={pinnedText(
+          w.plan.sections.find((s) => s.id === source),
+          src.body,
+        )}
+      />
       {records.length > 0 && (
         <dl className="cx-properties">
           {records.slice(0, 4).map((row: { name: string; value: string }) => (

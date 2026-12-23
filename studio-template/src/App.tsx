@@ -904,7 +904,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           const inside = range?.rangeCount && main?.contains(range.anchorNode) && main.contains(range.focusNode);
           const protectedText = inside && main && Array.from(main.querySelectorAll('[data-human-only="true"], .group:has(> [data-human-only="true"])'))
             .some((el) => range.getRangeAt(0).intersectsNode(el));
-          const passage = inside && !protectedText ? range.toString().trim() : '';
+          const source = document.activeElement;
+          const isSource = source instanceof HTMLTextAreaElement && source.hasAttribute('data-markdown-source');
+          const passage = isSource
+            ? source.closest('[data-human-only="true"]') ? '' : source.value.slice(source.selectionStart, source.selectionEnd).trim()
+            : inside && !protectedText ? range.toString().trim() : '';
           const review=local.reviewOpen?local.plan.reviews.find(r=>r.id===local.reviewId)??local.plan.reviews[0]:undefined;
           local.openBrief({ids:focusedIds(chatTarget(local,activeTab),review),passage});
         }}

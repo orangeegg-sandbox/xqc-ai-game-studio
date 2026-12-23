@@ -71,7 +71,7 @@
   flex-wrap: wrap;
 }
 .vp-keys span {
-  font: 11px monospace;
+  font: 11px var(--font-mono);
   padding: 4px 7px;
   background: var(--wash);
   border-radius: 5px;
@@ -112,7 +112,7 @@
 }
 .vp-row small {
   display: block;
-  font: 10.5px/1.35 monospace;
+  font: 10.5px/1.35 var(--font-mono);
 }
 .vp-row span,
 .vp-row b,

@@ -4,6 +4,7 @@ import App from '../App';
 import { api, message, projectPath, type Project } from './api';
 import { useWorkspace } from './workspace';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono/wght.css';
 import '@fontsource-variable/noto-sans-tc';
 import './studio.css';
 

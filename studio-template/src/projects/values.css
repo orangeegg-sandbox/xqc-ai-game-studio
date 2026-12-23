@@ -44,7 +44,7 @@
 .vl-inputs b {
   width: 15px;
   flex: none;
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
 }
 .vl-box .pl-link,
@@ -81,7 +81,7 @@
   min-width: 0;
 }
 .vl-box label input[spellcheck='false'] {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 13.5px;
 }
 .vl-rule {

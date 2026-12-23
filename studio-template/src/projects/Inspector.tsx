@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { useText } from '../language';
+import { CanvasText } from './CanvasText';
+import { pinnedText } from './markdownEditing';
 import { areas, focusedIds } from '../../projects/project-context.mjs';
 import { objectKinds } from '../../projects/objects.mjs';
 import type { StudioTab } from '../components/TopBar';
@@ -109,8 +111,10 @@ export function Inspector(props: Props) {
                 <span className="kicker">{obj ? ui(objectKinds[obj.kind]) : ui(areas[current.kind])}</span>
                 <h2>{current.title || ui('Untitled')}</h2>
                 {image && <Picture id={w.id} blob={image} alt={current.title} />}
-                {current.body && <p className="cx-inspect-text">{current.body.slice(0, 1400)}</p>}
-                {card?.text && card.reference && <p className="cx-annotation">{card.text}</p>}
+                {current.body && (
+                  <CanvasText className="cx-inspect-text" text={pinnedText(section, current.body)} />
+                )}
+                {card?.text && card.reference && <CanvasText className="cx-annotation" text={card.text} />}
                 {subject && b && (
                   <>
                     <small className="cx-cut" title={boardPath(w.plan.boards, b.id)}>

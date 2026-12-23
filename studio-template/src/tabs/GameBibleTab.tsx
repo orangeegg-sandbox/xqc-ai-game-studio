@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import {
   ArrowLeft,
   ArrowUpRight,
+  CodeXml,
+  ListChecks,
+  ListOrdered,
   Bold,
   Check,
   CheckCircle2,
@@ -45,7 +48,10 @@ import { pastePlainText } from '../utils/pastePlainText';
 
 import type { Workspace } from '../projects/workspace';
 import { uid, message, upload, type Plan } from '../projects/api';
-import { Eye as PreviewIcon, Trash2 as DeleteSectionIcon } from 'lucide-react';
+import { Trash2 as DeleteSectionIcon } from 'lucide-react';
+import { BibleMarkdown, BibleModes, type BibleMode } from '../projects/BibleMarkdown';
+import type { RichControls } from '../projects/RichEditor';
+import { bibleText, formatMarkdown, type BibleText, type MarkdownCommand } from '../projects/markdownEditing';
 import { useSceneArt } from '../projects/useSceneArt';
 import { ObjectBadge, usesOf } from '../projects/Objects';
 import { BoardLinks } from '../projects/BoardLinks';
@@ -136,6 +142,7 @@ interface BibleSection {
   linkedNodeId: string;
   showCanvasLink?: boolean;
   summary: string;
+  markdown?: BibleText;
   bullets?: BibleBullet[];
   table?: BibleTable;
   figure?: BibleFigure;
@@ -233,11 +240,20 @@ function escapeText(text: string) {
     .replace(/\r?\n/g, '<br>');
 }
 
+// Section objects are immutable. Reuse parsed blocks when the user edits
+// a different section or an image URL finishes loading.
+const parsedSections = new WeakMap<Plan['sections'][number], {summary:string; markdown:BibleText}>();
 function openSection(s: Plan['sections'][number], urls: Record<string, string>): BibleSection {
+  let body = parsedSections.get(s);
+  if (!body) {
+    const summary = s.rich ? sanitizeInlineHtml(s.text) : escapeText(s.text);
+    body = { summary, markdown: bibleText(s.id, s.text, s.rich ? summary : undefined) };
+    parsedSections.set(s, body);
+  }
   return {
     id: s.id,
     title: s.title,
-    summary: s.rich ? sanitizeInlineHtml(s.text) : escapeText(s.text),
+    ...body,
     linkedNodeId: s.id,
     showCanvasLink: false,
     origin: 'Streamer pick',
@@ -690,15 +706,19 @@ function renderWikiLinkedContent(
   safeHtml: string,
   docs: { id: string; slug: string; title: string }[],
   onOpenDoc: (docId: string) => void,
-  darkMode: boolean
+  darkMode: boolean,
+  plain = false
 ): React.ReactNode {
+  if (plain && !safeHtml.includes('[[')) return safeHtml;
   const parts = safeHtml.split(/(\[\[[^\]]+\]\])/g);
   if (parts.length === 1) {
+    if (plain) return safeHtml;
     return <span dangerouslySetInnerHTML={{ __html: safeHtml }} />;
   }
   return parts.map((part, idx) => {
     const match = part.match(/^\[\[([^|\]]+)(?:\|([^\]]+))?\]\]$/);
     if (!match) {
+      if (plain) return part;
       return <span key={idx} dangerouslySetInnerHTML={{ __html: part }} />;
     }
     const rawTarget = match[1].trim().replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -997,6 +1017,20 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
   // WYSIWYG Block Editor state
   const [isEditing, setIsEditing] = useState<boolean>(!!local && !dockedMode);
+  const [sourceMode, setSourceMode] = useState(false);
+  const editors = useRef(new Map<string, RichControls>());
+  const [activeFormats, setActiveFormats] = useState<string[]>([]);
+  const updateFormats = (formats: string[]) => setActiveFormats((prior) =>
+    prior.join('/') === formats.join('/') ? prior : formats);
+  const bibleMode: BibleMode = !isEditing ? 'preview' : sourceMode ? 'markdown' : 'edit';
+  function switchBibleMode(mode: BibleMode) {
+    setLinkPickerOpen(false);
+    setCiteOverlay(null);
+    setViewMode('doc');
+    setIsEditing(mode !== 'preview');
+    setSourceMode(mode === 'markdown');
+    setActiveFormats([]);
+  }
   useEffect(() => {
     remember?.(sections.find(s => s.id === activeSectionId)?.id ?? activeDocId);
   }, [activeDocId, activeSectionId, sections, remember]);
@@ -1472,12 +1506,36 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     [activeGame, activeDocId, markSectionEdited, edit, urls]
   );
 
-  // WYSIWYG toolbar actions (zero raw Markdown syntax!)
+  // Formatting applies to the active local source or to the visual text selection.
   const targetSection = sections.find(s => s.id === (local ? activeSectionId : focusedSectionId))
     ?? sections.find(s => s.id === activeSectionId) ?? sections[0];
   const targetEditSectionId = targetSection?.id;
 
+  const changeMarkdown = (id: string, text: string) => {
+    if (!local) return;
+    if (text.length > 65536) {
+      local.notify(ui('A section can contain up to 65,536 characters.'));
+      return;
+    }
+    local.edit((plan) => ({
+      ...plan,
+      sections: plan.sections.map((s) => s.id === id ? { ...s, text, rich: false } : s),
+    }), 'markdown:' + id);
+    markSectionEdited(id);
+  };
+  const sourceCommand = (cmd: MarkdownCommand, argument?: string) => {
+    if (!local || !targetSection) return false;
+    if (!sourceMode) {
+      const rich = editors.current.get(targetSection.id);
+      if (rich) rich.run(cmd,argument);
+      return true;
+    }
+    const area = document.getElementById(targetSection.id)?.querySelector<HTMLTextAreaElement>('textarea[data-markdown-source]');
+    if (area) formatMarkdown(area, cmd, argument);
+    return true;
+  };
   const handleToolbarCommand = (cmd: 'bold' | 'italic' | 'heading') => {
+    if (sourceCommand(cmd)) return;
     if (cmd === 'bold') {
       document.execCommand('bold');
     } else if (cmd === 'italic') {
@@ -1491,6 +1549,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   };
 
   const handleAddBulletToSection = (sectionId: string) => {
+    if (sourceCommand('bullet')) return;
     const newId = `b-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
     updateSection(sectionId, (sec) => ({
       ...sec,
@@ -1962,7 +2021,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   const sidebarBg = darkMode
     ? 'bg-[#0f141e] border-[#1f2937]'
     : 'bg-[#f8f9fb] border-[#e5e7eb]';
-  const docBg = darkMode ? 'bg-[#0c0f16]' : 'bg-[#ffffff]';
+  const docBg = darkMode ? (local ? 'bg-[#191919]' : 'bg-[#0c0f16]') : 'bg-[#ffffff]';
   const panelBg = darkMode
     ? 'bg-[#0f141e] border-[#1f2937]'
     : 'bg-[#f9fafb] border-[#e5e7eb]';
@@ -2165,7 +2224,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     );
   };
 
-  // Sticky Notion-style visual formatting toolbar (shown only in Edit mode, zero raw Markdown!)
+  // Shared sticky toolbar for the visual and Markdown editors.
   const renderFormattingToolbar = () => {
     if (!isEditing || viewMode === 'map' || (local && !sections.length)) return null;
     const btnCls = `inline-flex items-center gap-1 px-2 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
@@ -2177,6 +2236,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     return (
       <div
         role="toolbar"
+        data-bible-toolbar={local ? bibleMode : undefined}
+        onMouseDown={local ? (e) => { if ((e.target as HTMLElement).closest('button')) e.preventDefault(); } : undefined}
         aria-label={ui('Visual document formatting toolbar')}
         className={`sticky top-0 z-20 border-b py-2 flex flex-wrap items-center justify-between gap-2 backdrop-blur-md ${
           !dockedMode && tocCollapsed ? 'pl-28 pr-4' : 'px-4'
@@ -2187,9 +2248,16 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         }`}
       >
         <div className="flex flex-wrap items-center gap-1">
+          {local && dockedMode && (
+            <button type="button" className={btnCls} aria-pressed={sourceMode}
+              onClick={() => switchBibleMode(sourceMode ? 'edit' : 'markdown')}>
+              <CodeXml className="w-3.5 h-3.5" />{ui('Markdown')}
+            </button>
+          )}
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
+            aria-pressed={local ? activeFormats.includes('heading') : undefined}
             onClick={() => handleToolbarCommand('heading')}
             title={ui('Format selection as sub-heading')}
             className={btnCls}
@@ -2200,6 +2268,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
+            aria-pressed={local ? activeFormats.includes('bold') : undefined}
             onClick={() => handleToolbarCommand('bold')}
             title={ui('Bold selected text')}
             className={btnCls}
@@ -2210,6 +2279,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
+            aria-pressed={local ? activeFormats.includes('italic') : undefined}
             onClick={() => handleToolbarCommand('italic')}
             title={ui('Italicize selected text')}
             className={btnCls}
@@ -2224,6 +2294,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
           <button
             type="button"
+            aria-pressed={local ? activeFormats.includes('bulletList') : undefined}
             onClick={() => targetEditSectionId && handleAddBulletToSection(targetEditSectionId)}
             title={ui('Add a bullet point to the active section')}
             className={btnCls}
@@ -2231,15 +2302,37 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             <List className="w-3.5 h-3.5" />
             <span>{ui('Bullet')}</span>
           </button>
+          {local && ([
+            ['ordered', ListOrdered, 'Numbered list'],
+            ['task', ListChecks, 'Task list'],
+            ['quote', Quote, 'Block quote'],
+            ['code', CodeXml, 'Format code'],
+            ['link', Link2, 'Insert link'],
+          ] as const).map(([cmd, Icon, label]) => (
+            <button key={cmd} type="button" title={ui(label)} aria-label={ui(label)}
+              aria-pressed={activeFormats.includes(({ordered:'orderedList',task:'taskList',quote:'blockquote',code:'code',link:'link'} as const)[cmd])}
+              className={btnCls} onClick={() => sourceCommand(cmd)}>
+              <Icon className="w-3.5 h-3.5" />
+            </button>
+          ))}
           <button
             type="button"
-            onClick={() => targetEditSectionId && handleAddTableRowToSection(targetEditSectionId)}
+            onClick={() => {
+              const table = '| ' + ui('Parameter') + ' | ' + ui('Value') + ' |\n| --- | --- |\n|  |  |';
+              if (targetEditSectionId && ((!sourceMode && targetSection?.table) || !sourceCommand('table', table))) handleAddTableRowToSection(targetEditSectionId);
+            }}
             title={ui('Add a tuning or spec row to the active section')}
             className={btnCls}
           >
             <Table2 className="w-3.5 h-3.5" />
-            <span>{local && !targetSection?.table ? ui('Table') : ui('+ Add Table Row')}</span>
+            <span>{local && (sourceMode || !targetSection?.table) ? ui('Table') : ui('+ Add Table Row')}</span>
           </button>
+          {local && !sourceMode && targetEditSectionId && activeFormats.includes('table') &&
+            ([['row','Add row'],['column','Add column'],['remove-row','Delete row'],['remove-column','Delete column']] as const).map(([cmd,label]) =>
+              <button type="button" key={cmd} className={btnCls} onClick={() => editors.current.get(targetEditSectionId)?.run(cmd)}>
+                {ui(label)}
+              </button>
+          )}
           <button
             type="button"
             onClick={() => editorMediaInputRef.current?.click()}
@@ -2289,7 +2382,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                       key={doc.id}
                       type="button"
                       onClick={() => {
-                        if (targetEditSectionId) {
+                        if (targetEditSectionId && !sourceCommand('wiki', doc.title)) {
                           updateSection(targetEditSectionId, (sec) => ({
                             ...sec,
                             summary: `${sec.summary} [[${doc.title}]]`,
@@ -2594,6 +2687,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     <article
       ref={docArticleRef}
       data-bible={local ? (isEditing ? 'edit' : 'read') : undefined}
+      data-markdown-mode={local ? bibleMode : undefined}
+      data-docked={local ? dockedMode : undefined}
       onMouseUp={handleDocumentMouseUp}
       className={
         dockedMode
@@ -2604,10 +2699,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       }
     >
       {/* Document H1 header + Back button + Edit Document toggle + Synced pill */}
-      <header className={`pb-4 border-b ${hairline}`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1">
+      <header className={`${local ? 'bm-header' : 'pb-4 border-b'} ${hairline}`}>
+        <div className="bm-top flex flex-wrap items-start justify-between gap-3">
+          <div className="bm-title min-w-0">
+            <div className="bm-crumbs flex flex-wrap items-center gap-2 mb-1">
               {docHistory.length > 0 && (
                 <button
                   type="button"
@@ -2649,7 +2744,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           </div>
 
           {!dockedMode && (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="bm-tools flex flex-wrap items-center gap-2 min-w-0">
               {renderViewModeToggle()}
               {!fullChatOpen && !local?.chat && !hideDirection && (
                 <button
@@ -2670,14 +2765,13 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   )}
                 </button>
               )}
-              <button
+              {local ? <BibleModes mode={bibleMode} change={switchBibleMode} /> : <button
                 type="button"
                 onClick={() => {
                   setCiteOverlay(null);
                   setViewMode('doc');
                   setIsEditing((v) => !v);
                 }}
-                title={local ? (isEditing ? ui('Switch to reading view') : ui('Edit document')) : undefined}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12.5px] font-medium transition-colors cursor-pointer ${
                   isEditing && !local
                     ? darkMode
@@ -2690,8 +2784,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               >
                 {isEditing ? (
                   <>
-                    {local ? <PreviewIcon className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />}
-                    <span>{local ? ui('Preview') : ui('Done Editing')}</span>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{ui('Done Editing')}</span>
                   </>
                 ) : (
                   <>
@@ -2699,7 +2793,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                     <span>{ui('Edit Document')}</span>
                   </>
                 )}
-              </button>
+              </button>}
             </div>
           )}
         </div>
@@ -2768,6 +2862,24 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         )}
         {sections.map((section, sectionIdx) => {
           const isLast = sectionIdx === sections.length - 1;
+          const linked = local?.plan.boards.some((board) => board.sections?.includes(section.id) || board.cards.some((c) => c.reference === section.id));
+          const visualBody = (
+            <EditableRichText
+              as="p"
+              html={section.summary} label={ui('Design requirements and acceptance criteria')} placeholder={ui('Add design notes…')}
+              isEditing={isEditing}
+              resetKey={activeGame + '-' + activeDoc.id + '-' + section.id + '-summary'}
+              docs={wikiDocRefs}
+              onOpenDoc={(id) => handleOpenDoc(id)}
+              darkMode={darkMode}
+              className={`mt-2.5 text-[14px] leading-[1.65] max-w-[68ch] ${inkBody}`}
+              editClassName={editRingCls}
+              onFocusBlock={() => setFocusedSectionId(section.id)}
+              onCommit={(nextSummary) =>
+                updateSection(section.id, (sec) => ({ ...sec, summary: nextSummary }))
+              }
+            />
+          );
           return (
             <section
               key={section.id}
@@ -2808,6 +2920,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 </div>
                 {local && (
                   <div className="flex gap-2 max-w-full flex-wrap items-center bible-section-actions">
+                    {!linked && isEditing && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
                     <AudienceToggle w={local} id={section.id} scope="source" compact/>
                     <DirectionButton w={local} section={section.id} compact/>
                     {local.plan.reviews
@@ -2855,25 +2968,24 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   canvasLinkButton(section.linkedNodeId)}
               </div>
 
-              {local && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
+              {local && linked && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
 
               {local&&local.plan.sections.find(s=>s.id===section.id)?.object&&<ObjectBadge w={local} preview={objectMedia[section.id]} section={local.plan.sections.find(s=>s.id===section.id)!} open={onJumpToCanvasNode} onPlacement={onPlacement}/>}
-              {/* Section summary paragraph */}
-              <EditableRichText
-                as="p"
-                html={section.summary} label={ui('Design requirements and acceptance criteria')} placeholder={ui('Add design notes…')}
-                isEditing={isEditing}
-                resetKey={`${activeGame}-${activeDoc.id}-${section.id}-summary`}
-                docs={wikiDocRefs}
-                onOpenDoc={(id) => handleOpenDoc(id)}
-                darkMode={darkMode}
-                className={`mt-2.5 text-[14px] leading-[1.65] max-w-[68ch] ${inkBody}`}
-                editClassName={editRingCls}
-                onFocusBlock={() => setFocusedSectionId(section.id)}
-                onCommit={(nextSummary) =>
-                  updateSection(section.id, (sec) => ({ ...sec, summary: nextSummary }))
-                }
-              />
+              {local && section.markdown ? (
+                <BibleMarkdown key={bibleMode} id={section.id} title={section.title} mode={bibleMode} doc={section.markdown}
+                  inline={(text) => renderWikiLinkedContent(text, wikiDocRefs, handleOpenDoc, darkMode, true)}
+                  onChange={(text) => changeMarkdown(section.id, text)}
+                  selection={updateFormats}
+                  ready={(editor) => {
+                    if (editor) editors.current.set(section.id, editor);
+                    else editors.current.delete(section.id);
+                  }}
+                  wiki={(name) => {
+                    const target = wikiDocRefs.find(d => [d.title.toLowerCase(), d.slug.toLowerCase()].includes(name.toLowerCase()));
+                    if (target) handleOpenDoc(target.id);
+                  }}
+                />
+              ) : visualBody}
 
               {/* Bullet list (if any or in Edit mode) */}
               {((section.bullets && section.bullets.length > 0) || (!local && isEditing)) && (
@@ -4086,8 +4198,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   const isActive = activeSectionId === item.id;
                   const isEdited = editedSectionIds.includes(item.id);
                   return (
+                    <React.Fragment key={item.id}>
                     <button
-                      key={item.id}
                       type="button"
                       onClick={() => handleJumpSection(item.id)}
                       aria-current={isActive ? 'location' : undefined}
@@ -4109,6 +4221,24 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                         />
                       )}
                     </button>
+                    {local && item.markdown?.headings.map((h, index) => (
+                      <button key={h.id} type="button" className="bm-outline"
+                        style={{paddingLeft: 18 + Math.min(3, h.depth-1) * 9}}
+                        title={h.title} onClick={() => {
+                          handleJumpSection(item.id, h.id);
+                          editors.current.get(item.id)?.jump(index);
+                          const field = document.getElementById(item.id)?.querySelector<HTMLTextAreaElement>('textarea[data-markdown-source="section"]');
+                          if (field) {
+                            field.focus({preventScroll:true});
+                            field.setSelectionRange(h.start,h.start);
+                            field.scrollTop = (field.scrollHeight-field.clientHeight) * h.start / Math.max(field.value.length,1);
+                            field.scrollIntoView({block:'nearest'});
+                          }
+                        }}>
+                        {h.title}
+                      </button>
+                    ))}
+                    </React.Fragment>
                   );
                 })}
               </nav>

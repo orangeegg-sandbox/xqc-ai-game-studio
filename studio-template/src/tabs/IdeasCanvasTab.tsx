@@ -1,4 +1,5 @@
 import { useText } from '../language';
+import { CanvasText, CanvasWriter } from '../projects/CanvasText';
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   PanelLeftClose,
@@ -81,6 +82,7 @@ interface AnimatedSpriteConfig {
 interface BoardNode extends CanvasNodeData {
   localCard?: Board['cards'][number];
   referenceName?:string; referenceHeight?:number;
+  measuredHeight?: number;
   reference?:string;
   timing?:Board['cards'][number]['timing'];
   blob?: string;
@@ -737,6 +739,7 @@ function buildInitialBoards(): Record<GameId, CanvasBoard[]> {
 }
 
 function estimateNodeHeight(node: BoardNode): number {
+  if (node.measuredHeight) return node.measuredHeight;
   const count = node.localCard?.attachments?.length ?? 0;
   const media = count === 1 ? 154 : count ? 104 : 0;
   return cardHeight(node) + media;
@@ -966,7 +969,33 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   );
 
   const ancestry = local && currentBoard.localBoard?.parent ? boardChain(local.plan.boards, currentBoard.id) : [];
-  const nodes = currentBoard.nodes;
+  // Measure content in board coordinates, before the viewport zoom. The
+  // heights affect arrows and hit testing only, never the saved card data.
+  const [heights, measure] = useState<Record<string,number>>({});
+  const measureKey = currentBoard.nodes.map(n=>n.id).join('|');
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const observer = new ResizeObserver(entries => {
+      measure(previous => {
+        const next = {...previous};
+        let changed=false;
+        for (const {target} of entries) {
+          const el = target as HTMLElement;
+          const key = el.dataset.cardBox;
+          if (key && el.offsetHeight && previous[key] !== el.offsetHeight) {
+            next[key] = el.offsetHeight;
+            changed=true;
+          }
+        }
+        return changed ? next : previous;
+      });
+    });
+    viewport.querySelectorAll<HTMLElement>('[data-card-box]').forEach(el=>observer.observe(el));
+    return () => observer.disconnect();
+  },[measureKey,activeBoardId]);
+  const nodes = useMemo(() => currentBoard.nodes.map(n => heights[n.id] ?
+    {...n,measuredHeight:heights[n.id]} : n), [currentBoard.nodes,heights]);
   const edges = currentBoard.edges;
   const strokes = currentBoard.strokes;
 
@@ -1643,7 +1672,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     setActiveTool('select');
   };
 
-  // Spawn pure Thariq Pink Handwritten Human Note (pink notes can be added to the local review queue)
+  // Pink notes can be added to the local review queue.
   const handleSpawnPinkNoteAt = (
     atWorld?: { x: number; y: number },
     connectFrom?: BoardNode
@@ -2166,7 +2195,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
     setSelectedNodeIds([node.id]);
 
-    // Pink handwritten notes enter inline editing directly on click!
+    // A click places the cursor in a note. Its edges remain drag handles.
     if (node.kind === 'human_prompt' || node.customKind === 'sticky_note') {
       setShowPromptBox(false);
       setEditingNoteId(node.id);
@@ -3393,7 +3422,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               ? <CardPictures w={local} card={node.localCard} />
               : null;
             if(local&&node.reference){
-              return <div key={node.id} data-source={node.reference} data-instance={node.id}
+              return <div key={node.id} data-card-box={node.id} data-source={node.reference} data-instance={node.id}
                 style={{left:node.x,top:node.y,width:node.w}} className={'cx-reference workbench group absolute '+(isSelected||isConnectingSource?'picked':'')}
                 onMouseDown={e=>handleNodeMouseDown(e,node)} onClick={e=>handleNodeClick(e,node)}>
                 {renderConnectionPorts(node)}{badge}
@@ -3404,7 +3433,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   open={(kind,id)=>onOpenSource?.(kind,id)}/>{pictures}
               </div>
             }
-            // 1. THARIQ PINK HANDWRITTEN PROMPT NOTE (clean — inline ✦ Queue note right inside the pink block!)
+            // Pink note
             if (node.kind === 'human_prompt' || node.customKind === 'sticky_note') {
               const isEditing = editingNoteId === node.id;
               return (
@@ -3417,7 +3446,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     setEditingNoteId(node.id);
                   }}
                   style={{ left: node.x, top: node.y, width: node.w }}
-                  className={`group absolute rounded-xl border px-3.5 pt-3 pb-8 shadow-xs transition-all cursor-grab active:cursor-grabbing ${
+                  data-card-box={node.id}
+                  className={`cx-pink group absolute rounded-xl border px-3.5 pt-3 pb-8 shadow-xs transition-all cursor-grab active:cursor-grabbing ${
                     darkMode
                       ? 'bg-rose-950/60 border-rose-500/80 text-rose-100'
                       : 'bg-[#fff0f6] border-[#e11d74] text-[#9d174d]'
@@ -3449,44 +3479,12 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     </button>
                   )}
 
-                  {isEditing ? (
-                    <textarea
-                      autoFocus
-                      onFocus={() => {
-                        if(local&&!selectedNodeIds.includes(node.id))setSelectedNodeIds([node.id]);
-                      if (autoFocusNodeId === node.id) setAutoFocusNodeId(null);
-                      }}
-                      onBlur={() => setEditingNoteId(null)}
-                      onMouseDown={(e) => e.stopPropagation()}
-                      onClick={(e) => e.stopPropagation()}
-                      onKeyDown={(e) => {
-                        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAskAiFromPinkNote(node, 'bottom');
-                        }
-                      }}
-                      maxLength={8192} aria-label={ui('Note')} value={node.body || ''}
-                      onChange={(e) => handleUpdateNodeField(node.id, { body: e.target.value })}
-                      rows={Math.max(3, Math.ceil((node.body || '').length / 32))}
-                      placeholder={ui('Write your idea or feedback — then click Queue note (Ctrl+Enter)...')}
-                      className={`w-full bg-transparent font-hand italic text-[19px] leading-snug font-semibold outline-none resize-none placeholder:opacity-50 ${
-                        darkMode ? 'text-rose-100' : 'text-[#9d174d]'
-                      }`}
-                    />
-                  ) : (
-                    <p
-                      title={ui('Click to edit note')}
-                      className={`font-hand italic text-[19px] leading-snug font-semibold whitespace-pre-wrap min-h-[44px] ${
-                        darkMode ? 'text-rose-100' : 'text-[#9d174d]'
-                      }`}
-                    >
-                      {node.body?.trim() ? (
-                        node.body
-                      ) : (
-                        <span className="opacity-50">{ui('Click to write note...')}</span>
-                      )}
-                    </p>
-                  )}
+                  <CanvasWriter text={node.body ?? ''} label={ui('Note')} active={isEditing}
+                    placeholder={ui('Click to write note...')}
+                    select={() => { setSelectedNodeIds([node.id]); setEditingNoteId(node.id); }}
+                    autoFocus={isEditing} blur={() => setEditingNoteId(null)}
+                    send={() => handleAskAiFromPinkNote(node, 'bottom')}
+                    update={(body) => handleUpdateNodeField(node.id,{body})} />
 
                   {/* Inline ✦ Queue note button right inside the pink block (sends note + Picks ✓ + Cross-outs ✕ + marks!) */}
                   <button
@@ -3534,7 +3532,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   onMouseDown={(e) => handleNodeMouseDown(e, node)}
                   onClick={(e) => handleNodeClick(e, node)}
                   style={{ left: node.x, top: node.y, width: node.w }}
-                  className={`group absolute rounded-xl border px-3.5 py-3 shadow-xs cursor-grab active:cursor-grabbing transition-colors ${
+                  data-card-box={node.id}
+                  className={`cx-idea group absolute rounded-xl border px-3.5 py-3 shadow-xs cursor-grab active:cursor-grabbing transition-colors ${
                     darkMode
                       ? 'bg-slate-900 border-slate-700 text-slate-100'
                       : 'bg-white border-[#dedbd2] text-[#1c1917]'
@@ -3589,20 +3588,11 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     }`}
                   />
                   {linkedArt&&<img src={linkedArt} draggable={false} alt={ui('Linked asset')} style={{float:'right',objectFit:'contain',width:'36%',height:69}}/>}
-                  <textarea
-                    style={linkedArt?{width:'61%'}:undefined}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={(e) => e.stopPropagation()}
-                    maxLength={8192} aria-label={ui('Content')} value={node.body || ''}
-                    onChange={(e) => handleUpdateNodeField(node.id, { body: e.target.value })}
-                    rows={3}
+                  <CanvasWriter text={node.body ?? ''} label={ui('Content')}
+                    active={isSelected && selectedNodeIds.length === 1}
                     placeholder={ui('Describe the mechanic, visual vibe, or direction...')}
-                    className={`w-full bg-transparent text-[12px] leading-[1.45] outline-none resize-none ${
-                      darkMode
-                        ? 'text-slate-200 placeholder:text-slate-500'
-                        : 'text-stone-700 placeholder:text-stone-400'
-                    }`}
-                  />
+                    select={() => { setEditingNoteId(null); setSelectedNodeIds([node.id]); }}
+                    update={(body) => handleUpdateNodeField(node.id,{body})} />
                   {pictures}
                 </div>
               );
@@ -3616,7 +3606,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   onMouseDown={(e) => handleNodeMouseDown(e, node)}
                   onClick={(e) => handleNodeClick(e, node)}
                   style={{ left: node.x, top: node.y, width: node.w }}
-                  className={`group absolute rounded-xl border px-4 py-3.5 shadow-xs cursor-grab active:cursor-grabbing transition-colors ${
+                  data-card-box={node.id}
+                  className={`cx-agent group absolute rounded-xl border px-4 py-3.5 shadow-xs cursor-grab active:cursor-grabbing transition-colors ${
                     darkMode
                       ? 'bg-indigo-950/60 border-indigo-500/40 text-indigo-50'
                       : 'bg-[#f4f5ff] border-[#d9ddff] text-[#23264d]'
@@ -3670,13 +3661,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                     </div>
                   )}
 
-                  <p
-                    className={`text-[12.5px] leading-[1.5] pr-5 ${
-                      darkMode ? 'text-indigo-100' : 'text-[#2b2e59]'
-                    }`}
-                  >
-                    {node.body}
-                  </p>
+                  <CanvasText text={node.body ?? ''} className="pr-5" />
 
                   {node.aiQuestions && node.aiQuestions.length > 0 && (
                     <div
@@ -3696,7 +3681,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                       {node.aiQuestions.map((q, idx) => (
                         <div key={idx} className="flex gap-1.5">
                           <span className="font-semibold tabular-nums shrink-0">{idx + 1}.</span>
-                          <span>{q}</span>
+                          <CanvasText text={q} />
                         </div>
                       ))}
                     </div>

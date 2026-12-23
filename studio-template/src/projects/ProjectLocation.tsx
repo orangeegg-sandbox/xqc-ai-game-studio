@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FolderOpen, FolderSearch, LoaderCircle, RotateCcw } from 'lucide-react';
 import { useText } from '../language';
 import { api, message, projectPath, request } from './api';
-import { CopyText } from './ChatReply';
+import { CopyText } from './Markdown';
 import { Field } from './ui';
 
 type Destination = { parent: string; folder: string };

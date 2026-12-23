@@ -43,7 +43,8 @@ await fixture(
     await notes.press('Control+a');
     await click('Bold');
     await save();
-    assert.match(current().plan.sections[0].text, /<(b|strong)>Full view of the lantern/);
+    assert.equal(current().plan.sections[0].text, '**Full view of the lantern. 保留茶屋。**');
+    assert.equal(await notes.locator('strong').innerText(), 'Full view of the lantern. 保留茶屋。');
     const a = current().plan.sections[0].id;
     assert.deepEqual(current().plan.boards[0].sections, [a]);
     assert.equal(await active.getAttribute('id'), a);

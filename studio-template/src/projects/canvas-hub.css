@@ -358,7 +358,7 @@
 .cx-card-title:hover {
   color: var(--accent);
 }
-.cx-reference p,
+.cx-reference > p,
 .cx-short-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;

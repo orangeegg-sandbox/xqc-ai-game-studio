@@ -23,6 +23,7 @@ import {
   Contrast,
 } from 'lucide-react';
 import { useLanguage, useText } from '../language';
+import { CanvasText } from './CanvasText';
 import {
   maxComments,
   attachmentLimit,
@@ -356,7 +357,7 @@ function Thread({
                   <Trash2 />
                 </button>
               </div>
-              <p>{c.text}</p>
+              <CanvasText text={c.text} />
               {deleting === c.id && (
                 <div className="sf-line">
                   <button className="pl-link" onClick={() => confirm('')}>

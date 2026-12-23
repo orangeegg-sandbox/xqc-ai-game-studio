@@ -1,0 +1,168 @@
+.cx-writer {
+  cursor: text;
+  min-height: 3.2em;
+  max-height: 390px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-block: 2px;
+  user-select: text;
+  white-space: normal;
+}
+.cx-writer [role='button'] {
+  cursor: text;
+  min-height: 3em;
+}
+.cx-writer .ProseMirror {
+  min-height: 3em;
+}
+.cx-writer:focus-within {
+  cursor: text;
+}
+.cx-prompt {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.64;
+  line-height: 1.6;
+}
+.cx-prose {
+  display: block;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 13.5px;
+  font-style: normal;
+  line-height: 1.58;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.cx-prose :is(p, li, small) {
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  white-space: inherit;
+  margin: 0;
+}
+.cx-prose > * + *,
+.cx-prose .ProseMirror > * + * {
+  margin-top: 0.53em;
+}
+.cx-prose :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 650;
+  line-height: 1.3;
+  font-size: 1.08em;
+  letter-spacing: -0.012em;
+}
+.cx-prose :is(h1, [data-md-level='1']) {
+  font-size: 1.25em;
+}
+.cx-prose :is(h2, [data-md-level='2']) {
+  font-size: 1.15em;
+}
+.cx-prose strong {
+  font-weight: 650;
+}
+.cx-prose em {
+  font-style: italic;
+}
+.cx-prose :is(ol, ul) {
+  margin-bottom: 0;
+  padding-inline-start: 1.48em;
+  list-style: disc outside;
+}
+.cx-prose ol {
+  list-style-type: decimal;
+}
+.cx-prose li ul {
+  list-style-type: circle;
+}
+.cx-prose li {
+  display: list-item;
+  padding-inline-start: 0.1em;
+}
+.cx-prose li::marker {
+  font-variant-numeric: tabular-nums;
+}
+.cx-prose li + li,
+.cx-prose li :is(ul, ol) {
+  margin-top: 0.18em;
+}
+.cx-prose li[data-checked] {
+  list-style: none;
+  margin-inline-start: -1.4em;
+}
+.cx-prose li[data-checked='true'] {
+  opacity: 0.75;
+}
+.cx-prose .ProseMirror li[data-checked] {
+  margin-inline-start: 0;
+}
+.cx-prose code {
+  font: 0.88em var(--font-mono);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: 4px;
+  padding: 0.07em 0.22em;
+}
+.cx-prose :is(.ct-code, .ct-table) {
+  --line: var(--border-strong);
+  --wash: var(--surface-2);
+  --muted: var(--text-secondary);
+  color: var(--text-secondary);
+}
+.cx-prose :is(.ct-code pre, .ct-table table) {
+  font-size: 12px;
+}
+.cx-prose blockquote {
+  padding-inline-start: 0.8em;
+  border-inline-start: 2px solid currentColor;
+}
+.cx-prose a {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+  cursor: pointer;
+}
+.cx-prose hr {
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+}
+.cx-prose .ct-code button {
+  cursor: pointer;
+}
+.cx-prose .ct-code svg {
+  width: 13px;
+  height: 13px;
+}
+.cx-idea .cx-writer {
+  min-height: 68px;
+}
+.cx-pink .cx-prose {
+  font-size: 15px;
+}
+.cx-pink .cx-writer {
+  padding-right: 7px;
+  min-height: 61px;
+}
+.cx-pink .cx-prompt {
+  font-size: 14px;
+}
+.cx-idea .cx-writer,
+.cx-pink .cx-writer {
+  margin-top: 2px;
+}
+.cx-reference .cx-prose {
+  max-height: 163px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-size: 12.5px;
+}
+.cx-inspector .cx-prose {
+  font-size: 13px;
+}
+.ca-log .cx-prose {
+  font-size: 13px;
+}
+.ca-log .cx-prose p {
+  white-space: normal;
+}

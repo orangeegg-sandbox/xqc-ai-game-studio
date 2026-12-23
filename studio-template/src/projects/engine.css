@@ -28,7 +28,7 @@
   overflow-wrap: anywhere;
 }
 .sf-path {
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   overflow-wrap: anywhere;
   font-size: 12px;
 }

@@ -71,7 +71,7 @@ await fixture(
     await page.locator('[data-widget=hint][aria-pressed=true]').waitFor();
     await nav('Canvas');
     await click('Add Note');
-    const note = page.getByPlaceholder(/Write your idea or feedback/).last();
+    const note = page.getByRole('textbox', {name:'Note', exact:true});
     await note.fill('Try a quieter river loop');
     await note.press('Control+Enter');
     await save();

@@ -137,9 +137,15 @@ await fixture(
     await save();
     assert.equal(read().plan.tasks[0].target.id, gate.id);
     await nav('Game Bible');
-    const text = page.getByLabel('Design requirements and acceptance criteria', { exact: true }).last();
+    // Off-screen sections start as a reading view until their editors are needed.
+    // Follow the decision's actual section instead of the last mounted textbox.
+    const source = main.sections.find((s) => s.title === 'Rituals at the gate');
+    assert.ok(source);
+    await click(source.title, page.getByRole('navigation', { name: 'Document sections' }));
+    const text = label('Design requirements and acceptance criteria', page.locator('section[id="' + source.id + '"]'));
     await text.fill('An updated rule for shrine offerings.');
     await save();
+    assert.equal(read().plan.sections.find((s) => s.id === source.id).text, 'An updated rule for shrine offerings.');
     await click('Project Intelligence', here);
     await choose('Checks');
     await page.locator('[data-check="changed"]').first().waitFor();

@@ -4,8 +4,7 @@
 @layer base {
   :root {
     --font-sans: 'Inter Variable', 'Inter', 'Noto Sans TC Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-hand: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
     --studio-bg: #f8fafc;
     --studio-surface: #ffffff;
@@ -59,8 +58,11 @@
   }
 }
 
-.font-hand {
-  font-family: var(--font-hand);
+body, button, input, textarea, select {
+  font-family: var(--font-sans);
+}
+code, kbd, pre, samp {
+  font-family: var(--font-mono);
 }
 
 .font-mono-code {

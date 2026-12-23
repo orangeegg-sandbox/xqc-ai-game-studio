@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw } from 'lucide-react';
 import { useText } from '../language';
+import { CanvasText } from './CanvasText';
+import { pinnedText } from './markdownEditing';
 import { Dialog, Picture } from './ui';
 import { EventLinks } from './ValueLinks';
 import { NumberField } from './Planning';
@@ -17,8 +19,8 @@ function Slide({ w, card }: { w: Workspace; card: Card }) {
       {image && <Picture id={w.id} blob={image} alt={title} />}
       <div>
         <h2>{title || ui('Untitled')}</h2>
-        {body && <p>{body}</p>}
-        {card.reference && card.text && <small>{card.text}</small>}
+        {body && <CanvasText text={pinnedText(w.plan.sections.find(s => s.id === card.reference), body)} />}
+        {card.reference && card.text && <CanvasText text={card.text} />}
       </div>
     </div>
   );
