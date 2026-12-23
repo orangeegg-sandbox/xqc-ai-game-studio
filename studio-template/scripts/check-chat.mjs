@@ -193,7 +193,7 @@ await fixture(
       const dt = new DataTransfer();
       dt.items.add(new File(['[battle]\nenergy=3'], 'combat.ini', { type: 'text/plain' }));
       document
-        .querySelector('.chat-input textarea')
+        .querySelector('.ct-draft [role="textbox"]')
         .dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
     });
     await click('Remove attachment · combat.ini', chat);

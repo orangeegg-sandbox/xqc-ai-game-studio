@@ -187,7 +187,7 @@ try {
       await button('Remove attachment · sketch.md', chat).waitFor();
       await click('New chat', chat);
       assert.equal(await turns.count(), 0);
-      assert.equal(await input.inputValue(), '');
+      assert.equal(await input.textContent(), '');
       assert.equal(await button('Remove attachment · sketch.md', chat).count(), 0);
       await nav('Canvas');
       if (!(await input.isVisible())) await click('Studio chat', header);
@@ -228,7 +228,7 @@ try {
       assert.equal(calls.length, 2);
       await nav('Game Bible');
       if (!(await input.isVisible())) await click('Studio chat', header);
-      assert.equal(await input.inputValue(), 'Unsent sign idea');
+      assert.equal(await input.textContent(), 'Unsent sign idea');
       await click('Remove attachment · sketch.md', chat);
       await input.fill('');
       await click('Quote this exchange', chat);

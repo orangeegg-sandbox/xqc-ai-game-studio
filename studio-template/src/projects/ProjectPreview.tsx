@@ -1,6 +1,7 @@
 import { ArrowUpRight, ChevronRight, GitBranch, Layers } from 'lucide-react';
 import type { StudioTab } from '../components/TopBar';
 import { useText } from '../language';
+import { ChatMarkdown } from './ChatReply';
 import { findings } from '../../projects/findings.mjs';
 import { areas } from '../../projects/project-context.mjs';
 export type ProjectChange = {
@@ -98,7 +99,7 @@ export function ProjectPreview({
               <div key={i} className="cp-row">
                 <small>{ui(actions[c.action as keyof typeof actions])}</small>
                 <b>{c.title}</b>
-                {c.detail && <p>{c.detail}</p>}
+                {c.detail && <ChatMarkdown text={c.detail} />}
                 {updated && c.action !== 'remove' && (
                   <button className="chat-link" onClick={() => jump(c)}>
                     {ui('Open linked item')}

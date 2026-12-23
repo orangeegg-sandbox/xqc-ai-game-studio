@@ -4,7 +4,7 @@ import { useLanguage } from '../language';
 import { serviceText } from './serviceText';
 import { markdownTokens, renderMarkdown } from './Markdown';
 
-export const ChatReply = memo(function ChatReply({ text }: { text: string }) {
+export const ChatMarkdown = memo(function ChatMarkdown({ text }: { text: string }) {
   return <div className="ct-rich">{renderMarkdown(markdownTokens(text))}</div>;
 });
 

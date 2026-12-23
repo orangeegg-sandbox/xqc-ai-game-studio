@@ -160,7 +160,7 @@ await fixture(
     await page.mouse.up();
     await fit();
     await shot('providers-wide');
-    assert.match(await label('Chat message').inputValue(), /^For the first room/);
+    assert.match(await label('Chat message').textContent(), /^For the first room/);
     assert.equal(await button('Connect Codex', chat).count(), 0);
     await send('codex');
     assert.equal(calls[0].input.model, 'sample-0');

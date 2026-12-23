@@ -1,4 +1,5 @@
 import type { Token } from 'marked';
+import type { KeyboardEvent } from 'react';
 import type { Section } from './api';
 import { markdownTokens } from './Markdown';
 
@@ -159,15 +160,112 @@ export function formatMarkdown(area: HTMLTextAreaElement, cmd: MarkdownCommand, 
   insertMarkdown(area, c.from, c.to, c.text, c.start, c.end);
 }
 
-export function continueList(area: HTMLTextAreaElement) {
+function inCodeFence(prefix: string) {
+  let fence = '';
+  for (const [, marker, suffix] of prefix.matchAll(/^ {0,3}(~{3,}|`{3,})(.*)$/gm)) {
+    if (!fence) fence = marker;
+    else if (marker.startsWith(fence) && !suffix.trim()) fence = '';
+  }
+  return !!fence;
+}
+
+// Markdown aligns a child with the parent's text. "10. " needs four spaces,
+// while a bullet needs two. Edit whole lines in one native undo operation.
+function indentSource(area: HTMLTextAreaElement, outdent: boolean) {
+  const { value, selectionStart: a, selectionEnd: b } = area;
+  const start = value.slice(0, a).lastIndexOf('\n') + 1;
+  const newline = value.indexOf('\n', Math.max(a, b - 1));
+  let end = newline < 0 ? value.length : newline;
+  const lines = value.slice(start, end).split('\n');
+  const selectedCount = lines.length;
+  const marker = /^([ \t]*)([-+*]|\d{1,9}[.)])[ \t]/;
+  const first = marker.exec(lines[0]);
+  const prefix = value.slice(0, start);
+  const code = inCodeFence(prefix);
+  let width = 2;
+  let number = 1;
+  if (first && !code) {
+    // Move a list item's continuation and descendants with the parent while
+    // leaving the caret or selection on the lines the author was editing.
+    while (end < value.length) {
+      const next = value.indexOf('\n', end + 1);
+      const line = value.slice(end + 1, next < 0 ? undefined : next);
+      if (!line.trim() || line.search(/\S/) <= first[1].length) break;
+      lines.push(line);
+      end += line.length + 1;
+    }
+    for (const line of prefix.trimEnd().split('\n').reverse()) {
+      const prev = marker.exec(line);
+      if (!prev) {
+        if (line.trim() && line.search(/\S/) <= first[1].length) break;
+        continue;
+      }
+      if (prev[1].length > first[1].length) continue;
+      if (outdent) {
+        if (prev[1].length === first[1].length) continue;
+        width = first[1].length - prev[1].length;
+        number = (parseInt(prev[2], 10) || 0) + 1;
+      } else if (prev[1].length === first[1].length) width = prev[2].length + 1;
+      break;
+    }
+  }
+  let firstDelta = 0;
+  let totalDelta = 0;
+  const remove = new RegExp('^(?:\\t|\\u2003| {1,' + width + '})');
+  const changed = lines.map((line, i) => {
+    let next = outdent ? line.replace(remove, '') : ' '.repeat(width) + line;
+    // A nested ordered list must start at 1 to interrupt its parent paragraph.
+    if (first && !code && next !== line && marker.exec(line)?.[1] === first[1])
+      next = next.replace(/^([ \t]*)\d{1,9}([.)][ \t])/, (_, space, suffix) => space + number++ + suffix);
+    if (i === 0) firstDelta = next.length - line.length;
+    if (i < selectedCount) totalDelta += next.length - line.length;
+    return next;
+  });
+  const text = changed.join('\n');
+  if (text === value.slice(start, end)) return;
+  const firstPos = Math.max(0, a - start + firstDelta);
+  const lastPos = Math.max(firstPos, b - start + totalDelta);
+  insertMarkdown(area, start, end, text, firstPos, lastPos);
+}
+
+export function sourceKeys(event: KeyboardEvent<HTMLTextAreaElement>, send?: () => void) {
+  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+  const key = event.key.toLowerCase();
+  const area = event.currentTarget;
+  if (key === 'tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    indentSource(area, event.shiftKey);
+  } else if (key === 'escape') {
+    event.preventDefault();
+    area.blur();
+  } else if ((event.ctrlKey || event.metaKey) && ['b', 'i', 'k'].includes(key)) {
+    event.preventDefault();
+    formatMarkdown(area, key === 'b' ? 'bold' : key === 'i' ? 'italic' : 'link');
+  } else if (key === 'enter' && send && !event.shiftKey) {
+    event.preventDefault();
+    if (!event.repeat) send();
+  } else if (
+    key === 'enter' &&
+    (send || !event.shiftKey) &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    continueList(area)
+  ) {
+    event.preventDefault();
+  }
+}
+
+function continueList(area: HTMLTextAreaElement) {
   const { value, selectionStart: a, selectionEnd: b } = area;
   if (a !== b) return false;
   const start = value.slice(0, a).lastIndexOf('\n') + 1;
   const line = value.slice(start, a);
   const match = /^([ \t]*)(?:([-+*]) |(\d+)([.)]) )(?:\[([ xX])\] )?/.exec(line);
-  if (!match) return false;
-  if (line === match[0] && (!value[a] || value[a] === '\n')) insertMarkdown(area, start, a, '');
-  else {
+  if (!match || inCodeFence(value.slice(0, start))) return false;
+  if (line === match[0] && (!value[a] || value[a] === '\n')) {
+    if (match[1]) indentSource(area, true);
+    else insertMarkdown(area, start, a, '');
+  } else {
     const next = match[2] ?? Number(match[3]) + 1 + match[4];
     insertMarkdown(area, a, b, '\n' + match[1] + next + ' ' + (match[5] ? '[ ] ' : ''));
   }

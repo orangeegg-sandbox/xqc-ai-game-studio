@@ -9,6 +9,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { useText } from '../language';
 import { Dialog, Field } from './ui';
 import { normalizeListMarkers, safeLink } from './Markdown';
+import { indentEditor } from './indentation';
 import type { MarkdownCommand } from './markdownEditing';
 import './rich-editor.css';
 
@@ -65,6 +66,7 @@ const ImageReference = Node.create({
 
 const extensions = [
   StarterKit.configure({
+    codeBlock: { enableTabIndentation: true, tabSize: 2 },
     link: {
       openOnClick: false,
       linkOnPaste: false,
@@ -116,10 +118,34 @@ type Props = {
   focus?: () => void;
   blur?: () => void;
   enter?: () => void;
+  chat?: { send: () => void; disabled: boolean };
   wiki?: (target: string) => void;
   autoFocus?: boolean;
   point?: { x: number; y: number };
 };
+
+// Keep ordinary prompts (including paths, variable_names and comparison
+// operators) literal. Only formatted messages need Markdown escaping.
+function messageSource(doc: PMNode) {
+  let plain = true;
+  doc.descendants((node) => {
+    if (node.marks.length || !['paragraph', 'text', 'hardBreak'].includes(node.type.name)) plain = false;
+    return plain;
+  });
+  return plain ? doc.textBetween(0, doc.content.size, '\n', '\n') : markdown.serialize(doc.toJSON());
+}
+
+function chatNewline(editor: Editor) {
+  if (editor.isActive('table')) return false;
+  if (editor.isActive('codeBlock')) return editor.commands.newlineInCode();
+  const { $from } = editor.state.selection;
+  for (let d = $from.depth; d > 0; d--) {
+    const item = $from.node(d).type;
+    if (item.name !== 'listItem' && item.name !== 'taskItem') continue;
+    return editor.commands.splitListItem(item) || editor.commands.liftListItem(item);
+  }
+  return editor.commands.liftEmptyBlock() || editor.commands.splitBlock();
+}
 
 // Imported notes often have "Title", a soft line break and body text in
 // one paragraph. Heading should affect the current line, not its neighbours.
@@ -252,7 +278,7 @@ export default function RichEditor(props: Props) {
     function source(node: PMNode) {
       const found = sources.get(node);
       if (found !== undefined) return found;
-      const text = exactPaste ?? markdown.serialize(node.toJSON());
+      const text = exactPaste ?? (original.chat ? messageSource(node) : markdown.serialize(node.toJSON()));
       sources.set(node, text);
       return text;
     }
@@ -273,6 +299,7 @@ export default function RichEditor(props: Props) {
       element: host.current!,
       extensions: [...extensions, limit],
       content: parse(original.value),
+      editable: !original.chat?.disabled,
       injectCSS: false,
       enablePasteRules: false,
       editorProps: {
@@ -284,7 +311,15 @@ export default function RichEditor(props: Props) {
           spellcheck: 'false',
         },
         handleDOMEvents: {
+          // Let the IME confirm its candidate without also running the
+          // editor's Enter/Tab keymaps or cancelling the native event.
+          keydown(view, event) {
+            return view.composing || event.isComposing || event.keyCode === 229;
+          },
           paste(view, event) {
+            // File events belong to ChatFiles. Skip ProseMirror's HTML and
+            // drop handlers but let these events reach the chat panel.
+            if (current.current.chat && event.clipboardData?.files.length) return true;
             event.preventDefault();
             event.stopPropagation();
             const text = (
@@ -320,18 +355,30 @@ export default function RichEditor(props: Props) {
             return true;
           },
           drop(_, event) {
+            if (current.current.chat && event.dataTransfer?.types.includes('Files')) return true;
             event.preventDefault();
             return true;
           },
         },
-        handleKeyDown(_, event) {
-          if (event.isComposing) return false;
-          if (current.current.ready && event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
+        handleKeyDown(view, event): boolean {
+          const { chat, ready } = current.current;
+          if (event.key === 'Escape') {
+            view.dom.blur();
+            return true;
+          }
+          if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+            return indentEditor(instance, event.shiftKey);
+          }
+          if (chat && event.key === 'Enter' && !event.shiftKey) {
+            if (!event.repeat && !chat.disabled) chat.send();
+            return true;
+          }
+          if ((ready || chat) && event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
             editLink(instance.getAttributes('link').href || '');
             return true;
           }
-          if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+          if (event.key === 'Enter' && (!event.shiftKey || chat) && !event.ctrlKey && !event.metaKey) {
             const { $from, empty } = instance.state.selection;
             const line = $from.parent;
             if (
@@ -351,6 +398,7 @@ export default function RichEditor(props: Props) {
                   .run();
               return true;
             }
+            if (chat) return chatNewline(instance);
           }
           if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && current.current.enter) {
             event.preventDefault();
@@ -407,13 +455,29 @@ export default function RichEditor(props: Props) {
           instance.state.tr.setSelection(TextSelection.near(instance.state.doc.resolve(pos.pos))),
         );
     }
-    if (original.autoFocus || original.point) instance.view.focus();
+    if (original.chat && original.autoFocus) instance.commands.focus('end');
+    else if (original.autoFocus || original.point) instance.view.focus();
     return () => {
       original.ready?.(undefined);
       editor.current = null;
       instance.destroy();
     };
   }, []);
+  useLayoutEffect(() => {
+    const instance = editor.current;
+    if (!instance) return;
+    const editable = !props.chat?.disabled;
+    if (instance.isEditable !== editable) instance.setEditable(editable, false);
+    instance.view.dom.setAttribute('aria-disabled', String(!editable));
+    instance.view.dom.setAttribute(
+      'aria-description',
+      ui(
+        props.chat
+          ? 'Enter to send, Shift+Enter for a new line, Tab to indent, Shift+Tab to outdent, Esc to leave the editor.'
+          : 'Tab to indent, Shift+Tab to outdent, Esc to leave the editor.',
+      ),
+    );
+  }, [props.chat?.disabled, ui]);
   useLayoutEffect(() => {
     const view = editor.current;
     if (!view) return;

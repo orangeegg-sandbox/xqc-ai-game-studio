@@ -116,7 +116,7 @@ await fixture(
     await click('Ask agent', dialog);
     const message = label('Chat message');
     await message.waitFor();
-    assert.equal(await message.inputValue(), 'Develop this idea');
+    assert.equal(await message.textContent(), 'Develop this idea');
     await pickChatAgent(page, 'local');
     await click('Send plan');
     await button('Approve plan').waitFor();

@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CodeXml, Eye, Pencil, Columns2, FileUp, Download } from 'lucide-react';
 import { useText } from '../language';
 import { CopyText, renderMarkdown, type InlineText } from './Markdown';
 import { download } from './api';
-import { continueList, formatMarkdown, insertMarkdown, type BibleText } from './markdownEditing';
+import { sourceKeys, insertMarkdown, type BibleText } from './markdownEditing';
 import type { RichControls } from './RichEditor';
 import './bible-markdown.css';
 const RichEditor = lazy(() => import('./RichEditor'));
@@ -49,23 +49,6 @@ type Props = {
 };
 
 const limit = 65536;
-
-function sourceKeys(event: KeyboardEvent<HTMLTextAreaElement>) {
-  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-  const key = event.key.toLowerCase();
-  if ((event.ctrlKey || event.metaKey) && ['b', 'i', 'k'].includes(key)) {
-    event.preventDefault();
-    formatMarkdown(event.currentTarget, key === 'b' ? 'bold' : key === 'i' ? 'italic' : 'link');
-  } else if (
-    key === 'enter' &&
-    !event.shiftKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    continueList(event.currentTarget)
-  ) {
-    event.preventDefault();
-  }
-}
 
 export function BibleMarkdown({ id, title, mode, doc, onChange, inline, ready, selection, wiki }: Props) {
   const ui = useText();
@@ -222,6 +205,7 @@ export function BibleMarkdown({ id, title, mode, doc, onChange, inline, ready, s
               ref={field}
               data-markdown-source="section"
               aria-label={ui('Markdown source')}
+              aria-description={ui('Tab to indent, Shift+Tab to outdent, Esc to leave the editor.')}
               rows={1}
               value={doc.source}
               placeholder={ui('Add design notes…')}

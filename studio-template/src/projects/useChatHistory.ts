@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, message, projectPath, uid } from './api';
 import type { Job } from './Chat';
+import { chatLabel } from '../../projects/chat-label.mjs';
 
 type Page = {
   id: string;
@@ -107,7 +108,7 @@ export function useChatHistory(project: string) {
   function edit(id: string, title: string, category: string) {
     set((prev) => (prev.id === id ? { ...prev, title, category } : prev));
   }
-  const title = page.title || page.jobs[0]?.prompt.trim().replace(/\s+/g, ' ').slice(0, 95);
+  const title = page.title || (page.jobs.length ? chatLabel(page.jobs[0].prompt) : '');
   return {
     ...page,
     base,

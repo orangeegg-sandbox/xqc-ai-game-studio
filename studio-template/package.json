@@ -30,6 +30,7 @@
     "check:workspace": "node scripts/check-workspace.mjs",
     "check:studio": "node scripts/check-studio.mjs",
     "check:writing": "node scripts/check-writing.mjs",
+    "check:outlines": "node scripts/check-outlines.mjs",
     "check:markdown": "node scripts/check-markdown.mjs",
     "check:bible": "node scripts/check-bible.mjs",
     "check:review": "node scripts/check-review.mjs",

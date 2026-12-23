@@ -1107,6 +1107,12 @@ export const traditional = {
   'Text is too long for this field.': '文字超出欄位上限。',
   Markdown: 'Markdown',
   'Markdown source': 'Markdown 原文',
+  'Edit message as Markdown': '編輯訊息的 Markdown 原文',
+  'Edit formatted message': '編輯排版後的訊息',
+  'Tab to indent, Shift+Tab to outdent, Esc to leave the editor.':
+    'Tab 增加縮排，Shift+Tab 減少縮排，Esc 離開編輯器。',
+  'Enter to send, Shift+Enter for a new line, Tab to indent, Shift+Tab to outdent, Esc to leave the editor.':
+    'Enter 送出，Shift+Enter 換行，Tab 增加縮排，Shift+Tab 減少縮排，Esc 離開編輯器。',
   'Edit Markdown block': '編輯 Markdown 區塊',
   'Copy Markdown': '複製 Markdown',
   'Insert Markdown file': '插入 Markdown 檔案',

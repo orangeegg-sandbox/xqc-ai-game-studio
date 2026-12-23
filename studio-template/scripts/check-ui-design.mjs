@@ -119,9 +119,9 @@ await fixture(
     await message.fill('Only the quest tracker');
     await widget('hint').click();
     await scope.filter({ hasText: 'Key hints' }).waitFor();
-    assert.equal(await message.inputValue(), '');
+    assert.equal(await message.textContent(), '');
     await widget('objective').click();
-    assert.equal(await message.inputValue(), 'Only the quest tracker');
+    assert.equal(await message.textContent(), 'Only the quest tracker');
     await message.fill('');
     await shot('gu-context');
     await click('Close chat');

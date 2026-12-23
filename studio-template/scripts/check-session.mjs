@@ -57,7 +57,7 @@ await fixture(
     await click('Send plan');
     await page.getByRole('alert').filter({ hasText: 'sign in' }).waitFor();
     assert.equal(inputs.length, 0);
-    assert.equal(await page.getByLabel('Chat message').inputValue(), 'Check this mark.');
+    assert.equal(await page.getByLabel('Chat message').textContent(), 'Check this mark.');
     loggedIn = true;
     await click('Send plan');
     await page.getByRole('alert').filter({ hasText: 'text only' }).waitFor();
@@ -66,7 +66,7 @@ await fixture(
     const area = page.getByLabel('Chat message');
     await click('Review message');
     await click('Use this comment as the draft');
-    assert.equal(await area.inputValue(), 'One mark');
+    assert.equal(await area.textContent(), 'One mark');
     assert.equal(inputs.length, 0);
     async function submit(text) {
       await area.fill(text);
@@ -96,7 +96,7 @@ await fixture(
     // Confirm that no picture or prompt was sent until the author reviews it.
     await page.getByRole('alert').filter({ hasText: 'text only' }).waitFor();
     assert.equal(inputs.length, 2);
-    assert.equal(await area.inputValue(), 'discuss');
+    assert.equal(await area.textContent(), 'discuss');
     await click('Send plan');
     await page.locator('.chat-turn[data-status=answered]').waitFor();
     assert.equal(inputs[2].context.design.pitch, 'Unique optional pitch');

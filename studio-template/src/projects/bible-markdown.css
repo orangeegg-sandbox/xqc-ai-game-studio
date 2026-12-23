@@ -292,6 +292,9 @@
 .bm-prose li ul {
   list-style-type: circle;
 }
+.bm-prose li li ul {
+  list-style-type: square;
+}
 .bm-prose li::marker {
   color: var(--bm-link);
 }

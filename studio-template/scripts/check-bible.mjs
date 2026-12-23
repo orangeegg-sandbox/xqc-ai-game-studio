@@ -174,7 +174,7 @@ await fixture(
     await page.keyboard.press('Escape');
     assert.equal(await dialog.isVisible(), true);
     await click('Done');
-    assert.equal(await page.getByLabel('Chat message').inputValue(), 'Draft · 保留這句');
+    assert.equal(await page.getByLabel('Chat message').textContent(), 'Draft · 保留這句');
     await click('Close chat');
     await page.waitForTimeout(400);
     assert.deepEqual(current(), saved);

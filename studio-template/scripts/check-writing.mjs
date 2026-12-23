@@ -134,6 +134,12 @@ await fixture(async ({ page, root, url, button, click, save, shot }) => {
   await save();
   assert.equal(await content.locator('ol li').count(), 4);
   await aligned(content, 4);
+  await content.press('Tab');
+  await content.locator('ol ol li').filter({ hasText: 'Inspect the last platform.' }).waitFor();
+  assert.ok(await content.evaluate((node) => node === document.activeElement));
+  await content.press('Shift+Tab');
+  assert.equal(await content.locator('ol ol').count(), 0);
+  await save();
   assert.notEqual(await paths(), start);
   const text = current().plan.boards[0].cards[0].text;
   assert.match(text, /4\. Inspect the last platform/);
@@ -144,6 +150,10 @@ await fixture(async ({ page, root, url, button, click, save, shot }) => {
   await memo.press('Control+End');
   await enter();
   await type('Plan a ');
+  await memo.press('Tab');
+  await memo.locator('ul ul li').filter({ hasText: 'Plan a' }).waitFor();
+  await memo.press('Shift+Tab');
+  assert.equal(await memo.locator('ul ul').count(), 0);
   await memo.press('Control+b');
   await type('delay');
   await memo.press('Control+b');

@@ -134,7 +134,7 @@ await fixture(
     await click('Ask agent', dialog);
     const msg = label('Chat message');
     await msg.waitFor();
-    assert.equal(await msg.inputValue(), 'Develop this idea');
+    assert.equal(await msg.textContent(), 'Develop this idea');
     const selected = page.locator('.ca-chips button[aria-pressed=true]');
     assert.equal(await selected.count(), 3);
     await click('Remove from message · course.png');
@@ -148,13 +148,13 @@ await fixture(
     await label('New board name', dialog).fill('Other');
     await click('Create board', dialog);
     await click('Studio chat');
-    assert.equal(await msg.inputValue(), '');
+    assert.equal(await msg.textContent(), '');
     assert.equal(await selected.count(), 0);
     await msg.fill('Separate board draft');
     await click('Ideas', page.locator('.cx-rail'));
     await label('Card name').focus();
     await page.locator('[data-chat-scope=cards]').waitFor();
-    assert.equal(await msg.inputValue(), 'Develop this idea and leave a comment.');
+    assert.equal(await msg.textContent(), 'Develop this idea and leave a comment.');
     assert.equal(await selected.count(), 2);
     await click('Remove selection');
     assert.equal(await selected.count(), 0);
@@ -255,7 +255,7 @@ await fixture(
     assert.deepEqual(card().comments, before.comments);
     await click('Other', page.locator('.cx-rail'));
     await click('Studio chat');
-    assert.equal(await msg.inputValue(), 'Separate board draft');
+    assert.equal(await msg.textContent(), 'Separate board draft');
     await click('Close chat');
     const chooser = page.waitForEvent('filechooser');
     await click('Reference image', page.locator('.ca-empty'));
@@ -283,7 +283,7 @@ await fixture(
     assert.equal(await selected.count(), 0);
     await click('Ask agent', toolbar);
     await button('Resume brief').waitFor();
-    assert.equal(await msg.inputValue(), 'Develop this idea');
+    assert.equal(await msg.textContent(), 'Develop this idea');
     assert.equal(await selected.count(), 1);
     await click('Resume brief');
     assert.equal(await msg.inputValue(), brief);

@@ -78,6 +78,9 @@
 .cx-prose li ul {
   list-style-type: circle;
 }
+.cx-prose li li ul {
+  list-style-type: square;
+}
 .cx-prose li {
   display: list-item;
   padding-inline-start: 0.1em;

@@ -53,12 +53,14 @@ import { Dialog, Field, Info, Picture } from './ui';
 import type { usePlan } from './usePlan';
 import './chat.css';
 import { agentNames } from '../../projects/chat-models.mjs';
+import { chatLabel } from '../../projects/chat-label.mjs';
 import { enabled } from '../../projects/connectors.mjs';
 import { soundView } from '../../projects/sounds.mjs';
 import { useProviders, type Agent, type Capability, type Selection } from './ProviderState';
 import { ChatModel, generationName, ProviderIcon } from './ModelPicker';
 import { ChatFiles, useChatFiles, type FileMeta } from './ChatFiles';
-import { ChatReply, ChatActivity } from './ChatReply';
+import { ChatMarkdown, ChatActivity } from './ChatReply';
+import { ChatComposer } from './ChatComposer';
 import { CopyText } from './Markdown';
 import { ModePicker, type Mode } from './ChatControls';
 import { maxChatImages } from '../../projects/chat-files.mjs';
@@ -372,7 +374,12 @@ export function Chat({
   const [atBottom, stick] = useState(true);
   const following = useRef(true);
   const lastScroll = useRef({ id: '', status: '' });
-  const composer = useRef<HTMLTextAreaElement>(null);
+  const composer = useRef<HTMLDivElement>(null);
+  const [lastSent, setLastSent] = useState('');
+  const focusComposer = () =>
+    requestAnimationFrame(() =>
+      composer.current?.querySelector<HTMLElement>('textarea, [role="textbox"]')?.focus(),
+    );
   const [showRequest, inspect] = useState<Job>();
   const [expanded, expand] = useState(false);
   const [designEnabled, setDesign] = useState(false);
@@ -690,7 +697,7 @@ export function Chat({
     fail('');
     rememberForMessage(true);
     following.current = true;
-    if (!hit) requestAnimationFrame(() => composer.current?.focus());
+    if (!hit) focusComposer();
   }
 
   async function operate(fn: () => Promise<void>) {
@@ -796,6 +803,9 @@ export function Chat({
         throw e;
       }
       uploads.clear();
+      // A new message gets its own undo stack. A failed send keeps the
+      // previous editor, its attachments and the selection intact.
+      setLastSent(payload.id);
       following.current = true;
       rememberForMessage(true);
       if (isolated) stage(undefined);
@@ -813,7 +823,7 @@ export function Chat({
       allow(false);
       prepare(null);
       expand(false);
-      requestAnimationFrame(() => composer.current?.focus());
+      focusComposer();
     });
   }
   function commentAction(job: Job) {
@@ -1129,7 +1139,7 @@ export function Chat({
                 ) : job.context.review ? (
                   <b className="ct-review-name">{job.context.review.title}</b>
                 ) : null}
-                <p>{job.prompt}</p>
+                <ChatMarkdown text={job.prompt} />
                 <button
                   type="button"
                   className="ic ct-inspect"
@@ -1157,7 +1167,7 @@ export function Chat({
                 )}
               </div>
               <ChatActivity job={job} running={ongoing(job)} />
-              {job.reply && <ChatReply text={job.reply} />}
+              {job.reply && <ChatMarkdown text={job.reply} />}
             </div>
             {job.status === 'answered' &&
               reusable(job) &&
@@ -1184,7 +1194,7 @@ export function Chat({
                   {ui('Suggested checks ·')} {job.checks.length}
                 </summary>
                 {job.checks.map((c, i) => (
-                  <p key={i}>{c}</p>
+                  <ChatMarkdown key={i} text={c} />
                 ))}
               </details>
             ) : null}
@@ -1486,7 +1496,7 @@ export function Chat({
               {previous && (
                 <div className="sf-line sf-quoted">
                   <span className="truncate">
-                    {ui('Quoting ·')} {previous?.prompt}
+                    {ui('Quoting ·')} {chatLabel(previous.prompt)}
                   </span>
                   <button
                     type="button"
@@ -1525,37 +1535,29 @@ export function Chat({
                   {ui('Resume brief')}
                 </button>
               )}
-              <textarea
-                aria-label={ui('Chat message')}
-                ref={composer}
-                disabled={blocked || posting}
-                onKeyDown={(e) => {
-                  if (
-                    e.key !== 'Enter' ||
-                    e.shiftKey ||
-                    e.nativeEvent.isComposing ||
-                    e.nativeEvent.keyCode === 229
-                  )
-                    return;
-                  e.preventDefault();
-                  if (!e.repeat && canSend) send();
-                }}
-                rows={2}
-                maxLength={5000}
-                placeholder={
-                  local
-                    ? ui('Describe a project change…')
-                    : study
-                      ? suggested
-                      : draftingUI && !selection
-                        ? ui('Describe your UI change…')
-                        : selection
-                          ? ui('Add a note or compare the numbered marks…')
-                          : ui('Type a message…')
-                }
-                value={draft}
-                onChange={(e) => compose(e.target.value)}
-              />
+              {open && (
+                <ChatComposer
+                  key={JSON.stringify([draftKey, isolated])}
+                  lastSent={lastSent}
+                  ref={composer}
+                  disabled={blocked || posting}
+                  brief={isolated}
+                  send={send}
+                  placeholder={
+                    local
+                      ? ui('Describe a project change…')
+                      : study
+                        ? suggested
+                        : draftingUI && !selection
+                          ? ui('Describe your UI change…')
+                          : selection
+                            ? ui('Add a note or compare the numbered marks…')
+                            : ui('Type a message…')
+                  }
+                  value={draft}
+                  change={compose}
+                />
+              )}
               {provider !== 'local' &&
                 providers.catalog &&
                 (restricted || !installed || !model) &&
@@ -1785,7 +1787,7 @@ export function Chat({
                 ))}
               </div>
             )}
-            <p>{intent || ui('No message yet')}</p>
+            <pre className="ct-prompt-source">{intent || ui('No message yet')}</pre>
             {follow && (
               <p>
                 {previous?.prompt}
@@ -1841,7 +1843,7 @@ export function Chat({
       {showRequest && (
         <Dialog title={ui('Sent content')} close={() => inspect(undefined)}>
           <div className="sf-stack">
-            <p>{showRequest.prompt}</p>
+            <pre className="ct-prompt-source">{showRequest.prompt}</pre>
             {showRequest.generation && (
               <code>
                 {ui('Requested model')} · {showRequest.generation.model}

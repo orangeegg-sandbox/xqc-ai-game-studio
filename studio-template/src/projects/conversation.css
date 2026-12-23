@@ -96,12 +96,6 @@
 .studio-dark .ct-chat .chat-user {
   background: var(--surface-2);
 }
-.ct-chat .chat-user p {
-  white-space: pre-wrap;
-  font-size: 13px;
-  line-height: 1.6;
-  margin: 0;
-}
 .ct-chat .chat-user .chat-location,
 .ct-review-name {
   display: flex;
@@ -113,7 +107,7 @@
 }
 .ct-chat .chat-user .chat-location small {
   flex-shrink: 0;
-  max-width: 40%;
+  max-width: 50%;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -294,7 +288,7 @@
 .ct-rich strong {
   font-weight: 650;
 }
-.ct-rich :is(h3, h4, h5) {
+.ct-rich :is(h1, h2, h3, h4, h5, h6) {
   color: var(--ink);
   font-weight: 650;
   line-height: 1.35;
@@ -302,10 +296,10 @@
 .ct-rich :is(h3, h4, h5):not(:first-child) {
   margin-top: 16px;
 }
-.ct-rich h3 {
+.ct-rich :is(h1, h3) {
   font-size: 16px;
 }
-.ct-rich h4 {
+.ct-rich :is(h2, h4) {
   font-size: 14px;
 }
 .ct-rich h5 {
@@ -321,6 +315,13 @@
 }
 .ct-rich li ul {
   list-style: circle;
+}
+.ct-rich li li ul {
+  list-style-type: square;
+}
+.chat-log .ct-rich li[data-checked] {
+  list-style: none;
+  margin-left: -1.4em;
 }
 .ct-rich li :is(ul, ol) {
   margin-top: 4px;
@@ -429,6 +430,70 @@
   font-size: 13px;
   background: transparent;
   box-shadow: none;
+}
+.ct-draft {
+  min-width: 0;
+  position: relative;
+  padding-right: 25px;
+}
+.ct-draft .ct-source-toggle {
+  position: absolute;
+  right: 0;
+  top: 1px;
+  color: var(--muted);
+}
+.ct-draft .ct-rich,
+.ct-draft .ct-loading {
+  display: block;
+  min-height: 51px;
+  max-height: max(90px, 26vh);
+  overflow: auto;
+  padding: 4px 5px;
+  overscroll-behavior: contain;
+}
+.ct-draft .ct-loading {
+  color: var(--muted);
+}
+.ct-draft .rt-box .ProseMirror {
+  min-height: 43px;
+  line-height: 1.6;
+}
+.ct-draft .ProseMirror[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.65;
+}
+.ct-draft .ProseMirror > * + * {
+  margin-top: 4px;
+}
+.ct-draft .ProseMirror li + li {
+  margin-top: 1px;
+}
+.ct-draft .ProseMirror :is(ul, ol) {
+  padding-left: 1.45em;
+}
+.ct-draft .ProseMirror pre {
+  white-space: pre-wrap;
+}
+.ct-draft .ProseMirror pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.ct-chat .ct-draft textarea {
+  font-family: var(--font-mono);
+  tab-size: 2;
+}
+.ct-chat .chat-user :is(code, pre, .ct-table) {
+  background: var(--paper);
+}
+.ct-prompt-source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+  font: 12px/1.65 var(--font-mono);
+}
+.ct-chat details > .ct-rich {
+  margin-top: 6px;
 }
 .ct-chat .chat-bottom {
   gap: 4px;
@@ -765,8 +830,7 @@
   .ct-chat .chat-compose {
     padding-inline: 16px;
   }
-  .ct-chat .ct-rich,
-  .ct-chat .chat-user p {
+  .ct-chat .ct-rich {
     font-size: 13.5px;
   }
 }

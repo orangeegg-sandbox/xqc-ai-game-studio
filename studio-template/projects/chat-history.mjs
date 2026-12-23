@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { id } from './model.mjs';
+import { chatLabel } from './chat-label.mjs';
 import { locked, readFile, requireThat, writeAtomic } from './files.mjs';
 
 const line = z
@@ -95,14 +96,14 @@ export function chatHistory(directoryFor, records, read) {
       if (order(job, { created: row.created, id: row.first }) <= 0) {
         row.first = job.id;
         row.created = job.created;
-        row.auto = short(job.prompt, 95);
+        row.auto = chatLabel(job.prompt);
       }
       if (job.created >= row.lastTime) {
         row.lastTime = job.created;
         row.agent = job.agent;
         row.subject = subject;
         row.kind = kind;
-        row.preview = short(job.reply || job.prompt, 150);
+        row.preview = chatLabel(job.reply || job.prompt, 150);
       }
       if (!query || job.created < (row.hitTime ?? 0)) continue;
       for (const value of [
@@ -155,7 +156,7 @@ export function chatHistory(directoryFor, records, read) {
     const start = Math.max(0, end - pageSize);
     const info = settings(project, thread);
     const root = directoryFor(project);
-    const title = info.title || (turns.length ? short(read(project, turns[0].id, root).prompt, 95) : '');
+    const title = info.title || (turns.length ? chatLabel(read(project, turns[0].id, root).prompt) : '');
     return {
       id: thread,
       title,
