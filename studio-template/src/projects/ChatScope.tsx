@@ -21,7 +21,7 @@ export type Scope = {
   layers?: { name: string; id: string }[];
 };
 export type ScreenLink = (screen: HudScreen, layer: string) => void;
-const names = {
+export const scopeNames = {
   hud: 'Game UI',
   board: 'Canvas',
   scene: 'Canvas · Flow',
@@ -55,7 +55,7 @@ export function ScopeName({ scope }: { scope: Scope }) {
   return (
     <span className="chat-location">
       <small>
-        {ui(names[scope.kind])}
+        {ui(scopeNames[scope.kind])}
         {scope.view && <> · {scope.view === 'draft' ? ui('Draft') : ui('In game')}</>}
       </small>
       <b>

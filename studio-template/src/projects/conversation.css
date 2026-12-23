@@ -22,7 +22,7 @@
   flex: 0 1 auto;
   padding: 3px 4px 3px 8px;
   border-radius: 7px;
-  max-width: calc(100% - 99px);
+  max-width: 100%;
 }
 .ct-heading .chat-scope button:first-child {
   flex: 1;

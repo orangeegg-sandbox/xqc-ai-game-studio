@@ -85,6 +85,8 @@ export type Recent = {
   scenes: number;
   reviews: number;
   pitch?: string;
+  path?: string;
+  unavailable?: boolean;
   issue?: boolean;
   recoverable?: boolean;
 };

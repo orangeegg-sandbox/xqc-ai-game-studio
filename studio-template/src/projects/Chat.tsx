@@ -33,7 +33,9 @@ import {
   ArrowDown,
   ListPlus,
   BookmarkPlus,
-  MessagesSquare,
+  History,
+  ChevronDown,
+  SquarePen,
   FileOutput,
   Info as InfoIcon,
   Plus,
@@ -60,10 +62,13 @@ import { ChatReply, ChatActivity, CopyText } from './ChatReply';
 import { ModePicker, type Mode } from './ChatControls';
 import { maxChatImages } from '../../projects/chat-files.mjs';
 import './conversation.css';
+import { ChatHistory } from './ChatHistory';
+import { useChatHistory } from './useChatHistory';
 
 const WorldPreview = lazy(() => import('./WorldPreview'));
-type Job = {
+export type Job = {
   id: string;
+  thread?: string;
   project: string;
   agent: Agent;
   generation?: Selection;
@@ -107,6 +112,7 @@ type Job = {
 type Visual = { card: string; media: string; blob: string; title: string; sketch: boolean };
 const visualKey = (v: Visual) => [v.card, v.media, v.blob].join('/');
 type Props = {
+  workspace: import('../components/TopBar').StudioTab | 'review';
   canvasRequest?: CanvasRequest;
   clearCanvasRequest: () => void;
   remember: (title: string, note: string, target?: ChatTarget, review?: string) => void;
@@ -264,6 +270,7 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
 }
 
 export function Chat({
+  workspace,
   canvasRequest,
   clearCanvasRequest,
   remember,
@@ -330,12 +337,15 @@ export function Chat({
   const scope = target ? candidate : undefined;
   const draftingUI = target?.kind === 'hud' && target.view === 'draft';
   const [messages, updateDrafts] = useState<Record<string, string>>({});
-  const draftKey = targetKey || selection?.review || 'general';
+  const history = useChatHistory(project.id);
+  const draftKey = JSON.stringify([history.id, targetKey || selection?.review || 'general']);
   const draft = staged ?? messages[draftKey] ?? '';
   const compose = (value: string) =>
     isolated ? stage(value) : updateDrafts((old) => ({ ...old, [draftKey]: value }));
-  const [jobs, replaceJobs] = useState<Job[]>([]);
-  const [follow, link] = useState('');
+  const jobs = history.jobs;
+  const [running, setRunning] = useState<Job>();
+  const [quoted, link] = useState<Job>();
+  const follow = quoted?.id;
   const capability = restricted ? undefined : providers.connection(project.id, provider);
   const installed = provider === 'local' || providers.catalog?.agents[provider].available;
   const needKey = provider === 'deepseek' && installed === false;
@@ -376,12 +386,14 @@ export function Chat({
   const [restoring, confirmRestore] = useState<Job>();
   const list = useRef<HTMLDivElement>(null);
   const last = jobs.at(-1);
-  const running = jobs.find(ongoing);
   const tied = project.plan.reviews.find((r) => r.id === selection?.review);
   const mark = tied?.notes.find((m) => m.id === selection?.mark);
-  const previous = isolated ? undefined : jobs.find((j) => j.id === follow && reusable(j));
+  const previous =
+    !isolated && quoted && (quoted.thread ?? quoted.project) === history.id && reusable(quoted)
+      ? quoted
+      : undefined;
   useEffect(() => {
-    link('');
+    link(undefined);
     holdBrief(undefined);
     setPicks({});
     setDesign(false);
@@ -463,7 +475,7 @@ export function Chat({
   useEffect(() => {
     if (isolated) {
       setDesign(false);
-      link('');
+      link(undefined);
       allow(false);
       expand(true);
     }
@@ -503,7 +515,7 @@ export function Chat({
   }, [open, provider, restricted, installed, project.id]);
   function resetAgentDraft() {
     allow(false);
-    link('');
+    link(undefined);
     fail('');
   }
   useEffect(resetAgentDraft, [provider]);
@@ -514,7 +526,7 @@ export function Chat({
   useEffect(() => allow(false), [selection, mode, project.plan]);
   useEffect(() => {
     detach('');
-    link('');
+    link(undefined);
     setDesign(false);
     expand(false);
   }, [targetKey]);
@@ -558,7 +570,7 @@ export function Chat({
     }
     if (cards.length === 1 && !draft.trim()) compose(ui('Develop this idea'));
     setChosen(offered.filter((v) => picks[draftKey]?.[v.media] !== null).slice(0, maxCanvasImages));
-    link('');
+    link(undefined);
     expand(true);
     clearCanvasRequest();
   }, [open, canvasRequest?.token, targetKey, detached, isolated, selection]);
@@ -570,9 +582,8 @@ export function Chat({
     const abort = new AbortController();
     const onUpdate = async (record: Job) => {
       if (abort.signal.aborted || record.project !== project.id) return;
-      replaceJobs((prev) =>
-        [...prev.filter((j) => j.id !== record.id), record].sort((a, b) => a.created - b.created).slice(-80),
-      );
+      history.observe([record]);
+      setRunning((job) => (ongoing(record) ? record : job?.id === record.id ? undefined : job));
       const rev = record.lastRevision;
       if (!rev || !record.saveFrom || seen.current.has(rev)) return;
       seen.current.add(rev);
@@ -596,7 +607,8 @@ export function Chat({
       const data = await api<{ jobs: Job[]; connections: Capability[] }>(base);
       if (abort.signal.aborted) return;
       providers.observe(project.id, data.connections ?? [], version);
-      replaceJobs(data.jobs);
+      history.connect(data.jobs);
+      setRunning(data.jobs.find(ongoing));
       disconnected(false);
       const res = await request(base + '/events', undefined, abort.signal);
       const stream = res.body!.pipeThrough(new TextDecoderStream()).getReader();
@@ -643,6 +655,43 @@ export function Chat({
     } else scrollDown();
   }, [last?.id, last?.status, last?.updated, open]);
 
+  useEffect(() => {
+    const anchor = history.jump;
+    if (!anchor || !open) return;
+    const id = anchor.before ?? anchor.id;
+    if (!id) return scrollDown();
+    const el = list.current?.querySelector<HTMLElement>('[data-turn="' + id + '"]');
+    if (!el) return;
+    el.scrollIntoView({ block: 'start' });
+    if (anchor.before) return;
+    el.classList.add('ch-hit');
+    const t = setTimeout(() => el.classList.remove('ch-hit'), 2300);
+    return () => {
+      clearTimeout(t);
+      el.classList.remove('ch-hit');
+    };
+  }, [history.jump]);
+  const switchingDisabled = posting || uploads.loading || !!providers.connecting || isolated;
+  const runningThread = running?.thread ?? running?.project;
+  async function selectChat(id?: string, hit?: string) {
+    if (switchingDisabled || history.loading) return;
+    if (id) {
+      if (!(await history.load(id, hit))) return;
+    } else history.start();
+    history.display(false);
+    link(undefined);
+    setDesign(false);
+    allow(false);
+    setSelection(undefined);
+    prepare(null);
+    place(undefined);
+    expand(false);
+    fail('');
+    rememberForMessage(true);
+    following.current = true;
+    if (!hit) requestAnimationFrame(() => composer.current?.focus());
+  }
+
   async function operate(fn: () => Promise<void>) {
     post(true);
     fail('');
@@ -667,6 +716,8 @@ export function Chat({
       const reviewed = selectedText(project.plan, null, null, false, null, selection, { prompt, target });
       await api(base + '/tasks', {
         id: uid(),
+        thread: history.id,
+        workspace: isolated ? 'general' : workspace,
         revision: saved.revision,
         agent: 'local',
         mode: 'Plan',
@@ -699,6 +750,8 @@ export function Chat({
       }
       const payload = {
         id: uid(),
+        thread: history.id,
+        workspace: isolated ? 'general' : workspace,
         revision: saved.revision,
         agent: provider,
         generation: local ? undefined : selectionSettings,
@@ -755,7 +808,7 @@ export function Chat({
       }
       setDesign(false);
       setSelection();
-      link('');
+      link(undefined);
       allow(false);
       prepare(null);
       expand(false);
@@ -832,7 +885,7 @@ export function Chat({
         chooseMode('Plan');
         compose(job.prompt);
         setSelection(job.reference);
-        link(job.id);
+        link(job);
       }
       confirmRestore(undefined);
     });
@@ -854,6 +907,8 @@ export function Chat({
     !fileError &&
     !uploads.error &&
     !posting &&
+    !history.loading &&
+    !history.newer &&
     !running &&
     !offline &&
     !!intent &&
@@ -880,40 +935,32 @@ export function Chat({
         </div>
       )}
       <div className="chat-head">
-        <div className="sf-line ct-heading">
-          <MessagesSquare />
-          {scope ? (
-            <div className="chat-scope sf-line" data-chat-scope={scope.kind}>
-              <button type="button" title={ui('Review message')} onClick={() => previewContext(true)}>
-                <ScopeName scope={scope} />
-              </button>
-              <button
-                className="ic"
-                aria-label={ui('Remove selection')}
-                title={ui('Remove selection')}
-                onClick={() => detach(targetKey)}
-              >
-                <X />
-              </button>
-            </div>
-          ) : tied ? (
-            <button
-              type="button"
-              className="chat-scope"
-              data-chat-scope="review"
-              onClick={() => previewContext(true)}
-            >
-              <span className="chat-location">
-                <small>{ui('Compare')}</small>
-                <b>{tied.name}</b>
-              </span>
-            </button>
-          ) : (
-            <strong>{ui('Chat')}</strong>
-          )}
+        <div className="sf-line ch-bar">
+          <button
+            type="button"
+            className="ch-title"
+            aria-label={ui('Chat history')}
+            title={ui('Chat history')}
+            aria-haspopup="dialog"
+            onClick={() => history.display(true)}
+          >
+            <History />
+            <span>{history.title || ui('Chat history')}</span>
+            <ChevronDown />
+          </button>
           <button
             type="button"
             className="ic push"
+            aria-label={ui('New chat')}
+            title={ui('New chat')}
+            disabled={switchingDisabled || history.loading}
+            onClick={() => selectChat()}
+          >
+            <SquarePen />
+          </button>
+          <button
+            type="button"
+            className="ic"
             aria-label={ui('Providers')}
             title={ui('Providers')}
             onClick={() => providers.show(true)}
@@ -930,6 +977,37 @@ export function Chat({
             <X />
           </button>
         </div>
+        {(scope || tied) && (
+          <div className="sf-line ct-heading">
+            {scope ? (
+              <div className="chat-scope sf-line" data-chat-scope={scope.kind}>
+                <button type="button" title={ui('Review message')} onClick={() => previewContext(true)}>
+                  <ScopeName scope={scope} />
+                </button>
+                <button
+                  className="ic"
+                  aria-label={ui('Remove selection')}
+                  title={ui('Remove selection')}
+                  onClick={() => detach(targetKey)}
+                >
+                  <X />
+                </button>
+              </div>
+            ) : tied ? (
+              <button
+                type="button"
+                className="chat-scope"
+                data-chat-scope="review"
+                onClick={() => previewContext(true)}
+              >
+                <span className="chat-location">
+                  <small>{ui('Compare')}</small>
+                  <b>{tied.name}</b>
+                </span>
+              </button>
+            ) : null}
+          </div>
+        )}
         {blocked && (
           <div className="chat-scope sf-line" role="status" data-chat-scope="private">
             <b>{ui('Human only')}</b>
@@ -956,7 +1034,17 @@ export function Chat({
           stick(following.current);
         }}
       >
-        {!jobs.length && (
+        {history.earlier && jobs.length > 0 && (
+          <button
+            type="button"
+            className="chat-link ch-pager"
+            disabled={history.loading}
+            onClick={() => history.load(history.id, undefined, jobs[0].id)}
+          >
+            {ui('Load earlier messages')}
+          </button>
+        )}
+        {!jobs.length && !history.loading && (
           <div className="chat-welcome">
             <h3>
               {local
@@ -1031,7 +1119,7 @@ export function Chat({
           </div>
         )}
         {jobs.map((job) => (
-          <section key={job.id} className="chat-turn" data-status={job.status}>
+          <section key={job.id} className="chat-turn" data-turn={job.id} data-status={job.status}>
             <div className="ct-question">
               {job.context.files && <ChatFiles items={job.context.files} project={project.id} job={job.id} />}
               <div className="chat-user">
@@ -1248,7 +1336,7 @@ export function Chat({
                     title={ui(follow === job.id ? 'Remove quote' : 'Quote this exchange')}
                     aria-label={ui(follow === job.id ? 'Remove quote' : 'Quote this exchange')}
                     aria-pressed={follow === job.id}
-                    onClick={() => link(follow === job.id ? '' : job.id)}
+                    onClick={() => link(follow === job.id ? undefined : job)}
                   >
                     <Quote />
                   </button>
@@ -1258,7 +1346,40 @@ export function Chat({
           </section>
         ))}
       </div>
-      {!atBottom && !!jobs.length && (
+      {history.show && (
+        <ChatHistory
+          history={history}
+          project={stored.plan.name}
+          disabled={switchingDisabled}
+          select={(id, hit) => void selectChat(id, hit)}
+        />
+      )}
+      {runningThread && runningThread !== history.id && (
+        <button
+          type="button"
+          className="chat-link ch-pager"
+          disabled={switchingDisabled || history.loading}
+          onClick={() => selectChat(runningThread)}
+        >
+          {ui('View running chat')}
+        </button>
+      )}
+      {history.newer && (
+        <button
+          type="button"
+          className="chat-link ch-pager"
+          disabled={history.loading}
+          onClick={() => history.load(history.id)}
+        >
+          {ui('Return to latest messages')}
+        </button>
+      )}
+      {!history.show && history.error && (
+        <p role="alert" className="chat-offline problem">
+          {history.error}
+        </p>
+      )}
+      {!atBottom && !history.newer && (!runningThread || runningThread === history.id) && !!jobs.length && (
         <div className="ct-jump">
           <button
             type="button"
@@ -1370,7 +1491,7 @@ export function Chat({
                     type="button"
                     className="ic push"
                     aria-label={ui('Remove quoted exchange')}
-                    onClick={() => link('')}
+                    onClick={() => link(undefined)}
                   >
                     <X />
                   </button>
@@ -1478,7 +1599,7 @@ export function Chat({
                   disabled={!!running || posting || !!providers.connecting}
                   onSwitch={resetAgentDraft}
                 />
-                {running ? (
+                {running && runningThread === history.id ? (
                   <button
                     type="button"
                     className="ct-send ct-stop"

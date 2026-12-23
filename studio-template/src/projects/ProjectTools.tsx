@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { api, message, projectPath, type Project, type Recent } from './api';
 import { Dialog, Field } from './ui';
+import { NewProjectForm, ProjectLocation, RevealProject } from './ProjectLocation';
 import { capture, Evidence, openHotaru } from './Engine';
 import { ReviewPage } from './Review';
 import type { Workspace } from './workspace';
@@ -44,7 +45,6 @@ export function ProjectPicker({
   const [recent, list] = useState<Recent[]>([]);
   const [query, search] = useState('');
   const [creating, create] = useState(false);
-  const [name, rename] = useState('');
   const [busy, wait] = useState(false);
   const [error, fail] = useState(startupError || '');
   const input = useRef<HTMLInputElement>(null);
@@ -68,34 +68,28 @@ export function ProjectPicker({
     }
   }
   const projectUrl = (p: Pick<Project, 'id'>, view = 'canvas') => '/?project=' + p.id + '&view=' + view;
-  const filtered = recent.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const filtered = recent.filter((p) =>
+    (p.name + ' ' + (p.path ?? '')).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const cancelCreation = () => {
+    create(false);
+    fail('');
+  };
   return (
     <Dialog
       title={creating ? ui('New project') : ui('Projects')}
       close={() => {
-        if (!busy) creating ? create(false) : close();
+        if (!busy) creating ? cancelCreation() : close();
       }}
     >
       {creating ? (
-        <form
-          className="sf-stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (name.trim())
-              void run(async () => projectUrl(await api<Project>('projects', { name: name.trim() })));
-          }}
-        >
-          <Field label={ui('Project name')} value={name} update={rename} focus />
-          <p>{ui('Start with a blank local canvas. You can connect an engine and an agent later.')}</p>
-          <div className="sf-line">
-            <button type="button" className="sf-btn" onClick={() => create(false)}>
-              {ui('Cancel')}
-            </button>
-            <button className="sf-btn primary push" disabled={!name.trim() || busy}>
-              {ui('Create project')}
-            </button>
-          </div>
-        </form>
+        <NewProjectForm
+          busy={busy}
+          submit={(name, location) =>
+            void run(async () => projectUrl(await api<Project>('projects', { name, location })))
+          }
+          cancel={cancelCreation}
+        />
       ) : (
         <>
           <div className="sf-line sf-picker-head">
@@ -129,7 +123,14 @@ export function ProjectPicker({
               <FileUp />
               {ui('Import backup')}
             </button>
-            <button className="sf-btn primary" disabled={busy} onClick={() => create(true)}>
+            <button
+              className="sf-btn primary"
+              disabled={busy}
+              onClick={() => {
+                fail('');
+                create(true);
+              }}
+            >
               <Plus />
               {ui('New project')}
             </button>
@@ -137,49 +138,60 @@ export function ProjectPicker({
           <div className="sf-picker-list">
             <h3>{ui('Local projects')}</h3>
             {filtered.map((p) => (
-              <button
-                key={p.id}
-                title={p.id}
-                aria-current={local?.id === p.id ? 'true' : undefined}
-                disabled={busy || (p.issue && !p.recoverable)}
-                onClick={() => {
-                  if (local?.id === p.id && !p.issue) {
-                    close();
-                    return;
-                  }
-                  if (!p.issue) void run(async () => projectUrl(p));
-                  else if (
-                    confirm(
-                      ui(
-                        'Restore the previous valid revision as a separate copy? The original will be kept.',
-                      ),
+              <div className="sp-project" key={p.id}>
+                <button
+                  title={p.path ?? p.id}
+                  aria-current={local?.id === p.id ? 'true' : undefined}
+                  disabled={busy || (p.issue && !p.recoverable)}
+                  onClick={() => {
+                    if (local?.id === p.id && !p.issue) {
+                      close();
+                      return;
+                    }
+                    if (!p.issue) void run(async () => projectUrl(p));
+                    else if (
+                      confirm(
+                        ui(
+                          'Restore the previous valid revision as a separate copy? The original will be kept.',
+                        ),
+                      )
                     )
-                  )
-                    void run(async () => projectUrl(await api<Project>(projectPath(p.id) + '/recover', {})));
-                }}
-              >
-                {p.id === local?.id ? <FolderOpen /> : <Folder />}
-                <span>
-                  <strong>{p.name}</strong>
-                  <small>
-                    {p.issue
-                      ? p.recoverable
-                        ? ui('Restore previous revision as a copy')
-                        : ui('Unsupported or damaged file. The original was kept.')
-                      : p.scenes +
-                        (p.scenes === 1 ? ui(' scene · ') : ui(' scenes · ')) +
-                        p.reviews +
-                        (p.reviews === 1 ? ui(' review') : ui(' reviews'))}
-                  </small>
-                </span>
-                {local?.id === p.id ? (
-                  <Check className="push good" />
-                ) : (
-                  <small className="push">
-                    {p.updated ? new Date(p.updated).toLocaleString(language, { hour12: false }) : ''}
-                  </small>
-                )}
-              </button>
+                      void run(async () =>
+                        projectUrl(await api<Project>(projectPath(p.id) + '/recover', {})),
+                      );
+                  }}
+                >
+                  {p.id === local?.id ? <FolderOpen /> : <Folder />}
+                  <span>
+                    <strong>{p.name}</strong>
+                    <small>
+                      {p.unavailable
+                        ? ui('Project folder unavailable')
+                        : p.issue
+                          ? p.recoverable
+                            ? ui('Restore previous revision as a copy')
+                            : ui('Unsupported or damaged file. The original was kept.')
+                          : p.scenes +
+                            (p.scenes === 1 ? ui(' scene · ') : ui(' scenes · ')) +
+                            p.reviews +
+                            (p.reviews === 1 ? ui(' review') : ui(' reviews'))}
+                    </small>
+                    {p.path && (
+                      <small className="sp-path" dir="auto">
+                        {p.path}
+                      </small>
+                    )}
+                  </span>
+                  {local?.id === p.id ? (
+                    <Check className="push good" />
+                  ) : (
+                    <small className="push">
+                      {p.updated ? new Date(p.updated).toLocaleString(language, { hour12: false }) : ''}
+                    </small>
+                  )}
+                </button>
+                {!p.issue && <RevealProject compact id={p.id} fail={fail} />}
+              </div>
             ))}
             {!filtered.length && (
               <p>
@@ -328,9 +340,7 @@ export function ProjectPicker({
               </button>
             </div>
           </div>
-          <small>
-            {ui('Projects and images are saved in .studio/projects. Imports create separate copies.')}
-          </small>
+          <small>{ui('Imports create separate copies in Studio storage.')}</small>
         </>
       )}
       {error && (
@@ -408,6 +418,7 @@ export function Overview({
           {ui('Project Intelligence')}
         </button>
       </div>
+      <ProjectLocation id={w.id} />
       <div className="sf-fields">
         <label className="sf-field">
           {ui('Progression checks')}

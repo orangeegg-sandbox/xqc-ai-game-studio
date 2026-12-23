@@ -1231,6 +1231,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             )}
             <div className="workbench project-chat" hidden={!local.chat} style={{ width: chatWidth }}>
               <Chat
+                workspace={reviewing ? 'review' : activeTab}
                 canvasRequest={local.canvasRequest}
                 clearCanvasRequest={() => local.requestCanvasChat(undefined)}
                 remember={(title,note,subject,review)=>{

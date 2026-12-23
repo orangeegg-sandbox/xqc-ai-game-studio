@@ -277,7 +277,48 @@
   color: var(--muted);
   margin: 12px 0 6px;
 }
-.sf-picker-list > button {
+.sp-project {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sp-project > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.sp-project > button:first-child > small {
+  flex: none;
+  white-space: nowrap;
+}
+.sp-project .sp-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-project .sp-reveal {
+  flex: none;
+  color: var(--sub);
+}
+.sp-destination {
+  display: grid;
+  gap: 4px;
+  margin-block: 10px;
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: var(--wash);
+  min-width: 0;
+}
+.sp-destination > span {
+  font: 11.5px/1.5 var(--font-mono, monospace);
+  color: var(--sub);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+@media (max-width: 560px) {
+  .sp-project > button:first-child > small { display: none; }
+}
+.sf-picker-list > button,
+.sp-project > button:first-child {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -286,17 +327,20 @@
   width: 100%;
   text-align: left;
 }
-.sf-picker-list > button span {
+.sf-picker-list > button span,
+.sp-project > button:first-child span {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
-.sf-picker-list > button > svg {
+.sf-picker-list > button > svg,
+.sp-project > button:first-child > svg {
   color: var(--accent);
 }
 .sf-picker-list > button:hover,
-.sf-picker-list > button[aria-current] {
+.sf-picker-list > button[aria-current],
+.sp-project > button:first-child:is(:hover, [aria-current]) {
   background: var(--pale);
 }
 .sf-picker-list > button.sf-ferry-row {
