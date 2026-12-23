@@ -2,6 +2,8 @@
 
 2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[開始使用](guide.zh-Hant.md) · [驗收紀錄及限制](progress.md) · [實機前後對照](evidence/real-comparison.png)
 
+**2026 年 12 月 23 日 · 同一個工作區測試玩法和美術**　[提燈守衛](lantern-guard.zh-Hant.md)用四張白板檢查預警、玩家反應、時間軸及視覺要求。Human only 保留舊構思供人參考。Art direction 從一個共用段落整理視覺提示。試改格擋窗口後發現時間軸長度和規則文字仍要分開核對。
+
 **2026 年 12 月 22 日 · 共用物件和七種白板**　[Harbour Sprint](evidence/sprint-live-main.png) 以沒有劇情的計時賽示範共用設計、混合卡片、循環分支及時間軸。**Game Bible** 和 **Canvas** 為主要設計入口，流程、房間和規則為可選工具。見[繁中指南](canvas.zh-Hant.md)。
 
 **2026 年 12 月 22 日 · 世界編輯器與企劃分析**　[六個房間和兩個結局](evidence/lantern-world.png)使用同一份故事資料檢查分支、背包、門檻和碰撞。可以[追蹤機制的用途](evidence/lantern-impact.png)、保留決定歷史、檢查工時及在 Chat 批准前試走。見[實作指南](world.zh-Hant.md)。

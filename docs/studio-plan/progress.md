@@ -4,6 +4,22 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 23 日 · 提燈守衛的兩個設計練習
+
+[操作和觀察結果](lantern-guard.zh-Hant.md) · [玩法](evidence/guard-system-live.png) · [美術來源](evidence/guard-art-live.png) · [提示預覽](evidence/guard-prompt-live.png) · [實際工作稿](evidence/guard-lantern.md)
+
+在獨立專案先測試原有功能。舊版整板工作稿及測試助理收到的企劃摘要都含已擱置的招式，燈籠素材提示卻缺少已連結的美術段落和色碼。加入 Human only 及 Art direction 後，重新執行同一組檢查。區分作者能夠查閱的內容、可供助理使用的資料和本次選取的圖片。沒有新增戰鬥或美術主分頁。
+
+| 測試 | 結果 |
+| --- | --- |
+| [資料及服務](../../studio-template/tests/design-context.test.mjs) | 核對舊企劃、保留原稿的備份、阻止私密或過期的選取、共享來源及分鏡副本、跨板引用、搬移及移除父項、隱藏的相同圖片、先前訊息、獨立素材和指引長度。 |
+| [瀏覽器](../../studio-template/scripts/check-design-context.mjs) | 實際試走兩個分支，核對 440 至 600 ms 的格擋時間。測試關閉與恢復來源、文件和白板權限、訊息、素材工作稿、ZIP、調色盤、跨板更新、復原、新增草稿及繁中深色小視窗。 |
+| 數值一致性 | 用獨立副本把 Window 從 160 ms 改為 200 ms。三張白板都顯示 200 ms。時間軸的 Duration 和規則文字仍為 160 ms。[查看刻意產生的不一致](evidence/guard-timing-gap.png)。交付的專案保持原來的 160 ms。 |
+| 交接檢查 | 實際擷取《螢火橋》茶屋畫面，核對美術指引可供角色、HUD 原稿及 UI 分析使用。測試模型接收的資料、工作稿和明確選取的圖片均有核對。本輪使用離線替身，沒有向任何真實模型送出要求。 |
+| 回歸 | 嚴格 TypeScript、Vite 建置及 111 項單元測試通過。26 組瀏覽器測試均已通過，其中兩組在修正測試時序後重跑。競速測試先等候專案網址完成切換。音效測試在排程當下記錄音訊時鐘，維持原來的 90 ms 目標和誤差界限。既有 Zod 註解及大型檔案建置提示仍在。 |
+
+**可攜副本**　`HotaruLanternGuard.zip` 有 15 個檔案、3,647,673 位元組，SHA-256 為 `e05ab71afd9604d0f377120a67b5daaea5adffe744f1e8e5c812bce5f559eff6`。已逐檔核對、匯入新儲存目錄及重新匯出。備份保留四張白板、七個段落、兩張圖片和受限項目。交給助理的文字範例另放在 `Handoff`。在本機開啟五個入口，確認當時既有五個範例的內容及版本保持不變。
+
 ## 2026 年 12 月 23 日 · 多層白板、草圖與討論
 
 [柳岸村操作指南](willowbank.zh-Hant.md) · [起始白板](evidence/willowbank.png) · [修改草圖](evidence/willowbank-edit.png) · [延伸構思](evidence/willowbank-connected.png) · [跟進討論](evidence/willowbank-follow.png)

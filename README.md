@@ -1,6 +1,6 @@
 # xQc AI Game Studio · Local projects
 
-[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [用草圖設計柳岸村](docs/studio-plan/willowbank.zh-Hant.md) · [共用設計物件和七種白板](docs/studio-plan/canvas.zh-Hant.md) · [世界編輯器與企劃分析](docs/studio-plan/world.zh-Hant.md) · [企劃對話、素材及引擎](docs/studio-plan/project-agent.zh-Hant.md) · [角色動畫與 Aseprite](docs/studio-plan/characters.zh-Hant.md) · [遊戲介面](docs/studio-plan/game-ui.zh-Hant.md) · [動畫、聲音及任務](docs/studio-plan/creative.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
+[操作指南 · 繁體中文](docs/studio-plan/guide.zh-Hant.md) · [提燈守衛、AI 範圍與美術方向](docs/studio-plan/lantern-guard.zh-Hant.md) · [用草圖設計柳岸村](docs/studio-plan/willowbank.zh-Hant.md) · [共用設計物件和七種白板](docs/studio-plan/canvas.zh-Hant.md) · [世界編輯器與企劃分析](docs/studio-plan/world.zh-Hant.md) · [企劃對話、素材及引擎](docs/studio-plan/project-agent.zh-Hant.md) · [角色動畫與 Aseprite](docs/studio-plan/characters.zh-Hant.md) · [遊戲介面](docs/studio-plan/game-ui.zh-Hant.md) · [動畫、聲音及任務](docs/studio-plan/creative.zh-Hant.md) · [實測結果](docs/studio-plan/progress.md) · [Roadmap](docs/studio-plan/README.md) · [First implementation brief](docs/studio-plan/persistent.zh-Hant.md)
 
 Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last Lantern** and **Space Hoops** are interactive examples with temporary edits. Click the **Studio ▾** menu at top left or the **+** beside the games to open [Projects](http://127.0.0.1:5173/?projects=1). Choose **New project** for a saved local plan. Game Bible and Canvas lead the seven main workspaces. The original drawing tools, resizable panels, command palette, light and dark themes and review queue remain available.
 
@@ -13,6 +13,15 @@ Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last L
 - **Sounds** has seven event slots, local instruments, recorded clip import, saved takes and WAV or mix export. Test the mix in Hotaru before switching Play to it.
 - **Tasks** saves a four-column board with links to reviews, UI layers, designs, scenes, clips and sounds. **Queue → Copy notes to Tasks** keeps the text in the project. Attachment previews and the manual queue stay in the browser session.
 - **Chat** shows the selection and project excerpts for each message. Use **Local planner** offline or choose **Codex** for a model response. Review linked changes across tabs, rehearse a route before approval, or use Auto for supported edits. Chat can also propose Hotaru UI drafts and a specific change to the ferry crate.
+
+## Test one game mechanic and its art direction
+
+In **My projects**, choose **Hotaru · Lantern Guard**. Open [Guard & counter](docs/studio-plan/evidence/guard-system-live.png) to see the guard, the input window and the light that tells the player when to act. Try **Follow flow** on **Try both responses** and **Edit timeline** on **Attack timing**. The three boards reuse Game Bible properties. Timeline durations and rule text remain independent, and a player still has to try the mechanic in a game.
+
+- **Hide from AI** keeps an idea readable on the board while excluding it from new Studio agent requests and briefs. Open the card’s status icon or use the eye icon beside a Bible section. A shared source applies to all its pins. Hiding a board also covers its child boards. Use **Human only** again to restore access. Backups include the private material. The setting cannot recall earlier messages or identify separately copied prose.
+- **Art direction** uses a single Game Bible section. Open the palette on Canvas to pick, create or promote a source. In **Assets → Guard lantern · prop → Prompt & handoff**, inspect [the included rules and colours](docs/studio-plan/evidence/guard-prompt-live.png). You can omit the guidance for one prompt. Choose **Art direction image** explicitly to include its picture.
+
+[Traditional Chinese study and instructions](docs/studio-plan/lantern-guard.zh-Hant.md) · [Example prompt](docs/studio-plan/evidence/guard-lantern.md)
 
 ## Sketch a village and discuss it on Canvas
 

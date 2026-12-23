@@ -13,6 +13,10 @@
 - **想先發展一個構思**　在 [Willowbank Village](willowbank.zh-Hant.md) 選取有草圖的卡片，按 **Ask agent**。用 **Local planner** 試 `展開這個構思`，或改用支援圖片的 Codex 查看勾選的草圖。留言和狀態可以連同企劃修改一起預覽、批准及還原。
 - **想用自己的遊戲**　選 **New project**，在 Game Bible 寫下玩家目標和一條可驗收的要求。到 Canvas → Project tools → Flow 建立第一幕，設定起點。未選定引擎也可以繼續規劃。
 
+## 先決定助理可以看甚麼
+
+**Human only** 的來源會在整理企劃、已選內容、摘要、圖片和工作稿前排除。選取包含人員專用項目時，先清除這些選取再傳送。**Smart** 可在視覺問題中加入指定的美術指引。**Selection only** 不另加專案美術指引。開啟 **Review message** 可以核對實際內容。見[提燈守衛的前後比較](lantern-guard.zh-Hant.md)。
+
 ## 在 Chat 加一幕
 
 1. 在 Canvas 開啟要使用的白板，或在 Canvas → Project tools → Flow 點選相鄰場景。開啟 **Chat**，先選 **Local planner → Plan**。本機規劃器用固定規則辨認常見指令，毋須登入或使用額度。

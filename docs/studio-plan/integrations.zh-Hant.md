@@ -4,6 +4,12 @@
 
 **第一輪實作**　React 工作台由本機 Node 服務管理專案、權限和工作。內置[遊戲連接管理](../../studio-template/projects/games.mjs)和[Codex 接駁](../../studio-template/projects/codex.mjs)已可使用。渡輪使用指定格式的私人副本，螢火橋使用已核對的外部遊戲目錄。下圖含後續構想。Godot 及 Unity 現可讀取獨立試走專案。跨引擎重拍、修改和回傳證據的公開插件介面仍在規劃中。[使用指南](guide.zh-Hant.md) · [驗收紀錄](progress.md)
 
+## 交給助理的範圍和美術來源
+
+[對外資料篩選](../../studio-template/projects/audience.mjs)從完整專案按識別碼整理可供助理使用的資料，包含子白板、分鏡的同步副本、引用卡、圖片和連結到受限來源的討論與任務。人工瀏覽的搜尋、Inspector 及整份專案備份仍使用完整版。伺服器會從已保存版本重新核對選項、引用、圖片和本次訊息摘要。受限的資料不會交給模型或離線規劃器。
+
+[美術指引](../../studio-template/projects/art-direction.mjs)以一個選填的 Game Bible 段落識別碼為來源。先取結構化屬性，再取段落文字。選定來源受限時，指引暫停。美術方向參考圖要在素材交接中另外選取。共用內容在建立新要求時讀取，既有候選的紀錄保持原樣。詳見[提燈守衛](lantern-guard.zh-Hant.md)。
+
 ## 白板層級、圖片和討論
 
 - [白板資料](../../studio-template/projects/board-data.mjs)以選填的 `parent` 指向同一專案的白板，原來的陣列保留同層次序。讀取或匯入時會檢查識別碼、失效父項和循環。移除父板會保留其子板。層級用於導覽，不會建立遊戲傳送點。

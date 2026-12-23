@@ -9,6 +9,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 - 想開始自己的遊戲，在左上角按 **Studio ▾ → New project（新增專案）**，或從[專案選單](http://127.0.0.1:5173/?projects=1)開啟上次的工作。毋須先選引擎、登入或使用 AI。
 - 直接按頂欄 **Play · Hotaru Crossing（螢火橋）** 進入外部 RPG。要先看概念圖，按 **Studio ▾ → 螢火橋**。想試驗可復原的 AI 改動，則選 **建立範例並擷取** 建立渡輪副本。
 - 進入私人企劃後，頂欄顯示專案名稱和儲存狀態。點名稱編輯 **Project overview**。**Ctrl+K** 可搜尋自己專案的卡片、文件、場景和審閱。
+- 想用同一份設計測試玩法和美術，選 **Hotaru · Lantern Guard**。試走格擋分支、核對出招節奏，將舊方案設為 **Human only**，再看指定的 **Art direction** 如何進入提燈素材的提示。見[提燈守衛實測](lantern-guard.zh-Hant.md)。
 - 想由草圖開始，選 **Willowbank Village**，沿着 **World → River valley → Willowbank** 打開村莊。選卡後可畫圖、附上參考、請助理延伸構思或直接留言。見[柳岸村操作示範](willowbank.zh-Hant.md)。
 - 想由玩法開始，在專案選單選 **Harbour Sprint**，從船隻、操控和加速回饋設計一圈計時賽。見[共用物件及七種白板](canvas.zh-Hant.md)。
 - 想先畫出整個世界，在 **Canvas → Project tools → World Editor** 選 **Sketch routes**，或從專案選單建立 **Hotaru · Lantern paths**。用 **Play world** 走到兩個結局，再看 **Project Intelligence** 的機制、道具、路線及工時檢查。[完整操作和範例](world.zh-Hant.md)
