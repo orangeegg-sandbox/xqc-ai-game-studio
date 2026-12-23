@@ -7,7 +7,7 @@ import { sectionText, objectInfo, resolvedFeature, checksFor } from './objects.m
 export { sectionText } from './objects.mjs';
 import { tagNames } from './sprite-sheet.mjs';
 import { events } from './hotaru-audio.mjs';
-import { starterMix, soundInfo } from './sounds.mjs';
+import { soundInfo } from './sounds.mjs';
 import { screenInfo, screens, contentKeys } from './hud-screens.mjs';
 
 const clean = (value) => String(value ?? '').trim();
@@ -202,8 +202,8 @@ export function sources(plan, hud) {
         { screen },
       );
     }
-  for (const key of events) {
-    const r = (plan.sounds?.draft ?? starterMix).events[key];
+  for (const key of plan.sounds ? events : []) {
+    const r = plan.sounds.draft.events[key];
     add(
       'sound',
       key,

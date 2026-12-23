@@ -4,7 +4,7 @@ import { recall, valueQuestion, valueAnswer } from './recall.mjs';
 import { artGuide } from './art-direction.mjs';
 import { agentPlan } from './audience.mjs';
 import { boardPath, canvasSummary } from './board-data.mjs';
-import { starterMix, soundInfo } from './sounds.mjs';
+import { soundInfo } from './sounds.mjs';
 import { objectInfo, resolvedFeature, sectionText, checksFor } from './objects.mjs';
 import { checkDesign } from './intelligence.mjs';
 import { findings, traditionalFindings } from './findings.mjs';
@@ -179,8 +179,8 @@ export function selectionContext(plan, target, connection) {
         detail: b.kind,
       };
   }
-  if (kind === 'sound' && Object.hasOwn(soundInfo, id)) {
-    const mix = plan.sounds?.draft ?? starterMix;
+  if (kind === 'sound' && plan.sounds && Object.hasOwn(soundInfo, id)) {
+    const mix = plan.sounds.draft;
     const { instrument, pitch, gain, delay, tempo } = mix.events[id];
     return {
       kind,

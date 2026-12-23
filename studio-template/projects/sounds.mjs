@@ -26,6 +26,12 @@ export const soundMix = z.strictObject({
   events: z.record(eventKey, recipe),
 });
 export const starterMix = soundMix.parse(defaultMix);
+// Reading a project must never populate it with sample content. A verified
+// game can supply a live mix until the author saves their own version.
+export function soundView(plan, connection) {
+  if (plan.sounds || !connection?.sound) return plan;
+  return { ...plan, sounds: { draft: starterMix, favorites: [], takes: [] } };
+}
 export const soundsSchema = z.strictObject({
   draft: soundMix,
   applied: soundMix.optional(),

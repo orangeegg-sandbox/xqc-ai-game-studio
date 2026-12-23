@@ -199,7 +199,10 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
         }
       }
       if (setting.disabled === hotaruId) return { connected: false, external: true };
-      if (!connected(project)) return { connected: false };
+      if (!connected(project))
+        return existsSync(join(store.folder(project), 'game', sceneFile))
+          ? { connected: false, savedScene: true }
+          : { connected: false };
       const { build, level } = base(project);
       return { connected: true, plugin, build, x: level.prop.crate_02.x };
     } catch {
@@ -243,7 +246,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
         writeAtomic(path, contents);
       }
       if (enabled) {
-        if (!existsSync(path)) writeAtomic(path, original);
+        requireThat(existsSync(path), 'Select a compatible scene file to connect this project.', 409);
         parseLevel(readFile(path, sizeLimit));
       }
       writeAtomic(setting(project), JSON.stringify({ plugin: enabled ? plugin.id : null }));
@@ -255,6 +258,8 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
   function example() {
     const { plan, images } = exampleData();
     const item = store.make(plan, images);
+    // Only explicit example creation may seed the bundled scene.
+    writeAtomic(scenePath(item.id), original);
     connect(item.id, true);
     return item;
   }
@@ -638,6 +643,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
   }
   return {
     scenePath,
+    hotaru,
     bundled(project) {
       requireThat(hotaru(project), 'Connect Hotaru Crossing first.', 409);
       return bundledClips(externalRoot);

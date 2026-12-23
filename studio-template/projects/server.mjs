@@ -17,7 +17,7 @@ import { guardBundle } from './guard-bundle.mjs';
 import { packageProject } from './delivery.mjs';
 import { assetService } from './asset-service.mjs';
 import { loadModel, saveModel, modelLimit } from './models.mjs';
-import { starterMix } from './sounds.mjs';
+import { soundView } from './sounds.mjs';
 import { loadSample, saveSample, decodeSample, encodeMix, importMix, soundLimit } from './audio-files.mjs';
 import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
@@ -335,9 +335,14 @@ export function studioHandler(storageRoot, options = {}) {
             const { revision } = await readBody(req, 1024);
             const state = store.get(id);
             requireThat(revision === state.revision, 'Project changed. Reopen before exporting.', 409);
+            const bank = soundView(
+              state.plan,
+              !state.plan.sounds && games.hotaru(id) ? games.status(id, state.plan) : undefined,
+            ).sounds;
+            requireThat(bank, 'This project has no sound mix.', 409);
             return download(
               'sounds.json',
-              encodeMix(state.plan.sounds?.draft ?? starterMix, (key) => loadSample(store.folder(id), key)),
+              encodeMix(bank.draft, (key) => loadSample(store.folder(id), key)),
             );
           }
           if (action === 'hud/open') {

@@ -7,6 +7,25 @@ import { selectedText } from '../projects/selection.mjs';
 import { createStore } from '../projects/store.mjs';
 import { createGames } from '../projects/games.mjs';
 
+test('new projects never connect to the ferry implicitly. Explicit examples and saved scenes remain usable', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'studio-unconnected-'));
+  const store = createStore(root),
+    games = createGames(store);
+  t.after(() => {
+    games.dispose();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const project = store.create('A blank game');
+  assert.deepEqual(games.status(project.id, project.plan), { connected: false });
+  assert.throws(() => games.connect(project.id, true), /compatible scene file/);
+  assert.equal(existsSync(games.scenePath(project.id)), false);
+  const example = games.example();
+  assert.ok(games.status(example.id, example.plan).connected);
+  assert.equal(games.connect(example.id, false).savedScene, true);
+  assert.ok(games.connect(example.id, true).connected);
+  assert.equal(existsSync(games.scenePath(project.id)), false);
+});
+
 test('only open numbers from the displayed pair are shared, even when comparing two game frames', () => {
   const note = (version, number, status = 'open') => ({
     id: String(number),

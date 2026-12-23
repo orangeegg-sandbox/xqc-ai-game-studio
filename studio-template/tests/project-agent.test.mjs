@@ -15,9 +15,33 @@ import { localPlan } from '../projects/local-planner.mjs';
 import { implementationRows, briefText } from '../projects/brief.mjs';
 import { defaultEngine } from '../projects/design.mjs';
 import { projectOutputSchema } from '../projects/codex.mjs';
+import { soundView } from '../projects/sounds.mjs';
+
+test('a new project never inherits sample UI, event cues or sound actions from an unconnected game', () => {
+  const plan = emptyPlan('Blank game');
+  const before = structuredClone(plan);
+  const target = { kind: 'sound', id: 'talk' };
+  const ctx = projectContext(plan, 'Suggest an effect for combat');
+  assert.equal(sources(plan).filter((row) => row.kind === 'sound' || row.kind === 'hud').length, 0);
+  assert.equal(selectionContext(plan, target), undefined);
+  assert.doesNotMatch(
+    JSON.stringify(ctx),
+    /Keeper greeting|At the teahouse|Lantern ignition|Offering a wish|Crossing at dusk/,
+  );
+  assert.throws(
+    () => proposeProject(plan, ctx, [{ tool: 'sound', event: 'talk', gain: 70, pitch: 0, delay: 0 }]),
+    /Choose a sound/,
+  );
+  const game = soundView(plan, { sound: true });
+  assert.equal(sources(game).filter((row) => row.kind === 'sound').length, 7);
+  assert.equal(selectionContext(game, target).title, 'Keeper greeting');
+  assert.equal(soundView(game, undefined), game);
+  assert.equal(soundView(plan, { sound: false }), plan);
+  assert.deepEqual(plan, before);
+});
 
 test('a highlighted HUD screen cannot pull the sound with the same key into a brief or vice versa', () => {
-  const p = emptyPlan('Separate sources');
+  const p = soundView(emptyPlan('Separate sources'), { sound: true });
   p.hud = { draft: JSON.parse(readFileSync(new URL('../../examples/hotaru-ui/ui.json', import.meta.url))) };
   const hud = { kind: 'hud', screen: 'wish', layer: 'objective' };
   const sound = { kind: 'sound', id: 'wish' };
@@ -312,7 +336,7 @@ test('removal requires Plan approval in Auto and protects reference art without 
 });
 
 test('structured tools update plain fields and drafts, leaving prior rich text and playing settings alone', () => {
-  const p = seed();
+  const p = soundView(seed(), { sound: true });
   p.sections[0].rich = true;
   p.sections[0].text = '<strong>Shield</strong>';
   const context = projectContext(p, 'Battle');

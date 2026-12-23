@@ -2,6 +2,7 @@ import { agentPlan, visibility, privateReview, privateTarget, reusableExchange }
 import { imagePicks, selectedImages } from './board-data.mjs';
 import { z } from 'zod';
 import { enabled } from './connectors.mjs';
+import { soundView } from './sounds.mjs';
 import { agents, builtInModels, choice, findModel, chatDefault } from './chat-models.mjs';
 import { digest, pngInfo, requireThat } from './files.mjs';
 import {
@@ -91,7 +92,10 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
   requireThat(item.revision === req.revision, '企劃已更新。請重新核對畫面和要求。', 409);
   const link = req.reference;
   const policy = visibility(item.plan);
-  const visible = agentPlan(item.plan, policy);
+  const needsMix =
+    !item.plan.sounds && (req.projectScope || req.target?.kind === 'sound') && ferry?.hotaru?.(project);
+  const connection = needsMix || req.target?.kind === 'hud' ? ferry.status(project, item.plan) : undefined;
+  const visible = agentPlan(soundView(item.plan, connection), policy);
   const review = link ? item.plan.reviews.find((r) => r.id === link.review) : null;
   requireThat(
     !privateTarget(policy, req.target) && !privateReview(policy, review, link),
@@ -214,7 +218,7 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
   );
   requireThat(!req.follow || previous?.reply, 'Previous exchange unavailable.', 409);
   const hud = req.target?.kind === 'hud';
-  const selected = selectionContext(visible, req.target, hud ? ferry.status(project, item.plan) : undefined);
+  const selected = selectionContext(visible, req.target, connection);
   requireThat(!req.target || selected, 'This selection changed. Reopen it before sending.', 409);
   requireThat(
     !hud || (!req.edit && (!review || review.hudScreen === req.target.screen)),
