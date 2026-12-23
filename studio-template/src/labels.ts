@@ -748,6 +748,21 @@ export const traditional = {
   'Delete rule': '刪除規則',
   'Delete scene': '刪除場景',
   'Delete section': '刪除段落',
+  'Document actions': '文件操作',
+  'Open document': '開啟文件',
+  'Delete document': '刪除文件',
+  'Delete this document?': '刪除這份文件？',
+  'Sections in this document': '文件內的段落',
+  'Keep sections in Overview & Core Loop': '將段落保留在「總覽與核心玩法」',
+  'Deleting this document also deletes its sections.': '刪除文件時會一併刪除內含的段落。',
+  'Some sections are in use. All sections will move to Overview & Core Loop with their links and privacy settings intact.':
+    '部分段落仍在使用中。所有段落會移至「總覽與核心玩法」，並保留連結及私隱設定。',
+  'Move sections and delete document': '移動段落並刪除文件',
+  'Other documents link here. Their wiki links will remain as text.':
+    '其他文件有連結指向這裏。原有的文件連結會保留為文字。',
+  'The project changed. Reopen the menu to review this document again.':
+    '企劃已有變更，請重新開啟選單核對文件。',
+  'Undo with Ctrl+Z in this session.': '在本次工作階段可按 Ctrl+Z 復原。',
   'Delete table row': '刪除表格行',
   'Delete this section?': '刪除這個段落？',
   Demo: '示範',

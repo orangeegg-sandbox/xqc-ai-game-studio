@@ -7,21 +7,34 @@ export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right') 
     anchor = useRef<HTMLButtonElement>(null),
     panel = useRef<HTMLDivElement>(null);
   const [open, toggle] = useState(false);
+  const pointer = useRef<DOMRect | null>(null);
   function position() {
     if (!anchor.current || !panel.current) return;
-    const box = anchor.current.getBoundingClientRect();
+    const box = pointer.current ?? anchor.current.getBoundingClientRect();
     const area = anchor.current.closest('.chat-input')?.getBoundingClientRect() ?? box;
     const w = Math.min(window.innerWidth - 16, width);
-    const above = box.top > Math.min(245, window.innerHeight / 2);
+    const above =
+      box.top > (pointer.current ? window.innerHeight / 2 : Math.min(245, window.innerHeight / 2));
+    const left = pointer.current || side === 'left' ? area.left : area.right - w;
     const offset = above ? box.top : window.innerHeight - box.bottom;
     Object.assign(panel.current.style, {
       width: w + 'px',
-      left:
-        Math.max(8, Math.min(side === 'left' ? area.left : area.right - w, window.innerWidth - w - 8)) + 'px',
+      left: Math.max(8, Math.min(left, window.innerWidth - w - 8)) + 'px',
       bottom: above ? window.innerHeight - box.top + 7 + 'px' : 'auto',
       top: above ? 'auto' : box.bottom + 7 + 'px',
       maxHeight: Math.min(495, offset - 16) + 'px',
     });
+  }
+  // Document rows share one menu across the full editor, dock and map.
+  function showFor(button: HTMLButtonElement, point?: { x: number; y: number }) {
+    anchor.current = button;
+    pointer.current = point ? new DOMRect(point.x, point.y) : null;
+    position();
+    panel.current?.showPopover();
+    // A context menu can receive an arrow key before the queued toggle event.
+    panel.current
+      ?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
+      ?.focus({ preventScroll: true });
   }
   useEffect(() => {
     if (!open) return;
@@ -65,6 +78,7 @@ export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right') 
   return {
     open,
     close,
+    showFor,
     trigger: { ref: anchor, popoverTarget: id, 'aria-expanded': open, onClick: position },
     panel: {
       id,
@@ -77,6 +91,7 @@ export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right') 
         toggle(active);
         if (active && el) {
           position();
+          if (el.contains(document.activeElement)) return;
           (
             el.querySelector<HTMLInputElement>('input') ??
             el.querySelector<HTMLButtonElement>('[data-option][aria-pressed=true]') ??

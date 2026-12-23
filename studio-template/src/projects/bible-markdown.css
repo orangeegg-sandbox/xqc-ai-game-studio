@@ -1,4 +1,36 @@
 /* Keep the workbench chrome compact, with a separate reading scale. */
+.bm-doc-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+.bm-doc-row > button:first-child {
+  min-width: 0;
+}
+.bm-doc-row .bm-doc-more {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bm-doc-row .bm-doc-more svg {
+  width: 16px;
+  height: 16px;
+}
+.bm-doc-more:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--text-primary);
+  background: var(--surface-3);
+}
+.bible-dock .bm-doc-row span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 155px;
+}
 [data-bible] {
   --ink: var(--text-primary);
   --sub: var(--text-secondary);

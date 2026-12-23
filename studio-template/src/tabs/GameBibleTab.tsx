@@ -50,6 +50,7 @@ import type { Workspace } from '../projects/workspace';
 import { uid, message, upload, type Plan } from '../projects/api';
 import { Trash2 as DeleteSectionIcon } from 'lucide-react';
 import { BibleMarkdown, BibleModes, type BibleMode } from '../projects/BibleMarkdown';
+import { useBibleDocuments } from '../projects/BibleDocuments';
 import type { RichControls } from '../projects/RichEditor';
 import { bibleText, formatMarkdown, type BibleText, type MarkdownCommand } from '../projects/markdownEditing';
 import { useSceneArt } from '../projects/useSceneArt';
@@ -702,6 +703,15 @@ function escapeWikiRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function referencesTo(docs: BibleDoc[], target: BibleDoc) {
+  const names = [target.title, target.slug].map(escapeWikiRegex).join('|');
+  const pattern = new RegExp('\\[\\[\\s*(?:' + names + ')\\s*(?:\\|[^\\]]+)?\\]\\]', 'i');
+  return docs.filter((doc) => doc.id !== target.id && doc.sections.some((s) =>
+    pattern.test(s.markdown?.source ?? s.summary) ||
+    s.bullets?.some((b) => pattern.test((b.lead ?? '') + ' ' + b.text))
+  ));
+}
+
 function renderWikiLinkedContent(
   safeHtml: string,
   docs: { id: string; slug: string; title: string }[],
@@ -923,17 +933,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   );
 
   // Automatic Obsidian Backlinks ("Referenced in")
-  const backlinks = useMemo(() => {
-    const titlePat = new RegExp(`\\[\\[${escapeWikiRegex(activeDoc.title)}(?:\\|[^\\]]+)?\\]\\]`, 'i');
-    const slugPat = new RegExp(`\\[\\[${escapeWikiRegex(activeDoc.slug)}(?:\\|[^\\]]+)?\\]\\]`, 'i');
-    return vaultDocs.filter((doc) => {
-      if (doc.id === activeDoc.id) return false;
-      const hay = doc.sections
-        .map((s) => `${s.summary} ${(s.bullets || []).map((b) => `${b.lead || ''} ${b.text}`).join(' ')}`)
-        .join(' ');
-      return titlePat.test(hay) || slugPat.test(hay);
-    });
-  }, [vaultDocs, activeDoc]);
+  const backlinks = useMemo(() => referencesTo(vaultDocs, activeDoc), [vaultDocs, activeDoc]);
 
   // Visual Concept Map graph built dynamically from vault docs & [[WikiLinks]]
   const vaultGraph = useMemo(() => {
@@ -1118,6 +1118,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       const firstSecId = nextDoc?.sections[0]?.id || '';
       setActiveSectionId(firstSecId);
       setNoteSectionId(firstSecId);
+      setFocusedSectionId(null);
+      setActiveFormats([]);
       setCiteOverlay(null);
       setLinkPickerOpen(false);
       setDockedIndexOpen(false);
@@ -1128,19 +1130,39 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     [activeGame, activeDocId]
   );
 
-  const handleGoBackDoc = useCallback(() => {
-    setDocHistory((prev) => {
-      if (prev.length === 0) return prev;
-      const targetId = prev[prev.length - 1];
-      setActiveDocIdByGame((cur) => ({ ...cur, [activeGame]: targetId }));
-      const targetDoc = vaultByGameRef.current[activeGame].find((d) => d.id === targetId);
-      const firstSecId = targetDoc?.sections[0]?.id || '';
-      setActiveSectionId(firstSecId);
-      setNoteSectionId(firstSecId);
-      if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
-      return prev.slice(0, -1);
-    });
-  }, [activeGame]);
+  // A deletion (or an undo of document creation) can invalidate a Back entry.
+  const previousDoc = docHistory.filter((id) => id !== activeDocId && vaultDocs.some((d) => d.id === id)).at(-1);
+  function handleGoBackDoc() {
+    if (!previousDoc) return;
+    setDocHistory(docHistory.slice(0, docHistory.lastIndexOf(previousDoc)));
+    handleOpenDoc(previousDoc, false);
+  }
+
+  const documentActions = useBibleDocuments(
+    vaultDocs,
+    local,
+    (id) => {
+      handleOpenDoc(id);
+      setViewMode('doc');
+      setDockedIndexOpen(false);
+    },
+    (id, keep) => {
+      if (!local) {
+        setVaultByGame((prev) => ({ ...prev, [activeGame]: prev[activeGame].filter((d) => d.id !== id) }));
+      }
+      if (!keep) {
+        const deleted = new Set(vaultDocs.find((d) => d.id === id)?.sections.map((s) => s.id));
+        setCitations((items) => items.filter((c) => !deleted.has(c.sectionId)));
+      }
+      setDocHistory((history) => history.filter((entry) => entry !== id));
+      setHoveredMapDocId(null);
+      if (activeDocId === id) handleOpenDoc(vaultDocs[0].id, false);
+    },
+    (id) => {
+      const target = vaultDocs.find((d) => d.id === id);
+      return !!target && referencesTo(vaultDocs, target).length > 0;
+    },
+  );
 
   const handleCreateNewDoc = useCallback(() => {
     const rawTitle = newDocTitle.trim().slice(0, 160);
@@ -2519,6 +2541,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 <button
                   key={node.id}
                   type="button"
+                  {...documentActions.context(node.id)}
                   onClick={() => {
                     handleOpenDoc(node.id);
                     setViewMode('doc');
@@ -2624,6 +2647,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   <button
                     key={node.id}
                     type="button"
+                    {...documentActions.context(node.id)}
                     onMouseEnter={() => setHoveredMapDocId(node.id)}
                     onMouseLeave={() => setHoveredMapDocId(null)}
                     onFocus={() => setHoveredMapDocId(node.id)}
@@ -2703,7 +2727,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         <div className="bm-top flex flex-wrap items-start justify-between gap-3">
           <div className="bm-title min-w-0">
             <div className="bm-crumbs flex flex-wrap items-center gap-2 mb-1">
-              {docHistory.length > 0 && (
+              {previousDoc && (
                 <button
                   type="button"
                   onClick={handleGoBackDoc}
@@ -2724,6 +2748,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 {local ? activeProject?.name : activeDoc.fileName}
               </span>
               {local && activeDoc.id !== 'overview' && <AudienceToggle w={local} id={activeDoc.id} scope="document"/>}
+              {!dockedMode && tocCollapsed && <span className="bm-doc-row">{documentActions.more(activeDoc)}</span>}
             </div>
             <h1
               className={`${
@@ -3706,6 +3731,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   if (dockedMode) {
     return (
       <div className={`bible-dock relative flex flex-col h-full w-full min-w-0 overflow-hidden ${docBg}`}>
+        {documentActions.controls}
         {/* Compact Docked Header */}
         <header
           className={`shrink-0 px-3.5 py-2.5 border-b flex items-center justify-between gap-2 ${sidebarBg}`}
@@ -3798,23 +3824,26 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           {vaultDocs.map((doc) => {
             const active = doc.id === activeDoc.id;
             return (
-              <button
-                key={doc.id}
-                type="button"
-                onClick={() => handleOpenDoc(doc.id)}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? darkMode
-                      ? 'bg-indigo-500/25 text-white border border-indigo-400/45'
-                      : 'bg-white text-[#111827] border border-slate-300 shadow-2xs'
-                    : darkMode
-                      ? 'text-slate-300 hover:bg-white/5 border border-transparent'
-                      : 'text-slate-600 hover:bg-white/80 border border-transparent'
-                }`}
-              >
-                <FileText className="w-2.5 h-2.5 opacity-70" />
-                <span>{displayTitle(doc)}</span>
-              </button>
+              <div className="bm-doc-row shrink-0" key={doc.id}>
+                <button
+                  type="button"
+                  {...documentActions.context(doc.id)}
+                  onClick={() => handleOpenDoc(doc.id)}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? darkMode
+                        ? 'bg-indigo-500/25 text-white border border-indigo-400/45'
+                        : 'bg-white text-[#111827] border border-slate-300 shadow-2xs'
+                      : darkMode
+                        ? 'text-slate-300 hover:bg-white/5 border border-transparent'
+                        : 'text-slate-600 hover:bg-white/80 border border-transparent'
+                  }`}
+                >
+                  <FileText className="w-2.5 h-2.5 opacity-70" />
+                  <span>{displayTitle(doc)}</span>
+                </button>
+                {documentActions.more(doc)}
+              </div>
             );
           })}
         </div>
@@ -3871,23 +3900,26 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               )}
               <div className="grid grid-cols-1 gap-0.5">
                 {vaultDocs.map((doc) => (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() => handleOpenDoc(doc.id)}
-                    className={`w-full flex items-center justify-between px-2 py-1 rounded text-left text-[12px] cursor-pointer ${
-                      doc.id === activeDoc.id
-                        ? darkMode
-                          ? 'bg-indigo-500/20 text-white font-medium'
-                          : 'bg-indigo-50 text-indigo-800 font-medium'
-                        : darkMode
-                          ? 'text-slate-300 hover:bg-white/5'
-                          : 'text-slate-600 hover:bg-slate-200/60'
-                    }`}
-                  >
-                    <span className="truncate">{displayTitle(doc)}</span>
-                    <span className={`text-[10px] shrink-0 ${inkMuted}`}>{doc.fileName}</span>
-                  </button>
+                  <div className="bm-doc-row" key={doc.id}>
+                    <button
+                      type="button"
+                      {...documentActions.context(doc.id)}
+                      onClick={() => handleOpenDoc(doc.id)}
+                      className={`w-full flex items-center justify-between px-2 py-1 rounded text-left text-[12px] cursor-pointer ${
+                        doc.id === activeDoc.id
+                          ? darkMode
+                            ? 'bg-indigo-500/20 text-white font-medium'
+                            : 'bg-indigo-50 text-indigo-800 font-medium'
+                          : darkMode
+                            ? 'text-slate-300 hover:bg-white/5'
+                            : 'text-slate-600 hover:bg-slate-200/60'
+                      }`}
+                    >
+                      <span className="truncate">{displayTitle(doc)}</span>
+                      <span className={`text-[10px] shrink-0 ${inkMuted}`}>{doc.fileName}</span>
+                    </button>
+                    {documentActions.more(doc)}
+                  </div>
                 ))}
               </div>
             </div>
@@ -4069,6 +4101,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   // =========================================================================
   return (
     <div className={`relative flex h-full w-full min-w-0 overflow-hidden ${docBg}`}>
+      {documentActions.controls}
       {/* PANE 1: Left Collapsible & Horizontally Resizable Table of Contents */}
       {!tocCollapsed && (
         <>
@@ -4164,23 +4197,26 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   {vaultDocs.map((doc) => {
                     const isDocActive = doc.id === activeDoc.id;
                     return (
-                      <button
-                        key={doc.id}
-                        type="button"
-                        onClick={() => handleOpenDoc(doc.id)}
-                        className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-md text-[12.5px] transition-colors cursor-pointer ${
-                          isDocActive
-                            ? darkMode
-                              ? 'bg-indigo-500/20 text-white font-semibold'
-                              : 'bg-indigo-50 text-indigo-800 font-semibold'
-                            : darkMode
-                              ? 'text-slate-300 hover:text-white hover:bg-white/5'
-                              : 'text-[#4b5563] hover:text-[#111827] hover:bg-[#eff1f5]'
-                        }`}
-                      >
-                        <FileText className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                        <span className="truncate">{displayTitle(doc)}</span>
-                      </button>
+                      <div className="bm-doc-row" key={doc.id}>
+                        <button
+                          type="button"
+                          {...documentActions.context(doc.id)}
+                          onClick={() => handleOpenDoc(doc.id)}
+                          className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-md text-[12.5px] transition-colors cursor-pointer ${
+                            isDocActive
+                              ? darkMode
+                                ? 'bg-indigo-500/20 text-white font-semibold'
+                                : 'bg-indigo-50 text-indigo-800 font-semibold'
+                              : darkMode
+                                ? 'text-slate-300 hover:text-white hover:bg-white/5'
+                                : 'text-[#4b5563] hover:text-[#111827] hover:bg-[#eff1f5]'
+                          }`}
+                        >
+                          <FileText className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                          <span className="truncate">{displayTitle(doc)}</span>
+                        </button>
+                        {documentActions.more(doc)}
+                      </div>
                     );
                   })}
                 </nav>
