@@ -4,6 +4,22 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 23 日 · 空白企劃與示範內容分開
+
+[從空白企劃開始](guide.zh-Hant.md#從空白企劃開始) · [Game UI](evidence/project-ui-empty.png) · [Sounds](evidence/project-audio-empty.png)
+
+未連接遊戲時，Game UI 會顯示 Last Lantern 的介面，Sounds 會列出《螢火橋》的七個事件。這些資料來自分頁和企劃脈絡各自的預設值。現在只有獨立示範工作台會打開原版示範工具。一般企劃的 Game UI 讀取 Game Bible 的介面物件，Sounds 讀取素材庫的音訊。已有的介面及混音均保留，毋須轉換或重建企劃。
+
+| 驗收 | 結果 |
+| --- | --- |
+| [七個分頁及導覽](../../studio-template/scripts/check-blank-project.mjs) | 在獨立測試企劃逐頁檢查內容、提示、Tour、搜尋、任務連結及模擬對話，再核對原始企劃沒有改動。另測舊的 3D 網址、兩個企劃之間的隔離和 1024 × 640 繁中導覽。 |
+| [介面設計](game-ui.zh-Hant.md) | 建立畫面、加入圖片、重新載入，在 Game Bible 改名並核對 Game UI。新審閱的 A 圖沿用所選參考圖。 |
+| [音訊及助理](../../studio-template/tests/project-agent.test.mjs) | 儲存和重開 WAV，核對波形、實際播放長度、素材版本及 Chat 引用。沒有混音的企劃不會提供範例事件給助理修改。 |
+| [遊戲連接](../../studio-template/tests/compare.test.mjs) | 沒有場景檔時不會自動複製渡輪遊戲。另測建立範例、中斷後重新連接、已連接的遊戲畫面和聲音。 |
+| 現有企劃 | 使用獨立瀏覽器，只允許本機 GET 讀取，檢查五個製作分頁、重新載入及中英文介面。檢查前後的企劃版本及內容雜湊相同。上方截圖只取自臨時測試企劃。 |
+
+在 `studio-template` 執行 `npm run build`、`npm test` 和 `npm run check:blank-project` 可重現主要檢查。建置、TypeScript、140 個單元及整合測試和 31 組瀏覽器流程通過。更新分頁導覽後重跑 14 組相關流程。模型只使用離線替身。
+
 ## 2026 年 12 月 23 日 · Chat 排版、附件及模型切換
 
 [在 Game Bible 使用 Chat](providers.zh-Hant.md) · [版本清單](evidence/chat-live-versions.png) · [近期選擇與強度](evidence/chat-live-recent.png) · [窄畫面](evidence/chat-live-chinese-menu.png)

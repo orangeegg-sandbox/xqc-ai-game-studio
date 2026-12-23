@@ -1,8 +1,19 @@
-# 在 Game UI 為《螢火橋》設計介面
+# 在 Game UI 設計遊戲介面
 
 [操作指南](guide.zh-Hant.md) · [範例接駁檔案](../../examples/hotaru-ui/README.md) · [驗收紀錄](progress.md)
 
-從 **Studio ▾ → Hotaru Crossing → Game UI** 進入。若正在看 Last Lantern 或 Space Hoops 的介面示範，可按 **Open Hotaru Crossing in Game UI**。需要含 `ui.json` 的新版《螢火橋》。一般企劃和其他遊戲保留原版示範。右上角的齒輪可切換 Studio 介面語言，遊戲文字由作者決定。
+## 自己的遊戲
+
+1. 在[本機企劃](http://127.0.0.1:5173/?projects=1)打開 **Game UI**。按 [New screen](evidence/project-ui-empty.png)，寫下名稱和玩家在此畫面要做的事，再按 **Create screen**。已有的 **Interface** 物件會直接列在 **Screens**。
+2. **Game Bible** 可編輯同一段設計，改名後兩邊會同步。用 **Edit properties** 設定屬性及主要素材，或用 **Add reference** 上載圖片。**Pin to Canvas** 讓白板引用同一份設計。
+3. 選擇參考圖後按 **Compare**。第一次按 **Create review** 建立對照，選中的圖片會放在 A。可以自行提供實機截圖作 B。已有相關審閱時，**Compare** 會開啟原有紀錄。
+4. 開啟 **Chat** 可核對所選的設計段落。只供自己參考的畫面可設為 **Human only**。
+
+一般企劃可先設計畫面、整理參考圖和審閱截圖。以下圖層編輯、草稿生成和實機預覽需要相容的遊戲接駁。
+
+## 《螢火橋》的實機編輯器
+
+從 **Studio ▾ → Hotaru Crossing → Game UI** 進入。若正在看 Last Lantern 或 Space Hoops 的介面示範，可按 **Open Hotaru Crossing in Game UI**。需要含 `ui.json` 的新版《螢火橋》。右上角的齒輪可切換 Studio 介面語言，遊戲文字由作者決定。
 
 **圖片供應商**　在 **UI reference → Generate** 可沿用[圖片預設](providers.zh-Hant.md)，或改選 Codex Image、Gemini API、AGY 圖片交接或手動匯入。要請助理分析參考圖時，Chat 中的模型也需支援圖片。生成及分析是分開的操作。
 

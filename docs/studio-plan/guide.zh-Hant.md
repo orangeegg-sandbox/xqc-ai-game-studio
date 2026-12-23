@@ -17,7 +17,18 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 - 想由玩法開始，在專案選單選 **Harbour Sprint**，從船隻、操控和加速回饋設計一圈計時賽。見[共用物件及七種白板](canvas.zh-Hant.md)。
 - 想先畫出整個世界，在 **Canvas → Project tools → World Editor** 選 **Sketch routes**，或從專案選單建立 **Hotaru · Lantern paths**。用 **Play world** 走到兩個結局，再看 **Project Intelligence** 的機制、道具、路線及工時檢查。[完整操作和範例](world.zh-Hant.md)
 - 想先看一條完整流程，可匯入 **Hotaru · Temple study**，在 **Preview** 試走，再用 **Chat → Local planner → Plan** 加入場景。用 **Export brief** 選取一段設計，交給另一個 Agent。見[四幕範例與交接步驟](project-agent.zh-Hant.md)。
-- 七個主要分頁以 Game Bible 和 Canvas 為首。脈搏圖示可打開全域的 **Project Intelligence**，旁邊的 **Inspector** 會跟隨選取位置。本機企劃的 **Assets** 可管理圖片、角色、GLB 和音訊，從 **Engine files** 匯出指定版本。新版《螢火橋》的 **Game UI** 可編輯實際遊戲介面。**Tasks**、**Animations** 和 **Sounds** 現在也會儲存企劃資料。見[製作及驗收工作流程](creative.zh-Hant.md)。其他遊戲的 Game UI、Demo Gallery、動作捕捉、像素辦公室、聲音示範及舊版 3D 檢視器仍使用示範內容，畫面上方有 **Demo** 標記。缺少原素材時會顯示 repo 內的示意縮圖。私人圖片和實機擷取不使用此替代來源。
+
+## 從空白企劃開始
+
+在[專案選單](http://127.0.0.1:5173/?projects=1)選 **New project**，輸入名稱。進入後先看左上角的專案名稱。七個分頁共用這份企劃，切換分頁不會載入其他遊戲的設計。右上角的 **Tour** 會介紹目前分頁可用的功能。已有的企劃可以直接繼續使用。
+
+- **Game Bible 和 Canvas** 先寫設計要求，或在白板上放草圖。按 **Canvas guide** 查看各種卡片的用途。脈搏圖示可開啟 **Project Intelligence**，旁邊的 **Inspector** 會跟隨選取位置。
+- **Game UI** 按 [New screen](evidence/project-ui-empty.png)，填寫畫面名稱及用途。這個畫面會成為 Game Bible 的 **Interface** 物件。可上載參考圖、釘到白板、在 Chat 討論或[建立對照](game-ui.zh-Hant.md)。
+- **Assets 和 Animations** 在 **Assets** 匯入素材，或用 **Character sprites → New character** 製作角色。儲存精靈動畫後即可在 **Animations** 調整每格的時間。**Engine files** 可匯出選定版本。
+- **Sounds** 按 [New sound](evidence/project-audio-empty.png)，為音效命名。用 **Import Audio** 匯入錄音，或在 **Sounds Lab** 試聽後按 **Save audio candidate**。同一筆音訊素材可在 **Assets** 找到。
+- **Tasks** 按 **New task** 記下驗收條件，或從 Compare 的標記建立任務。開啟空白的 Game UI 或 Sounds 時，Chat 和任務選單不會預選示範畫面或音效。
+
+想試用實機圖層編輯器或七個聲音事件，請另外開啟[已連接的《螢火橋》](creative.zh-Hant.md)。舊企劃已儲存的介面和混音仍然保留。
 
 [Canvas](evidence/workbench-canvas.png) · [螢火橋對照](evidence/hotaru-review.png) · [專注工作版面](evidence/tasks-focus.png)
 

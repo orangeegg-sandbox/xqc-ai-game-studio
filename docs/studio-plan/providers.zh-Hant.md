@@ -78,7 +78,7 @@
 | Antigravity Image | 按 **Open in AGY**。在獨立資料夾核對提示和參考圖，在 AGY 選合適的圖像模型。將成品存為 `candidate.png`，回到原來的視窗按 **Collect PNG**。收取只讀取本機成品 |
 | Gemini API | 在啟動 Studio 前設定主機環境變數 `STUDIO_GEMINI_API_KEY`。可再設定 `STUDIO_GEMINI_IMAGE_MODEL`。這條途徑直接使用 Google API，與 AGY 登入分開 |
 | 3D 模型 | 選 Blender 或手動匯入，素材庫會突出對應的操作。可用 **Build in Blender** 製作本機模型，或匯入 GLB |
-| 音訊 | 選 Sounds Lab 或手動匯入。建立 Audio 素材後，按 **Sounds Lab** 選現有草稿音效，試聽後按 **Save audio candidate**。這會保存獨立的 WAV 版本 |
+| 音訊 | 在 **Sounds → New sound** 或 **Assets** 建立音訊素材。可手動匯入，或在 **Sounds Lab** 選本機音色，試聽後按 **Save audio candidate** 保存獨立的 WAV 版本。已有混音的企劃可從草稿選取音效 |
 | 影片 | 目前沒有可用的影片生成接駁 |
 
 供應商設定不會自行生成素材。當指定工具缺少登入、金鑰或權限時，可改選其他工具或手動匯入。其他操作見[素材版本及遊戲交付](project-agent.zh-Hant.md)和[角色精靈與 Aseprite](characters.zh-Hant.md)。

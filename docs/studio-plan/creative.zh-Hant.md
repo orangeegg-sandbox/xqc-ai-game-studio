@@ -4,7 +4,11 @@
 
 從 **Studio ▾ → Hotaru Crossing** 開啟本機企劃。完整範例是獨立提供的 `HotaruCrossing-creative.zip`。解壓後，遊戲資料夾 `HotaruCrossing` 和 `xqc-ai-game-studio` 放在同一層。Studio 介面預設英文，可在右上角的齒輪切換繁體中文。
 
-## 先試三件事
+## 自己的遊戲如何開始
+
+在[空白企劃](guide.zh-Hant.md#從空白企劃開始)，從 **Assets → Character sprites** 加入自己的角色後即可編輯動畫時間。**Tasks → New task** 可直接開單。**Sounds → New sound** 可建立音訊素材，先記用途，稍後用 **Import Audio** 匯入錄音，或按 **Sounds Lab → Preview → Save audio candidate** 儲存本機合成的 WAV。回到 **Assets** 可選擇要交付的版本。這些操作不需要已連接的遊戲。
+
+## 先在《螢火橋》試三件事
 
 | 想判斷甚麼 | 在 Studio 做甚麼 | 如何驗收 |
 | --- | --- | --- |
@@ -48,4 +52,4 @@
 
 ## 哪些是示範
 
-**Office demo**、**Mocap demo**、**Sounds demo** 和 3D Gallery 仍保留原版互動。攝影機動作捕捉、骨架重定向、多人 AI 辦公室和自動配音均未接入本機企劃。實際執行的動畫使用兩個精靈位置，音效使用七個既定事件。其他引擎仍需自己的接駁程式。
+原版的像素辦公室、動作捕捉、聲音示範和 3D Gallery 只在獨立示範工作台提供。已連接的《螢火橋》使用兩個精靈位置和七個既定聲音事件。已有混音的企劃會保留混音編輯器。其他引擎需要各自的接駁程式才能試玩。

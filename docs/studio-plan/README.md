@@ -2,6 +2,8 @@
 
 2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[開始使用](guide.zh-Hant.md) · [驗收紀錄及限制](progress.md) · [實機前後對照](evidence/real-comparison.png)
 
+**2026 年 12 月 23 日 · 空白企劃**　[從自己的內容開始](guide.zh-Hant.md#從空白企劃開始)。Game UI 和 Game Bible 共用介面物件，Sounds 和 Assets 共用音訊素材。七個工作分頁與示範工作台分開。
+
 **2026 年 12 月 23 日 · Game Bible 對話**　[右下角選擇模型和版本](providers.zh-Hant.md)，首次送出時自動核對供應商。支援附圖及文字檔、Ask 只讀模式、活動時間線及格式化回覆。
 
 **2026 年 12 月 23 日 · 模型和供應商設定**　[在 Chat 選模型及推理強度](providers.zh-Hant.md)，按企劃分開控制文字對話、圖片生成及創作工具。內置 Codex、Claude Code、AGY、DeepSeek API 及離線規劃器。
@@ -26,7 +28,7 @@
 
 **外部試玩**　從 **Play · 螢火橋** 進入[外部遊戲](evidence/hotaru-play.png)，按 C 將遊戲畫面帶回[概念對照](evidence/hotaru-review.png)。Chat 會附上兩圖及所有未解決編號。Tasks 會收起與當前工作無關的面板。[試玩指南](guide.zh-Hant.md)
 
-**介面更新**　已按創作者要求把本機專案接回原版工作台。[Canvas](evidence/workbench-canvas.png) 和[畫面審閱](evidence/workbench-review.png)共用原版頂欄。未接入的工具保留示範互動。
+**介面更新**　已按創作者要求把本機專案接回原版工作台。[Canvas](evidence/workbench-canvas.png) 和[畫面審閱](evidence/workbench-review.png)共用原版頂欄。未接入的示範工具可在獨立示範工作台使用。
 
 [插件與資料設計](integrations.zh-Hant.md) · [第一輪 Persistent 工作單](persistent.zh-Hant.md) · [放大審閱頁示意圖](visual-review.svg)
 
