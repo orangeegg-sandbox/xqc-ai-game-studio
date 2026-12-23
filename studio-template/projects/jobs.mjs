@@ -11,6 +11,7 @@ import { engineRevision } from './ferry-render.mjs';
 import { prepareProject, updateProject, replayProposal } from './project-change.mjs';
 import { projectAnswer } from './project-tools.mjs';
 import { localPlan } from './local-planner.mjs';
+import { agents } from './chat-models.mjs';
 import { executeChange } from './changes.mjs';
 
 const busy = (status) => ['thinking', 'checking', 'applying', 'restoring'].includes(status);
@@ -29,6 +30,7 @@ export const planDigest = (r) =>
       r.reply,
       r.x,
       r.checks,
+      ...(r.generation ? [r.agent, r.generation] : []),
       r.images,
       ...(r.edits ? [r.target, r.edits] : []),
       ...(r.proposal ? [r.target, r.proposal, r.agent, r.mode] : []),
@@ -48,7 +50,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
   const read = (project, key) => {
     const r = JSON.parse(readFile(file(project, key), 384000));
     requireThat(
-      r?.id === key && r.project === project && (r.agent === agent.id || r.agent === 'local'),
+      r?.id === key && r.project === project && agents.safeParse(r.agent).success,
       'Job belongs to a different workspace.',
       409,
     );
@@ -175,16 +177,28 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     Object.assign(r, result, { status: undo ? 'restored' : 'applied', error: undefined });
     control.emit(r.status, undo ? '已還原並重拍' : '已套用並重拍，等待人手驗收');
   }
-  function start(project, body) {
+  function start(project, body, selected = agent) {
     requireThat(!active.has(project), '此企劃已有進行中的工作。', 409);
-    const { record: r, input } = parseRequest(store, ferry, project, body, (key) => read(project, key));
+    requireThat(
+      body?.agent === 'local' || body?.agent === selected.id,
+      'Connect the selected provider first.',
+      403,
+    );
+    const { record: r, input } = parseRequest(
+      store,
+      ferry,
+      project,
+      body,
+      (key) => read(project, key),
+      body.agent === 'local' ? undefined : selected.models?.(),
+    );
     const path = jobDir(project, r.id);
     requireThat(!existsSync(path), 'This request already exists. Check history before retrying.', 409);
     directory(path);
     event(r, 'queued', r.agent === 'local' ? 'Preparing a local proposal' : '已收到選定內容，啟動唯讀會話');
     dispatch(r, async (control) => {
       const proposing = r.target?.kind === 'hud' && r.target.view === 'draft';
-      const response = r.agent === 'local' ? localPlan(input) : await agent.run(input, control);
+      const response = r.agent === 'local' ? localPlan(input) : await selected.run(input, control);
       const reply = (r.context.project ? projectAnswer : proposing ? hudAnswer : answerSchema).parse(
         response,
       );

@@ -75,8 +75,33 @@ export const connectors = z
     (rows) => new Set(rows.map((c) => c.manifest.id)).size === rows.length,
     'Plugin already installed.',
   );
-export const externalTools = z.enum(['codex', 'gemini', 'agy', 'blender', 'aseprite']);
-export const enabled = (plan, key) => !plan?.disabledTools?.includes(key);
+export const tools = z.enum(['codex', 'claude', 'deepseek', 'gemini', 'agy', 'blender', 'aseprite']);
+export const externalTools = z.enum([...tools.options, 'codex:chat', 'codex:image', 'agy:chat', 'agy:image']);
+const split = (key) => key === 'agy' || key === 'codex';
+// Legacy permissions apply to both operations. A single-operation exception
+// is stored only when the two switches differ.
+export function enabled(plan, key, channel = 'chat') {
+  const disabled = plan?.disabledTools ?? [];
+  return !disabled.includes(key) && !(split(key) && disabled.includes(key + ':' + channel));
+}
+export function permit(plan, key, channel, active) {
+  const list = new Set(plan.disabledTools);
+  list.delete(key);
+  if (!split(key) || channel === 'all') {
+    if (!active) list.add(key);
+    list.delete(key + ':image');
+    list.delete(key + ':chat');
+  } else {
+    const chat = channel === 'chat' ? active : enabled(plan, key, 'chat');
+    const image = channel === 'image' ? active : enabled(plan, key, 'image');
+    list.delete(key + ':image');
+    list.delete(key + ':chat');
+    if (!chat && !image) list.add(key);
+    else if (!image) list.add(key + ':image');
+    else if (!chat) list.add(key + ':chat');
+  }
+  return { ...plan, disabledTools: [...list] };
+}
 export const guardSpec = pluginManifest.parse({
   format: 'studio-values-plugin-1',
   id: 'lantern-guard',

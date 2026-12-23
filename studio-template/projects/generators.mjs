@@ -78,7 +78,7 @@ export function createGemini(env = process.env, request = fetch) {
     },
   };
 }
-const agy =
+export const agy =
   process.platform === 'win32' && process.env.LOCALAPPDATA
     ? join(process.env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe')
     : null;

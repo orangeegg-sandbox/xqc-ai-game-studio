@@ -14,6 +14,7 @@ import { saveModel, loadModel, modelLimit } from './models.mjs';
 import { id } from './model.mjs';
 import { directory, requireThat, readFile, imageLimit, writeAtomic } from './files.mjs';
 
+export const imageProvider = z.enum(['codex', 'gemini', 'agy']);
 const base = z.strictObject({ asset: id, revision: id });
 const brief = base.extend({
   prompt: z.string().trim().min(1).max(8192),
@@ -29,7 +30,7 @@ const schemas = {
   generate: brief.extend({
     requestId: id,
     consent: z.literal(true),
-    provider: z.enum(['codex', 'gemini', 'agy']),
+    provider: imageProvider,
   }),
 };
 const oneFile = (path, bytes) => writeFileSync(path, bytes, { flag: 'wx', mode: 0o600 });
@@ -43,12 +44,12 @@ export function assetService(
     join(directory(join(store.folder(project), 'asset-work')), id.parse(ticket) + '.json');
   const pathFor = (token) => join(tmpdir(), 'studio-asset-' + id.parse(token));
   function status(project) {
-    const plan = store.get(project).plan;
+    const plan = project ? store.get(project).plan : undefined;
     return {
       blender: enabled(plan, 'blender') && blenderAvailable(),
-      codex: enabled(plan, 'codex') && !!jobs.agent.artwork && jobs.agent.available(),
+      codex: enabled(plan, 'codex', 'image') && !!jobs.agent.artwork && jobs.agent.available(),
       gemini: enabled(plan, 'gemini') ? gemini.model : null,
-      agy: enabled(plan, 'agy') && agyAvailable(),
+      agy: enabled(plan, 'agy', 'image') && (launcher !== openAgy || agyAvailable()),
     };
   }
   function lookup(project, req) {
@@ -58,6 +59,106 @@ export function assetService(
     requireThat(asset, 'Choose an existing asset.', 404);
     return { asset, plan: current.plan };
   }
+  function collect(project, ticket, asset, model = false) {
+    const receipt = JSON.parse(readFile(receiptPath(project, ticket), 64000));
+    requireThat(
+      receipt.project === project && receipt.ticket === ticket && receipt.asset === asset,
+      'Choose the original asset.',
+      409,
+    );
+    requireThat(receipt.provider === (model ? 'blender' : 'agy'), 'The asset kind changed.', 409);
+    const root = pathFor(ticket),
+      file = join(root, model ? 'candidate.glb' : 'candidate.png');
+    requireThat(
+      existsSync(root) &&
+        lstatSync(root).isDirectory() &&
+        !lstatSync(root).isSymbolicLink() &&
+        existsSync(file) &&
+        lstatSync(file).nlink === 1,
+      'Save the candidate in its working folder first.',
+      409,
+    );
+    const data = readFile(file, model ? modelLimit : imageLimit);
+    const result = model ? saveModel(store.folder(project), data) : store.putImage(project, data);
+    return { ...result, source: receipt.provider, prompt: receipt.prompt, reference: receipt.reference };
+  }
+
+  async function workingCopy(project, receipt, open) {
+    const ticket = randomUUID(),
+      root = pathFor(ticket);
+    mkdirSync(root, { mode: 0o700 });
+    await open(root);
+    writeAtomic(receiptPath(project, ticket), JSON.stringify({ project, ticket, ...receipt }));
+    return { ticket, folder: root };
+  }
+
+  // All three image entry points use the same permission check, request ID,
+  // provider dispatch and candidate validation. Only Studio can name a scope.
+  async function image(project, req, input, asset, signal) {
+    const { plan, revision } = store.get(project);
+    requireThat(revision === req.revision, 'The project changed. Reopen the latest version.', 409);
+    requireThat(
+      enabled(plan, req.provider, 'image'),
+      'Turn on this tool in project plugins before using it.',
+      403,
+    );
+    if (req.ticket) {
+      requireThat(req.provider === 'agy', 'Choose the original asset.', 409);
+      return collect(project, req.ticket, asset);
+    }
+    const { images } = input;
+    let prompt = input.prompt;
+    if (req.provider !== 'codex') {
+      if (input.screen)
+        prompt =
+          'Create one 16:9 game UI concept for ' +
+          input.screen +
+          '. Keep the framing, characters and game text from the screen. Do not add editor chrome.\n' +
+          prompt;
+      if (input.slot)
+        prompt =
+          'Original pixel RPG character on transparent background, no shadows or labels. ' +
+          (input.slot === 'traveler'
+            ? 'Three equal cells in one row facing right, front and back.'
+            : 'One full-length standing character.') +
+          '\n' +
+          prompt;
+    }
+    const provider =
+      req.provider === 'gemini'
+        ? gemini
+        : req.provider === 'agy'
+          ? {
+              available: () => launcher !== openAgy || agyAvailable(),
+              artwork: () =>
+                workingCopy(
+                  project,
+                  {
+                    asset,
+                    provider: 'agy',
+                    prompt: req.slot ? req.prompt : prompt,
+                    reference: req.reference,
+                  },
+                  async (root) => {
+                    oneFile(join(root, 'BRIEF.md'), Buffer.from(prompt));
+                    if (images.length) oneFile(join(root, 'reference.png'), images[0].bytes);
+                    await launcher(root);
+                  },
+                ),
+            }
+          : jobs.agent;
+    const result = await jobs.artwork(project, req.requestId, { ...input, prompt }, signal, provider);
+    signal.throwIfAborted();
+    if (req.provider === 'agy') return result;
+    requireThat(
+      store.get(project).revision === req.revision,
+      'The project changed. Reopen the latest version.',
+      409,
+    );
+    if (req.provider === 'gemini' && result.encoded) return { encoded: result.encoded, media: result.media };
+    return store.putImage(project, result);
+  }
+
   async function run(project, action, body, signal) {
     requireThat(Object.hasOwn(schemas, action), 'Unknown asset operation.');
     const req = schemas[action].parse(body),
@@ -68,7 +169,11 @@ export function assetService(
       signal.throwIfAborted();
       const tool =
         action === 'generate' ? req.provider : ['build', 'edit'].includes(action) ? 'blender' : null;
-      requireThat(!tool || enabled(plan, tool), 'Turn on this tool in project plugins before using it.', 403);
+      requireThat(
+        !tool || enabled(plan, tool, 'image'),
+        'Turn on this tool in project plugins before using it.',
+        403,
+      );
       const isModel = asset.kind === 'model';
       const picture = asset.kind === 'image' || asset.kind === 'sprite';
       const policy = visibility(plan);
@@ -97,9 +202,9 @@ export function assetService(
       );
       const prompt = artPrompt(req.prompt ?? '', guide);
       requireThat(prompt.length <= 8192, 'Shorten the prompt or disable the art direction.', 413);
-      const image = reference ? store.image(project, reference) : undefined;
+      const pictureBytes = reference ? store.image(project, reference) : undefined;
       const files = { 'BRIEF.md': Buffer.from(prompt) };
-      if (image) files['reference.png'] = image;
+      if (pictureBytes) files['reference.png'] = pictureBytes;
       if (action === 'handoff') {
         files['asset.json'] = Buffer.from(
           JSON.stringify(
@@ -124,81 +229,35 @@ export function assetService(
         return saveModel(store.folder(project), bytes);
       }
       if (action === 'collect') {
-        const receipt = JSON.parse(readFile(receiptPath(project, req.ticket), 48000));
-        requireThat(
-          receipt.asset === asset.id && receipt.project === project && receipt.ticket === req.ticket,
-          'Choose the original asset.',
-          409,
-        );
-        requireThat(
-          (isModel && receipt.provider === 'blender') || (picture && receipt.provider === 'agy'),
-          'The asset kind changed.',
-          409,
-        );
-        const root = pathFor(req.ticket),
-          file = join(root, isModel ? 'candidate.glb' : 'candidate.png');
-        requireThat(
-          existsSync(root) &&
-            lstatSync(root).isDirectory() &&
-            !lstatSync(root).isSymbolicLink() &&
-            existsSync(file) &&
-            lstatSync(file).nlink === 1,
-          'Save the candidate in its working folder first.',
-          409,
-        );
-        const data = readFile(file, isModel ? modelLimit : imageLimit);
-        const result = isModel ? saveModel(store.folder(project), data) : store.putImage(project, data);
+        requireThat(isModel || picture, 'The asset kind changed.', 409);
+        const result = collect(project, req.ticket, asset.id, isModel);
         requireThat(
           !asset.versions.some((v) => v.blob === result.blob),
           'That candidate is already in the library.',
           409,
         );
-        return { ...result, source: receipt.provider, prompt: receipt.prompt, reference: receipt.reference };
+        return result;
       }
-      const ticket = randomUUID(),
-        root = pathFor(ticket);
-      const launch = async (provider) => {
-        mkdirSync(root, { mode: 0o700 });
-        if (provider === 'agy') {
-          for (const [key, data] of Object.entries(files)) oneFile(join(root, key), data);
-          await launcher(root);
-        } else {
-          const version = asset.versions.find((v) => v.id === req.version);
-          requireThat(isModel && version, 'Choose a model version.');
-          await openBlender(root, loadModel(store.folder(project), version.blob));
-        }
-        writeAtomic(
-          receiptPath(project, ticket),
-          JSON.stringify({
-            project,
-            ticket,
-            asset: asset.id,
-            provider,
-            prompt: prompt || asset.brief,
-            reference,
-          }),
+      if (action === 'edit') {
+        const version = asset.versions.find((v) => v.id === req.version);
+        requireThat(isModel && version, 'Choose a model version.');
+        return await workingCopy(
+          project,
+          { asset: asset.id, provider: 'blender', prompt: asset.brief },
+          (root) => openBlender(root, loadModel(store.folder(project), version.blob)),
         );
-        return { ticket, folder: root };
-      };
-      if (action === 'edit') return await launch('blender');
+      }
       requireThat(picture, 'Choose an image or sprite asset.');
-      const input = { purpose: asset.kind, prompt, images: image ? [{ bytes: image }] : [] };
-      const provider =
-        req.provider === 'gemini'
-          ? gemini
-          : req.provider === 'agy'
-            ? { available: () => true, artwork: () => launch('agy') }
-            : jobs.agent;
-      const result = await jobs.artwork(project, req.requestId, input, signal, provider);
-      if (req.provider === 'agy') return result;
-      signal.throwIfAborted();
-      lookup(project, req);
-      if (req.provider === 'gemini' && result.encoded)
-        return { encoded: result.encoded, media: result.media };
-      return store.putImage(project, result);
+      return await image(
+        project,
+        { ...req, reference },
+        { purpose: asset.kind, prompt, images: pictureBytes ? [{ bytes: pictureBytes }] : [] },
+        asset.id,
+        signal,
+      );
     } finally {
       busy.delete(project);
     }
   }
-  return { run, status };
+  return { run, status, image };
 }

@@ -9,6 +9,7 @@ import { retimeSource, checkAtlas, nativeBytes, putSource, sourceLimit } from '.
 import { digest, directory, pngInfo, readFile, requireThat, writeAtomic } from './files.mjs';
 import { artGuide, artPrompt } from './art-direction.mjs';
 import { visibility } from './audience.mjs';
+import { imageProvider, assetService } from './asset-service.mjs';
 import { hash, id, slotSchema } from './model.mjs';
 
 const reference = readFileSync(new URL('../public/hotaru-poses.png', import.meta.url));
@@ -28,6 +29,8 @@ const generate = z.strictObject({
   cloth: color,
 });
 const author = z.strictObject({
+  provider: imageProvider.default('codex'),
+  ticket: id.optional(),
   revision: id,
   requestId: id,
   slot: slotSchema,
@@ -39,7 +42,12 @@ const author = z.strictObject({
 const versionAction = z.strictObject({ revision: id, version: id });
 const equip = z.strictObject({ revision: id, slot: slotSchema, version: id.nullable(), reviewId: id });
 
-export function characterService(store, games, jobs, { spriteTool = aseprite } = {}) {
+export function characterService(
+  store,
+  games,
+  jobs,
+  { spriteTool = aseprite, assets = assetService(store, jobs) } = {},
+) {
   const working = new Set();
   function get(project, revision) {
     const item = store.get(project);
@@ -101,15 +109,23 @@ export function characterService(store, games, jobs, { spriteTool = aseprite } =
       403,
     );
     const images = req.reference ? [{ bytes: store.image(project, req.reference) }] : [];
-    const bytes = await jobs.artwork(
+    const result = await assets.image(
       project,
-      req.requestId,
+      req,
       { slot: req.slot, prompt: artPrompt(req.prompt, guide), images },
+      'character:' + req.slot,
       signal,
     );
-    signal.throwIfAborted();
-    const { blob } = store.putImage(project, bytes);
-    writeAtomic(artworkInfo(project, blob), JSON.stringify({ reference: req.reference, prompt: req.prompt }));
+    if (!result.blob) return result;
+    const { blob } = result;
+    writeAtomic(
+      artworkInfo(project, blob),
+      JSON.stringify({
+        reference: req.ticket ? result.reference : req.reference,
+        prompt: req.ticket ? result.prompt : req.prompt,
+        provider: req.provider,
+      }),
+    );
     return { art: blob };
   }
   async function operate(project, action, body, signal) {
@@ -190,7 +206,7 @@ export function characterService(store, games, jobs, { spriteTool = aseprite } =
         const info = art && artworkInfo(project, art);
         const ai = info && existsSync(info) ? JSON.parse(readFile(info, 16000)) : undefined;
         version = {
-          origin: ai ? 'codex' : 'local',
+          origin: ai ? (ai.provider ?? 'codex') : 'local',
           art: store.putImage(project, image).blob,
           layout,
           accent,

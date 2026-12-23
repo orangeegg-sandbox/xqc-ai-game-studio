@@ -1,4 +1,4 @@
-import { enabled, implementationSummary } from './connectors.mjs';
+import { enabled, tools, implementationSummary } from './connectors.mjs';
 import { recall, valueQuestion, valueAnswer } from './recall.mjs';
 import { artGuide } from './art-direction.mjs';
 import { agentPlan } from './audience.mjs';
@@ -260,7 +260,15 @@ export function messageContext(plan, prompt, target, review) {
       text,
     )
   ) {
-    const apps = ['codex', 'agy', 'gemini', 'blender', 'aseprite'].filter((k) => enabled(plan, k));
+    const apps = tools.options.flatMap((k) => {
+      const access = enabled(plan, k);
+      const images = enabled(plan, k, 'image');
+      return access === images
+        ? access
+          ? [k]
+          : []
+        : [k + (access ? say(' (chat only)', '（僅對話）') : say(' (images only)', '（僅圖片）'))];
+    });
     const bridges =
       plan.connectors
         ?.filter((c) => c.enabled)

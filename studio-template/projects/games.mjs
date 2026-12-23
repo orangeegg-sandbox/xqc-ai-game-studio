@@ -20,6 +20,7 @@ import { serveBundle } from './preview-host.mjs';
 import { findVersion, sheetMeta } from './sprite-sheet.mjs';
 import { emptyPlan, id } from './model.mjs';
 import { digest, directory, locked, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
+import { imageProvider } from './asset-service.mjs';
 import { engineRevision, original, parseLevel, renderGame, serveGame } from './ferry-render.mjs';
 
 export const plugin = {
@@ -476,16 +477,19 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
 
   // Generation takes the selected game screen as a visual input. A request ID
   // is consumed before any model dispatch, including a failed turn.
-  async function designArt(project, body, jobs, signal) {
-    const { revision, screen, build, width, requestId, prompt, direction } = hudRenderRequest
+  async function designArt(project, body, assets, signal) {
+    const req = hudRenderRequest
       .omit({ against: true })
       .extend({
         requestId: id,
+        provider: imageProvider.default('codex'),
+        ticket: id.optional(),
         consent: z.literal(true),
         prompt: z.string().trim().min(1).max(1800),
         direction: z.uuid().optional(),
       })
       .parse(body);
+    const { revision, screen, build, width, prompt, direction } = req;
     const item = store.get(project);
     requireThat(
       hotaru(project) && item.revision === revision,
@@ -502,7 +506,7 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     runs.add(project);
     let png;
     try {
-      ({ png } = await captureHotaru(current, 'arrival', signal, { screen, width }));
+      if (!req.ticket) ({ png } = await captureHotaru(current, 'arrival', signal, { screen, width }));
     } finally {
       runs.delete(project);
     }
@@ -517,15 +521,20 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     check();
     const guide = direction ? artGuide(item.plan) : undefined;
     requireThat(!direction || guide?.id === direction, 'The art direction changed. Reopen the prompt.', 409);
-    const bytes = await jobs.artwork(
+    const result = await assets.image(
       project,
-      requestId,
-      { screen: screenInfo[screen].name, prompt: artPrompt(prompt, guide), images: [{ bytes: png }] },
+      req,
+      {
+        screen: screenInfo[screen].name,
+        prompt: artPrompt(prompt, guide),
+        images: png ? [{ bytes: png }] : [],
+      },
+      'hud:' + screen + ':' + build,
       signal,
     );
     signal.throwIfAborted();
     check();
-    return store.putImage(project, bytes);
+    return result;
   }
   async function renderHud(project, body, operation, signal) {
     requireThat(['apply', 'compare', 'png', 'live'].includes(operation), 'Unknown UI operation');

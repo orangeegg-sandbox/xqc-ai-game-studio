@@ -170,7 +170,7 @@ const spriteVersion = z.strictObject({
   art: hash,
   atlas: hash,
   native: hash,
-  origin: z.enum(['local', 'aseprite', 'codex', 'timing']),
+  origin: z.enum(['local', 'aseprite', 'codex','agy','gemini', 'timing']),
   layout: z.enum(['hotaru', 'custom']),
   accent: dye,
   cloth: dye,
@@ -219,7 +219,7 @@ export const planSchema = z
     connectors: connectors.optional(),
     disabledTools: z
       .array(externalTools)
-      .max(5)
+      .max(externalTools.options.length)
       .refine((v) => new Set(v).size === v.length)
       .optional(),
     intelligence: intelligenceSchema.optional(),

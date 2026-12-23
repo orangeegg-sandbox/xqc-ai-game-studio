@@ -1,6 +1,8 @@
 import { agentPlan, visibility, privateReview, privateTarget, reusableExchange } from './audience.mjs';
 import { imagePicks, selectedImages } from './board-data.mjs';
 import { z } from 'zod';
+import { enabled } from './connectors.mjs';
+import { agents, builtInModels, choice, findModel, chatDefault } from './chat-models.mjs';
 import { digest, pngInfo, requireThat } from './files.mjs';
 import { id } from './model.mjs';
 import { engineRevision } from './ferry-render.mjs';
@@ -15,7 +17,8 @@ const imageRequest = z.strictObject({
 const requestSchema = z.strictObject({
   id,
   revision: id,
-  agent: z.enum(['codex', 'local']),
+  agent: agents,
+  generation: choice.optional(),
   projectScope: z.boolean().default(false),
   placement: z
     .strictObject({
@@ -42,7 +45,7 @@ const requestSchema = z.strictObject({
   follow: id.optional(),
 });
 
-export function parseRequest(store, ferry, project, input, lastExchange) {
+export function parseRequest(store, ferry, project, input, lastExchange, models) {
   const req = requestSchema.parse(input);
   requireThat(!req.projectScope || !req.edit, 'Choose either project planning or a game edit.');
   requireThat(
@@ -59,10 +62,21 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
   );
   const item = store.get(project);
   requireThat(
-    req.agent !== 'codex' || !item.plan.disabledTools?.includes('codex'),
-    'Codex is disabled in this project.',
+    req.agent === 'local' || enabled(item.plan, req.agent),
+    req.agent === 'codex' ? 'Codex is disabled in this project.' : 'This agent is disabled in this project.',
     403,
   );
+  requireThat(req.agent !== 'local' || !req.generation, 'The local planner has no model settings.');
+  const generation = req.agent === 'local' ? undefined : (req.generation ?? chatDefault(req.agent));
+  if (generation) {
+    const row = findModel(models ?? builtInModels[req.agent], generation);
+    requireThat(row, 'Select an available model and reasoning effort.', 409);
+    requireThat(
+      row.images || (req.textOnly && !req.canvasImages.length && !req.images.length),
+      'This connection accepts text only.',
+      400,
+    );
+  }
   requireThat(item.revision === req.revision, '企劃已更新。請重新核對畫面和要求。', 409);
   const link = req.reference;
   const policy = visibility(item.plan);
@@ -88,7 +102,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
   const refs = req.canvasImages;
   requireThat(
     !refs.length ||
-      (!link && !req.edit && req.agent === 'codex' && !req.images.length && req.target?.kind === 'cards'),
+      (!link && !req.edit && req.agent !== 'local' && !req.images.length && req.target?.kind === 'cards'),
     'Select only the intended Canvas cards.',
   );
   requireThat(!req.textOnly || (!req.images.length && !refs.length), 'Text only cannot carry images.');
@@ -247,6 +261,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
       planContent: digest(JSON.stringify(item.plan)),
       ...(item.plan.humanOnly?.length ? { audience: item.plan.humanOnly } : {}),
       agent: req.agent,
+      ...(generation ? { generation } : {}),
       mode: req.mode,
       prompt: req.prompt,
       reference: link,
@@ -261,6 +276,7 @@ export function parseRequest(store, ferry, project, input, lastExchange) {
       events: [],
     },
     input: {
+      ...generation,
       prompt: req.prompt,
       mode: req.mode,
       context,
