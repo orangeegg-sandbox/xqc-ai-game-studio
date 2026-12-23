@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, ClipboardCopy, Download, FileText, Link2, MessageCircle, Search } from 'lucide-react';
+import { useArtPrompt } from './DesignAccess';
+import { agentPlan, visibility } from '../../projects/audience.mjs';
 import { areas, sources } from '../../projects/project-context.mjs';
 import { purposes, briefText, implementationRows } from '../../projects/brief.mjs';
 import { useLanguage } from '../language';
@@ -22,13 +24,19 @@ type Props = {
   close: () => void;
   stage: (text: string) => void;
 };
-export default function Brief({ plan, hud, initial, close, stage }: Props) {
+export default function Brief({ plan: full, hud, initial, close, stage }: Props) {
+  const policy = useMemo(() => visibility(full), [full]);
+  const plan = useMemo(() => agentPlan(full, policy) as Plan, [full, policy]);
   const { ui, language } = useLanguage();
   const [query, search] = useState(''),
     [goal, write] = useState(initial.goal ?? ''),
     [criteria, verify] = useState(initial.criteria ?? '');
-  const [passage, quote] = useState(initial.passage ?? '');
-  const [selected, select] = useState(new Set(initial.passage ? [] : initial.ids));
+  const [passage, quote] = useState(
+    initial.ids.some((id) => policy.hidden.has(id)) ? '' : (initial.passage ?? ''),
+  );
+  const [selected, select] = useState(
+    new Set(passage ? [] : initial.ids.filter((id) => !policy.hidden.has(id))),
+  );
   const [purpose, choose] = useState<keyof typeof purposes>(initial.purpose ?? 'implementation');
   const [copied, copy] = useState(''),
     [fallback, prompt] = useState(false);
@@ -58,9 +66,16 @@ export default function Brief({ plan, hud, initial, close, stage }: Props) {
     selected: rows,
     passage,
   });
+  const direction = useArtPrompt(
+    plan,
+    generated,
+    (purpose === 'image' || purpose === 'model') &&
+      !!(passage || chosen.length || goal.trim()) &&
+      !chosen.some((r) => r.id === plan.artDirection),
+  );
   const [manual, revise] = useState<{ text: string }>();
   const custom = !!manual;
-  const final = manual?.text ?? generated;
+  const final = manual?.text ?? direction.text;
   const available = !!final.trim() && (custom || !!(passage.trim() || chosen.length || goal.trim()));
   async function copyNow() {
     try {
@@ -96,6 +111,7 @@ export default function Brief({ plan, hud, initial, close, stage }: Props) {
                 ))}
               </select>
             </label>
+            {direction.control}
             {purpose !== 'notes' && (
               <Field
                 label={ui('Instructions')}
@@ -194,6 +210,7 @@ export default function Brief({ plan, hud, initial, close, stage }: Props) {
         <div className="brief-preview">
           <div className="sf-line">
             <b>{ui('Output')}</b>
+            {!!policy.hidden.size && <small>{ui('Human-only items excluded')}</small>}
             <small className="push">
               {final.length.toLocaleString()} {ui('characters')}
             </small>

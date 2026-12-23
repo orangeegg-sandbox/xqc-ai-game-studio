@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useArtPrompt } from './DesignAccess';
 import { proposalFor } from '../../projects/hud-proposal.mjs';
 import { studyHash, teahouseStudy } from '../../projects/teahouse-study.mjs';
 import { Check, Images, LoaderCircle, ImagePlus, Sparkles } from 'lucide-react';
@@ -95,6 +96,7 @@ function SourcePicker({
     [problem, fail] = useState('');
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
+  const direction = useArtPrompt(w.plan, prompt);
   const source = selection?.blob;
   const path = projectPath(w.id);
   async function perform(work: (signal: AbortSignal) => Promise<void>) {
@@ -125,6 +127,7 @@ function SourcePicker({
           screen,
           requestId: uid(),
           prompt,
+          direction: direction.active?.id,
           consent: true,
         },
         signal,
@@ -217,6 +220,7 @@ function SourcePicker({
         {mode === 'ai' ? (
           <>
             <Field label={ui('Art direction')} rows={4} max={1800} value={prompt} update={write} />
+            {direction.control}
             <div className="sf-line">
               <small>{ui('Uses this screen in the current game as the visual input.')}</small>
               <button

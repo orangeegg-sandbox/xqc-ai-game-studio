@@ -1,4 +1,4 @@
-import { Box, X, ArrowUpRight, Clock } from 'lucide-react';
+import { Box, X, ArrowUpRight, Clock, Palette } from 'lucide-react';
 import { useText } from '../language';
 import type { Card } from './api';
 import type { Workspace } from './workspace';
@@ -28,8 +28,17 @@ export function ObjectCard({ w, source, image, preview, timing, note, select, up
   return (
     <>
       <div className="sf-line cx-card-top">
-        <Box />
-        <b>{ui(sourceName(src))}</b>
+        {w.plan.artDirection === source ? (
+          <span className="sf-line da-tag">
+            <Palette />
+            <b>{ui('Art direction')}</b>
+          </span>
+        ) : (
+          <>
+            <Box />
+            <b>{ui(sourceName(src))}</b>
+          </>
+        )}
         {timing && (
           <small className="sf-line">
             <Clock />
@@ -74,7 +83,12 @@ export function ObjectCard({ w, source, image, preview, timing, note, select, up
           {records.slice(0, 4).map((row: { name: string; value: string }) => (
             <div key={row.name}>
               <dt>{row.name}</dt>
-              <dd>{row.value}</dd>
+              <dd>
+                {w.plan.artDirection === source && /^#[0-9a-f]{6}$/i.test(row.value) && (
+                  <i className="da-swatch" aria-hidden="true" style={{ backgroundColor: row.value }} />
+                )}
+                {row.value}
+              </dd>
             </div>
           ))}
         </dl>

@@ -25,6 +25,7 @@ import type { Workspace } from './workspace';
 import type { StudioTab } from '../components/TopBar';
 import type { DrawerQueueItem } from '../components/ReviewQueueDrawer';
 import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import { AudienceToggle } from './DesignAccess';
 import './tasks.css';
 
 const columns = {
@@ -77,7 +78,15 @@ export function queueTasks(items: DrawerQueueItem[], plan: Plan): Task[] {
             ? { kind: 'rule', id }
             : undefined;
     const name = (item.action === 'note' ? '' : '↩ ') + item.targetName;
-    return { id: uid(), title: name.slice(0, 160), note: item.note, criteria: '', status: 'queued', target };
+    return {
+      id: uid(),
+      title: name.slice(0, 160),
+      note: item.note,
+      criteria: '',
+      status: 'queued',
+      target,
+      ...(board && id && board.id !== id ? { sourceCards: [id] } : {}),
+    };
   });
 }
 function taskName(link: TaskTarget, w: Workspace, ui: ReturnType<typeof useText>) {
@@ -180,7 +189,15 @@ export function NewTask({
   const full = (w.plan.tasks?.length ?? 0) >= 500;
   function create() {
     if (!title.trim() || full) return;
-    const task: Task = { id: uid(), title: title.trim(), note, target, criteria: '', status: 'queued' };
+    const task: Task = {
+      id: uid(),
+      title: title.trim(),
+      note,
+      target,
+      sourceCards: intent.sourceCards,
+      criteria: '',
+      status: 'queued',
+    };
     w.edit((p) => ({ ...p, tasks: [task, ...(p.tasks ?? [])] }));
     close();
     show(task.id);
@@ -493,6 +510,7 @@ export default function Tasks({ w, darkMode, demo, dock, closeDocks, navigate, d
           <aside className="tk-detail" style={{ width: width > 1000 ? rail : 276 }}>
             <header className="sf-line">
               <b>{ui('Task details')}</b>
+              <AudienceToggle w={w} id={current.id} compact />
               <button className="ic push" aria-label={ui('Close detail drawer')} onClick={() => select('')}>
                 <X />
               </button>

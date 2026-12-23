@@ -1,4 +1,5 @@
-import { useCallback, useState, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { visibility } from '../../projects/audience.mjs';
 import {
   type Plan,
   type Project,
@@ -17,6 +18,7 @@ export function useWorkspace(initial: Project) {
   const editor = usePlan(initial);
   const { project, latest, change } = editor;
   const { plan, id } = project;
+  const policy = useMemo(() => visibility(plan), [plan]);
   const [hudScreen, screen] = useState<HudScreen>(() => {
     const screen = new URLSearchParams(location.search).get('screen');
     return screens.find((s) => s === screen) ?? 'title';
@@ -33,6 +35,7 @@ export function useWorkspace(initial: Project) {
   const [boardFrame, frameBoard] = useState(0);
   const [imageRequest, requestImage] = useState(0);
   const [author, editObject] = useState<import('./Objects').ObjectAction>();
+  const [artSetup, openArt] = useState<{ section?: string; board?: string; card?: string }>();
   const [newBoard, boardDialog] = useState<boolean | string>(false);
   const [boardPanelState, boardPanel] = useState<import('./CardActivity').PanelState>();
   const [canvasRequest, requestCanvasChat] = useState<import('./CardActivity').CanvasRequest>();
@@ -134,7 +137,14 @@ export function useWorkspace(initial: Project) {
       review(true);
     }
   }
+  // Do not reuse a text export assembled before its sources became private.
+  useEffect(() => {
+    stageBrief(undefined);
+    openBrief(undefined);
+    requestCanvasChat(undefined);
+  }, [plan.humanOnly?.join('/')]);
   return {
+    policy,
     editor,
     engine,
     project,
@@ -153,6 +163,8 @@ export function useWorkspace(initial: Project) {
     editObject,
     newBoard,
     boardDialog,
+    artSetup,
+    openArt,
     boardPanelState,
     boardPanel,
     canvasRequest,

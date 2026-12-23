@@ -8,6 +8,7 @@ import {
   Flag,
   Map,
   House,
+  Shield,
   FileUp,
   Folder,
   FolderOpen,
@@ -279,6 +280,21 @@ export function ProjectPicker({
               <span>
                 <strong>{ui('Willowbank Village')}</strong>
                 <small>{ui('Nested boards, sketches and comments · New copy')}</small>
+              </span>
+              <ChevronRight className="push" />
+            </button>
+            <button
+              className="sf-ferry-row"
+              disabled={busy}
+              aria-label={ui('Create Lantern Guard example')}
+              onClick={() =>
+                run(async () => projectUrl(await api<Project>('projects', { example: 'guard' })))
+              }
+            >
+              <Shield />
+              <span>
+                <strong>Hotaru · Lantern Guard</strong>
+                <small>{ui('Guard timing, private ideas and art direction · New copy')}</small>
               </span>
               <ChevronRight className="push" />
             </button>

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useText } from '../language';
 import { gameAssetPath } from '../../projects/design.mjs';
+import { AudienceToggle, DirectionButton, useArtPrompt } from './DesignAccess';
 import { briefText } from '../../projects/brief.mjs';
 import { useLanguage } from '../language';
 import {
@@ -296,6 +297,14 @@ function AssetEditor({
   const [provider, choose] = useState<'manual' | 'codex' | 'gemini' | 'agy'>('manual');
   const [prompt, write] = useState(''),
     [include, attach] = useState(false);
+  const direction = useArtPrompt(w.plan, prompt, !audio);
+  const [useGuidePhoto, chooseGuidePhoto] = useState(false);
+  const hidden = w.policy.hidden.has(a.id);
+  const hasReference = !!a.reference && !w.policy.media.has(a.reference);
+  const guidePhoto = useGuidePhoto ? direction.active?.blob : undefined;
+  const picture = guidePhoto ?? (include && hasReference ? a.reference : undefined);
+  const tooLong = direction.text.length > 8192;
+  const canShare = !busy && !hidden && !tooLong && !!prompt.trim();
   const key = 'studio-asset-session:' + w.id + ':' + a.id;
   const [ticket, session] = useState<Ticket | undefined>(() => {
     try {
@@ -333,7 +342,9 @@ function AssetEditor({
         passage: '',
       });
       write(text.slice(0, 8192));
-      attach(!!a.reference);
+      direction.reset();
+      chooseGuidePhoto(false);
+      attach(hasReference);
       choose('manual');
     }
   }
@@ -406,14 +417,19 @@ function AssetEditor({
         { blob },
         'manual',
         file.name,
-        panel === 'handoff' ? prompt : '',
-        panel === 'handoff' && include ? a.reference : undefined,
+        panel === 'handoff' ? direction.text : '',
+        panel === 'handoff' ? picture : undefined,
       );
     });
   }
   function operate(action: 'build' | 'generate' | 'edit' | 'collect' | 'handoff') {
     void perform(async (signal) => {
-      const brief = { prompt, includeImage: include && !!a.reference };
+      const brief = {
+        prompt,
+        includeImage: !!picture && !guidePhoto,
+        direction: direction.active?.id,
+        directionImage: !!guidePhoto,
+      };
       const payload = {
         build: { model: { shape, palette, height } },
         generate: { ...brief, provider, consent: true, requestId: uid() },
@@ -447,8 +463,8 @@ function AssetEditor({
         result,
         origin,
         action === 'build' ? shape + ' · ' + height + ' m' : a.name,
-        action === 'build' ? JSON.stringify({ shape, palette, height }) : prompt,
-        include ? a.reference : undefined,
+        action === 'build' ? JSON.stringify({ shape, palette, height }) : direction.text,
+        action === 'generate' ? picture : undefined,
       );
     });
   }
@@ -555,7 +571,12 @@ function AssetEditor({
             <Import />
             {ui('Import')} {models ? 'GLB' : audio ? ui('Audio') : ui('Image')}
           </button>
-          <button className="sf-btn" disabled={busy} onClick={() => change('handoff')}>
+          <button
+            className="sf-btn"
+            disabled={busy || hidden}
+            title={hidden ? ui('Human only') : undefined}
+            onClick={() => change('handoff')}
+          >
             <FileOutput />
             {ui('Prompt & handoff')}
           </button>
@@ -629,6 +650,10 @@ function AssetEditor({
           rows={4}
           update={(brief) => edit({ brief }, 'brief')}
         />
+        <div className="da-asset-line">
+          {!audio && <DirectionButton w={w} />}
+          <AudienceToggle w={w} scope="asset" id={a.id} compact />
+        </div>
         <button className="as-reference" onClick={() => change('reference')}>
           {a.reference ? <Picture id={w.id} blob={a.reference} alt="" /> : <ImageIcon />}
           {a.reference ? ui('Change reference') : ui('Add reference')}
@@ -874,12 +899,44 @@ function AssetEditor({
                 </select>
               </label>
             )}
-            <Field label={ui('Generation prompt')} rows={7} max={8192} value={prompt} update={write} />
-            {a.reference && (
-              <label className="sf-line">
-                <input type="checkbox" checked={include} onChange={(e) => attach(e.target.checked)} />
-                {ui('Include reference image')}
-              </label>
+            <Field label={ui('Generation prompt')} rows={6} max={8192} value={prompt} update={write} />
+            {direction.control}
+            {tooLong && (
+              <small className="problem">{ui('Shorten the prompt or disable the art direction.')}</small>
+            )}
+            {direction.active?.blob ? (
+              <div className="da-picture-choice">
+                <label className="sf-field">
+                  {ui('Reference image')}
+                  <select
+                    aria-label={ui('Reference image')}
+                    value={guidePhoto ? 'guide' : picture ? 'asset' : 'none'}
+                    onChange={(e) => {
+                      attach(e.target.value === 'asset');
+                      chooseGuidePhoto(e.target.value === 'guide');
+                    }}
+                  >
+                    <option value="none">{ui('Text prompt only')}</option>
+                    {hasReference && <option value="asset">{ui('Asset reference')}</option>}
+                    <option value="guide">{ui('Art direction image')}</option>
+                  </select>
+                </label>
+                {picture && <Picture id={w.id} blob={picture} alt={ui('Reference image')} />}
+              </div>
+            ) : (
+              hasReference && (
+                <label className="sf-line">
+                  <input type="checkbox" checked={include} onChange={(e) => attach(e.target.checked)} />
+                  {ui('Include reference image')}
+                </label>
+              )
+            )}
+            {a.reference && !hasReference && <small>{ui('Human-only image excluded')}</small>}
+            {direction.active && (
+              <details className="da-exact">
+                <summary>{ui('Prompt preview')}</summary>
+                <pre>{direction.text}</pre>
+              </details>
             )}
             {provider === 'agy' && (
               <p>
@@ -896,10 +953,10 @@ function AssetEditor({
             <div className="sf-line wrap">
               <button
                 className="sf-btn"
-                disabled={!prompt.trim() || busy}
+                disabled={!canShare}
                 onClick={() =>
                   void perform(async () => {
-                    await navigator.clipboard.writeText(prompt);
+                    await navigator.clipboard.writeText(direction.text);
                     tell(ui('Copied'));
                   })
                 }
@@ -911,14 +968,14 @@ function AssetEditor({
                 <Import />
                 {ui('Import result')}
               </button>
-              <button className="sf-btn" disabled={!prompt.trim() || busy} onClick={() => operate('handoff')}>
+              <button className="sf-btn" disabled={!canShare} onClick={() => operate('handoff')}>
                 <Download />
                 {ui('Handoff ZIP')}
               </button>
               {provider !== 'manual' && (
                 <button
                   className="sf-btn primary push"
-                  disabled={busy || full || unavailable || !prompt.trim()}
+                  disabled={!canShare || full || unavailable}
                   onClick={() => operate('generate')}
                 >
                   <Sparkles />

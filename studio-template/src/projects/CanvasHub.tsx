@@ -33,6 +33,7 @@ import type { DesignProps } from './Planning';
 import { BoardPlayer, TimeEditor } from './BoardPlayer';
 import { BoardTree, ParentChoice } from './BoardTree';
 import { boardPath, removeBoard, moveBoard } from '../../projects/board-data.mjs';
+import { AudienceToggle } from './DesignAccess';
 import { BoardCommands } from './CardActivity';
 import './board-activity.css';
 
@@ -564,6 +565,7 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
             }}
           >
             <Field label={ui('Board name')} value={title} update={name} />
+            <AudienceToggle w={w} scope="board" id={b.id} />
             <ParentChoice boards={w.plan.boards} value={parent} change={setParent} exclude={b.id} />
             {parent === (b.parent ?? '') && (
               <div className="sf-line">

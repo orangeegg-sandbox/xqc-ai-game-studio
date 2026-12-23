@@ -1,3 +1,5 @@
+import { useArtPrompt } from './DesignAccess';
+import { agentPlan, visibility } from '../../projects/audience.mjs';
 import { textNow, useText } from '../language';
 import { useState } from 'react';
 import { ArrowRight, Check, FileImage, LoaderCircle, Sparkles, WandSparkles } from 'lucide-react';
@@ -31,7 +33,12 @@ type Props = {
   reference?: string;
   busy: string;
   build: (values: Inputs) => void;
-  generate: (slot: Slot, prompt: string, reference?: string) => Promise<string | undefined>;
+  generate: (
+    slot: Slot,
+    prompt: string,
+    reference?: string,
+    direction?: string,
+  ) => Promise<string | undefined>;
 };
 
 const swatches = ['c51b2c', 'da7528', '027974', '345cbb', '9f396d'];
@@ -101,15 +108,17 @@ export function CharacterDraft({
   const [slot, setSlot] = useState(initial);
   const [name, rename] = useState(character?.name ?? defaults[initial]);
   const library = assetChoices(plan, 'png');
-  const options = plan.reviews
+  const view = agentPlan(plan) as Plan;
+  const policy = visibility(plan);
+  const options = view.reviews
     .flatMap((r) => r.versions.filter((v) => v.side === 'A').map((v) => ({ key: v.blob, name: v.label })))
     .concat(
-      library,
-      plan.boards.flatMap((b) =>
+      assetChoices(view, 'png'),
+      view.boards.flatMap((b) =>
         b.cards.flatMap((c) => (c.image ? [{ key: c.image, name: c.title || b.title }] : [])),
       ),
     )
-    .filter((v, i, a) => a.findIndex((k) => k.key === v.key) === i);
+    .filter((v, i, a) => !policy.media.has(v.key) && a.findIndex((k) => k.key === v.key) === i);
   const ref = reference ?? base?.reference ?? options[0]?.key;
   const [photo, choose] = useState<string | undefined>(ref);
   const [mode, setMode] = useState<'hotaru' | 'custom' | 'trace' | 'ai'>(
@@ -120,6 +129,8 @@ export function CharacterDraft({
   const [result, generated] = useState<string>();
   const resultUrl = useImage(id, result);
   const [prompt, describe] = useState(base?.prompt ?? draftHint(initial, ref));
+  const direction = useArtPrompt(plan, prompt);
+  const blocked = !!photo && policy.media.has(photo);
   const [accent, dye] = useState<string | null>(base?.accent ?? null);
   const [cloth, paint] = useState<string | null>(base?.cloth ?? null);
   const art =
@@ -208,7 +219,10 @@ export function CharacterDraft({
                 }}
               >
                 <option value="">{ui('Text prompt only')}</option>
-                {photo && !options.some((o) => o.key === photo) && (
+                {direction.active?.blob && !options.some((o) => o.key === direction.active?.blob) && (
+                  <option value={direction.active.blob}>{ui('Art direction image')}</option>
+                )}
+                {photo && photo !== direction.active?.blob && !options.some((o) => o.key === photo) && (
                   <option value={photo}>{ui('Uploaded reference')}</option>
                 )}
                 {options.map((v) => (
@@ -236,6 +250,8 @@ export function CharacterDraft({
               update={describe}
               max={1800}
             />
+            {direction.control}
+            {blocked && <small className="problem">{ui('Human-only image excluded')}</small>}
             <small>
               {ui('Transparent background.')}
               {instruction}
@@ -339,9 +355,9 @@ export function CharacterDraft({
             <button
               type="button"
               className="sf-btn primary"
-              disabled={!tools?.ai || !prompt.trim()}
+              disabled={blocked || !tools?.ai || !prompt.trim()}
               onClick={async () => {
-                const output = await generate(slot, prompt, photo);
+                const output = await generate(slot, prompt, photo, direction.active?.id);
                 if (output) generated(output);
               }}
             >

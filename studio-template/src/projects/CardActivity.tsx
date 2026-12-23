@@ -1,3 +1,5 @@
+import { EyeOff } from 'lucide-react';
+import { AudienceToggle, DirectionButton } from './DesignAccess';
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -101,13 +103,15 @@ export function ActivityBadge({ w, card, active }: { w: Workspace; card: Card; a
   const count = openComments(card).length;
   const title = commentTitle(w.plan, card) || ui('Untitled');
   const status = ui(progressNames[card.status ?? 'todo']);
+  const hidden = w.policy.hidden.has(card.id);
   return (
     <button
       type="button"
       className={'ca-badge' + (active ? ' active' : '')}
       aria-description={status + ' · ' + count + ' ' + ui('Open comments')}
       aria-label={ui('Status and comments') + ' · ' + title}
-      title={status + ' · ' + count + ' ' + ui('Open comments')}
+      title={(hidden ? ui('Human only') + ' · ' : '') + status + ' · ' + count + ' ' + ui('Open comments')}
+      data-human-only={hidden}
       data-progress={card.status ?? 'todo'}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => {
@@ -116,6 +120,7 @@ export function ActivityBadge({ w, card, active }: { w: Workspace; card: Card; a
         w.boardPanel({ board: w.board, card: card.id });
       }}
     >
+      {hidden && <EyeOff aria-label={ui('Human only')} />}
       <StatusIcon value={card.status} />
       {count > 0 && (
         <>
@@ -163,6 +168,7 @@ export function BoardCommands({ w, board, selected }: { w: Workspace; board: Boa
   const ui = useText();
   const card = selected.length === 1 ? selected[0] : undefined;
   const subject = card ?? board;
+  const hidden = w.policy.hidden.has(board.id) || selected.some((c) => w.policy.hidden.has(c.id));
   const full = card ? (card.attachments?.length ?? 0) >= attachmentLimit : board.cards.length >= 500;
   const cover = card && cardCover(w.plan, card);
   const item = card?.attachments?.length === 1 ? card.attachments[0] : undefined;
@@ -207,6 +213,7 @@ export function BoardCommands({ w, board, selected }: { w: Workspace; board: Boa
         aria-label={ui(card ? 'Card discussion' : 'Board discussion')}
         title={ui('Status and comments') + ' · ' + ui(progressNames[subject.status ?? 'todo'])}
       >
+        {hidden && <EyeOff aria-label={ui('Human only')} />}
         <StatusIcon value={subject.status} />
         {ui(progressNames[subject.status ?? 'todo'])}
         <MessageCircle />
@@ -215,8 +222,10 @@ export function BoardCommands({ w, board, selected }: { w: Workspace; board: Boa
       <button
         type="button"
         className="ca-ask"
-        disabled={selected.length > 12}
-        title={selected.length > 12 ? ui('Select up to 12 cards.') : ui('Ask agent')}
+        disabled={hidden || selected.length > 12}
+        title={
+          hidden ? ui('Human only') : selected.length > 12 ? ui('Select up to 12 cards.') : ui('Ask agent')
+        }
         onClick={() =>
           w.requestCanvasChat({ token: uid(), board: board.id, cards: selected.map((c) => c.id) })
         }
@@ -224,6 +233,7 @@ export function BoardCommands({ w, board, selected }: { w: Workspace; board: Boa
         <Send />
         {ui('Ask agent')}
       </button>
+      <DirectionButton w={w} board={board.id} card={card?.id} compact />
     </>
   );
 }
@@ -684,10 +694,24 @@ export default function CardActivity({ w, navigate }: Pick<DesignProps, 'w' | 'n
           }
         }}
       >
-        <div>
-          <small className="cx-cut">{boardPath(w.plan.boards, board.id)}</small>
-          <h2>{title}</h2>
+        <div className="sf-line spread">
+          <div className="cx-cut">
+            <small className="cx-cut">{boardPath(w.plan.boards, board.id)}</small>
+            <h2>{title}</h2>
+          </div>
+          <AudienceToggle
+            w={w}
+            scope={card?.reference ? 'source' : card ? 'item' : 'board'}
+            id={card?.reference ?? node.id}
+            instance={node.id}
+          />
         </div>
+        {card?.reference && <small>{ui('Human only applies to the source and all its pins.')}</small>}
+        {!card && (
+          <small>
+            {ui('Human only covers this board and its children. Shared sources stay available elsewhere.')}
+          </small>
+        )}
         {screen === 'image' ? (
           <>
             <input
@@ -778,7 +802,7 @@ export default function CardActivity({ w, navigate }: Pick<DesignProps, 'w' | 'n
                 className="sf-btn"
                 onClick={ask}
                 title={comment.trim() ? ui('Post or clear your comment first.') : undefined}
-                disabled={busy || !!comment.trim()}
+                disabled={busy || !!comment.trim() || w.policy.hidden.has(node.id)}
               >
                 <Send />
                 {ui('Ask agent')}

@@ -13,6 +13,7 @@ import { useText } from '../language';
 import type { Board } from './api';
 import type { Workspace } from './workspace';
 import { displayedCard } from './Objects';
+import { EyeOff } from 'lucide-react';
 import { StatusIcon } from './CardActivity';
 import type { templateIcons } from './CanvasHub';
 
@@ -220,7 +221,7 @@ export function BoardTree({ w, cards, full, icons, query, go, child }: Props) {
                 onKeyDown={(e) => keyboard(e, b, i, children)}
                 onClick={() => go(b.id)}
               >
-                <Icon />
+                {w.policy.hidden.has(b.id) ? <EyeOff aria-label={ui('Human only')} /> : <Icon />}
                 {full && <span className="cx-cut">{label}</span>}
               </button>
               {full && (

@@ -49,6 +49,7 @@ import { Eye as PreviewIcon, Trash2 as DeleteSectionIcon } from 'lucide-react';
 import { useSceneArt } from '../projects/useSceneArt';
 import { ObjectBadge, usesOf } from '../projects/Objects';
 import { BoardLinks } from '../projects/BoardLinks';
+import { AudienceToggle, DirectionButton } from '../projects/DesignAccess';
 import { useText } from '../language';
 import { useImageUrls } from '../projects/ui';
 
@@ -2626,6 +2627,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               >
                 {local ? activeProject?.name : activeDoc.fileName}
               </span>
+              {local && activeDoc.id !== 'overview' && <AudienceToggle w={local} id={activeDoc.id} scope="document"/>}
             </div>
             <h1
               className={`${
@@ -2770,6 +2772,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               key={section.id}
               id={section.id}
               data-current={local && activeSectionId === section.id ? 'true' : undefined}
+              data-human-only={local?.policy.hidden.has(section.id)}
               onFocusCapture={() => {setFocusedSectionId(section.id);setActiveSectionId(section.id)}}
               onClick={() => {
                 setActiveSectionId(section.id);
@@ -2804,6 +2807,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                 </div>
                 {local && (
                   <div className="flex gap-2 max-w-full flex-wrap items-center bible-section-actions">
+                    <AudienceToggle w={local} id={section.id} scope="source" compact/>
+                    <DirectionButton w={local} section={section.id} compact/>
                     {local.plan.reviews
                       .filter((r) => r.sections.includes(section.id))
                       .map((r) => (

@@ -13,6 +13,7 @@ import {chatTarget, type Workspace } from './projects/workspace';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
 import Brief from './projects/Brief';
 import CardActivity from './projects/CardActivity';
+import { DirectionDialog } from './projects/DesignAccess';
 import { CanvasNav,BoardDialog,BoardActions } from './projects/CanvasHub';
 import { ObjectDialog } from './projects/Objects';
 import { Inspector } from './projects/Inspector';
@@ -898,7 +899,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         onBrief={()=>{
           if(!local)return;
           const range=window.getSelection();
-          const passage=range?.rangeCount&&document.querySelector('main')?.contains(range.anchorNode)?range.toString().trim():'';
+          const main = document.querySelector('main');
+          const inside = range?.rangeCount && main?.contains(range.anchorNode) && main.contains(range.focusNode);
+          const protectedText = inside && main && Array.from(main.querySelectorAll('[data-human-only="true"], .group:has(> [data-human-only="true"])'))
+            .some((el) => range.getRangeAt(0).intersectsNode(el));
+          const passage = inside && !protectedText ? range.toString().trim() : '';
           const review=local.reviewOpen?local.plan.reviews.find(r=>r.id===local.reviewId)??local.plan.reviews[0]:undefined;
           local.openBrief({ids:focusedIds(chatTarget(local,activeTab),review),passage});
         }}
@@ -954,6 +959,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       {local && (
         <>
           <SaveIssue local={local} />
+          {local.artSetup && <DirectionDialog w={local} navigate={navigate} />}
           {local.boardPanelState && (
             <CardActivity key={JSON.stringify(local.boardPanelState)} w={local} navigate={navigate} />
           )}
@@ -1251,7 +1257,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 open={local.chat}
                 close={() => local.showChat(false)}
                 target={demoTab?undefined:chatTarget(local,activeTab)}
-                task={(intent,target)=>local.startTask({...intent,target:intent.target??taskLink(target)})}
+                task={(intent,target)=>local.startTask({
+                  ...intent,target:intent.target??taskLink(target),
+                  sourceCards:target?.kind==='cards'?target.cards:undefined
+                })}
                 selection={reviewing || (uiOpen && local.plan.reviews.some(r=>r.id===local.attachment?.review&&r.hudScreen===local.hudScreen))?local.attachment:undefined}
                 jump={change=>{
                   closeDocks();

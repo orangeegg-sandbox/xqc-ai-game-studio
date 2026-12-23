@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --port 4173",
     "check:design-objects": "node scripts/check-design-objects.mjs",
+    "check:design-context": "node scripts/check-design-context.mjs",
     "check:canvas-activity": "node scripts/check-canvas-activity.mjs",
     "check:sketch": "node scripts/check-sketch.mjs",
     "check:boards": "node scripts/check-boards.mjs",

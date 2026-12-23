@@ -1,5 +1,13 @@
 import { canvasImages, maxCanvasImages, maxComments } from '../../projects/board-data.mjs';
 import { changeNode, type CanvasRequest } from './CardActivity';
+import {
+  agentPlan,
+  privateTarget,
+  privateReview,
+  reusableExchange,
+  visibility,
+} from '../../projects/audience.mjs';
+import { artGuide, visualRequest } from '../../projects/art-direction.mjs';
 import { defaultProjectScope } from '../../projects/project-context.mjs';
 import { playerWindow, verifiedPlayer } from './Engine';
 import { ProjectPreview, type Proposal, type ProjectChange } from './ProjectPreview';
@@ -253,13 +261,22 @@ export function Chat({
   task,
 }: Props) {
   const { ui, language } = useLanguage();
-  const { project, flush } = editor;
+  const { project: stored, flush } = editor;
+  const policy = useMemo(() => visibility(stored.plan), [stored.plan]);
+  const project = useMemo<Project>(
+    () => ({ ...stored, plan: agentPlan(stored.plan, policy) as Project['plan'] }),
+    [stored, policy],
+  );
+  const reusable = (job: Job) => reusableExchange(job, stored.plan, policy);
   const base = projectPath(project.id) + '/agent';
   const [provider, setProvider] = useState<'codex' | 'local'>('codex');
   const [scopeMode, setScopeMode] = useState<'smart' | 'project' | 'selection'>('smart');
   const [heldBrief, holdBrief] = useState<string>();
   const isolated = staged !== undefined;
-  const selection = isolated ? undefined : incoming;
+  const heldReview = stored.plan.reviews.find((r) => r.id === incoming?.review);
+  const blocked =
+    !isolated && (privateTarget(policy, activeTarget) || privateReview(policy, heldReview, incoming));
+  const selection = isolated || blocked ? undefined : incoming;
   const local = !isolated && provider === 'local';
   const [started, start] = useState(false);
   const [mode, chooseMode] = useState<Mode>('Plan');
@@ -274,7 +291,9 @@ export function Chat({
         : activeTarget?.kind === 'cards'
           ? [activeTarget.id, ...activeTarget.cards].join('/')
           : activeTarget?.id || '';
-  const candidate = selectionContext(project.plan, activeTarget, project.connection) as Scope | undefined;
+  const candidate = blocked
+    ? undefined
+    : (selectionContext(project.plan, activeTarget, project.connection) as Scope | undefined);
   const target = !isolated && candidate && detached !== targetKey ? activeTarget : undefined;
   const scope = target ? candidate : undefined;
   const draftingUI = target?.kind === 'hud' && target.view === 'draft';
@@ -308,7 +327,15 @@ export function Chat({
   const running = jobs.find(ongoing);
   const tied = project.plan.reviews.find((r) => r.id === selection?.review);
   const mark = tied?.notes.find((m) => m.id === selection?.mark);
-  const previous = isolated ? undefined : jobs.find((j) => j.id === follow);
+  const previous = isolated ? undefined : jobs.find((j) => j.id === follow && reusable(j));
+  useEffect(() => {
+    link('');
+    holdBrief(undefined);
+    setPicks({});
+    setDesign(false);
+    place(undefined);
+    prepare(null);
+  }, [stored.plan.humanOnly?.join('/')]);
   const canEdit =
     tied?.active &&
     tied.active === selection?.right &&
@@ -344,6 +371,7 @@ export function Chat({
       : '';
   const intent = draft.trim() || (local ? '' : suggested);
   const projectScope =
+    !blocked &&
     !isolated &&
     (local ||
       (!edit &&
@@ -351,6 +379,12 @@ export function Chat({
           (scopeMode === 'smart' &&
             (!candidate || !!scope) &&
             defaultProjectScope(target, selection, intent)))));
+  // A visual question can use the art guide without broadening an ordinary
+  // selection into the full project planner (especially for HUD editing).
+  const guidance =
+    !projectScope && !edit && scopeMode === 'smart' && target && visualRequest(project.plan, intent, target)
+      ? artGuide(project.plan)
+      : undefined;
   const index = useMemo(
     () => (projectScope && open ? projectContext(project.plan, intent, target, tied) : undefined),
     [open, projectScope, project.plan, intent, targetKey, detached, tied],
@@ -391,6 +425,10 @@ export function Chat({
   // boards or switching to a brief must not carry picture permissions along.
   useEffect(() => {
     if (!open || !canvasRequest || selection) return;
+    if (blocked) {
+      clearCanvasRequest();
+      return;
+    }
     if (isolated) {
       holdBrief(staged);
       stage(undefined);
@@ -520,8 +558,10 @@ export function Chat({
     });
   }
   function send() {
+    if (!canSend) return;
     void operate(async () => {
       const saved = await flush();
+      if (saved.plan !== stored.plan) throw Error(ui('Reopen the saved project before applying changes.'));
       const payload = {
         id: uid(),
         revision: saved.revision,
@@ -532,6 +572,7 @@ export function Chat({
         // The explicit send control authorises this one reviewed snapshot.
         consent: true,
         design: includeDesign,
+        direction: guidance?.id,
         target,
         reviewed: JSON.stringify(
           selectedText(
@@ -543,12 +584,13 @@ export function Chat({
             scope,
             projectScope ? { prompt: intent, target } : undefined,
             chosen,
+            guidance?.id,
           ),
         ),
         edit: !local && !!canEdit && edit,
         textOnly: textual,
         reference: selection,
-        follow: isolated ? undefined : follow || undefined,
+        follow: previous?.id,
         images:
           textual || !selection ? [] : images?.map(({ kind, version, data }) => ({ kind, version, data })),
         canvasImages: chosen.map(({ card, media, blob }) => ({ card, media, blob })),
@@ -636,7 +678,7 @@ export function Chat({
         planHash: job.planHash,
         applied: job.applied,
       });
-      if (revise) {
+      if (revise && reusable(job)) {
         chooseMode('Plan');
         compose(job.prompt);
         setSelection(job.reference);
@@ -651,6 +693,7 @@ export function Chat({
     activeAttach.current === selection &&
     images.every((i) => selection?.[i.kind] === i.version);
   const canSend =
+    !blocked &&
     (local || !!capability) &&
     !posting &&
     !running &&
@@ -705,6 +748,12 @@ export function Chat({
             <X />
           </button>
         </div>
+        {blocked && (
+          <div className="chat-scope sf-line" role="status" data-chat-scope="private">
+            <b>{ui('Human only')}</b>
+            <span>{ui('Select a shared item to chat.')}</span>
+          </div>
+        )}
         {scope && (
           <div className="chat-scope sf-line" data-chat-scope={scope.kind}>
             <button type="button" title={ui('Review message')} onClick={() => previewContext(true)}>
@@ -842,6 +891,7 @@ export function Chat({
             </div>
             {job.reply && <p>{job.reply}</p>}
             {job.status === 'answered' &&
+              reusable(job) &&
               job.context.project &&
               project.plan.scenes.length > 0 &&
               /temple|scene|branch|神殿|場景|分支/i.test(job.prompt) && (
@@ -928,7 +978,7 @@ export function Chat({
                 </button>
                 <button
                   className="sf-btn"
-                  disabled={posting || !!running}
+                  disabled={posting || !!running || !reusable(job)}
                   onClick={() => command(job, 'decline', true)}
                 >
                   {ui('Revise plan')}
@@ -957,7 +1007,7 @@ export function Chat({
                 {ui('Open linked review')} <ArrowRight />
               </button>
             )}
-            {!ongoing(job) && (
+            {!ongoing(job) && reusable(job) && (
               <button
                 type="button"
                 className="chat-link"
@@ -984,13 +1034,13 @@ export function Chat({
                 {ui('Create task')}
               </button>
             )}
-            {commentAction(job)}
-            {job.reply && !ongoing(job) && (
+            {reusable(job) && commentAction(job)}
+            {job.reply && !ongoing(job) && reusable(job) && (
               <button type="button" className="chat-link" onClick={() => brief(job.reply, job.checks)}>
                 {ui('Use reply as brief')}
               </button>
             )}
-            {!isolated && job.reply && !ongoing(job) && (
+            {!isolated && job.reply && !ongoing(job) && reusable(job) && (
               <button className="chat-link" onClick={() => link(follow === job.id ? '' : job.id)}>
                 <MessageSquarePlus />
                 {follow === job.id ? ui('Remove quote') : ui('Quote this exchange')}
@@ -1079,7 +1129,7 @@ export function Chat({
                     })}
                   </div>
                 ))}
-              {follow && (
+              {previous && (
                 <div className="sf-line sf-quoted">
                   <span className="truncate">
                     {ui('Quoting ·')} {previous?.prompt}
@@ -1111,7 +1161,11 @@ export function Chat({
                   </button>
                 ) : (
                   <button type="button" className="chat-link" onClick={() => previewContext(true)}>
-                    {projectScope ? ui('Project context') : ui('Selection only')}
+                    {projectScope
+                      ? ui('Project context')
+                      : guidance
+                        ? ui('Selection + art')
+                        : ui('Selection only')}
                     {index ? ' · ' + index.rows.length : ''}
                   </button>
                 )}
@@ -1147,6 +1201,7 @@ export function Chat({
               </div>
               <textarea
                 aria-label={ui('Chat message')}
+                disabled={blocked}
                 rows={3}
                 maxLength={5000}
                 placeholder={
@@ -1237,12 +1292,21 @@ export function Chat({
       {showContext && (
         <Dialog title={ui('This message')} close={() => previewContext(false)} wide={!textual}>
           <div className="sf-stack">
+            {policy.hidden.size > 0 && !isolated && <small>{ui('Human-only items excluded')}</small>}
             {scope && (
               <details className="chat-context">
                 <summary>
                   <ScopeName scope={scope} />
                 </summary>
                 <pre>{JSON.stringify(scope, null, 2)}</pre>
+              </details>
+            )}
+            {guidance && (
+              <details className="chat-context">
+                <summary>
+                  {ui('Art direction')} · {guidance.title}
+                </summary>
+                <p>{guidance.body}</p>
               </details>
             )}
             {index && (
@@ -1254,7 +1318,8 @@ export function Chat({
                 <div className="cp-index">
                   {index.rows.map((row) => (
                     <div key={row.id}>
-                      <small>{row.kind}</small> <b>{row.title}</b>
+                      <small>{index.artDirection === row.id ? ui('Art direction') : row.kind}</small>{' '}
+                      <b>{row.title}</b>
                       {row.summary && <p>{row.summary}</p>}
                     </div>
                   ))}

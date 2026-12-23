@@ -381,12 +381,12 @@ export default function Characters({ local: w, demo, reference, clearReference }
       },
     );
   }
-  function generate(slot: Slot, prompt: string, reference?: string) {
+  function generate(slot: Slot, prompt: string, reference?: string, direction?: string) {
     return perform(
       ui('Codex is generating the artwork. You can review it before using it.'),
       async (signal) => {
         const result = await (
-          await op('art', { slot, prompt, reference, requestId: uid(), consent: true }, signal)
+          await op('art', { slot, prompt, reference, direction, requestId: uid(), consent: true }, signal)
         ).json();
         return result.art as string;
       },

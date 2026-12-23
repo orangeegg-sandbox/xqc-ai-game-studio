@@ -1725,14 +1725,15 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   // Build a local preview from a pink note (reads this note + ALL Picks ✓ + Cross-outs ✕ + Marks + linked cards!)
   const handleAskAiFromPinkNote = (source: BoardNode, dir: 'right' | 'bottom' = 'bottom') => {
     const promptBody = (source.body || '').trim() || getNodeDisplayName(source);
-    const picked = nodes.filter((n) => n.selectedByBoss && n.id !== source.id);
-    const crossed = nodes.filter((n) => n.crossedOut && n.id !== source.id);
+    const shared = local ? nodes.filter((n) => !local.policy.hidden.has(n.id)) : nodes;
+    const picked = shared.filter((n) => n.selectedByBoss && n.id !== source.id);
+    const crossed = shared.filter((n) => n.crossedOut && n.id !== source.id);
     const linkedIds = new Set(
       edges
         .filter((e) => e.from === source.id || e.to === source.id)
         .map((e) => (e.from === source.id ? e.to : e.from))
     );
-    const linkedNodes = nodes.filter((n) => linkedIds.has(n.id));
+    const linkedNodes = shared.filter((n) => linkedIds.has(n.id));
 
     const parts: string[] = [`Pink note: "${promptBody}"`];
     if (picked.length > 0) {
