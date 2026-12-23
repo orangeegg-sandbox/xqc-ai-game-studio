@@ -16,10 +16,11 @@ Open [Studio](http://127.0.0.1:5173/) to enter the original **Canvas**. **Last L
 
 ## Choose a model and asset providers
 
-Open a saved project and choose **Chat**. Click the [model name beside the message](docs/studio-plan/evidence/studio-model-picker.png) to search across providers. Choose **Reasoning effort** beside it. **Plan** and **Auto** control approval separately. Each reply records the requested provider, model and effort.
+In a saved project open **Chat**. Use the [bottom-right picker](docs/studio-plan/evidence/chat-live-recent.png) to choose a recent model, set the thinking effort or search **All models** across providers. [Versioned options](docs/studio-plan/evidence/chat-live-versions.png) pass the exact model ID. Default and Latest may change at the provider. Studio checks setup automatically on first send and remembers verified providers separately for this session and project.
 
-- Open **Settings → Providers** or click the sliders in Chat. Browser defaults cover the chat provider, each provider's model and effort, and the preferred image, 3D and audio tools. Each project can [allow chat and image generation separately](docs/studio-plan/evidence/studio-provider-settings.png).
-- **Connect** checks the chosen provider for the current project. Codex uses the Windows CLI model catalogue and ChatGPT login. Claude Code uses the signed-in CLI and its model aliases. AGY loads model variants on connection. AGY chat and DeepSeek V4 Pro are text-only. DeepSeek Flash supports image references.
+- **Settings → Providers** controls browser defaults and [per-project permissions](docs/studio-plan/evidence/chat-live-settings.png). **Check setup** is optional. Codex uses the local ChatGPT login. Claude Code can return resolved model IDs. AGY lists variants by effort. AGY chat and DeepSeek V4 Pro are text-only.
+- Add images or UTF-8 documents with **+**, paste or drop. Preview attachments before sending. Press Enter to send and Shift+Enter for a newline. **…** opens the message review, scope and handoff controls. A direct attachment stays with that message in local history, outside portable project backups.
+- The shield menu has **Ask** for read-only advice, **Plan** for reviewed changes and **Auto** for supported edits. Open the [activity timeline](docs/studio-plan/evidence/chat-v2-progress.png) to follow work. [Formatted answers](docs/studio-plan/evidence/chat-v2-reply.png) use Markdown parsed locally with the MIT-licensed Marked lexer. React renders a limited set of elements and treats raw HTML as text. The two examples use simulated provider replies.
 - **DeepSeek** accepts a temporary key through the key icon. It is held in the local server's browser session. Reloading starts a new session. **Forget key** removes the current session key. For a persistent setup define `STUDIO_DEEPSEEK_API_KEY` in the host environment before starting Studio. Never put a key in a Vite client variable, the project or a chat message.
 - **Images** can start with Codex Image, Antigravity Image, Gemini API or manual import. Override the starting choice inside the asset, sprite or UI reference editor. **3D model** and **Audio** choose the primary library action. Save a local WAV candidate from a Sounds Lab cue or import a clip. No video generation adapter is installed.
 
@@ -155,7 +156,7 @@ In-game **C** still sends a clean scene to the art review. Game UI comparisons i
 
 1. Choose **Studio ▾ → Create example and capture** for an independent ferry project. Its Play button opens that project directly. C in this older game switches the camera.
 2. Circle the crate in B and choose **Add to chat**. All open marks in the pair travel together. The selected mark identifies the edit target.
-3. Choose **Connect Codex**. Try “Move the marked decorative crate right to X = 6.37 m. Keep the spawn, camera and both routes.” Under **…** allow that specific change. Only the explicit send starts the model request.
+3. Choose the Codex model in the Chat picker. Try “Move the marked decorative crate right to X = 6.37 m. Keep the spawn, camera and both routes.” Under **…** allow that specific change. Only the explicit send starts the model request.
 4. **Plan** shows the proposed position and waits for **Approve plan**. **Auto** tests and applies an authorised change directly. Verify the new frame or choose **Undo this change**. Chat cannot modify the external Hotaru game.
 
 Original Codex verification, captured before the workspace was integrated — [Plan preview](docs/studio-plan/evidence/real-plan.png) · [Before and after](docs/studio-plan/evidence/real-comparison.png) · [Actual change](docs/studio-plan/evidence/crate-change.diff)

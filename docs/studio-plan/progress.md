@@ -4,6 +4,23 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 23 日 · Chat 排版、附件及模型切換
+
+[在 Game Bible 使用 Chat](providers.zh-Hant.md) · [版本清單](evidence/chat-live-versions.png) · [近期選擇與強度](evidence/chat-live-recent.png) · [窄畫面](evidence/chat-live-chinese-menu.png)
+
+首輪實際使用時，助理的 Markdown 直接顯示控制符號，Claude Code 選項只有系列名稱。伺服器也只保存一個已核實供應商，換工具後需要再次連接。這次將選擇模型、驗證登入和送出訊息分開。右下角可選型號，首次送出才自動核對連接，同一企劃可保留多個已核實供應商。舊版只記下別名的對話不會補上推測的版本。
+
+| 驗收 | 結果 |
+| --- | --- |
+| [訊息和檔案](../../studio-template/tests/chat.test.mjs) | 驗證模型識別碼和 CLI 參數一致。核對預覽摘要、檔案類型、圖片和文字限制、私密圖片、跨企劃隔離、重啟後讀取、備份排除、只讀模式及批准前阻止已變更的附件。 |
+| [對話實測](../../studio-template/scripts/check-chat.mjs) | 在獨立企劃的 Game Bible 段落附上 PNG 和 Markdown，檢查拖放、貼上、移除、預覽、換行、送出、停止時的介面及重新載入。以模擬回覆核對[工作階段顯示](evidence/chat-v2-progress.png)和[格式化結果](evidence/chat-v2-reply.png)，包括巢狀清單、表格、程式碼和不載入遠端圖片。 |
+| 供應商切換 | Claude Code → Codex → AGY → Claude Code，模擬供應商各驗證一次。重開選單後立即鍵盤搜尋的測試也核對實際送出的模型識別碼。模擬登入失敗保留草稿。若連接臨時只接受文字，先請作者確認，沒有默默省略附件或自行重送。 |
+| 實際工作台 | 以既有工作坊只讀檢查。Claude Code 的初始化控制訊息回傳 Opus 5.6、Sonnet 5.6、Fable 5.2 及 Haiku 5.5，AGY 顯示預設及八組型號。切到 GPT-6.3-Astra 再回到 Opus 5.6，保留上次強度和未送出的草稿。1024 × 640 英文及繁中版面的 Game Bible 標題各有 295 像素可用寬度，操作列會移到標題下方。 |
+
+建置、TypeScript 檢查、138 個單元及整合測試和 30 組瀏覽器流程通過。修正最窄的段落排版後再建置，重跑 Chat、Game Bible、Providers、工作階段、Studio 和 Compare。只向已安裝的工具查詢型號資料，未要求供應商生成回覆或圖片。測試畫面使用範例企劃及本機模擬資料。
+
+從 `studio-template` 執行 `npm run build`、`npm test`、`npm run check:chat`、`npm run check:providers`、`npm run check:session`。排版使用鎖定的 Marked 18.0.11 解析 Markdown，畫面只渲染支援的 React 元素。任意 HTML 會以文字顯示。
+
 ## 2026 年 12 月 23 日 · 模型、推理強度和素材供應商
 
 [繁中操作指南](providers.zh-Hant.md) · [模型選單](evidence/studio-model-picker.png) · [供應商設定](evidence/studio-provider-settings.png) · [圖片權限](evidence/studio-provider-images.png)

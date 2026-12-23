@@ -6,11 +6,13 @@
 
 ## 供應商及帳戶
 
-[服務供應商設定](providers.zh-Hant.md)把瀏覽器預設、企劃權限、連接狀態和真實帳戶分開。伺服器按專案及本機工作階段核對供應商，再核對模型、強度和圖片支援。只交接經核對的內容。所有回覆都經過原有操作結構及版本檢查。更改供應商不會自行重送或放寬 Plan 和 Auto 的權限。
+[服務供應商設定](providers.zh-Hant.md)把瀏覽器預設、企劃權限、連接狀態和真實帳戶分開。伺服器按專案及本機工作階段核對供應商，再核對模型、強度和圖片支援。只交接經核對的內容。所有回覆都經過原有操作結構及版本檢查。更改供應商不會自行重送或放寬審批權限。每個本機工作階段按供應商保留已核實的企劃連接。首次送出時檢查，停用工具時撤銷對應授權。Ask 模式在伺服器禁止以回覆建立改動。
+
+[直接附件](../../studio-template/projects/chat-files.mjs)以本次工作的編號儲存。原始檔名只用於顯示。伺服器核對檔案類型、大小、圖片格式、可見範圍和內容摘要，批准計劃前會再驗證。文字當成不可信的參考資料。圖片只交給可讀圖的模型。舊對話和附件可在本機查閱。
 
 - [Codex](../../studio-template/projects/codex.mjs) 只從本機模型清單抽取可見的型號、顯示名稱、輸入類型和可用強度，使用 `--model` 及 `model_reasoning_effort` 交給 CLI。
-- [Claude Code 和 AGY](../../studio-template/projects/cli-agents.mjs) 在獨立臨時目錄以標準輸入接收結構化訊息。Claude Code 要求支援安全模式、受限模式、關閉工具及工作階段保存。AGY 在 Plan 模式使用 sandbox 和本次專用的拒絕規則，接收文字，沒有續接舊對話。AGY 自己可能保存對話。
-- [DeepSeek](../../studio-template/projects/deepseek.mjs) 使用固定 HTTPS 網址。Connect 只查模型清單，送出時才交接訊息。金鑰只用於主機的授權標頭，不會加入模型上下文。瀏覽器偏好、專案及工作紀錄不會保存金鑰或供應商的內部推理。
+- [Claude Code 和 AGY](../../studio-template/projects/cli-agents.mjs) 在獨立臨時目錄以標準輸入接收結構化訊息。Claude Code 以 SDK 初始化訊息取得模型識別碼，沒有送出企劃或提示。執行對話時要求支援安全模式、受限模式、關閉工具及工作階段保存。AGY 在 Plan 模式使用 sandbox 和本次專用的拒絕規則，接收文字，沒有續接舊對話。AGY 自己可能保存對話。
+- [DeepSeek](../../studio-template/projects/deepseek.mjs) 使用固定 HTTPS 網址。連接檢查只查模型清單，送出時才交接訊息。金鑰只用於主機的授權標頭，不會加入模型上下文。瀏覽器偏好、專案及工作紀錄不會保存金鑰或供應商的內部推理。
 - [圖片服務](../../studio-template/projects/asset-service.mjs) 統一核對素材、角色及介面的生成權限，沿用每次請求識別碼。停用 Codex 或 AGY 對話後，仍可按需要開放各自的圖片功能。
 
 ## 專案插件和數值交接

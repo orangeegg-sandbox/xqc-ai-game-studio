@@ -10,7 +10,7 @@
 
 1. 在 **Screens** 選 **At the teahouse**。在右邊按 **Add reference**。已連結圖片時，可按 **Reference A** 的縮圖。可用企劃中的 Game Bible 圖片、Canvas 圖卡、審閱參考圖、故事圖、角色原稿，亦可上載自己的 PNG、JPEG 或 WebP。
 2. 第一次試用，選 **Teahouse · Local study → Load sample draft**。這會同時加入茶屋參考圖和已分析的深綠版草稿，隨時可用 **Undo** 撤回。這一步沒有模型請求。**Use reference** 只連結圖片。
-3. 要研究另一張圖，選 **Study & draft**。右邊對話欄會顯示 **Game UI · Draft**、畫面、圖層和 A 圖。可自行修改要求，或使用預備好的問題。按 **Connect Codex** 核對登入。按下送出才會請 Codex 分析。若你只想直接改圖層，點畫面上的元件再開 Chat 即可。
+3. 要研究另一張圖，選 **Study & draft**。右邊對話欄會顯示 **Game UI · Draft**、畫面、圖層和 A 圖。可自行修改要求，或使用預備好的問題。在右下角選擇可讀圖的模型，以 Plan 檢閱建議。首次送出時會自動檢查供應商設定。若你只想直接改圖層，點畫面上的元件再開 Chat 即可。
 4. **Plan** 的 **Preview proposal** 會開啟遊戲預覽，按 **Approve plan** 後才寫進草稿。**Auto** 會直接更新通過格式檢查的草稿。工作期間如企劃、遊戲或目標改了，請重新核對。**Undo this change** 可回到修改前的草稿，其後若有手動改動，還原會停止。
 5. 選 **Draft** 或 **In game**，按上方雙箭嘴即可拖動分隔線。**Compare & mark** 會以參考圖為 A，重拍選中的草稿或現用介面為 B。可在兩邊畫圈或加編號，按 **Discuss** 會將這一對圖片及其未解決標記放到同一則訊息。也可以選 **Create task** 保存跟進事項。所有版本都會保留。
 6. **Edit UI** 會回到同一個遊戲狀態。先用 **Test here** 試走。確認整份介面後才按 **Apply & compare**。這會檢查九個畫面的四種尺寸，寫入本機企劃並再次擷取。下次按 **Play** 才會使用新版本。
