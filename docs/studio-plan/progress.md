@@ -6,6 +6,16 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 23 日 · 清單縮排與對話排版
+
+[編輯示範](evidence/outlines-chat.png) · [重新開啟對話](evidence/outlines-history.png) · [操作指南](providers.zh-Hant.md#在對話中編輯-markdown)
+
+原本圓點清單之後的編號清單是獨立區塊。第一項沒有同層的上一項，按 Tab 會跳到下一個按鈕。現在可選取一項或多項，將編號清單放在上一個圓點之下。Shift+Tab 保留原有清單種類。白板卡片、便條和對話共用視覺編輯器，原文模式可直接調整多行縮排。
+
+在 `studio-template` 建置後執行 [`npm run check:outlines`](../../studio-template/scripts/check-outlines.mjs)，可重現混合清單、復原、存檔、表格、程式碼、輸入法、對話原文與歷史紀錄測試。[`check:writing`](../../studio-template/scripts/check-writing.mjs) 另測構思卡和粉紅便條。對話測試使用獨立企劃和本機模擬回覆。
+
+已驗證 `2176279` 的正式建置、嚴格型別檢查、151 項自動測試和 16 組瀏覽器流程。清單及對話測試另在開發伺服器執行一次，核對繁中 1024 × 640 視窗、輸入法選字、附件、歷史紀錄和送出後的復原範圍。兩張截圖來自測試企劃，沒有使用真實模型額度。
+
 ## 2026 年 12 月 23 日 · 使用文件和第三方授權
 
 [快速開始](../../README.md) · [英文操作指南](../guide.md) · [繁體中文指南](guide.zh-Hant.md) · [鳴謝及授權](../../CREDITS.md) · [原版圖集](../upstream-gallery.md)

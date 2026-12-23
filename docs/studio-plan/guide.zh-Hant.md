@@ -89,6 +89,8 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 | --- | --- |
 | 把「隊伍」一行改成標題 | 將游標放在該行，按 **Heading**。新標題會出現在左側大綱。也可在新行輸入 `##` 再按空格。 |
 | 加入步驟 | 輸入 `1.` 再按空格或 Enter。每次 Enter 會繼續編號。在空項目再按一次 Enter 可結束清單。 |
+| 調整清單層次 | 將游標放在一項，或選取多項後按 **Tab** 縮排。**Shift+Tab** 退回上一層。要把四個編號項目放在「系統」下面，選取四項後按一次 Tab 即可。[查看範例](evidence/outlines-chat.png) |
+| 移動游標 | 在視覺表格內用 **Tab** 和 **Shift+Tab** 前後移動。在程式碼區塊內用這兩個鍵調整縮排。按 **Esc** 離開編輯器後，Tab 會移至下一個控制項。 |
 | 強調文字和變數 | 選取文字後按 **Ctrl+B**、**Ctrl+I** 或工具列的程式碼圖示。行內程式碼和 Markdown 原文使用 JetBrains Mono。 |
 | 加入網頁或文件連結 | 內文按 **Ctrl+K** 設定 HTTP 或 HTTPS 網址。用 **Link Doc** 或 `[[文件名]]` 連結同一專案的其他文件。 |
 | 編輯表格 | 按 **Table** 插入表格。點儲存格編輯，工具列會提供增刪行和欄的操作。 |
@@ -99,6 +101,8 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 來自舊版的圖文段落只在實際編輯內文後轉存 Markdown。視覺編輯器儲存時可能會調整空格、清單符號及跳脫字元。下載的 Markdown 只包含該段內文。舊版獨立表格、結構化項目、附圖、白板關係及權限會繼續保存在企劃。需要全部資料時請[匯出專案備份](guide.zh-Hant.md#儲存搬移及復原資料)。外部 Markdown 圖片只顯示標籤。要保存圖片，請用 **Insert Media**。
 
 在 **Canvas** 直接點[構思卡或粉紅便條](evidence/canvas-typography.png)便能輸入。便條與一般文字使用相同的 Inter 和繁中後備字型。卡片會隨內容增高，連線也會移動。白板的[助理留言](evidence/canvas-agent-notes.png)、釘選內容和 Inspector 都會顯示 Markdown 排版。
+
+在 **Chat** 也可直接輸入排版後的標題和清單。按 **Shift+Enter** 換行，按 **Enter** 送出。詳見[在對話中編輯 Markdown](providers.zh-Hant.md#在對話中編輯-markdown)。
 
 ## 將白板連到設計段落
 

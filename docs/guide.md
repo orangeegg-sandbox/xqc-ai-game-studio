@@ -68,10 +68,20 @@ Try one small design decision first. In Game Bible, write “The player can see 
 Open a saved project's **Game Bible**. [Edit](studio-plan/evidence/bible-rich-edit.png) keeps headings, bold text, tables and lists rendered while the cursor is in the page. Type `##` and a space for a heading or `1.` and a space for an ordered list. The outline includes headings inside sections. Select a short line and choose **Heading** to promote it without formatting the following text.
 
 - Use **Ctrl+B** or **Ctrl+I** for emphasis. **Ctrl+K** inside a Game Bible paragraph edits a web link. Use **Link Doc** or `[[Balance]]` to reference another document.
+- **Tab** indents the current line or selected items. **Shift+Tab** moves them back one level. To put four numbered systems under a bullet called “Systems”, select those four items and press **Tab** once. This works in Edit, Markdown source, Canvas cards and Chat. [See the nested list and a chat draft](studio-plan/evidence/outlines-chat.png).
+- In a visual table, **Tab** moves to the next cell. In a code block it indents code. Press **Esc** to leave the editor and use **Tab** to reach the next control.
 - [Markdown](studio-plan/evidence/bible-md-source.png) opens the section source with a live preview. Insert a UTF-8 Markdown file at the caret, copy the source or download that section as `.md`. [Preview](studio-plan/evidence/bible-md-preview.png) hides the toolbar for reading and citing.
 - Click an [Idea Card or Pink Note](studio-plan/evidence/canvas-typography.png) to type directly into formatted text. For a numbered list, **Enter** continues the list. The card and its connectors adjust to the text. [Agent comments](studio-plan/evidence/canvas-agent-notes.png) and pinned designs use the same reading styles.
 - Existing sections stay intact when switching views. A visual edit saves the body as Markdown and can normalise list formatting, whitespace and escaping. Structured tables, attached images, links between boards and sections, and access settings remain project data. Use **Export backup** to keep those alongside the text.
 - The editor uses Tiptap and ProseMirror. Inter and Noto Sans TC cover interface text and notes, with JetBrains Mono for code. [Editor and font licences](../studio-template/public/editor-licenses.txt) are bundled locally. Remote Markdown images are represented by their labels. Use **Insert Media** for project images.
+
+## Write a formatted chat message
+
+In a saved project, open **Chat**. Type `##` and a space for a heading or `-` and a space for a bullet. **Shift+Enter** continues a list or starts a new line. Press **Tab** on the new item to nest it and **Shift+Tab** to move it back. **Enter** sends the message.
+
+Use **Ctrl+B**, **Ctrl+I** and **Ctrl+K** for bold, italic and a link. The **`</>`** button switches to Markdown source. Use it to check literal code or paths, then choose **Edit formatted message** to return. An exported brief starts in source mode. **Review message** shows the outgoing text before you send.
+
+[Sent messages and replies](studio-plan/evidence/outlines-history.png) keep their formatting when you reopen the chat. **View sent content** shows the original Markdown. The example reply is from an offline test.
 
 ## Find a conversation or a project folder
 
@@ -263,7 +273,7 @@ npm run check:local
 npm run check:workspace
 ```
 
-Use `npm run preview` to open [the built preview](http://127.0.0.1:4173/). Keep the security headers in the Vite config if you use a different local server. To check specific changes, use `check:writing`, `check:markdown`, `check:bible`, `check:history`, `check:project-menu` or `check:blank-project` with `npm run`. The [scripts](../studio-template/package.json) and [test history](studio-plan/progress.md) describe additional workflows. Some checks require the external RPG, Aseprite, Blender or a game engine.
+Use `npm run preview` to open [the built preview](http://127.0.0.1:4173/). Keep the security headers in the Vite config if you use a different local server. To check specific changes, use `check:outlines`, `check:writing`, `check:markdown`, `check:bible`, `check:history`, `check:project-menu` or `check:blank-project` with `npm run`. The [scripts](../studio-template/package.json) and [test history](studio-plan/progress.md) describe additional workflows. Some checks require the external RPG, Aseprite, Blender or a game engine.
 
 `npm test` checks the collection credits and bundled notices against the snapshots, lockfile and installed licence files. `check:local` exercises the credits page in development and production, including the English and Traditional Chinese controls.
 
