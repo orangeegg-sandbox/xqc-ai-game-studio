@@ -14,6 +14,8 @@ import { promisify } from 'node:util';
 import { createInterface } from 'node:readline';
 import { z } from 'zod';
 import { choice, defaultRow, effort, modelId } from './chat-models.mjs';
+import { readControl } from './cli-control.mjs';
+import { codexUsage } from './usage.mjs';
 import { projectAnswer, projectPrompt } from './project-tools.mjs';
 import { hudAnswer } from './hud-proposal.mjs';
 import { requireThat, StudioError, readFile, imageLimit, pngInfo } from './files.mjs';
@@ -454,11 +456,48 @@ async function invokeTurn(input, { signal, emit, reportModel }, art = false) {
   }
 }
 
+// Use the installed CLI's authenticated account interface. This process
+// never opens a thread, enumerates chats or asks for account credentials.
+async function usage() {
+  const args = [
+    'app-server',
+    '--stdio',
+    '--forced-login-method',
+    'chatgpt',
+    '-c',
+    'model_provider="openai"',
+    '-c',
+    'analytics.enabled=false',
+    '-c',
+    'mcp_servers={}',
+    '--disable',
+    'hooks',
+    '--disable',
+    'plugins',
+    '--disable',
+    'apps',
+  ];
+  const init = {
+    method: 'initialize',
+    id: 1,
+    params: { clientInfo: { name: 'game_studio', title: 'Game Studio', version: '1.0.0' } },
+  };
+  return readControl(binary, args, environment(), init, (packet, write) => {
+    if (packet.id === 1 && packet.result) {
+      write({ method: 'initialized' });
+      write({ method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: true } });
+    }
+    if (packet.id === 2 && packet.result) return codexUsage(packet.result);
+    if (packet.error && (packet.id === 1 || packet.id === 2)) throw Error('Codex usage unavailable.');
+  });
+}
+
 export const codex = {
   id: 'codex',
   models,
   discover,
   available,
+  usage,
   check,
   run: (input, control) => invokeTurn(input, control),
   artwork: (input, signal, emit = () => {}) => invokeTurn(input, { signal, emit }, true),

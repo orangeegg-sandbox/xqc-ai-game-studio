@@ -122,6 +122,21 @@ In a saved project open **Chat**. Use the [bottom-right picker](studio-plan/evid
 
 [Traditional Chinese provider guide](studio-plan/providers.zh-Hant.md) · [Image providers](studio-plan/evidence/studio-provider-images.png)
 
+### Check remaining usage
+
+In a saved project's **Chat**, look below the message box. **5h** and **Week** show the percentage of your account allowance **left** in each reported window. For example, **5h 12% · Week 58%** means the five-hour window is closer to running out. At 15% or less the value turns amber. Zero appears in red.
+
+Open **Remaining** (or **Usage** while a reading is unavailable) to see reset countdowns, local times and the last check. Choose **Compare providers** and click a provider to switch with your draft intact. You can also use ↑ and ↓, then Enter. Switching never sends or retries a message. [See a comparison with sample figures](studio-plan/evidence/chat-usage-compare.png).
+
+- **Codex** shows the windows and any credit balance available to the installed CLI. Some accounts report only a weekly limit.
+- **Claude Code** can report a shared limit plus weekly limits for particular models. The summary shows the lower applicable percentage. The panel lists the separate limits.
+- **Antigravity** groups Gemini separately from Claude and GPT. With an unspecified model you may see both groups. AGY quotas belong to the AGY account.
+- **DeepSeek** shows an API balance in the reported currency. The first lookup requires opening its usage panel or choosing **Compare providers**. Saving a key alone makes no balance request. **Local planner** needs no account.
+
+While Chat is visible, Studio checks the selected CLI on opening, after a turn and about every five minutes. Use **Refresh usage** for a fresh check. Comparing also checks other configured providers allowed by this project. A check can contact the provider's account service. It sends no project text, attachments or prompts. Studio keeps readings in session memory and excludes them from chat history and exports.
+
+An unsupported CLI, missing sign-in or failed lookup can show **Unavailable**. A dash after reset means Studio is waiting for a new figure. Studio never guesses how many messages are left from context tokens, assumes a reset restored the full allowance or switches providers automatically.
+
 ## Design a game without a story
 
 Open **My projects → Harbour Sprint** for a new local copy of a hydrofoil time trial. Select **Kite 07** on [Boat & handling](studio-plan/evidence/sprint-live-main.png). Use the [Inspector](studio-plan/evidence/sprint-live-inspector.png) to change Grip from 72 to 78. Open Visual references or [Game Bible](studio-plan/evidence/sprint-live-bible.png) to see the same value. Open Assets and select the second hull version for export to switch the artwork across its references.
@@ -285,11 +300,12 @@ npm test
 npm run build
 npm run check:local
 npm run check:workspace
+npm run check:usage
 ```
 
 Use `npm run preview` to open [the built preview](http://127.0.0.1:4173/). Keep the security headers in the Vite config if you use a different local server. To check specific changes, use `check:outlines`, `check:writing`, `check:markdown`, `check:bible`, `check:history`, `check:project-menu` or `check:blank-project` with `npm run`. The [scripts](../studio-template/package.json) and [test history](studio-plan/progress.md) describe additional workflows. Some checks require the external RPG, Aseprite, Blender or a game engine.
 
-`npm test` checks the collection credits and bundled notices against the snapshots, lockfile and installed licence files. `check:local` exercises the credits page in development and production, including the English and Traditional Chinese controls.
+`npm test` checks the collection credits and bundled notices against the snapshots, lockfile and installed licence files. `check:local` exercises the credits page in development and production, including the English and Traditional Chinese controls. `check:usage` uses simulated accounts to check quota display and switching without contacting live providers.
 
 ### Original playbook and project history
 

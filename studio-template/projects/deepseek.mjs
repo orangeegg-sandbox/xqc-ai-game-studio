@@ -1,8 +1,9 @@
 import { builtInModels, findModel } from './chat-models.mjs';
 import { promptFor, schemaFor } from './codex.mjs';
 import { requireThat, StudioError } from './files.mjs';
+import { deepSeekUsage } from './usage.mjs';
 
-// The endpoint is fixed. Only an explicit Connect action checks the key.
+// The host is fixed. Reading the balance never runs a completion or grants a chat connection.
 // No body, transport exception, private reasoning or raw API errors enter jobs.
 export function deepSeek(key, request = fetch) {
   const available = () => typeof key === 'string' && /^sk-[A-Za-z0-9_.-]{12,240}$/.test(key);
@@ -44,6 +45,9 @@ export function deepSeek(key, request = fetch) {
   return {
     id: 'deepseek',
     available,
+    async usage() {
+      return deepSeekUsage(await call('user/balance', AbortSignal.timeout(12000)));
+    },
     async check() {
       const reply = await call('models', AbortSignal.timeout(15000));
       requireThat(Array.isArray(reply?.data), 'DeepSeek could not verify this account.', 502);

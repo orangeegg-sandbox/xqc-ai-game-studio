@@ -57,6 +57,8 @@ Use **Ctrl+K** with `#Core` to [find tagged decisions](docs/project-files.md#org
 
 **Settings → Providers** configures Codex, Claude Code, Antigravity (AGY), DeepSeek API and asset tools. Choose a model in Chat. **Ask** is read-only, **Plan** waits for approval and **Auto** applies supported changes after validation. Provider requests may use your account allowance. [Provider setup](docs/guide.md#choose-a-model-and-asset-providers)
 
+Open [Remaining](docs/guide.md#check-remaining-usage) below the Chat composer to see the limits your provider reports, check reset times and compare providers without sending your draft.
+
 New Claude Code conversations normally keep a separate native transcript. Use the terminal icon in Chat for the [resume command and opt-out](docs/project-files.md#resume-in-claude-code).
 
 Use **Engine files** to export selected assets and data. [Three.js, Godot and Unity](docs/guide.md#plan-a-scene-and-hand-it-to-another-agent) have starter projects. Unreal has an optional importer. Custom engines can read the exported files. Direct changes to game scene files currently cover the ferry example's crate. [Original demo screens](docs/upstream-gallery.md) illustrate additional concepts.

@@ -6,6 +6,18 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 24 日 · 對話額度及供應商比較
+
+[繁中操作指南](providers.zh-Hant.md#查看剩餘用量) · [英文指南](../guide.md#check-remaining-usage) · [比較畫面（模擬數據）](evidence/chat-usage-compare.png)
+
+在獨立臨時企劃經 Studio 服務查詢本機帳戶用量，沒有開立對話工作或送出模型訊息。實測 Codex CLI 0.180.0 回傳每週額度及點數，Claude Code 2.1.357 回傳五小時及每週額度，AGY 1.6.3 則分別回傳 Gemini 和 Claude／GPT 的兩個時段。供應商沒有提供的重設時間會留空。DeepSeek 僅使用模擬餘額，沒有呼叫真實帳戶。
+
+- [服務測試](../../studio-template/tests/usage.test.mjs)涵蓋額度換算、讀數缺失、剔除帳戶識別碼、快取到期、停用供應商、金鑰更換和工作階段隔離。
+- [瀏覽器測試](../../studio-template/scripts/check-usage.mjs)涵蓋接近上限、重設後等候新讀數、個別模型與共用配額、鍵盤切換、保留草稿、回覆後更新、深色模式及繁中窄視窗。
+- 正式建置、嚴格型別檢查、175 項自動測試及 10 組瀏覽器流程通過。畫面和自動測試使用模擬帳戶。
+
+參考介面包括 [Codex app-server](https://developers.openai.com/codex/app-server/)、[Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk)、[AGY usage](https://antigravity.google/docs/cli/commands/usage) 和 [DeepSeek 餘額查詢](https://api-docs.deepseek.com/api/get-user-balance)。Claude 的 `get_usage` 是實驗介面，版本不支援時會顯示無法使用。
+
 ## 2026 年 12 月 24 日 · Markdown 企劃資料夾、跨文件操作、原生對話和標籤
 
 [繁中指南](project-files.zh-Hant.md) · [英文指南及操作格式](../project-files.md) · [拆分文件](evidence/organize-split.png) · [同步衝突](evidence/organize-conflict.png) · [標籤搜尋](evidence/organize-search.png)

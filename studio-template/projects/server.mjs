@@ -2,6 +2,7 @@ import { enabled } from './connectors.mjs';
 import { agents, builtInModels } from './chat-models.mjs';
 import { claude, antigravity } from './cli-agents.mjs';
 import { deepSeek } from './deepseek.mjs';
+import { readUsage } from './usage.mjs';
 import { executable as asepritePath } from './aseprite.mjs';
 import { randomBytes } from 'node:crypto';
 import { resolve, sep } from 'node:path';
@@ -184,6 +185,7 @@ export function studioHandler(storageRoot, options = {}) {
           .parse(await readBody(req, 1024));
         requireThat(key === null || deepSeek(key).available(), 'Enter a valid DeepSeek API key.');
         session.grants.delete('deepseek');
+        session.usage?.delete('deepseek');
         session.key = key ?? undefined;
         return send({ ok: true });
       }
@@ -296,6 +298,25 @@ export function studioHandler(storageRoot, options = {}) {
           if (/^images\/[a-f0-9]{64}$/.test(action)) return send(store.image(id, action.slice(7)), 200, true);
         }
         if (req.method === 'POST') {
+          const usage = /^agent\/usage\/(codex|claude|agy|deepseek)$/.exec(action ?? '');
+          if (usage) {
+            const { refresh } = z
+              .strictObject({ refresh: z.boolean().optional() })
+              .parse(await readBody(req, 128));
+            const key = usage[1];
+            const allowed = () => enabled(store.get(id).plan, key);
+            requireThat(allowed(), 'This agent is disabled in this project.', 403);
+            const provider = providerFor(key, session);
+            requireThat(provider.available(), 'This provider is unavailable.', 409);
+            const currentKey = session.key;
+            const result = await readUsage(session, provider, refresh);
+            requireThat(
+              allowed() && (key !== 'deepseek' || currentKey === session.key),
+              'This provider is unavailable.',
+              409,
+            );
+            return send(result);
+          }
           if (action === 'markdown') {
             const data = await readBody(req, 2048);
             if (jobs.active.has(id) || preparing.has(id)) {

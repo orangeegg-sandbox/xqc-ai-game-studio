@@ -8,6 +8,8 @@ import { environment, promptFor, schemaFor } from './codex.mjs';
 import { agy, agyAvailable } from './generators.mjs';
 import { builtInModels, effort, findModel, modelId } from './chat-models.mjs';
 import { requireThat, StudioError } from './files.mjs';
+import { readControl } from './cli-control.mjs';
+import { claudeUsage, agyUsage } from './usage.mjs';
 
 const claudePath = join(homedir(), '.local', 'bin', process.platform === 'win32' ? 'claude.exe' : 'claude');
 const invoke = promisify(execFile);
@@ -260,62 +262,50 @@ export function claudeModels(entries) {
       ]
     : builtInModels.claude;
 }
-async function readClaudeCatalog() {
-  const root = mkdtempSync(join(tmpdir(), 'studio-models-'));
-  try {
-    const child = spawn(
-      claudePath,
-      [
-        ...claudeSafe,
-        '--no-session-persistence',
-        '--disable-slash-commands',
-        '--print',
-        '--input-format',
-        'stream-json',
-        '--output-format',
-        'stream-json',
-        '--verbose',
-        '--permission-mode',
-        'dontAsk',
-      ],
-      { cwd: root, env: env(), windowsHide: true, shell: false, stdio: ['pipe', 'pipe', 'ignore'] },
-    );
-    const closed = new Promise((resolve) => {
-      child.once('error', resolve);
-      child.once('close', resolve);
-    });
-    const stop = () => {
-      if (child.exitCode === null) child.kill();
-    };
-    const timer = setTimeout(stop, 8500);
-    try {
-      child.stdin.on('error', () => {});
-      child.stdin.write(
-        JSON.stringify({
-          type: 'control_request',
-          request_id: 'studio-catalog',
-          request: { subtype: 'initialize' },
-        }) + '\n',
-      );
-      let size = 0;
-      for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
-        if ((size += line.length) > 1500000) break;
-        if (!line.trim()) continue;
-        const packet = JSON.parse(line);
-        if (packet.type === 'control_response' && packet.response?.request_id === 'studio-catalog') {
-          return claudeModels(packet.response.response?.models);
-        }
-      }
-    } finally {
-      clearTimeout(timer);
-      child.stdin.end();
-      stop();
-      await closed;
-    }
-  } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+function readClaudeControl(usage = false) {
+  const request = (subtype) => ({
+    type: 'control_request',
+    request_id: 'studio-' + subtype,
+    request: subtype === 'get_usage' ? { subtype, skip_behaviors: true } : { subtype },
+  });
+  const args = [
+    ...claudeSafe,
+    '--no-session-persistence',
+    '--disable-slash-commands',
+    '--print',
+    '--input-format',
+    'stream-json',
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--permission-mode',
+    'dontAsk',
+  ];
+  let expected = 'studio-initialize';
+  const environment = env();
+  // Claude classifies its plan lookup as nonessential traffic. Keep updates,
+  // telemetry, crash reports and feature flags off for this metadata read.
+  // Respect an explicit host opt-out even if it makes usage unavailable.
+  if (usage && !process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC) {
+    delete environment.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC;
+    environment.DISABLE_TELEMETRY = '1';
+    environment.DISABLE_ERROR_REPORTING = '1';
+    environment.CLAUDE_CODE_DISABLE_FEATURE_FLAGS = '1';
   }
-  return builtInModels.claude;
+  return readControl(claudePath, args, environment, request('initialize'), (packet, write) => {
+    if (packet.type !== 'control_response' || packet.response?.request_id !== expected) return;
+    const data = packet.response.response;
+    if (packet.response.subtype !== 'success' || !data) throw Error('Claude control unavailable.');
+    if (!usage) return claudeModels(data.models);
+    if (expected === 'studio-initialize') {
+      // get_usage is a control request, never a /usage chat prompt. Skip the
+      // optional local transcript scan and discard all session cost data.
+      expected = 'studio-get_usage';
+      write(request('get_usage'));
+      return;
+    }
+    return claudeUsage(data);
+  });
 }
 let claudeRows = builtInModels.claude,
   pendingCatalog;
@@ -325,7 +315,7 @@ export const claude = {
   models: () => claudeRows,
   async discover() {
     if (!claude.available()) return builtInModels.claude;
-    pendingCatalog ??= readClaudeCatalog()
+    pendingCatalog ??= readClaudeControl()
       .then((rows) => (claudeRows = rows))
       .catch(() => claudeRows)
       .finally(() => {
@@ -334,6 +324,7 @@ export const claude = {
     return pendingCatalog;
   },
   available: () => lstatSync(claudePath, { throwIfNoEntry: false })?.isFile() === true,
+  usage: () => readClaudeControl(true),
   async check() {
     requireThat(claude.available(), 'Claude Code is not installed.', 503);
     try {
@@ -383,6 +374,11 @@ export function antigravity() {
   return {
     id: 'agy',
     available: agyAvailable,
+    async usage() {
+      // Older AGY versions may treat an unknown subcommand as input.
+      if (!/^\s*usage\s+/m.test(await info(agy, ['--help']))) return;
+      return agyUsage(JSON.parse(await info(agy, ['usage', '--json'])));
+    },
     models: () => rows,
     async discover() {
       requireThat(agyAvailable(), 'AGY is not installed.', 503);

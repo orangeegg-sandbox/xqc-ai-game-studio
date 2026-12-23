@@ -5,6 +5,7 @@ import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { demoPreviews } from '../demo/previews.mjs';
 import { studioPlugin } from '../projects/server.mjs';
+import { codex } from '../projects/codex.mjs';
 import { libraryPlugin } from '../library/server.mjs';
 import assert from 'node:assert/strict';
 
@@ -47,6 +48,12 @@ export async function fixture(run, options = {}) {
         demoPreviews(),
         studioPlugin({
           storageRoot: root,
+          // Never contact signed-in accounts when an offline fixture opens Chat.
+          agent: { ...codex, usage: undefined },
+          deepSeekKey: '',
+          deepSeekRequest: async () => {
+            throw Error('Unmocked DeepSeek request');
+          },
           ...options,
           agents: { claude: absent, agy: absent, ...options.agents },
         }),

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useId, type KeyboardEvent } from 'react';
 
 // Native popovers dismiss on Esc and outside clicks and stay clear of the
 // independently scrolling surfaces in Studio.
-export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right') {
+export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right', maxHeight = 495) {
   const id = useId(),
     anchor = useRef<HTMLButtonElement>(null),
     panel = useRef<HTMLDivElement>(null);
@@ -22,7 +22,7 @@ export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right') 
       left: Math.max(8, Math.min(left, window.innerWidth - w - 8)) + 'px',
       bottom: above ? window.innerHeight - box.top + 7 + 'px' : 'auto',
       top: above ? 'auto' : box.bottom + 7 + 'px',
-      maxHeight: Math.min(495, offset - 16) + 'px',
+      maxHeight: Math.min(maxHeight, offset - 16) + 'px',
     });
   }
   // Document rows share one menu across the full editor, dock and map.

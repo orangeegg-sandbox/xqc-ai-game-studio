@@ -14,6 +14,7 @@
     "check:history": "node scripts/check-history.mjs",
     "check:chat": "node scripts/check-chat.mjs",
     "check:providers": "node scripts/check-providers.mjs",
+    "check:usage": "node scripts/check-usage.mjs",
     "check:plugins": "node scripts/check-plugins.mjs",
     "check:values": "node scripts/check-values.mjs",
     "check:design-context": "node scripts/check-design-context.mjs",

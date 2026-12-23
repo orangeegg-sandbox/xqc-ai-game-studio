@@ -66,6 +66,7 @@ function useProviderState() {
   const [prefs, set] = useState<Preferences>(load);
   const [saved, persisted] = useState(true);
   const [catalog, install] = useState<Catalog>();
+  const [keyRevision, changedKey] = useState(0);
   const [problem, fail] = useState('');
   const [loading, wait] = useState(false);
   const [open, show] = useState(false);
@@ -187,6 +188,7 @@ function useProviderState() {
   }
   async function configureKey(key: string | null) {
     await api('providers/deepseek', { key });
+    changedKey((v) => v + 1);
     change.current++;
     forget('deepseek');
     await refresh();
@@ -206,6 +208,7 @@ function useProviderState() {
     open,
     show,
     configureKey,
+    keyRevision,
     connect,
     connection,
     forget,

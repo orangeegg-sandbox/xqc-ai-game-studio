@@ -62,6 +62,7 @@ import { ChatModel, generationName, ProviderIcon } from './ModelPicker';
 import { ChatFiles, useChatFiles, type FileMeta } from './ChatFiles';
 import { ChatMarkdown, ChatActivity } from './ChatReply';
 import { ChatComposer } from './ChatComposer';
+import { ChatUsage } from './ChatUsage';
 import { CopyText } from './Markdown';
 import { ProjectLocation } from './ProjectLocation';
 import { ModePicker, type Mode } from './ChatControls';
@@ -1678,6 +1679,18 @@ export function Chat({
               </div>
             </div>
           </>
+        )}
+        {open && (
+          <ChatUsage
+            key={project.id + ':' + providers.keyRevision}
+            agent={provider}
+            project={project.id}
+            plan={stored.plan}
+            isolated={isolated}
+            active={running?.status === 'thinking' ? running.agent : undefined}
+            disabled={!!running || posting || !!providers.connecting}
+            onSwitch={resetAgentDraft}
+          />
         )}
       </div>
       {resume !== undefined && (
