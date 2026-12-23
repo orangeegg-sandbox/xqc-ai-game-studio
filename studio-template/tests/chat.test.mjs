@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID as uid } from 'node:crypto';
@@ -65,6 +65,115 @@ const next = () => new Promise((resolve) => setImmediate(resolve));
 const image = upload('lantern.png', png),
   doc = upload('village.md', 'Village note · 先看提燈。');
 const answer = { decision: 'answer', reply: 'Looks clear', nextX: null, checks: [] };
+
+test('catalogue labels, pinning and search never change the project, model context or historical records', async (t) => {
+  const { store, item, root } = setup(t);
+  const calls = [];
+  const agent = {
+    id: 'codex',
+    run: async (input) => {
+      calls.push(input);
+      return answer;
+    },
+  };
+  const jobs = createJobs(store, {}, { agent });
+  const first = body(item, [doc], { prompt: 'Guard timing' });
+  jobs.start(item.id, first);
+  await next();
+  const thread = uid();
+  const second = body(item, [], { prompt: 'Art direction', thread });
+  jobs.start(item.id, second);
+  await next();
+  const original = join(store.folder(item.id), 'work', first.id, 'record.json');
+  const bytes = readFileSync(original);
+  const fields = {
+    revision: null,
+    anchor: first.id,
+    title: 'Perfect guard',
+    category: 'Battle 戰鬥',
+    pinned: true,
+  };
+  const edited = jobs.history.edit(item.id, item.id, fields);
+  const other = store.create('Unrelated project');
+  assert.throws(() => jobs.history.edit(other.id, item.id, fields), /not found/);
+  assert.throws(() => jobs.history.edit(item.id, item.id, fields), /chat changed/);
+  assert.throws(() => jobs.history.edit(item.id, thread, fields), /in this project/);
+  assert.throws(() => jobs.history.edit(item.id, thread, { ...fields, title: '   ' }));
+  assert.throws(() => jobs.history.edit(item.id, thread, { ...fields, category: 'One\nTwo' }));
+  assert.throws(() => jobs.history.edit(item.id, '../outside', fields));
+  assert.throws(() => jobs.history.page(item.id, thread, 'at', first.id));
+  const loaded = createJobs(createStore(root), {}, { agent });
+  const { chats, categories } = loaded.history.catalogue(item.id);
+  assert.deepEqual(categories, ['Battle 戰鬥']);
+  assert.equal(chats.length, 2);
+  assert.equal(chats[0].title, fields.title);
+  assert.equal(chats[0].revision, edited.revision);
+  assert.equal(chats[1].id, thread);
+  assert.equal(chats[1].title, 'Art direction');
+  assert.equal(loaded.history.catalogue(item.id, { query: 'timING' }).chats[0].hit, first.id);
+  assert.equal(loaded.history.catalogue(item.id, { query: '戰鬥' }).chats.length, 1);
+  assert.equal(loaded.history.catalogue(item.id, { query: 'village.md' }).chats[0].hit, first.id);
+  assert.equal(loaded.history.catalogue(item.id, { query: 'Looks clear' }).chats.length, 2);
+  assert.equal(loaded.history.catalogue(other.id).chats.length, 0);
+  assert.equal(loaded.history.page(other.id, thread).jobs.length, 0);
+  assert.equal(loaded.history.page(item.id, thread).jobs[0].id, second.id);
+  assert.throws(() => loaded.start(item.id, body(item, [], { thread, follow: first.id })), /current chat/);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1].history, []);
+  assert.doesNotMatch(JSON.stringify(calls), /Perfect guard|Battle 戰鬥/);
+  assert.ok(!('thread' in calls[1]));
+  assert.deepEqual(readFileSync(original), bytes);
+  assert.deepEqual(store.get(item.id), item);
+  assert.doesNotMatch(JSON.stringify(store.backup(item.id, item.plan)), /Perfect guard|Battle 戰鬥/);
+  loaded.history.edit(item.id, item.id, {
+    ...fields,
+    revision: edited.revision,
+    pinned: false,
+    category: '',
+  });
+  assert.deepEqual(loaded.history.catalogue(item.id).categories, []);
+});
+
+test('the history catalogue includes older exchanges beyond the recent stream without replaying them', async (t) => {
+  const { item, store } = setup(t);
+  const jobs = createJobs(store, {}, { agent: { id: 'codex', run: async () => answer } });
+  const first = jobs.start(item.id, body(item));
+  await next();
+  const record = jobs.projectJobs(item.id)[0];
+  const thread = uid();
+  for (let i = 1; i <= 168; i++) {
+    const id = uid();
+    const dir = join(store.folder(item.id), 'work', id);
+    mkdirSync(dir);
+    writeFileSync(
+      join(dir, 'record.json'),
+      JSON.stringify({
+        ...record,
+        id,
+        created: first.created + i,
+        updated: first.updated + i,
+        prompt: i === 3 ? 'Archived title' : 'Next ' + i,
+        ...(i > 165 ? { thread } : {}),
+      }),
+    );
+  }
+  assert.equal(jobs.projectJobs(item.id).length, 80);
+  const [match] = jobs.history.catalogue(item.id, { query: 'ArchIVed' }).chats;
+  assert.equal(match.count, 166);
+  const page = jobs.history.page(item.id, item.id);
+  assert.equal(page.jobs.length, 80);
+  assert.equal(page.earlier, true);
+  const middle = jobs.history.page(item.id, item.id, 'before', page.jobs[0].id);
+  const start = jobs.history.page(item.id, item.id, 'before', middle.jobs[0].id);
+  assert.equal(start.earlier, false);
+  assert.equal(start.jobs[0].id, first.id);
+  assert.equal(new Set([...start.jobs, ...middle.jobs, ...page.jobs].map((j) => j.id)).size, 166);
+  const hit = jobs.history.page(item.id, item.id, 'at', match.hit);
+  assert.ok(hit.newer);
+  assert.equal(hit.jobs[3].id, match.hit);
+  assert.equal(jobs.history.page(item.id, thread).jobs.length, 3);
+  assert.equal(jobs.active.size, 0);
+});
 
 test('explicit Claude versions come from resolved CLI metadata and pin the exact full model on dispatch', () => {
   const listed = claudeModels([

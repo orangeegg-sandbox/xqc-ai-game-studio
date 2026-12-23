@@ -53,6 +53,21 @@ const requestSchema = z.strictObject({
   images: z.array(imageRequest).max(2),
   canvasImages: imagePicks.default([]),
   follow: id.optional(),
+  thread: id.optional(),
+  workspace: z
+    .enum([
+      'canvas',
+      'bible',
+      'gallery',
+      'ui-hud',
+      'systems',
+      'anim-mocap',
+      'kanban',
+      'sounds',
+      'review',
+      'general',
+    ])
+    .optional(),
 });
 
 export function parseRequest(store, ferry, project, input, lastExchange, models) {
@@ -217,6 +232,11 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
     403,
   );
   requireThat(!req.follow || previous?.reply, 'Previous exchange unavailable.', 409);
+  requireThat(
+    !previous || (previous.thread ?? project) === (req.thread ?? project),
+    'Quote a reply from the current chat.',
+    409,
+  );
   const hud = req.target?.kind === 'hud';
   const selected = selectionContext(visible, req.target, connection);
   requireThat(!req.target || selected, 'This selection changed. Reopen it before sending.', 409);
@@ -323,6 +343,8 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
       context,
       images: images.map(({ bytes, ...rest }) => rest),
       follow: req.follow,
+      ...(req.thread ? { thread: req.thread } : {}),
+      ...(req.workspace ? { workspace: req.workspace } : {}),
       base: base?.build,
       engine: req.edit ? engineRevision : undefined,
       created: Date.now(),

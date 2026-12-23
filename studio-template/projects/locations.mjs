@@ -1,0 +1,145 @@
+import { existsSync, lstatSync, mkdirSync, realpathSync, rmdirSync, unlinkSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, parse, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+import { readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
+
+const appRoot = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
+const badPath = 'Choose an existing local folder without links.';
+const missing = 'The project folder is unavailable. Check its location or reconnect the drive.';
+const invalidName = 'Use a folder name without reserved characters or a trailing space or dot.';
+const registered = z.strictObject({
+  project: z.uuid(),
+  path: z.string().min(1).max(4096),
+  device: z.string(),
+  inode: z.string(),
+});
+const within = (root, path) => {
+  const rest = relative(root, path);
+  return !isAbsolute(rest) && rest !== '..' && !rest.startsWith('..' + sep);
+};
+function checkPart(name) {
+  requireThat(
+    !!name &&
+      name.length <= 180 &&
+      !/[<>:"/\\|?*\x00-\x1f]|[ .]$/.test(name) &&
+      !/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name),
+    invalidName,
+  );
+}
+
+// Resolve only real local directories. Never create missing ancestors or follow
+// a link in a saved path when an external drive is removed or replaced.
+function localDirectory(input) {
+  requireThat(
+    typeof input === 'string' &&
+      input.length <= 4096 &&
+      isAbsolute(input) &&
+      !/^[\\/]{2}|[\x00-\x1f]/.test(input) &&
+      (process.platform !== 'win32' || /^[a-z]:[\\/]/i.test(input)),
+    badPath,
+  );
+  const root = parse(input).root;
+  let current = root;
+  for (const part of input.slice(root.length).split(/[\\/]/).filter(Boolean)) {
+    checkPart(part);
+    current = join(current, part);
+    const info = lstatSync(current);
+    requireThat(info.isDirectory() && !info.isSymbolicLink(), badPath);
+  }
+  const actual = realpathSync.native(current);
+  requireThat(relative(actual, current) === '', badPath);
+  return actual;
+}
+
+export function projectLocations(base) {
+  // Keep external locations in the private Studio registry only. An import,
+  // chat or plan edit can never supply a project binding.
+  const pointer = (key) => join(base, key + '.location.json');
+  const storage = realpathSync(dirname(base));
+  function allowed(path) {
+    requireThat(
+      !within(appRoot, path) && !within(storage, path),
+      'Choose a folder outside the Studio application and its private storage.',
+    );
+  }
+  function reference(key) {
+    const ref = registered.parse(JSON.parse(readFile(pointer(key), 32768)));
+    requireThat(ref.project === key, missing, 409);
+    return ref;
+  }
+  function lookup(key) {
+    if (!existsSync(pointer(key))) return;
+    try {
+      const ref = reference(key);
+      const path = localDirectory(ref.path);
+      allowed(path);
+      const stat = lstatSync(path, { bigint: true });
+      requireThat(
+        !existsSync(join(base, key)) && String(stat.dev) === ref.device && String(stat.ino) === ref.inode,
+        missing,
+        409,
+      );
+      return path;
+    } catch {
+      throw new StudioError(missing, 409);
+    }
+  }
+  function create(key, location, data) {
+    const { parent, folder } = z
+      .strictObject({
+        parent: z.string().trim().min(1).max(4096),
+        folder: z.string().min(1).max(180),
+      })
+      .parse(location);
+    checkPart(folder);
+    let home;
+    try {
+      home = localDirectory(parent);
+    } catch (e) {
+      if (e instanceof StudioError) throw e;
+      throw new StudioError(badPath);
+    }
+    const dest = join(home, folder);
+    allowed(dest);
+    requireThat(basename(dest) === folder && dirname(dest) === home && dest.length <= 4096, invalidName);
+    // Avoid storing a project inside another Studio project's asset/work tree.
+    for (let p = home; ; p = dirname(p)) {
+      if (existsSync(join(p, 'project.json')))
+        throw new StudioError('Choose a location outside an existing project folder.', 409);
+      if (dirname(p) === p) break;
+    }
+    try {
+      mkdirSync(dest, { mode: 0o700 });
+    } catch (error) {
+      if (error.code === 'EEXIST')
+        throw new StudioError('This folder already exists. Choose a different folder name.', 409);
+      throw new StudioError('Studio cannot create a folder here. Choose another location.');
+    }
+    const file = join(dest, 'project.json');
+    let written = false;
+    try {
+      const stat = lstatSync(dest, { bigint: true });
+      requireThat(stat.isDirectory() && !stat.isSymbolicLink() && !existsSync(pointer(key)), badPath);
+      writeAtomic(file, data);
+      written = true;
+      writeAtomic(
+        pointer(key),
+        JSON.stringify({
+          project: key,
+          path: dest,
+          device: String(stat.dev),
+          inode: String(stat.ino),
+        }),
+      );
+    } catch (error) {
+      // Only undo files from this create. Never recursively remove a user's directory.
+      try {
+        if (written && readFile(file, Buffer.byteLength(data)).toString() === data) unlinkSync(file);
+        rmdirSync(dest);
+      } catch {}
+      throw error;
+    }
+  }
+  return { lookup, create, reference };
+}

@@ -14,6 +14,7 @@ import { localPlan } from './local-planner.mjs';
 import { agents, modelId } from './chat-models.mjs';
 import { maxChatFiles } from './chat-files.mjs';
 import { executeChange } from './changes.mjs';
+import { chatHistory } from './chat-history.mjs';
 
 const busy = (status) => ['thinking', 'checking', 'applying', 'restoring'].includes(status);
 export const planDigest = (r) =>
@@ -23,6 +24,7 @@ export const planDigest = (r) =>
       r.revision,
       r.planContent,
       r.id,
+      ...(r.thread ? [r.thread] : []),
       r.base,
       r.engine,
       r.reference,
@@ -43,15 +45,18 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     listeners = new Map();
   const directoryFor = (project) => directory(join(store.folder(project), 'work'));
   const jobDir = (project, key) => join(directoryFor(project), id.parse(key));
-  const file = (project, key) => {
-    const dir = jobDir(project, key);
+  const file = (project, key, root = directoryFor(project)) => {
+    const dir = join(root, id.parse(key));
     requireThat(existsSync(dir), 'Job not found.', 404);
     return join(directory(dir), 'record.json');
   };
-  const read = (project, key) => {
-    const r = JSON.parse(readFile(file(project, key), 384000));
+  const read = (project, key, root) => {
+    const r = JSON.parse(readFile(file(project, key, root), 384000));
     requireThat(
-      r?.id === key && r.project === project && agents.safeParse(r.agent).success,
+      r?.id === key &&
+        r.project === project &&
+        agents.safeParse(r.agent).success &&
+        (!r.thread || id.safeParse(r.thread).success),
       'Job belongs to a different workspace.',
       409,
     );
@@ -85,21 +90,27 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     r.events = [...r.events.slice(-31), { stage, label, time: Date.now() }];
     remember(r);
   }
-  function projectJobs(project) {
-    const entries = [];
-    for (const f of readdirSync(directoryFor(project), { withFileTypes: true })) {
+  function readTurn(project, key, root) {
+    const job = read(project, key, root);
+    if (busy(job.status) && (job.owner !== owner || active.get(project)?.id !== key)) {
+      job.status = 'interrupted';
+      job.error = '另一個服務曾開始此操作。請核對進度，系統不會自動重送。';
+    }
+    return job;
+  }
+  function* records(project) {
+    const root = directoryFor(project);
+    for (const f of readdirSync(root, { withFileTypes: true })) {
       if (!f.isDirectory() || !id.safeParse(f.name).success) continue;
       try {
-        const job = read(project, f.name);
-        if (busy(job.status) && (job.owner !== owner || !active.has(project))) {
-          job.status = 'interrupted';
-          job.error = '另一個服務曾開始此操作。請核對進度，系統不會自動重送。';
-        }
-        entries.push(job);
+        yield readTurn(project, f.name, root);
       } catch {}
     }
-    return entries.sort((a, b) => a.created - b.created).slice(-80);
   }
+  function projectJobs(project) {
+    return [...records(project)].sort((a, b) => a.created - b.created).slice(-80);
+  }
+  const history = chatHistory(directoryFor, records, readTurn);
 
   function dispatch(r, task) {
     const controller = new AbortController();
@@ -429,6 +440,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     control,
     watch,
     projectJobs,
+    history,
     preview(project, key, revision, hash) {
       const job = read(project, key);
       requireThat(

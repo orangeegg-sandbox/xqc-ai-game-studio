@@ -1,5 +1,6 @@
 import { existsSync, lstatSync, readdirSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
+import { projectLocations } from './locations.mjs';
 import { randomUUID } from 'node:crypto';
 import { assetBlobs } from './design.mjs';
 import { inspectModel, loadModel, saveModel, modelLimit } from './models.mjs';
@@ -76,9 +77,13 @@ function verifyImages(plan, read) {
 }
 
 export function createStore(storageRoot) {
-  const base = directory(join(directory(storageRoot), 'projects'));
+  const base = directory(join(directory(resolve(storageRoot)), 'projects'));
+  const locations = projectLocations(base);
   const folder = (projectId) => {
-    const path = join(base, id.parse(projectId));
+    const key = id.parse(projectId);
+    const external = locations.lookup(key);
+    if (external) return external;
+    const path = join(base, key);
     requireThat(existsSync(path), 'Project no longer exists.', 404);
     return directory(path);
   };
@@ -98,15 +103,25 @@ export function createStore(storageRoot) {
     requireThat(digest(bytes) === key, 'Image is damaged.', 422);
     return bytes;
   }
-  function make(plan, images = new Map(), sources = new Map(), clips = new Map(), models = new Map()) {
-    const newId = randomUUID();
-    const item = {
+  function newRecord(plan) {
+    return {
       format,
-      id: newId,
+      id: randomUUID(),
       revision: randomUUID(),
       updated: Date.now(),
       plan: planSchema.parse(plan),
     };
+  }
+  function create(name, location) {
+    const plan = emptyPlan(name);
+    if (location === undefined) return make(plan);
+    const item = newRecord(plan);
+    locations.create(item.id, location, encode(item));
+    return item;
+  }
+  function make(plan, images = new Map(), sources = new Map(), clips = new Map(), models = new Map()) {
+    const item = newRecord(plan);
+    const newId = item.id;
     const data = encode(item);
     let size = verifyImages(item.plan, (k) => images.get(k));
     requireThat(images.size === imagesOf(item.plan).size, 'Unexpected set of images.');
@@ -158,29 +173,45 @@ export function createStore(storageRoot) {
     return item;
   }
   function list() {
-    return readdirSync(base, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && id.safeParse(d.name).success)
-      .map((dir) => {
+    const keys = new Set();
+    for (const d of readdirSync(base, { withFileTypes: true })) {
+      const key = d.isDirectory()
+        ? d.name
+        : d.isFile() && d.name.endsWith('.location.json')
+          ? d.name.slice(0, -'.location.json'.length)
+          : null;
+      if (id.safeParse(key).success) keys.add(key);
+    }
+    return [...keys]
+      .map((key) => {
         try {
-          const { id, updated, plan } = get(dir.name);
+          const { id, updated, plan } = get(key);
           return {
             id,
             updated,
             name: plan.name,
+            path: folder(key),
             scenes: plan.scenes.length,
             reviews: plan.reviews.length,
             pitch: plan.pitch.slice(0, 260),
           };
-        } catch {
+        } catch (error) {
           const result = {
-            id: dir.name,
+            id: key,
+            ...(error instanceof StudioError && error.status === 409 ? { unavailable: true } : {}),
             name: 'Unreadable project',
             updated: 0,
             issue: true,
             recoverable: false,
           };
+          // A disconnected drive still has a useful path in My projects.
+          // Reading this label grants no access to the missing directory.
           try {
-            result.name = get(dir.name, true).plan.name;
+            result.path = locations.reference(key).path;
+            result.name = basename(result.path);
+          } catch {}
+          try {
+            result.name = get(key, true).plan.name;
             result.recoverable = true;
           } catch {}
           return result;
@@ -339,7 +370,7 @@ export function createStore(storageRoot) {
     base,
     folder,
     make,
-    create: (name) => make(emptyPlan(name)),
+    create,
     get,
     list,
     save,

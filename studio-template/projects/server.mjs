@@ -4,7 +4,8 @@ import { claude, antigravity } from './cli-agents.mjs';
 import { deepSeek } from './deepseek.mjs';
 import { executable as asepritePath } from './aseprite.mjs';
 import { randomBytes } from 'node:crypto';
-import { resolve } from 'node:path';
+import { resolve, sep } from 'node:path';
+import { desktop as localDesktop } from './desktop.mjs';
 import { ZodError } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
@@ -55,6 +56,8 @@ async function readBody(req, limit, raw = false) {
 
 export function studioHandler(storageRoot, options = {}) {
   const store = createStore(storageRoot);
+  const desktop = options.desktop ?? localDesktop;
+  let picking = false;
   const games = createGames(store, options);
   const jobs = createJobs(store, games, options);
   const assets = assetService(store, jobs, options);
@@ -185,9 +188,32 @@ export function studioHandler(storageRoot, options = {}) {
       }
       if (path === 'aseprite-extension' && req.method === 'GET')
         return download('Studio-Characters.aseprite-extension', characters.extension());
+      if (path === 'locations' && req.method === 'GET')
+        return send({ base: store.base, separator: sep, browse: !!desktop.choose });
+      if (path === 'locations/browse' && req.method === 'POST') {
+        z.strictObject({}).parse(await readBody(req, 128));
+        requireThat(desktop.choose && !picking, 'Use the open folder picker or paste a folder path.', 409);
+        const controller = new AbortController();
+        res.once('close', () => controller.abort());
+        picking = true;
+        try {
+          return send({ parent: await desktop.choose(controller.signal) });
+        } finally {
+          picking = false;
+        }
+      }
       if (path === 'projects' && req.method === 'GET') return send(store.list());
       if (path === 'projects' && req.method === 'POST') {
-        const data = await readBody(req, 4096);
+        const data = await readBody(req, 24000);
+        if (!data?.example) {
+          const { name, location } = z
+            .strictObject({
+              name: z.string().trim().min(1).max(160),
+              location: z.strictObject({ parent: z.string(), folder: z.string() }).optional(),
+            })
+            .parse(data);
+          return send(games.describe(store.create(name, location)), 201);
+        }
         if (data.example === 'workshop') {
           const { plan, images } = workshop();
           return send(games.describe(store.make(plan, images)), 201);
@@ -210,7 +236,8 @@ export function studioHandler(storageRoot, options = {}) {
           }
           return send(games.describe(item));
         }
-        return send(games.describe(data.example === true ? games.example() : store.create(data.name)), 201);
+        requireThat(data.example === true, 'Unknown project example.');
+        return send(games.describe(games.example()), 201);
       }
       if (path === 'import' && req.method === 'POST')
         return send(store.copy(await readBody(req, archiveLimit)), 201);
@@ -219,6 +246,7 @@ export function studioHandler(storageRoot, options = {}) {
         const [, id, action] = project;
         if (req.method === 'GET') {
           if (!action) return send(games.describe(store.get(id)));
+          if (action === 'location') return send({ path: store.folder(id) });
           if (action === 'assets') return send(assets.status(id));
           if (/^models\/[a-f0-9]{64}$/.test(action))
             return download('asset.glb', loadModel(store.folder(id), action.slice(7)));
@@ -249,6 +277,11 @@ export function studioHandler(storageRoot, options = {}) {
               jobs: jobs.projectJobs(id),
             });
           }
+          if (action === 'agent/history') return send(jobs.history.catalogue(id));
+          const thread = /^agent\/history\/([a-f0-9-]{36})(?:\/(before|at)\/([a-f0-9-]{36}))?$/.exec(
+            action ?? '',
+          );
+          if (thread) return send(jobs.history.page(id, thread[1], thread[2], thread[3]));
           const attached = /^agent\/([a-f0-9-]{36})\/attachments\/([0-7])$/.exec(action ?? '');
           if (attached) {
             const { bytes, kind } = jobs.attachment(id, attached[1], Number(attached[2]));
@@ -261,6 +294,16 @@ export function studioHandler(storageRoot, options = {}) {
           if (/^images\/[a-f0-9]{64}$/.test(action)) return send(store.image(id, action.slice(7)), 200, true);
         }
         if (req.method === 'POST') {
+          if (action === 'agent/history/search')
+            return send(jobs.history.catalogue(id, await readBody(req, 2048)));
+          const thread = /^agent\/history\/([a-f0-9-]{36})$/.exec(action ?? '');
+          if (thread) return send(jobs.history.edit(id, thread[1], await readBody(req, 4096)));
+          if (action === 'open-folder') {
+            z.strictObject({}).parse(await readBody(req, 128));
+            store.get(id);
+            await desktop.reveal(store.folder(id));
+            return send({ ok: true });
+          }
           const rehearsal = /^agent\/([a-f0-9-]{36})\/preview$/.exec(action ?? '');
           const testGame = action === 'plugins/play' || action === 'plugins/starter';
           if (testGame || action === 'delivery' || action === 'delivery/play' || rehearsal) {
