@@ -3,6 +3,9 @@ import {
   ArrowLeft,
   ArrowUpRight,
   CodeXml,
+  Ellipsis,
+  Box,
+  PanelRightDashed,
   ListChecks,
   ListOrdered,
   Bold,
@@ -54,6 +57,8 @@ import { useBibleDocuments } from '../projects/BibleDocuments';
 import { TagButton } from '../projects/DesignTags';
 import { documentGraph, ancestors, moveDocument } from '../../projects/document-graph.mjs';
 import { DocumentTree, DocumentInspector, DocumentTags, MoveDocument, useDocumentFilter, type Book } from '../projects/BibleNavigation';
+import { PaneGrid, PaneTitle, SplitButtons, useBiblePanes } from '../projects/BiblePanes';
+import type { Pane } from '../projects/paneLayout';
 import { BibleMap, MapTools, useMapView } from '../projects/BibleMap';
 import type { RichControls } from '../projects/RichEditor';
 import { bibleText, formatMarkdown, type BibleText, type MarkdownCommand } from '../projects/markdownEditing';
@@ -857,24 +862,15 @@ const EditableRichText: React.FC<EditableRichTextProps> = ({
   );
 };
 
-export const GameBibleTab: React.FC<GameBibleTabProps> = ({
+function useBibleWorkspace({
   dataset,
   local,
   hideDirection,
   activeGame,
-  currentTab,
-  darkMode,
-  masterMuted,
-  onJumpToCanvasNode,onPlacement,
-  onAddToReviewQueue,
   dockedMode = false,
-  onExpandFullPage,
-  onCloseDocked,
   sectionTarget,
-}) => {
+}: GameBibleTabProps) {
   const ui = useText();
-  const hideCanvasLink = currentTab === 'canvas';
-
   // Obsidian-style Multi-Document Vault per game (docs/game-bible/*.md + [[WikiLinks]] + Backlinks)
   const [demoVault, setVaultByGame] = useState<Record<GameId, BibleDoc[]>>(() => ({
     'last-lantern': local ? [] : buildLastLanternVault(dataset),
@@ -885,95 +881,355 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     local?.plan.sections.flatMap((s) => [
       ...sectionBody(s).markdown.images,
       ...(s.media?.map((m) => m.blob) ?? []),
-    ]) ?? []
+    ]) ?? [],
   );
   const objectMedia = useSceneArt(local?.id, local?.plan, undefined, 'objects');
-  const vaultByGame = useMemo(
-    () => (local ? { ...demoVault, [activeGame]: openVault(local.plan, urls) } : demoVault),
-    [activeGame, local?.plan.sections, local?.plan.documents, urls, demoVault]
+  const vaultDocs = useMemo(
+    () => (local ? openVault(local.plan, urls) : demoVault[activeGame]),
+    [activeGame, local?.plan.sections, local?.plan.documents, urls, demoVault],
   );
-  const [activeDocIdByGame, setActiveDocIdByGame] = useState<Record<GameId, string>>(() => ({
-    'last-lantern': 'll-overview',
-    'space-hoops': 'sh-overview',
-    [activeGame]: local
-      ? (vaultByGame[activeGame].find(
-          (d) => d.id === local.chapter || d.sections.some((s) => s.id === local.chapter)
-        )?.id ?? 'overview')
-      : vaultByGame[activeGame][0].id,
-  }));
-  const [docHistory, setDocHistory] = useState<string[]>([]);
-  const [movingDoc, moveDialog] = useState('');
-  const [linkPickerOpen, setLinkPickerOpen] = useState<boolean>(false);
-  const [dockedIndexOpen, setDockedIndexOpen] = useState<boolean>(false);
-
-  // Collapsible AI Direction Chat (minimized by default in docked mode for max reading room!)
-  const [dockedChatOpen, setDockedChatOpen] = useState<boolean>(false);
-  const [directionOpen, setFullChatOpen] = useState<boolean>(!local);
-  const [viewMode, setViewMode] = useState<'doc' | 'map'>('doc');
-  const mapView = useMapView();
-  const fullChatOpen = viewMode === 'doc' && directionOpen && !local?.chat && !hideDirection;
-  const vaultDocs = vaultByGame[activeGame];
   const graph = useMemo(() => documentGraph(vaultDocs), [vaultDocs]);
   const filter = useDocumentFilter(graph, vaultDocs, local);
-  const activeDocId =
-    vaultDocs.find((d) => d.id === activeDocIdByGame[activeGame])?.id ?? vaultDocs[0]?.id ?? '';
-  const activeDoc = useMemo(
-    () => vaultDocs.find((d) => d.id === activeDocId) ?? vaultDocs[0],
-    [vaultDocs, activeDocId]
-  );
-  const displayTitle = (doc: BibleDoc) => local && doc.id === 'overview' ? ui('Overview & Core Loop') : doc.title;
-  const sections = activeDoc.sections;
-  const edit = local?.edit;
-  const remember = local?.selectChapter;
+  const storage = local?.id ?? activeGame;
+  const displayTitle = (doc: BibleDoc) =>
+    local && doc.id === 'overview' ? ui('Overview & Core Loop') : doc.title;
   const wikiDocRefs = useMemo(
     () => vaultDocs.map((d) => ({ id: d.id, slug: d.slug, title: d.title })),
-    [vaultDocs]
+    [vaultDocs],
   );
+  const full = !!local && !dockedMode;
+  const panes = useBiblePanes(full ? local.id : undefined, vaultDocs, sectionTarget);
+  const { current, multiple } = panes;
+  const docOf = (pane: Pane) => vaultDocs.find((d) => d.id === pane.doc) ?? vaultDocs[0];
+  const activeDoc = docOf(current);
+  const sections = activeDoc.sections;
+  const sectionOf = (pane: Pane, doc: BibleDoc) =>
+    doc.sections.find((s) => s.id === pane.section)?.id ?? doc.sections[0]?.id ?? '';
+  const activeSectionId = sectionOf(current, activeDoc);
+  const remember = local?.selectChapter;
+  useEffect(() => {
+    remember?.(activeSectionId || activeDoc.id);
+  }, [activeDoc.id, activeSectionId, remember]);
 
+  const [movingDoc, moveDialog] = useState('');
+  const [dockedIndexOpen, setDockedIndexOpen] = useState(false);
+  const [directionOpen, setFullChatOpen] = useState(!local);
+  const fullChatOpen = !current.map && directionOpen && !local?.chat && !hideDirection;
   const container = useRef<HTMLDivElement>(null);
-  const [narrow, setNarrow] = useState(dockedMode);
+  const [compact, setCompact] = useState(dockedMode);
   const [collapsed, collapseInspector] = useState(false);
   const [overlay, showOverlay] = useState(false);
+  const [tocWidth, setTocWidth] = useState(local ? 254 : 224);
+  const [tocCollapsed, setTocCollapsed] = useState(false);
+  const narrow = compact || multiple;
   useLayoutEffect(() => {
     if (!container.current) return;
     const observer = new ResizeObserver(([entry]) => {
-      setNarrow(dockedMode || entry.contentRect.width < 1070);
+      setCompact(dockedMode || entry.contentRect.width < 1070);
     });
     observer.observe(container.current);
     return () => observer.disconnect();
   }, [dockedMode]);
-  useEffect(() => { showOverlay(false); }, [narrow, activeGame]);
+  useEffect(() => {
+    showOverlay(false);
+  }, [narrow, activeGame]);
+  useEffect(() => {
+    if (multiple) setFullChatOpen(false);
+  }, [multiple, current.id]);
   const inspectorVisible = !fullChatOpen && (narrow ? overlay : !collapsed);
-  const closeInspector = () => narrow ? showOverlay(false) : collapseInspector(true);
-  // Layout pane widths (full-page 3-pane resizable layout)
-  const [tocWidth, setTocWidth] = useState<number>(local ? 254 : 224);
-  const [tocCollapsed, setTocCollapsed] = useState<boolean>(false);
-  const [aiPanelWidth, setAiPanelWidth] = useState<number>(380);
+  const closeInspector = () => (narrow ? showOverlay(false) : collapseInspector(true));
+  const edit = local?.edit;
+  const open = (id: string) => {
+    panes.visit(current.id, id, { map: false });
+    setDockedIndexOpen(false);
+    showOverlay(false);
+  };
+  const documentActions = useBibleDocuments(
+    vaultDocs,
+    local,
+    open,
+    (id) => {
+      if (!local) {
+        setVaultByGame((prev) => ({ ...prev, [activeGame]: prev[activeGame].filter((d) => d.id !== id) }));
+      }
+    },
+    (id) => !!graph.incoming.get(id)?.length,
+    moveDialog,
+    full ? (axis, id) => panes.split(current.id, axis, id) : undefined,
+    panes.canSplit,
+  );
 
-  // Navigation & Scrollspy state
-  const [activeSectionId, setActiveSectionId] = useState<string>(sections[0]?.id || 'sec-pitch');
-  const [noteSectionId, setNoteSectionId] = useState<string>(sections[0]?.id || 'sec-pitch');
+  const handleCreateNewDoc = (rawTitle: string, parentId?: string) => {
+    if (
+      !rawTitle ||
+      (local?.plan.documents?.length ?? 0) >= 200 ||
+      (local?.plan.sections.length ?? 0) >= 200
+    ) {
+      local?.notify(ui('The Game Bible is full.'));
+      return;
+    }
+    const slug =
+      rawTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || `doc-${Date.now()}`;
+    const newId = uid();
+    const secId = uid();
+    const newDoc: BibleDoc = {
+      id: newId,
+      slug,
+      title: rawTitle,
+      fileName: `${slug}.md`,
+      parentId,
+      sections: [
+        {
+          id: secId,
+          title: `1. ${rawTitle}`,
+          origin: 'Streamer pick',
+          linkedNodeId: sections[0]?.linkedNodeId || 'n-human-1',
+          showCanvasLink: false,
+          summary: `Notes and locked specs for ${rawTitle}. Use [[Overview & Core Loop]] to link back to the main doc.`,
+        },
+      ],
+    };
+    if (edit) {
+      edit((p) => ({
+        ...p,
+        documents: [...(p.documents ?? []), { id: newId, title: rawTitle, slug, parentId }],
+        sections: [...p.sections, { id: secId, document: newId, title: rawTitle, text: '' }],
+      }));
+    } else setVaultByGame((prev) => ({ ...prev, [activeGame]: [...prev[activeGame], newDoc] }));
+    panes.visit(current.id, newId, { section: secId, map: false, mode: 'edit' });
+    setDockedIndexOpen(false);
+  };
+
+  const bookFor = (pane: Pane): Book => ({
+    docs: vaultDocs,
+    active: docOf(pane),
+    graph,
+    local,
+    title: displayTitle,
+    actions: documentActions,
+    filter,
+    select: (id) => {
+      panes.visit(pane.id, id);
+      setDockedIndexOpen(false);
+    },
+    open: (id) => {
+      panes.visit(pane.id, id, { map: false });
+      setDockedIndexOpen(false);
+      showOverlay(false);
+    },
+    move: (id, target) => {
+      if (local) local.edit((p) => moveDocument(p, graph, id, target));
+      else {
+        const { documents } = moveDocument({ documents: vaultDocs }, graph, id, target);
+        setVaultByGame((prev) => ({ ...prev, [activeGame]: documents }));
+      }
+    },
+  });
+  const book = bookFor(current);
+  const controls = (
+    <>
+      {documentActions.controls}
+      {movingDoc && <MoveDocument book={book} id={movingDoc} close={() => moveDialog('')} />}
+    </>
+  );
+  const inspectorButton = !inspectorVisible && (
+    <button
+      type="button"
+      className="bn-show"
+      aria-label={ui('Expand inspector')}
+      title={ui('Expand inspector')}
+      onClick={() => {
+        setFullChatOpen(false);
+        setDockedIndexOpen(false);
+        if (narrow) showOverlay(true);
+        else collapseInspector(false);
+      }}
+    >
+      <PanelRightOpen />
+    </button>
+  );
+  const inspector = inspectorVisible && (
+    <>
+      {narrow && <button className="bn-shade" aria-label={ui('Close')} onClick={closeInspector} />}
+      <DocumentInspector
+        book={book}
+        section={activeSectionId}
+        map={current.map}
+        jump={(section, index) => {
+          setDockedIndexOpen(false);
+          showOverlay(false);
+          panes.jump(section, index);
+        }}
+        close={closeInspector}
+      />
+    </>
+  );
+  return {
+    vaultDocs,
+    wikiDocRefs,
+    setVaultByGame,
+    urls,
+    objectMedia,
+    displayTitle,
+    graph,
+    storage,
+    panes,
+    bookFor,
+    book,
+    sectionOf,
+    container,
+    narrow,
+    showOverlay,
+    inspector,
+    inspectorButton,
+    controls,
+    setFullChatOpen,
+    fullChatOpen,
+    dockedIndexOpen,
+    setDockedIndexOpen,
+    tocCollapsed,
+    setTocCollapsed,
+    tocWidth,
+    setTocWidth,
+    handleCreateNewDoc,
+    activeSectionId,
+  };
+}
+
+export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
+  const { local, darkMode, dockedMode, onJumpToCanvasNode } = props;
+  const ui = useText();
+  const workspace = useBibleWorkspace(props);
+  const {
+    panes,
+    book,
+    storage,
+    container,
+    narrow,
+    showOverlay,
+    controls,
+    inspector,
+    tocCollapsed,
+    setTocCollapsed,
+    tocWidth,
+    setTocWidth,
+    handleCreateNewDoc,
+    activeSectionId,
+  } = workspace;
+  const render = (pane: Pane) => <BibleEditor {...props} pane={pane} workspace={workspace} />;
+  if (dockedMode) return render(panes.current);
+  return (
+    <div
+      ref={container}
+      data-compact={narrow}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') showOverlay(false);
+        if (
+          !panes.canSplit ||
+          e.defaultPrevented ||
+          e.nativeEvent.isComposing ||
+          e.altKey ||
+          !(e.ctrlKey || e.metaKey) ||
+          (e.target as HTMLElement).closest('dialog,[popover]')
+        )
+          return;
+        if (e.code === 'Backslash' || e.key === '\\') {
+          e.preventDefault();
+          if (!e.repeat) panes.split(panes.current.id, e.shiftKey ? 'down' : 'right');
+        }
+      }}
+      className="bn-workspace relative flex h-full w-full min-w-0 overflow-hidden"
+    >
+      {controls}
+      {!tocCollapsed && (
+        <>
+          <aside
+            aria-label={ui('Game Bible table of contents')}
+            style={{ width: tocWidth }}
+            className="bn-sidebar"
+          >
+            <DocumentTree
+              key={storage}
+              book={book}
+              storage={storage}
+              create={handleCreateNewDoc}
+              close={() => setTocCollapsed(true)}
+              canvas={() =>
+                onJumpToCanvasNode(
+                  local
+                    ? (local.plan.boards.find((b) => b.sections?.includes(activeSectionId))?.id ??
+                        local.board)
+                    : book.active.sections[0]?.linkedNodeId || 'n-human-1',
+                )
+              }
+            />
+          </aside>
+          <ResizeHandle
+            side="right"
+            width={tocWidth}
+            minWidth={192}
+            maxWidth={380}
+            onResize={setTocWidth}
+            darkMode={darkMode}
+            ariaLabel={ui('Resize Game Bible table of contents')}
+          />
+        </>
+      )}
+      <PaneGrid panes={panes} render={render} darkMode={darkMode} />
+      {inspector}
+    </div>
+  );
+};
+
+type EditorProps = GameBibleTabProps & { pane: Pane; workspace: ReturnType<typeof useBibleWorkspace> };
+function BibleEditor({
+  dataset, local, hideDirection, activeGame, currentTab, darkMode, masterMuted, onJumpToCanvasNode,
+  onPlacement, onAddToReviewQueue, dockedMode = false, onExpandFullPage, onCloseDocked, pane, workspace,
+}: EditorProps) {
+  const ui = useText();
+  const hideCanvasLink = currentTab === 'canvas';
+  const { vaultDocs, wikiDocRefs, setVaultByGame, urls, objectMedia, displayTitle, graph, storage,
+    panes, bookFor, sectionOf, container, showOverlay, inspector, inspectorButton, controls, setFullChatOpen,
+    dockedIndexOpen, setDockedIndexOpen, tocCollapsed, setTocCollapsed, handleCreateNewDoc } = workspace;
+  const book = bookFor(pane);
+  const documentActions = book.actions;
+  const activeDoc = book.active;
+  const activeDocId = activeDoc.id;
+  const sections = activeDoc.sections;
+  const edit = local?.edit;
+  const {multiple, update} = panes;
+  const active = pane.id === panes.current.id;
+  const activeSectionId = sectionOf(pane, activeDoc);
+  const setActiveSectionId = useCallback((section:string) => {
+    update(pane.id, () => ({section}));
+  }, [update,pane.id]);
+  const viewMode = pane.map ? 'map' : 'doc';
+  const setViewMode = (view: 'map' | 'doc') => update(pane.id, () => ({ map: view === 'map' }));
+  const mapView = useMapView();
+  const fullChatOpen = workspace.fullChatOpen && active;
+  const [aiPanelWidth, setAiPanelWidth] = useState(380);
+  const [linkPickerOpen, setLinkPickerOpen] = useState(false);
+  const [actionSection, setActionSection] = useState('');
+  const [dockedChatOpen, setDockedChatOpen] = useState(false);
+  const [noteSectionId, setNoteSectionId] = useState(activeSectionId);
   const [hoveredTickId, setHoveredTickId] = useState<string | null>(null);
-
-  // WYSIWYG Block Editor state
-  const [isEditing, setIsEditing] = useState<boolean>(!!local && !dockedMode);
-  const [sourceMode, setSourceMode] = useState(false);
+  const bibleMode = pane.mode;
+  const isEditing = bibleMode !== 'preview';
+  const sourceMode = bibleMode === 'markdown';
+  const domId = useCallback((id:string) => multiple ? 'pane-' + pane.id + '-' + id : id, [multiple, pane.id]);
   const editors = useRef(new Map<string, RichControls>());
   const [activeFormats, setActiveFormats] = useState<string[]>([]);
   const updateFormats = (formats: string[]) => setActiveFormats((prior) =>
     prior.join('/') === formats.join('/') ? prior : formats);
-  const bibleMode: BibleMode = !isEditing ? 'preview' : sourceMode ? 'markdown' : 'edit';
   function switchBibleMode(mode: BibleMode) {
     setLinkPickerOpen(false);
     setCiteOverlay(null);
-    setViewMode('doc');
-    setIsEditing(mode !== 'preview');
-    setSourceMode(mode === 'markdown');
+    update(pane.id, () => ({ map: false, mode }));
     setActiveFormats([]);
   }
-  useEffect(() => {
-    remember?.(sections.find(s => s.id === activeSectionId)?.id ?? activeDocId);
-  }, [activeDocId, activeSectionId, sections, remember]);
   const [focusedSectionId, setFocusedSectionId] = useState<string | null>(null);
   const [editedSectionIdsByGame, setEditedSectionIdsByGame] = useState<Record<GameId, string[]>>({
     'last-lantern': [],
@@ -1042,176 +1298,38 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   const hasBibleEdits = editedSectionIds.length > 0;
   const activeProject = local ? {name:local.plan.name, engine:local.engine.enabled?'Three.js':'Planning'} : dataset.projects.find((p) => p.id === activeGame);
 
-  const vaultByGameRef = useRef(vaultByGame);
-  vaultByGameRef.current = vaultByGame;
-  const activeDocIdByGameRef = useRef(activeDocIdByGame);
-  activeDocIdByGameRef.current = activeDocIdByGame;
-
-  const handleOpenDoc = useCallback(
-    (nextDocId: string, pushHistory = true) => {
-      if (nextDocId === activeDocId) return;
-      if (pushHistory) {
-        setDocHistory((prev) => [...prev.slice(-9), activeDocId]);
-      }
-      setActiveDocIdByGame((prev) => ({ ...prev, [activeGame]: nextDocId }));
-      const nextDoc = vaultByGameRef.current[activeGame].find((d) => d.id === nextDocId);
-      const firstSecId = nextDoc?.sections[0]?.id || '';
-      setActiveSectionId(firstSecId);
-      setNoteSectionId(firstSecId);
-      setFocusedSectionId(null);
-      setActiveFormats([]);
-      setCiteOverlay(null);
-      setLinkPickerOpen(false);
-      setDockedIndexOpen(false);
-      if (scrollContainerRef.current) {
-        scrollContainerRef.current.scrollTop = 0;
-      }
-    },
-    [activeGame, activeDocId]
-  );
-
-  // A deletion (or an undo of document creation) can invalidate a Back entry.
+  const handleOpenDoc = book.select;
+  const docHistory = pane.history;
   const previousDoc = docHistory.filter((id) => id !== activeDocId && vaultDocs.some((d) => d.id === id)).at(-1);
   function handleGoBackDoc() {
-    if (!previousDoc) return;
-    setDocHistory(docHistory.slice(0, docHistory.lastIndexOf(previousDoc)));
-    handleOpenDoc(previousDoc, false);
+    if (previousDoc) panes.visit(pane.id, previousDoc, {history:docHistory.slice(0, docHistory.lastIndexOf(previousDoc))});
   }
-
-  const documentActions = useBibleDocuments(
-    vaultDocs,
-    local,
-    (id) => {
-      handleOpenDoc(id);
-      setViewMode('doc');
-      setDockedIndexOpen(false);
-    },
-    (id, keep) => {
-      if (!local) {
-        setVaultByGame((prev) => ({ ...prev, [activeGame]: prev[activeGame].filter((d) => d.id !== id) }));
-      }
-      if (!keep) {
-        const deleted = new Set(vaultDocs.find((d) => d.id === id)?.sections.map((s) => s.id));
-        setCitations((items) => items.filter((c) => !deleted.has(c.sectionId)));
-      }
-      setDocHistory((history) => history.filter((entry) => entry !== id));
-      if (activeDocId === id) handleOpenDoc(vaultDocs[0].id, false);
-    },
-    (id) => !!graph.incoming.get(id)?.length,
-    moveDialog,
-  );
-
-  const handleCreateNewDoc = (rawTitle: string, parentId?: string) => {
-    if (!rawTitle || (local?.plan.documents?.length ?? 0) >= 200 || (local?.plan.sections.length ?? 0) >= 200) {
-      local?.notify(ui('The Game Bible is full.'));
-      return;
-    }
-    const slug =
-      rawTitle
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || `doc-${Date.now()}`;
-    const newId = uid();
-    const secId = uid();
-    const newDoc: BibleDoc = {
-      id: newId,
-      slug,
-      title: rawTitle,
-      fileName: `${slug}.md`,
-      parentId,
-      sections: [
-        {
-          id: secId,
-          title: `1. ${rawTitle}`,
-          origin: 'Streamer pick',
-          linkedNodeId: sections[0]?.linkedNodeId || 'n-human-1',
-          showCanvasLink: false,
-          summary: `Notes and locked specs for ${rawTitle}. Use [[Overview & Core Loop]] to link back to the main doc.`,
-        },
-      ],
-    };
-    if (edit) {
-      edit((p) => ({
-        ...p,
-        documents: [...(p.documents ?? []), { id: newId, title: rawTitle, slug, parentId }],
-        sections: [...p.sections, { id: secId, document: newId, title: rawTitle, text: '' }],
-      }));
-    } else setVaultByGame((prev) => ({ ...prev, [activeGame]: [...prev[activeGame], newDoc] }));
-    setDocHistory((prev) => [...prev.slice(-9), activeDocId]);
-    setActiveDocIdByGame((prev) => ({ ...prev, [activeGame]: newId }));
-    setActiveSectionId(secId);
-    setNoteSectionId(secId);
-    setViewMode('doc');
-    setIsEditing(true);
-    setFocusedSectionId(secId);
-    setDockedIndexOpen(false);
-  };
-
-  // Reset scroll & active section ONLY when switching games (never on document edits!)
-  useEffect(() => {
-    const gameDocs = vaultByGameRef.current[activeGame];
-    const targetDocId = activeDocIdByGameRef.current[activeGame] || gameDocs[0]?.id || '';
-    const targetDoc = gameDocs.find((d) => d.id === targetDocId) ?? gameDocs[0];
-    const firstId = targetDoc?.sections[0]?.id || '';
-    setActiveSectionId(firstId);
-    setNoteSectionId(firstId);
-    setDocHistory([]);
+  useLayoutEffect(() => {
+    setFocusedSectionId(null);
+    setActiveFormats([]);
     setCiteOverlay(null);
+    setLinkPickerOpen(false);
+    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+  }, [activeGame, activeDocId]);
+  useEffect(() => {
     setCitations([]);
     setEditingCitationId(null);
     setPromptSegments([]);
     setPromptResetKey((k) => k + 1);
-    setLinkPickerOpen(false);
-    setViewMode('doc');
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
-    }
   }, [activeGame]);
-
-  // A fresh activation also returns to a section already open in the side panel.
   useEffect(() => {
-    const highlightSectionId = sectionTarget?.id;
-    if (!highlightSectionId) return;
-    const targetId = highlightSectionId.startsWith('sb-')
-      ? 'sec-' + highlightSectionId.slice(3)
-      : highlightSectionId;
-    const docs = vaultByGameRef.current[activeGame] || [];
-    const page = docs.find((doc) => doc.id === targetId);
-    if (page) {
-      handleOpenDoc(page.id);
-      setViewMode('doc');
-      return;
-    }
-    const owningDoc = docs.find((doc) => doc.sections.some((sec) => sec.id === targetId));
-    if (!owningDoc) return;
-
-    const currentDocId = activeDocIdByGameRef.current[activeGame];
-    if (owningDoc.id !== currentDocId) {
-      setDocHistory((prev) => (currentDocId ? [...prev.slice(-9), currentDocId] : prev));
-      setActiveDocIdByGame((prev) => ({ ...prev, [activeGame]: owningDoc.id }));
-    }
-    programmaticScrollUntilRef.current = Date.now() + 650;
-    setDockedIndexOpen(false);
-    setFocusedSectionId(targetId);
-    setActiveSectionId(targetId);
-    setNoteSectionId(targetId);
-    setViewMode('doc');
-
-    const timerId = scheduleTrackedTimeout(() => {
+    if (!citations.length) return;
+    const existing = new Set(vaultDocs.flatMap(doc => doc.sections.map(s => s.id)));
+    if (citations.some(c => !existing.has(c.sectionId))) setCitations(items => items.filter(c => existing.has(c.sectionId)));
+  }, [citations, vaultDocs]);
+  useLayoutEffect(() => {
+    if (!pane.jump) return;
+    const {section, heading} = pane.jump;
+    if (heading === undefined && section === sections[0]?.id && scrollContainerRef.current) {
       programmaticScrollUntilRef.current = Date.now() + 650;
-      const el = document.getElementById(targetId);
-      if (local && owningDoc.sections[0]?.id === targetId && scrollContainerRef.current) {
-        scrollContainerRef.current.scrollTop = 0;
-      } else if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 80);
-    return () => {
-      window.clearTimeout(timerId);
-      timeoutIdsRef.current = timeoutIdsRef.current.filter((t) => t !== timerId);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sectionTarget, activeGame]);
+      scrollContainerRef.current.scrollTop = 0;
+    } else jumpToOutline(section, heading);
+  }, [pane.jump]);
 
   // Keep AI panel target section dropdown synced with scrollspy unless user has active citations targeting something specific
   useEffect(() => {
@@ -1274,7 +1392,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     if (!root || sections.length === 0) return;
 
     const sectionEls = sections
-      .map((item) => document.getElementById(item.id))
+      .map((item) => document.getElementById(domId(item.id)))
       .filter((el): el is HTMLElement => Boolean(el));
 
     if (sectionEls.length === 0) return;
@@ -1300,7 +1418,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       for (const el of sectionEls) {
         const rect = el.getBoundingClientRect();
         if (rect.top <= probeY && rect.bottom > rootRect.top + 32) {
-          bestId = el.id;
+          bestId = el.dataset.sectionId ?? null;
         }
       }
 
@@ -1324,7 +1442,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       (entries) => {
         for (const entry of entries) {
           visibleRatios.set(
-            entry.target.id,
+            (entry.target as HTMLElement).dataset.sectionId!,
             entry.isIntersecting ? entry.intersectionRatio : 0
           );
         }
@@ -1348,7 +1466,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       observer.disconnect();
       root.removeEventListener('scroll', handleScroll);
     };
-  }, [activeGame, sections, dockedMode]);
+  }, [activeGame, sections, dockedMode, domId, setActiveSectionId, viewMode]);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -1400,15 +1518,15 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
   const handleJumpSection = useCallback((sectionId: string, targetElId?: string) => {
     programmaticScrollUntilRef.current = Date.now() + 650;
-    setViewMode('doc');
+    update(pane.id, () => ({map:false}));
     setFocusedSectionId(sectionId);
     setActiveSectionId(sectionId);
     setNoteSectionId(sectionId);
     window.requestAnimationFrame(() => {
-      const el = document.getElementById(targetElId || sectionId);
+      const el = document.getElementById(domId(targetElId || sectionId));
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
-  }, []);
+  }, [domId, setActiveSectionId, update, pane.id]);
 
   // Mark a section as edited in this preview
   const markSectionEdited = useCallback(
@@ -1496,7 +1614,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       if (rich) rich.run(cmd,argument);
       return true;
     }
-    const area = document.getElementById(targetSection.id)?.querySelector<HTMLTextAreaElement>('textarea[data-markdown-source]');
+    const area = document.getElementById(domId(targetSection.id))?.querySelector<HTMLTextAreaElement>('textarea[data-markdown-source]');
     if (area) formatMarkdown(area, cmd, argument);
     return true;
   };
@@ -1576,7 +1694,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   const handleInsertMediaFiles = (files: FileList | null) => {
     if (!files || files.length === 0 || !targetEditSectionId) return;
     if (local) {
-      const area = document.getElementById(targetEditSectionId)?.querySelector<HTMLTextAreaElement>('textarea[data-markdown-source]');
+      const area = document.getElementById(domId(targetEditSectionId))?.querySelector<HTMLTextAreaElement>('textarea[data-markdown-source]');
       const insert = editors.current.get(targetEditSectionId)?.insertImages;
       if (sourceMode && area) insertSourceImages(local, area, Array.from(files));
       else if (insert) insert(Array.from(files));
@@ -1605,7 +1723,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   useLayoutEffect(() => {
     const id = pendingHeading.current;
     if (!isEditing || !id) return;
-    const heading = document.getElementById(id)?.querySelector<HTMLElement>('h2[contenteditable]');
+    const heading = document.getElementById(domId(id))?.querySelector<HTMLElement>('h2[contenteditable]');
     pendingHeading.current = null;
     if (!heading) return;
     handleJumpSection(id);
@@ -1629,7 +1747,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           },
         ],
       }));
-      setIsEditing(true);
+      update(pane.id, () => ({ mode: bibleMode === 'preview' ? 'edit' : bibleMode }));
       setFocusedSectionId(newId);
       setNoteSectionId(newId);
       return;
@@ -1752,7 +1870,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     }
 
     const matchedSection =
-      sections.find((s) => s.id === foundSectionEl?.id) ||
+      sections.find((s) => s.id === foundSectionEl?.dataset.sectionId) ||
       sections.find((s) => s.id === activeSectionId) ||
       sections[0];
 
@@ -2306,7 +2424,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
             <Plus className="w-3.5 h-3.5" />
             <span>{ui('Add Section')}</span>
           </button>
-          {local&&!dockedMode&&<button type="button" className={btnCls} onClick={()=>local.editObject({mode:'new',document:activeDoc.id==='overview'?undefined:activeDoc.id})}><Plus className="w-3.5 h-3.5"/>{ui('New object')}</button>}
+          {local&&!dockedMode&&<button type="button" className={btnCls} title={ui('New object')} onClick={()=>local.editObject({mode:'new',document:activeDoc.id==='overview'?undefined:activeDoc.id})}>
+            {multiple ? <Box className="w-3.5 h-3.5"/> : <Plus className="w-3.5 h-3.5"/>}<span>{ui('New object')}</span>
+          </button>}
 
           <div className="relative">
             <button
@@ -2426,28 +2546,6 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     </div>
   );
 
-  const book: Book = {
-    docs: vaultDocs, active: activeDoc, graph, local, title: displayTitle, actions: documentActions, filter,
-    select: (id) => { handleOpenDoc(id); setDockedIndexOpen(false); },
-    open: (id) => { handleOpenDoc(id); setViewMode('doc'); setDockedIndexOpen(false); showOverlay(false); },
-    move: (id, target) => {
-      if (local) local.edit(p => moveDocument(p, graph, id, target));
-      else {
-        const { documents } = moveDocument({ documents: vaultDocs }, graph, id, target);
-        setVaultByGame(prev => ({ ...prev, [activeGame]: documents }));
-      }
-    },
-  };
-  const storage = local?.id ?? activeGame;
-  const controls = <>{documentActions.controls}{movingDoc && (
-    <MoveDocument book={book} id={movingDoc} close={() => moveDialog('')} />
-  )}</>;
-  const inspectorButton = !inspectorVisible && (
-    <button type="button" className="bn-show" aria-label={ui('Expand inspector')} title={ui('Expand inspector')}
-      onClick={() => { setFullChatOpen(false); setDockedIndexOpen(false); if (narrow) showOverlay(true); else collapseInspector(false); }}>
-      <PanelRightOpen/>
-    </button>
-  );
   function jumpToOutline(id: string, index?: number) {
     const heading = index === undefined ? undefined : sections.find(s => s.id === id)?.markdown?.headings[index];
     setDockedIndexOpen(false);
@@ -2456,7 +2554,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     if (index === undefined || !heading) return;
     requestAnimationFrame(() => {
       editors.current.get(id)?.jump(index);
-      const field = document.getElementById(id)?.querySelector<HTMLTextAreaElement>('textarea[data-markdown-source="section"]');
+      const field = document.getElementById(domId(id))?.querySelector<HTMLTextAreaElement>('textarea[data-markdown-source="section"]');
       if (field) {
         field.focus({preventScroll:true});
         field.setSelectionRange(heading.start,heading.start);
@@ -2465,10 +2563,6 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       }
     });
   }
-  const inspector = inspectorVisible && <>
-    {narrow && <button className="bn-shade" aria-label={ui('Close')} onClick={closeInspector}/>}
-    <DocumentInspector book={book} section={activeSectionId} map={viewMode === 'map'} jump={jumpToOutline} close={closeInspector}/>
-  </>;
   const trail = ancestors(graph, activeDoc.id).map(id => vaultDocs.find(doc => doc.id === id)!);
 
   // Document body (shared between Full Page & Docked Slide-Over Drawer)
@@ -2492,12 +2586,14 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       <header className={`${local ? 'bm-header' : 'pb-4 border-b'} ${hairline}`}>
         <div className="bm-top flex flex-wrap items-start justify-between gap-3">
           <div className="bm-title min-w-0">
-            <div className="bm-crumbs flex flex-wrap items-center gap-2 mb-1">
-              {tocCollapsed && !dockedMode && <button className="bn-show" aria-label={ui('Expand table of contents')} title={ui('Expand table of contents')} onClick={() => setTocCollapsed(false)}><PanelLeftOpen /></button>}
+            <div className="bm-crumbs flex flex-wrap items-center gap-2 mb-1" data-trail={trail.length > 0}>
+              {tocCollapsed && !dockedMode && !multiple && <button className="bn-show" aria-label={ui('Expand table of contents')} title={ui('Expand table of contents')} onClick={() => setTocCollapsed(false)}><PanelLeftOpen /></button>}
               {previousDoc && viewMode === 'doc' && (
                 <button
                   type="button"
                   onClick={handleGoBackDoc}
+                  aria-label={ui('Back')}
+                  title={ui('Back')}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer transition-colors ${
                     darkMode
                       ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-800'
@@ -2508,16 +2604,20 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   <span>{ui('Back')}</span>
                 </button>
               )}
-              <span
+              {(!multiple || !trail.length) && <span
                 className={`text-[11px] font-medium ${inkMuted}`}
                 title={activeDoc.fileName}
               >
                 {local ? activeProject?.name : activeDoc.fileName}
-              </span>
-              {local && trail.slice(-2).map(parent => <React.Fragment key={parent.id}>
-                <span aria-hidden="true">/</span><button type="button" title={displayTitle(parent)} onClick={()=>book.select(parent.id)}>{displayTitle(parent)}</button>
+              </span>}
+              {local && trail.slice(-2).map((parent,i) => <React.Fragment key={parent.id}>
+                {(!multiple || i > 0) && <span aria-hidden="true">/</span>}<button type="button" title={displayTitle(parent)}
+                  onClick={e=>e.altKey && panes.canSplit ? panes.split(pane.id, e.shiftKey ? 'down' : 'right', parent.id) : book.select(parent.id)}>{displayTitle(parent)}</button>
               </React.Fragment>)}
-              {local && <><span aria-hidden="true">/</span><strong>{displayTitle(activeDoc)}</strong></>}
+              {local && !multiple && <><span aria-hidden="true">/</span><strong>{displayTitle(activeDoc)}</strong></>}
+              {local && !dockedMode && trail.length > 0 && <button type="button" className="bp-parent"
+                onClick={() => panes.split(pane.id, 'right', trail[trail.length-1].id)} disabled={!panes.canSplit}
+                aria-label={ui('Open parent to the right')} title={ui('Open parent to the right')}><PanelRightDashed /></button>}
               {!dockedMode && tocCollapsed && <span className="bm-doc-row">{documentActions.more(activeDoc)}</span>}
             </div>
             <h1
@@ -2540,10 +2640,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
           {!dockedMode && (
             <div className="bm-tools flex flex-wrap items-center gap-2 min-w-0">
-              {renderViewModeToggle()}
+              {!multiple && renderViewModeToggle()}
               {viewMode === 'doc' && !fullChatOpen && !local?.chat && !hideDirection && (
                 <button
                   type="button"
+                  title={ui('AI Direction')}
+                  aria-label={ui('AI Direction')}
                   onClick={() => setFullChatOpen(true)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${
                     darkMode
@@ -2551,7 +2653,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                       : 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100'
                   }`}
                 >
-                  <PanelRightOpen className="w-3.5 h-3.5" />
+                  {multiple ? <Sparkles className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
                   <span>{ui('AI Direction')}</span>
                   {citations.length > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-500 text-white leading-none tabular-nums">
@@ -2560,12 +2662,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   )}
                 </button>
               )}
-              {viewMode === 'map' ? <MapTools view={mapView}/> : local ? <BibleModes mode={bibleMode} change={switchBibleMode} /> : <button
+              {viewMode === 'map' ? <MapTools view={mapView}/> : local ? !multiple && <BibleModes mode={bibleMode} change={switchBibleMode} /> : <button
                 type="button"
                 onClick={() => {
                   setCiteOverlay(null);
                   setViewMode('doc');
-                  setIsEditing((v) => !v);
+                  switchBibleMode(isEditing ? 'preview' : 'edit');
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12.5px] font-medium transition-colors cursor-pointer ${
                   isEditing && !local
@@ -2589,7 +2691,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   </>
                 )}
               </button>}
-              {inspectorButton}
+              {local && !multiple && <SplitButtons panes={panes} id={pane.id}/> }
+              {!multiple && inspectorButton}
             </div>
           )}
         </div>
@@ -2684,7 +2787,8 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           return (
             <section
               key={section.id}
-              id={section.id}
+              id={domId(section.id)}
+              data-section-id={section.id}
               data-current={local && activeSectionId === section.id ? 'true' : undefined}
               data-human-only={local?.policy.hidden.has(section.id)}
               onFocusCapture={() => {setFocusedSectionId(section.id);setActiveSectionId(section.id)}}
@@ -2719,7 +2823,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
                   />
                   {!local&&originBadge(section.origin)}
                 </div>
-                {local && (
+                {multiple && <button type="button" className="bp-actions" aria-label={ui('Section actions')+' · '+section.title}
+                  title={ui('Section actions')} aria-expanded={actionSection===section.id}
+                  onClick={()=>setActionSection(actionSection===section.id?'':section.id)}><Ellipsis/></button>}
+                {local && (!multiple || actionSection === section.id) && (
                   <div className="flex gap-2 max-w-full flex-wrap items-center bible-section-actions">
                     {!linked && isEditing && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
                     <AudienceToggle w={local} id={section.id} scope="source" compact/>
@@ -2774,7 +2881,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
               {local&&local.plan.sections.find(s=>s.id===section.id)?.object&&<ObjectBadge w={local} preview={objectMedia[section.id]} section={local.plan.sections.find(s=>s.id===section.id)!} open={onJumpToCanvasNode} onPlacement={onPlacement}/>}
               {local && section.markdown ? (
-                <BibleMarkdown key={bibleMode} id={section.id} title={section.title} mode={bibleMode} doc={section.markdown}
+                <BibleMarkdown key={bibleMode} id={domId(section.id)} title={section.title} mode={bibleMode} doc={section.markdown}
                   images={{ id: local.id, notify: local.notify, urls }}
                   inline={(text) => renderWikiLinkedContent(text, wikiDocRefs, handleOpenDoc, darkMode, true)}
                   onChange={(text) => changeMarkdown(section.id, text)}
@@ -2904,7 +3011,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
               {/* Structured Spec / Tuning Table */}
               {section.table && (
-                <div id={`${section.id}-table`} className="mt-4 overflow-x-auto scroll-mt-14">
+                <div id={`${domId(section.id)}-table`} className="mt-4 overflow-x-auto scroll-mt-14">
                   <table className="w-full border-collapse text-left text-[13px]">
                     <thead>
                       <tr className={`border-b ${hairline} ${inkSecondary}`}>
@@ -3045,7 +3152,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
 
               {/* Primary Figure (opens MediaLightbox on click) */}
               {section.figure && (
-                <figure id={`${section.id}-figure`} className="mt-4 scroll-mt-14">
+                <figure id={`${domId(section.id)}-figure`} className="mt-4 scroll-mt-14">
                   <button
                     type="button"
                     onClick={() =>
@@ -3153,7 +3260,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               {/* Real HTML5 Audio Preview row (Emberfall Main Theme) */}
               {section.audio && (
                 <div
-                  id={`${section.id}-audio`}
+                  id={`${domId(section.id)}-audio`}
                   className={`mt-5 rounded-lg border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 scroll-mt-14 ${wellBg}`}
                 >
                   <div className="min-w-0">
@@ -3519,7 +3626,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               type="button"
               onClick={() => {
                 setCiteOverlay(null);
-                setIsEditing((v) => !v);
+                switchBibleMode(isEditing ? 'preview' : 'edit');
               }}
               title={isEditing ? ui('Done editing') : ui('Edit Game Bible')}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11.5px] font-medium transition-colors cursor-pointer ${
@@ -3717,35 +3824,26 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   }
 
   // =========================================================================
-  // MODE B: Full-Page Resizable 3-Pane Layout (TOC | Document + Tick Rail | AI Direction Panel)
-  // =========================================================================
+  // Each editor owns its scroller, toolbar, editor refs and citation drafts.
   return (
-    <div ref={container} data-compact={narrow} onKeyDown={e=>{if(e.key==='Escape')showOverlay(false);}}
-      className={`bn-workspace relative flex h-full w-full min-w-0 overflow-hidden ${docBg}`}>
-      {controls}
-      {!tocCollapsed && (
-        <>
-          <aside aria-label={ui('Game Bible table of contents')} style={{ width: tocWidth }} className="bn-sidebar">
-            <DocumentTree key={storage} book={book} storage={storage} create={handleCreateNewDoc}
-              close={() => setTocCollapsed(true)}
-              canvas={() => onJumpToCanvasNode(local ? (local.plan.boards.find(b=>b.sections?.includes(activeSectionId))?.id ?? local.board) : (sections[0]?.linkedNodeId || 'n-human-1'))}/>
-          </aside>
-          <ResizeHandle
-            side="right"
-            width={tocWidth}
-            minWidth={192}
-            maxWidth={380}
-            onResize={setTocWidth}
-            darkMode={darkMode}
-            ariaLabel={ui('Resize Game Bible table of contents')}
-          />
-        </>
-      )}
-
+    <>
+      {multiple && <PaneTitle panes={panes} pane={pane} docs={vaultDocs} title={displayTitle} tools={<>
+        <BibleModes mode={pane.map?'map':bibleMode} change={switchBibleMode}/>
+        <button type="button" title={ui('Map')} aria-label={ui('Map')} aria-pressed={pane.map} onClick={() => {
+          setCiteOverlay(null);
+          setViewMode(pane.map ? 'doc' : 'map');
+        }}><Network/></button>
+        {inspectorButton}
+      </>}>
+        {tocCollapsed && <button className="bn-show" aria-label={ui('Expand table of contents')} title={ui('Expand table of contents')} onClick={() => setTocCollapsed(false)}><PanelLeftOpen /></button>}
+      </PaneTitle>}
+      <div className={`bp-body relative flex flex-1 min-h-0 min-w-0 overflow-hidden ${docBg}`}>
       {/* PANE 2: Center Editorial Document + Vertical Jump-Bar / Section Tick Rail */}
       <div className={`relative flex-1 min-w-0 h-full flex overflow-hidden ${docBg}`}>
         <main
           ref={scrollContainerRef}
+          tabIndex={-1}
+          aria-label={multiple ? displayTitle(activeDoc) : undefined}
           className={`flex-1 min-w-0 h-full overflow-y-auto overscroll-contain scroll-pt-6 ${docBg}`}
         >
           {renderFormattingToolbar()}
@@ -3755,7 +3853,6 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         {viewMode === 'doc' && renderJumpRail()}
       </div>
 
-      {inspector}
       {/* Resize handle between Document and Collapsible AI Direction Chat Panel */}
       {fullChatOpen && (
       <>
@@ -4009,6 +4106,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
       )}
 
       {renderCiteOverlay()}
-    </div>
+      </div>
+    </>
   );
-};
+}

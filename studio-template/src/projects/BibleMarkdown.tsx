@@ -12,7 +12,7 @@ const RichEditor = lazy(() => import('./RichEditor'));
 
 export type BibleMode = 'edit' | 'markdown' | 'preview';
 
-export function BibleModes({ mode, change }: { mode: BibleMode; change: (mode: BibleMode) => void }) {
+export function BibleModes({ mode, change }: { mode: BibleMode | 'map'; change: (mode: BibleMode) => void }) {
   const ui = useText();
   const choices = [
     ['edit', Pencil, ui('Edit'), ui('Edit Document')],

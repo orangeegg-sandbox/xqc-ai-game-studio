@@ -5,7 +5,7 @@
 | I want to… | Start here |
 | --- | --- |
 | Make my first plan | [Start Studio](#start-studio) · [Saved projects](#start-a-saved-project) · [Write and format](#write-directly-in-game-bible-and-canvas) |
-| Organise my work | [Document tree and map](#organize-game-bible-documents) · [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
+| Organise my work | [Document tree and map](#organize-game-bible-documents) · [Split the editor](#split-the-editor) · [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
 | Work outside Studio | [Markdown files](project-files.md) · [Split a page](project-files.md#split-a-long-overview) · [Tags](project-files.md#organise-with-tags) · [Claude Code sessions](project-files.md#resume-in-claude-code) |
 | Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
 | Test an idea | [Combat and art direction](#test-one-game-mechanic-and-its-art-direction) · [Linked workshop](#take-one-design-change-into-a-playable-test) · [Ferry comparison](#try-an-authorised-scene-edit) |
@@ -86,6 +86,28 @@ Existing pages follow the shortest route from Overview. Stable document order se
 In **Doc**, the left tree switches pages. The right inspector lets you jump to a section or heading within the current page. Use **Add tag** below the title or in the inspector. The **Edit**, **Markdown** and **Preview** controls appear in **Doc**.
 
 ![Doc view showing the same four linked pages, editable Markdown and an outline in the right inspector](studio-plan/evidence/document-inspector.png)
+
+## Split the editor
+
+Open a saved project's **Game Bible** in the top bar. If you are reading in the Canvas drawer, choose **Full Page** first.
+
+1. Open a child document. Choose **Open parent to the right** beside its breadcrumb. The child stays on the left and the new pane becomes active.
+2. Right-click **Overview & Core Loop** in the document tree and choose **Open below**. This divides only the right side. You can use **⋯** or **Shift+F10** to open the same menu.
+3. In the upper right, choose **Markdown** to inspect the parent’s source. In the lower right, choose **Preview**. Click the left editor to continue writing.
+
+![A character draft on the left, its parent in Markdown on the upper right and the game overview on the lower right](studio-plan/evidence/bible-splits.png)
+
+The accent line marks the active pane. Click a document in the tree to replace just that pane, or use the dropdown in its title bar. The inspector and Chat selection follow the active pane. In a split, **⋯** beside a section opens its actions. Each pane can show Edit, Markdown, Preview or Map. Two views of one document share edits immediately.
+
+| Action | Control |
+| --- | --- |
+| Show the current page twice | **Split right** (`Ctrl+Backslash`) or **Split down** (`Ctrl+Shift+Backslash`). On macOS use Command in place of Ctrl. |
+| Open another page beside the current one | **Alt+click** its name in the tree or breadcrumb. **Alt+Shift+click** opens it below. |
+| Resize or balance | Drag a divider, or focus it and use the arrow keys. Double-click it to divide the space equally. |
+| Concentrate on one page | **Maximize pane** keeps the others open. Choose **Restore panes** to bring them back. |
+| Remove a view | **Close pane** (×) leaves the document intact. Close all but one to return to the normal editor. |
+
+Studio supports up to eight panes. This browser remembers the project’s open document IDs, editing modes, active pane and divider sizes. A saved map pane returns to its document when reopened. The layout stays outside the Markdown files and project backup. On small screens, scroll the workspace or maximize a pane.
 
 ## Write directly in Game Bible and Canvas
 

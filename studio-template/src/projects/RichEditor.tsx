@@ -572,7 +572,9 @@ export default function RichEditor(props: Props) {
     view.view.dom.dataset.placeholder = props.placeholder;
     if (last.current === props.value) return;
     last.current = props.value;
-    view.commands.setContent(parse(props.value), { emitUpdate: false });
+    // A value arriving from another pane or an import is already saved in
+    // the shared model. Local undo must not replay that whole replacement.
+    view.chain().setContent(parse(props.value), { emitUpdate: false }).setMeta('addToHistory', false).run();
   }, [props.value, props.label, props.placeholder]);
 
   return (

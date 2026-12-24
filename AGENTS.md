@@ -18,6 +18,7 @@ The React interface lives in [src/](studio-template/src/). Shared design logic a
 | --- | --- |
 | App shell and saved projects | [App.tsx](studio-template/src/App.tsx) · [Studio.tsx](studio-template/src/projects/Studio.tsx) · [workspace.ts](studio-template/src/projects/workspace.ts) |
 | Game Bible editor, tree and inspector | [GameBibleTab.tsx](studio-template/src/tabs/GameBibleTab.tsx) · [BibleNavigation.tsx](studio-template/src/projects/BibleNavigation.tsx) · [BibleDocuments.tsx](studio-template/src/projects/BibleDocuments.tsx) · [bible-documents.mjs](studio-template/projects/bible-documents.mjs) |
+| Split editors | [BiblePanes.tsx](studio-template/src/projects/BiblePanes.tsx) · [paneLayout.ts](studio-template/src/projects/paneLayout.ts) · [bible-panes.css](studio-template/src/projects/bible-panes.css) · [browser checks](studio-template/scripts/check-bible-panes.mjs) |
 | Document relationships and map | [document-graph.mjs](studio-template/projects/document-graph.mjs) · [document-layout.mjs](studio-template/projects/document-layout.mjs) · [BibleMap.tsx](studio-template/src/projects/BibleMap.tsx) · [graph tests](studio-template/tests/document-graph.test.mjs) |
 | Workspace colours and Game Bible layout | [index.css](studio-template/src/index.css) · [studio.css](studio-template/src/projects/studio.css) · [bible-navigation.css](studio-template/src/projects/bible-navigation.css) · [bible-map.css](studio-template/src/projects/bible-map.css) |
 | Canvas, shared objects and tags | [IdeasCanvasTab.tsx](studio-template/src/tabs/IdeasCanvasTab.tsx) · [CanvasHub.tsx](studio-template/src/projects/CanvasHub.tsx) · [objects.mjs](studio-template/projects/objects.mjs) · [tags.mjs](studio-template/projects/tags.mjs) · [DesignTags.tsx](studio-template/src/projects/DesignTags.tsx) |
@@ -34,6 +35,7 @@ The React interface lives in [src/](studio-template/src/). Shared design logic a
 
 - Game Bible and Canvas share design records. Keep IDs, links and references stable when moving or renaming content. A new project can start without a story, sample content, engine or account.
 - The [document tree and map](docs/guide.md#organize-game-bible-documents) use the same graph. A missing `parentId` follows wiki links, `null` pins a top-level page and an ID pins a parent. Keep extra references as cross-links. Moving a document preserves its Markdown path, prose and visibility. Check cycles, deletion, undo and links to Human only pages.
+- [Split editors](docs/guide.md#split-the-editor) share one saved plan. Keep the editor DOM keyed by pane, scope section and heading IDs to that pane and route Chat and the inspector through the active selection. Check two views of the same page for undo and paste. Browser layout preferences must exclude document text and cannot change the project revision.
 - Update saved plans through the existing change and revision checks. Keep older projects readable. Test save, reopen and undo for changes to stored data. Preserve external Markdown edits and surface conflicts before overwriting either version. Generate game-folder instructions in `projects/markdown-pages.mjs`.
 - Keep **Human only** material out of agent context, generated references and handoffs. Treat incoming Markdown, images, plugin data and model replies as untrusted data. Validate permissions, paths, scope and revisions on the server.
 - Keep [project access and approval](docs/guide.md#give-chat-project-access) separate. **Ask** defaults to read-only and requires review if the user enables **Edit project**. **Plan** waits for approval. **Auto** validates supported operations and asks before removal. **Read project** blocks writes in every mode. Use `projectPolicy` in `projects/project-context.mjs` on both sides.
@@ -49,7 +51,7 @@ From `studio-template/`, run `npm test` for the Node tests and `npm run build` f
 | Changed area | Useful checks |
 | --- | --- |
 | Saved projects and folders | `blank-project`, `project-menu`, `history` |
-| Markdown, documents, tags and sync | `documents`, `document-graph`, `outlines`, `markdown`, `bible-images`, `design-workspace` |
+| Markdown, documents, tags and sync | `documents`, `document-graph`, `bible-panes`, `outlines`, `markdown`, `bible-images`, `design-workspace` |
 | Shared records and visibility | `boards`, `design-objects`, `design-context`, `project-agent` |
 | Chat, permissions, assets and account metadata | `chat`, `chat-access`, `chat-recovery`, `assets`, `providers`, `session`, `usage` |
 | Local service, credits and shell | `local`, `workspace` |

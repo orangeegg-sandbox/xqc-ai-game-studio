@@ -35,7 +35,11 @@ await fixture(async ({ page, root, url, click, button, save, shot }) => {
   const app = url + '?notour=1&project=' + project.id;
   await page.goto(app + '&tab=bible');
   await nav.waitFor();
-  assert.equal(await nav.locator('.bm-doc-more').count(), 0);
+  await button('Overview & Core Loop', nav).press('Shift+F10');
+  await option('Open to the right').waitFor();
+  assert.equal(await option('Delete document').count(), 0);
+  assert.equal(await option('Move document').count(), 0);
+  await press('Escape');
   await create('Village routes');
   await page.getByLabel('Design requirements and acceptance criteria').fill('Travel by boat.');
   await create('Lighting');
@@ -58,6 +62,10 @@ await fixture(async ({ page, root, url, click, button, save, shot }) => {
 
   await button('Lighting', nav).press('Shift+F10');
   await option('Open document').waitFor();
+  await press('ArrowDown');
+  assert.ok(await option('Open to the right').evaluate((e) => e === document.activeElement));
+  await press('ArrowDown');
+  assert.ok(await option('Open below').evaluate((e) => e === document.activeElement));
   await press('ArrowDown');
   assert.ok(await option('Move document').evaluate((e) => e === document.activeElement));
   await press('ArrowDown');

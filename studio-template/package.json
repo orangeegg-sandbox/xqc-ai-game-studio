@@ -39,6 +39,7 @@
     "check:bible": "node scripts/check-bible.mjs",
     "check:documents": "node scripts/check-documents.mjs",
     "check:document-graph": "node scripts/check-document-graph.mjs",
+    "check:bible-panes": "node scripts/check-bible-panes.mjs",
     "check:design-workspace": "node scripts/check-design-workspace.mjs",
     "check:review": "node scripts/check-review.mjs",
     "check:ferry": "node scripts/check-ferry.mjs",

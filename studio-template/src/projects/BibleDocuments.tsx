@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Ellipsis, FileText, FolderInput, Trash2 } from 'lucide-react';
+import { Columns2, Ellipsis, FileText, FolderInput, Rows2, Trash2 } from 'lucide-react';
+import type { Direction } from './paneLayout';
 import { documentRemoval } from '../../projects/bible-documents.mjs';
 import { useText } from '../language';
 import type { Plan } from './api';
@@ -22,16 +23,19 @@ export function useBibleDocuments(
   removed: (id: string, keep: boolean) => void,
   hasBacklinks: (id: string) => boolean,
   move: (id: string) => void,
+  split?: (axis: Direction, id: string) => void,
+  canSplit = false,
 ) {
   const ui = useText();
   const menu = usePopoverMenu(204);
   const [selected, select] = useState('');
   const [pending, review] = useState<Pending>();
-  const doc = docs.find((d) => d.id === selected && d.id !== docs[0].id);
+  const doc = docs.find((d) => d.id === selected);
+  const home = selected === docs[0].id;
   const label = (item: Entry) => ui('Document actions') + ' · ' + item.title;
 
   function context(id: string) {
-    if (id === docs[0].id) return {};
+    if (!split && id === docs[0].id) return {};
     return {
       'aria-keyshortcuts': 'Shift+F10',
       onContextMenu(e: MouseEvent<HTMLButtonElement>) {
@@ -50,7 +54,7 @@ export function useBibleDocuments(
   }
 
   function more(item: Entry) {
-    if (item.id === docs[0].id) return null;
+    if (!split && item.id === docs[0].id) return null;
     return (
       <button
         type="button"
@@ -73,7 +77,7 @@ export function useBibleDocuments(
   }
 
   function ask() {
-    if (!doc) return;
+    if (!doc || home) return;
     menu.close();
     const plan = local?.editor.latest.current.plan;
     const removal = plan && documentRemoval(plan, doc.id);
@@ -108,21 +112,42 @@ export function useBibleDocuments(
         >
           <FileText /> {ui('Open document')}
         </button>
-        <button
-          type="button"
-          role="menuitem"
-          data-option=""
-          onClick={() => {
-            menu.close();
-            if (doc) move(doc.id);
-          }}
-        >
-          <FolderInput /> {ui('Move document')}
-        </button>
-        <hr />
-        <button type="button" role="menuitem" data-option="" className="danger" onClick={ask}>
-          <Trash2 /> {ui('Delete document')}
-        </button>
+        {split &&
+          (['right', 'down'] as const).map((axis) => (
+            <button
+              type="button"
+              key={axis}
+              role="menuitem"
+              data-option=""
+              disabled={!canSplit}
+              onClick={() => {
+                menu.close();
+                if (doc) split(axis, doc.id);
+              }}
+            >
+              {axis === 'right' ? <Columns2 /> : <Rows2 />}
+              {ui(axis === 'right' ? 'Open to the right' : 'Open below')}
+            </button>
+          ))}
+        {!home && (
+          <>
+            <button
+              type="button"
+              role="menuitem"
+              data-option=""
+              onClick={() => {
+                menu.close();
+                if (doc) move(doc.id);
+              }}
+            >
+              <FolderInput /> {ui('Move document')}
+            </button>
+            <hr />
+            <button type="button" role="menuitem" data-option="" className="danger" onClick={ask}>
+              <Trash2 /> {ui('Delete document')}
+            </button>
+          </>
+        )}
       </div>
       {pending && (
         <Dialog title={ui('Delete this document?')} close={cancel}>
@@ -175,5 +200,5 @@ export function useBibleDocuments(
       )}
     </>
   );
-  return { context, more, controls };
+  return { context, more, controls, split: canSplit ? split : undefined };
 }

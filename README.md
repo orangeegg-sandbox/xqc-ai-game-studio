@@ -4,9 +4,9 @@ A local workspace for designing and testing a game plan. Write the rules in **Ga
 
 [User guide](docs/guide.md) · [繁體中文指南](docs/studio-plan/guide.zh-Hant.md) · [Examples](#try-an-example) · [Contributor guide](AGENTS.md) · [Credits and licences](CREDITS.md)
 
-![Game Bible in dark mode. The document tree and map show four systems under Overview & Core Loop. The inspector lists the selected page’s tags, outline and children.](docs/studio-plan/evidence/document-map.png)
+![Game Bible in dark mode. Mira’s character page is open on the left. Her parent document in Markdown and the game overview in Preview are stacked on the right.](docs/studio-plan/evidence/bible-splits.png)
 
-*In this sample, Overview links to four systems. Solid lines show their place in the [document tree](docs/guide.md#organize-game-bible-documents). The dashed arrow shows Battle referencing Character. Select a card to inspect it or double-click to open it.*
+*Keep the rules in sight while writing a character. In this [three-pane example](docs/guide.md#split-the-editor), the left editor, Markdown source and preview each scroll independently.*
 
 ## Run Studio
 
@@ -39,7 +39,9 @@ On Windows, [Studio.cmd](Studio.cmd) starts or reopens Studio after the dependen
 
 Hover over **Overview & Core Loop** and choose **+** to create a child page. Use **New document** for an independent page. Drag a page onto a new parent or choose **⋯ → Move document**. Its Markdown file and references stay in place.
 
-Switch between [Doc](docs/studio-plan/evidence/document-inspector.png) and **Map**. In either view, [search and filter by tag](docs/studio-plan/evidence/document-filters.png) to find a decision without losing its parent pages. **Map → Local** shows the selected page and its nearest connections. **Project** brings the whole map back.
+In a saved project's full-page **Game Bible**, right-click a document in the tree and choose **Open to the right** or **Open below**. To read a parent while writing a child, choose **Open parent to the right** beside the breadcrumb. [Split, resize and close panes](docs/guide.md#split-the-editor).
+
+Switch between [Doc](docs/studio-plan/evidence/document-inspector.png) and [Map](docs/studio-plan/evidence/document-map.png). In either view, [search and filter by tag](docs/studio-plan/evidence/document-filters.png) to find a decision without losing its parent pages. **Map → Local** shows the selected page and its nearest connections. **Project** brings the whole map back.
 
 Use the sun or moon button in the top bar to switch between charcoal and light mode. [Settings](docs/studio-plan/evidence/settings.png) also lets you change the interface language. These preferences stay in your browser.
 

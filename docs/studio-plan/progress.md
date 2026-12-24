@@ -6,6 +6,14 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 24 日 · Game Bible 分割編輯器
+
+[三窗格示例](evidence/bible-splits-zh.png) · [操作指南](guide.zh-Hant.md#分割編輯器) · [English guide](../guide.md#split-the-editor)
+
+[`npm run check:bible-panes`](../../studio-template/scripts/check-bible-panes.mjs) 使用獨立測試企劃，左邊編輯角色，右上查閱角色系統的 Markdown，右下預覽總覽。測試涵蓋滑鼠和鍵盤調整大小、切換文件、同頁雙開、圖片貼上、復原、Chat 選取、外部 Markdown 匯入、新增子文件、刪除上層文件、跨企劃隔離，以及繁中窄視窗內重開八個窗格。
+
+測試期間發現兩格接連修改同一段時，按一次復原會把另一格剛寫的內容一併移除。現在從共用資料同步到編輯器的內容會略過該格的本機復原紀錄。測試核對復原和重做後兩格文字一致。排版本身沒有改動企劃版本。
+
 ## 2026 年 12 月 24 日 · 文件樹、關係圖、深色介面與對話復原
 
 [`f4a50dc`](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/commit/f4a50dc5b8fd4e010762d6e3eed35524708f4361) 將[文件樹與關係圖](evidence/document-map-hant.png)接到同一份層級資料。首頁直連的四份文件保持同一層，額外引用以虛線表示。手動移動會保留 Markdown 位置及連結。[編輯畫面](evidence/document-inspector-zh.png)右側可查看大綱。白板、文件及其他工作區共用炭灰色深色介面。

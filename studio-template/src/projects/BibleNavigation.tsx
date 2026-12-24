@@ -355,7 +355,10 @@ export function DocumentTree({
             aria-label={label}
             title={label}
             {...actions.context(id)}
-            onClick={() => book.select(id)}
+            onClick={(event) => {
+              if (event.altKey && actions.split) actions.split(event.shiftKey ? 'down' : 'right', id);
+              else book.select(id);
+            }}
             onKeyDown={(e) => {
               actions.context(id).onKeyDown?.(e);
               if (!e.defaultPrevented) keys(e, id, expanded, !!children.length);
