@@ -115,6 +115,38 @@ function body(item, mode, access, files = []) {
 }
 
 for (const mode of ['Ask', 'Plan', 'Auto']) {
+  test(
+    mode + ' keeps a readable blocked reply when the project changes before the agent finishes',
+    async (t) => {
+      const { store, item, jobs, current, latest, calls } = setup(t);
+      const request = body(item, mode, 'edit');
+      jobs.start(item.id, request);
+      // The provider has received the old revision and its promise has not resolved yet.
+      const newer = store.save(item.id, item.revision, { ...item.plan, pitch: 'A newer human edit' });
+      await next();
+      const file = join(store.folder(item.id), 'work', request.id, 'record.json');
+      const record = JSON.parse(readFileSync(file));
+      assert.equal(record.status, 'blocked');
+      assert.match(record.error, /project changed/);
+      assert.equal(record.reply, 'Proposal');
+      assert.equal(record.proposal, undefined);
+      assert.equal(record.applied, undefined);
+      assert.equal(record.planHash, undefined);
+      assert.deepEqual(latest(), record);
+      assert.deepEqual(current(), newer);
+
+      // Older builds wrote the unfinished operation list before checking the revision.
+      const legacy = JSON.stringify({ ...record, proposal: { ops: [draft], ids: [] } });
+      writeFileSync(file, legacy);
+      assert.deepEqual(latest(), record);
+      assert.deepEqual(jobs.history.page(item.id, item.id).jobs, [record]);
+      assert.throws(() => jobs.control(item.id, request.id, 'approve', { revision: newer.revision }));
+      assert.equal(readFileSync(file, 'utf8'), legacy);
+      assert.equal(calls.length, 1);
+      assert.deepEqual(current(), newer);
+    },
+  );
+
   test(mode + ' respects read-only project access even when a provider sends a write', async (t) => {
     const { item, jobs, latest, current, calls } = setup(t);
     jobs.start(item.id, body(item, mode, 'read'));

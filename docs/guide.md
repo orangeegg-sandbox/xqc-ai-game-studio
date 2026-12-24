@@ -149,6 +149,8 @@ In a saved project, open **Chat** from any tab. Choose a provider and mode, then
 
 The choice follows you across workspaces in the current chat. Check it again after changing chat or provider, reloading Studio or opening an isolated brief. Switching into Ask from Edit project starts with read access. Select **Edit project** in Ask to allow proposals again.
 
+If the project changes while an agent is working, Chat keeps the reply and marks the attempted edit **Not applied**. Check the latest project, then choose **Reuse prompt** on the blocked turn to copy its text into an empty draft. Check the current selection and reattach any files you need. Studio waits for you to send the new request.
+
 **Try the Canvas to Game Bible workflow.** In **Local planner**, choose **Edit project** and use `Collect board "Combat" into Game Bible "Combat Design"`. Substitute your board name. This groups the visible notes under card headings, creates or reuses the document and links the new section to the board. For a smaller set, select cards and use `Collect selected cards into Game Bible "Combat Design"`.
 
 For an AI-written synthesis, try this with a connected model.

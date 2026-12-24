@@ -29,6 +29,7 @@ const english = new Map<string, string>(
     '引路燈未完全顯示。工作副本不會套用。':
       'The guide light is still obscured. The candidate was not applied.',
     '工作期間專案被修改，未套用變更。': 'The project changed during processing. No changes were applied.',
+    'The project changed. Review a new proposal.': 'The project changed while the agent was working. No changes from this request were applied.',
     '操作期間遊戲已變更。保留新版本。': 'The game changed during processing. The newer version was kept.',
     '遊戲有其他變更，請重新核對。': 'Other game files changed. Review the current version.',
     '儲存衝突，已保留現有檔案及工作備份。請核對版本。':
@@ -336,6 +337,7 @@ const chinese = new Map<string, string>(
       'Markdown 又有變更。請重新同步後再選擇版本。',
     'Check the Markdown workspace.': '請檢查 Markdown 資料夾。',
     'Project changed. Refresh before importing Markdown.': '企劃已有變動，請先重新載入再匯入 Markdown。',
+    'The project changed. Review a new proposal.': '助理工作期間企劃已有變動，這次請求的改動未有套用。',
     'Write a heading or some text before importing this page.': '請輸入標題或內文後再匯入文件。',
     'A project operation is in progress.': '正在處理企劃，請稍後再試。',
     'Choose a unique document title.': '請使用不同的文件名稱。',

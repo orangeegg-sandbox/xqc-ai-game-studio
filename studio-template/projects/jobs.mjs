@@ -98,6 +98,11 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       job.status = 'interrupted';
       job.error = '另一個服務曾開始此操作。請核對進度，系統不會自動重送。';
     }
+    // Older failed revision checks left { ops, ids } in history. Omit
+    // that unfinished preview on read, without rewriting the original log.
+    if (job.status === 'blocked' && job.proposal && !Array.isArray(job.proposal.changes)) {
+      delete job.proposal;
+    }
     return job;
   }
   function* records(project) {

@@ -20,6 +20,27 @@ export type Proposal = {
   alertCount?: number;
   alerts?: { code: keyof typeof findings; level: string; title: string }[];
 };
+
+// History and live events can come from an older Studio service. A turn
+// can have operations without a completed, reviewable change list.
+export function projectPreview(proposal?: Proposal) {
+  if (
+    !Array.isArray(proposal?.changes) ||
+    !proposal.changes.length ||
+    !proposal.changes.every(
+      (c) =>
+        c &&
+        typeof c.tab === 'string' &&
+        typeof c.kind === 'string' &&
+        typeof c.id === 'string' &&
+        typeof c.action === 'string' &&
+        typeof c.title === 'string' &&
+        (c.detail == null || typeof c.detail === 'string'),
+    )
+  )
+    return;
+  return proposal;
+}
 export function ProjectPreview({
   proposal,
   updated,
@@ -67,7 +88,7 @@ export function ProjectPreview({
         <b>{ui('Project changes')}</b>
         <small className="push">{proposal.changes.length}</small>
       </div>
-      {proposal.shared?.length ? (
+      {Array.isArray(proposal.shared) && proposal.shared.length ? (
         <details open>
           <summary>
             {ui('Shared with')} · {proposal.shared.length}
@@ -75,19 +96,25 @@ export function ProjectPreview({
           <p className="cp-row">{proposal.shared.join(' · ')}</p>
         </details>
       ) : null}
-      {proposal.alerts?.length ? (
+      {Array.isArray(proposal.alerts) && proposal.alerts.length ? (
         <details open>
           <summary>
             <b>
-              {ui('New findings')} · {proposal.alertCount}
+              {ui('New findings')} ·{' '}
+              {typeof proposal.alertCount === 'number' ? proposal.alertCount : proposal.alerts.length}
             </b>
           </summary>
-          {proposal.alerts.map((a, i) => (
-            <div key={i} className="cp-row">
-              <b className={a.level === 'error' ? 'danger' : ''}>{ui(findings[a.code][0])}</b>
-              <p>{a.title}</p>
-            </div>
-          ))}
+          {proposal.alerts.map(
+            (a, i) =>
+              a &&
+              Object.hasOwn(findings, a.code) &&
+              typeof a.title === 'string' && (
+                <div key={i} className="cp-row">
+                  <b className={a.level === 'error' ? 'danger' : ''}>{ui(findings[a.code][0])}</b>
+                  <p>{a.title}</p>
+                </div>
+              ),
+          )}
         </details>
       ) : null}
       {groups.map((tab) => {

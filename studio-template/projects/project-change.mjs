@@ -60,8 +60,10 @@ function baseline(store, games, r) {
   return { item, hud };
 }
 
-export function prepareProject(store, games, r, ops) {
-  r.proposal = { ops, ids: [] };
+export function prepareProject(store, games, record, ops) {
+  // A failed turn is still persisted and streamed. Build the proposal off
+  // the live record until the revision, changes and size have all passed.
+  const r = { ...record, proposal: { ops, ids: [] } };
   const { item, hud } = baseline(store, games, r);
   let result;
   try {
@@ -80,7 +82,6 @@ export function prepareProject(store, games, r, ops) {
       localMedia(store, r),
     );
   } catch (e) {
-    delete r.proposal;
     if (e instanceof StudioError) throw e;
     throw new StudioError(
       e instanceof Error && e.name === 'Error'
@@ -120,6 +121,7 @@ export function prepareProject(store, games, r, ops) {
     r.proposal.alertCount = added.length;
   }
   requireThat(Buffer.byteLength(JSON.stringify(r)) < 350000, 'Shorten the proposal and try again.', 413);
+  record.proposal = r.proposal;
 }
 export function replayProposal(store, games, r, saveMedia = false) {
   const { item, hud } = baseline(store, games, r);

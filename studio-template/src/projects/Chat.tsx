@@ -11,7 +11,7 @@ import { recall } from '../../projects/recall.mjs';
 import { artGuide, visualRequest } from '../../projects/art-direction.mjs';
 import { defaultProjectScope, projectPolicy } from '../../projects/project-context.mjs';
 import { playerWindow, verifiedPlayer } from './Engine';
-import { ProjectPreview, type Proposal, type ProjectChange } from './ProjectPreview';
+import { ProjectPreview, projectPreview, type Proposal, type ProjectChange } from './ProjectPreview';
 import { lazy, Suspense, useEffect, useRef, useState, useMemo } from 'react';
 import { DraftPreview, ScopeName, type Scope, type ScreenLink } from './ChatScope';
 import type { ChatTarget, TaskIntent } from './api';
@@ -365,6 +365,10 @@ export function Chat({
   const compose = (value: string) =>
     isolated ? stage(value) : updateDrafts((old) => ({ ...old, [draftKey]: value }));
   const jobs = history.jobs;
+  const turns = useMemo(
+    () => jobs.map((job) => ({ job, proposal: projectPreview(job.proposal) })),
+    [jobs],
+  );
   const sessionKey = 'studio:claude-sessions:' + project.id;
   const [retainClaude, retainSession] = useState(() => {
     try {
@@ -974,6 +978,7 @@ export function Chat({
     (textual || (!selection && !!(chosen.length || photos.length)) || hasImages);
   const waiting =
     last?.status === 'waiting' &&
+    (!last.proposal || !!turns.at(-1)?.proposal) &&
     !selection &&
     !draft &&
     !follow &&
@@ -1193,7 +1198,7 @@ export function Chat({
             )}
           </div>
         )}
-        {jobs.map((job) => (
+        {turns.map(({ job, proposal }) => (
           <section key={job.id} className="chat-turn" data-turn={job.id} data-status={job.status}>
             <div className="ct-question">
               {job.context.files && <ChatFiles items={job.context.files} project={project.id} job={job.id} />}
@@ -1252,6 +1257,26 @@ export function Chat({
                 </button>
               )}
             {job.error && <p className="problem">{serviceText(job.error, language)}</p>}
+            {job.proposal && !proposal && !job.error && (
+              <p className="problem">
+                {ui('This preview is incomplete. Request a new plan to review the changes.')}
+              </p>
+            )}
+            {job.status === 'blocked' && job.context.project && !isolated && reusable(job) && (
+              <button
+                type="button"
+                className="chat-link"
+                disabled={!!draft || blocked || posting || !!running || history.loading}
+                title={ui('Copy the original text into an empty draft without sending it.')}
+                onClick={() => {
+                  compose(job.prompt);
+                  expand(true);
+                  focusComposer();
+                }}
+              >
+                {ui('Reuse prompt')}
+              </button>
+            )}
             {job.checks?.length ? (
               <details>
                 <summary>
@@ -1262,10 +1287,10 @@ export function Chat({
                 ))}
               </details>
             ) : null}
-            {job.proposal && (
-              <ProjectPreview proposal={job.proposal} updated={job.status === 'updated'} jump={jump} />
+            {proposal && (
+              <ProjectPreview proposal={proposal} updated={job.status === 'updated'} jump={jump} />
             )}
-            {job.status === 'waiting' && job.proposal?.playable && job.proposal.world && (
+            {job.status === 'waiting' && proposal?.playable && proposal.world && (
               <button
                 className="sf-btn"
                 disabled={!!running || posting || editor.dirty || project.revision !== job.revision}
@@ -1276,7 +1301,7 @@ export function Chat({
                       planHash: job.planHash,
                       world: true,
                     });
-                    previewRooms({ plan: result.plan, start: job.proposal!.world! });
+                    previewRooms({ plan: result.plan, start: proposal.world! });
                   })
                 }
               >
@@ -1284,8 +1309,8 @@ export function Chat({
               </button>
             )}
             {job.status === 'waiting' &&
-              job.proposal?.playable &&
-              !job.proposal.changes.every((c) => c.kind === 'feature') && (
+              proposal?.playable &&
+              !proposal.changes.every((c) => c.kind === 'feature') && (
                 <button
                   className="sf-btn"
                   disabled={!!running || posting || editor.dirty || project.revision !== job.revision}
@@ -1296,7 +1321,7 @@ export function Chat({
               )}
             <PlanPreview project={project} job={job} />
             {job.edits && <DraftPreview project={project} job={job} openScreen={openScreen} />}
-            {job.status === 'waiting' && (
+            {job.status === 'waiting' && (!job.proposal || proposal) && (
               <div className="sf-line wrap">
                 <button
                   className="sf-btn primary"

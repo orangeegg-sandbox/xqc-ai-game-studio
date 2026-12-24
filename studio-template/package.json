@@ -16,6 +16,7 @@
     "check:providers": "node scripts/check-providers.mjs",
     "check:usage": "node scripts/check-usage.mjs",
     "check:chat-access": "node scripts/check-chat-access.mjs",
+    "check:chat-recovery": "node scripts/check-chat-recovery.mjs",
     "check:plugins": "node scripts/check-plugins.mjs",
     "check:values": "node scripts/check-values.mjs",
     "check:design-context": "node scripts/check-design-context.mjs",

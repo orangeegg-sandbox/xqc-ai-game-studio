@@ -47,7 +47,7 @@ From `studio-template/`, run `npm test` for the Node tests and `npm run build` f
 | Saved projects and folders | `blank-project`, `project-menu`, `history` |
 | Markdown, documents, tags and sync | `documents`, `outlines`, `markdown`, `bible-images`, `design-workspace` |
 | Shared records and visibility | `boards`, `design-objects`, `design-context`, `project-agent` |
-| Chat, permissions, assets and account metadata | `chat`, `chat-access`, `assets`, `providers`, `session`, `usage` |
+| Chat, permissions, assets and account metadata | `chat`, `chat-access`, `chat-recovery`, `assets`, `providers`, `session`, `usage` |
 | Local service, credits and shell | `local`, `workspace` |
 
 Use the isolated projects in `scripts/studio-browser.mjs` for browser tests. Review individual scripts before running checks that require external games, engines, credentials or creative tools. The `--with-codex-ferry` option runs a live model test.
