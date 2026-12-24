@@ -201,7 +201,7 @@ export const planSchema = z
     core: text,
     boards: z.array(board).min(1).max(60),
     documents: z
-      .array(z.strictObject({ id, title, slug: title }))
+      .array(z.strictObject({ id, title, slug: title, parentId: z.union([id, z.literal('overview')]).nullable().optional() }))
       .max(200)
       .optional(),
     sections: z.array(section).max(200),
@@ -296,6 +296,19 @@ export const planSchema = z
       ids(b.strokes ?? []);
     }
     const docs = ids(p.documents ?? []);
+    const parents = new Map(p.documents?.map((d) => [d.id, d.parentId]));
+    for (const [id, parent] of parents) {
+      if (!parent || parent === 'overview') continue;
+      check(docs.has(parent), 'Missing parent document');
+      const seen = new Set([id]);
+      for (let key = parent; key; key = parents.get(key)) {
+        if (seen.has(key)) {
+          check(false, 'Document hierarchy contains a cycle');
+          break;
+        }
+        seen.add(key);
+      }
+    }
     ids(p.tags ?? []);
     checkTags(p, check);
     for (const section of p.sections) {

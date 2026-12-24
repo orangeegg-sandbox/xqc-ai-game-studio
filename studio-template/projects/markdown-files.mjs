@@ -423,14 +423,21 @@ export function syncMarkdown(store, id, payload) {
       verify();
       publishMarkdown(root, item, accepted);
     });
+  const published = workspace(root, item);
+  const modified = {};
+  for (const [key, entry] of published.entries) {
+    if (!entry.path.startsWith('game-bible/')) continue;
+    const info = stat(join(published.dir, entry.path));
+    if (info?.isFile()) modified[key] = info.mtimeMs;
+  }
   if (changed) {
     for (const entry of conflicts) {
       const row = changes.find((r) => r.ticket === entry.ticket);
       entry.ticket = ticketFor(item.revision, row.path, row.disk, row.old);
     }
-    status.pages = workspace(root, item).entries.size - 1;
+    status.pages = published.entries.size - 1;
   }
-  const result = { ...status, imported, conflicts, ...(changed ? { item } : {}) };
+  const result = { ...status, modified, imported, conflicts, ...(changed ? { item } : {}) };
   if (!changed && !imported.length && !conflicts.length && signature && stamp(root) === signature)
     lastCheck.set(store, { id, revision, signature, status: result });
   return result;

@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Ellipsis, FileText, Trash2 } from 'lucide-react';
+import { Ellipsis, FileText, FolderInput, Trash2 } from 'lucide-react';
 import { documentRemoval } from '../../projects/bible-documents.mjs';
 import { useText } from '../language';
 import type { Plan } from './api';
@@ -21,6 +21,7 @@ export function useBibleDocuments(
   open: (id: string) => void,
   removed: (id: string, keep: boolean) => void,
   hasBacklinks: (id: string) => boolean,
+  move: (id: string) => void,
 ) {
   const ui = useText();
   const menu = usePopoverMenu(204);
@@ -106,6 +107,17 @@ export function useBibleDocuments(
           }}
         >
           <FileText /> {ui('Open document')}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          data-option=""
+          onClick={() => {
+            menu.close();
+            if (doc) move(doc.id);
+          }}
+        >
+          <FolderInput /> {ui('Move document')}
         </button>
         <hr />
         <button type="button" role="menuitem" data-option="" className="danger" onClick={ask}>

@@ -111,11 +111,12 @@ await fixture(
     await dialog.getByRole('checkbox', { name: 'Core', exact: true }).click();
     await click('Done', dialog);
     await save();
-    const bibleFilter = page.getByLabel('Filter by tag', { exact: true });
-    await bibleFilter.selectOption(core.id);
+    await click('Filter by tag');
+    await page.getByRole('checkbox', { name: 'Core', exact: true }).click();
+    await page.keyboard.press('Escape');
     assert.equal(await button('Party', pages).count(), 0);
     await button('Battle', pages).waitFor();
-    await bibleFilter.selectOption('');
+    await click('Remove filter · Core');
     await shot('workspace-bible');
     await click('Canvas', nav);
     await click('Board tags');

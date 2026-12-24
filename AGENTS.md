@@ -45,7 +45,7 @@ From `studio-template/`, run `npm test` for the Node tests and `npm run build` f
 | Changed area | Useful checks |
 | --- | --- |
 | Saved projects and folders | `blank-project`, `project-menu`, `history` |
-| Markdown, documents, tags and sync | `documents`, `outlines`, `markdown`, `bible-images`, `design-workspace` |
+| Markdown, documents, tags and sync | `documents`, `document-graph`, `outlines`, `markdown`, `bible-images`, `design-workspace` |
 | Shared records and visibility | `boards`, `design-objects`, `design-context`, `project-agent` |
 | Chat, permissions, assets and account metadata | `chat`, `chat-access`, `chat-recovery`, `assets`, `providers`, `session`, `usage` |
 | Local service, credits and shell | `local`, `workspace` |

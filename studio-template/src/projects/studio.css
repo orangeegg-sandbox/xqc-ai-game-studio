@@ -15,8 +15,8 @@
   font: 12px/1.5 var(--font-sans);
 }
 .studio-dark .workbench {
-  --accent: #a5b4fc;
-  --pale: #1e2450;
+  --accent: #bdb2fa;
+  --pale: #37334a;
   --green: #6ee7b7;
   --danger: #fda4af;
   color-scheme: dark;
@@ -649,8 +649,8 @@
   margin-right: 3px;
 }
 .studio-dark .studio-top .bible-switch {
-  background: #282e58;
-  color: #d4d6ff;
+  background: #37334a;
+  color: #ded9ff;
 }
 .studio-top .bible-main,
 .studio-top .bible-split {

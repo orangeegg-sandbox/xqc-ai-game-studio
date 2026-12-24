@@ -3157,9 +3157,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         onDragLeave={handleViewportDragLeave}
         onDrop={handleViewportDrop}
         style={{
-          backgroundColor: darkMode ? '#0d111a' : '#f6f5f0',
+          backgroundColor: darkMode ? 'var(--canvas-bg)' : '#f6f5f0',
           backgroundImage: darkMode
-            ? 'radial-gradient(#243044 1.1px, transparent 1.1px)'
+            ? 'radial-gradient(var(--canvas-dot) 1.1px, transparent 1.1px)'
             : 'radial-gradient(#d7d4cb 1.05px, transparent 1.05px)',
           backgroundSize: '20px 20px',
         }}

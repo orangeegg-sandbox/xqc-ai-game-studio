@@ -29,6 +29,7 @@ My game/
 - **AGENTS.md** and **CLAUDE.md** point to the design index. Studio creates missing guides. Existing files with these names are left alone. If you have your own guide, link it to `.gamestudio/README.md`.
 - **.gamestudio/README.md** lists the visible Game Bible pages, sections, boards and tags. The exact filenames depend on the project. Reserved characters are replaced, and duplicate names get a suffix.
 - **game-bible/** is editable. Each page is a UTF-8 Markdown file. Studio comments identify documents and sections across saves. Keep these lines intact when editing prose. Use Studio to move or delete sections, change structured fields and manage attachments.
+- A document’s optional `parentId` in `project.json` stores its manual parent. A `null` parent keeps it at the top level. Without this field Studio uses wiki links. Use **Move document** in Studio to change it. Moving documents does not create folders or change the location of their Markdown files.
 - **canvas/** contains generated reference pages with board hierarchy, card text, coordinates, connections and links. Edit boards in Canvas. A drawing or export still requires its referenced media.
 - **project.json** holds the full structured design, IDs, relationships and settings. **previous.json** holds the preceding saved revision when available. **.state.json** tracks sync hashes. Leave these to Studio. **work/** can contain private conversations, attachments, change records and recovery copies.
 
@@ -115,9 +116,9 @@ The asset tools use `@asset` for a newly created brief and `@version` for the mo
 
 ## Organise with tags
 
-Use the tag icon next to a document or section in Game Bible. On [Canvas](studio-plan/evidence/organize-canvas.png), clear the selection to tag the board, or select one or more cards to tag them together. Enter a name, pick a swatch or custom color and choose **Create and apply**. Click an existing tag to toggle it. Editing a tag updates its name and color everywhere. Deleting a tag removes that label from every item after confirmation.
+In Game Bible, choose **Add tag** under the document title or in the inspector. Use the tag icon beside a section to tag just that section. On [Canvas](studio-plan/evidence/organize-canvas.png), clear the selection to tag the board, or select one or more cards to tag them together. Enter a name, pick a swatch or custom color and choose **Create and apply**. Click an existing tag to toggle it. Editing a tag updates its name and color everywhere. Deleting a tag removes that label from every item after confirmation.
 
-Use **Filter by tag** in the sidebars or **Ctrl+K** for [project-wide search](studio-plan/evidence/organize-search.png). Try `#Core` or combine it with words. In Chat, `Tag this "Core" #dc2626` applies a named tag to the selection. `List #Core` limits project results to tagged items, including sections in tagged documents. The selection and attachments shown in Chat remain explicit inputs. Check **… → Project context** before sending. A project can have 100 tags, with up to 16 on an item.
+In Game Bible, **Filter** combines several tags and preserves the [document hierarchy](guide.md#organize-game-bible-documents). In Canvas, use **Filter by tag**. Use **Ctrl+K** for [project-wide search](studio-plan/evidence/organize-search.png). Try `#Core` or combine it with words. In Chat, `Tag this "Core" #dc2626` applies a named tag to the selection. `List #Core` limits project results to tagged items, including sections in tagged documents. The selection and attachments shown in Chat remain explicit inputs. Check **… → Project context** before sending. A project can have 100 tags, with up to 16 on an item.
 
 ## Resume in Claude Code
 

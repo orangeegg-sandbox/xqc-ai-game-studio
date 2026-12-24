@@ -1,0 +1,296 @@
+.bn-workspace article.bn-map-article {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  min-height: 452px;
+  padding: 20px 24px;
+  max-width: none;
+}
+.bn-map-article > header {
+  flex: none;
+}
+.bn-workspace [data-doc-view='map'] .bm-header h1 {
+  font-size: clamp(24px, 2.4vw, 34px);
+  line-height: 1.2;
+}
+@container bible-header (min-width:580px) {
+  .bn-workspace [data-doc-view='map'] .bm-header .bm-crumbs {
+    flex-basis: 120px;
+  }
+}
+@container bible-header (max-width:700px) {
+  .bn-workspace .bn-map-article .bm-tools {
+    gap: 5px;
+  }
+  .bn-map-article .bm-header .bm-tools button {
+    padding-inline: 6px;
+    font-size: 11.5px;
+  }
+  .bn-map-article .bm-header .bm-tools [role='tab'] svg {
+    display: none;
+  }
+}
+.bn-map-article .bm-tools {
+  align-items: center;
+}
+.bn-map {
+  display: flex;
+  flex: 1;
+  min-height: 265px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 16px;
+  color: var(--bn-ink);
+  container: bn-map / inline-size;
+}
+.bn-map-heading h2,
+.bn-workspace [data-bible] .bn-map-heading h2 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
+  color: var(--bn-ink);
+}
+.bn-map-heading p {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--bn-muted);
+  margin-top: 3px;
+}
+.bn-frame {
+  flex: 1;
+  position: relative;
+  min-height: 190px;
+  border: 1px solid var(--bn-line);
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--bn-field) 55%, var(--bn-rail));
+  background-image: radial-gradient(var(--bn-grid) 0.85px, transparent 0.9px);
+  background-size: 19px 19px;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  overscroll-behavior: contain;
+  cursor: grab;
+}
+.bn-frame:active {
+  cursor: grabbing;
+}
+.bn-frame:focus-visible {
+  outline: 2px solid var(--bn-edge);
+  outline-offset: 2px;
+}
+.bn-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.bn-world svg {
+  overflow: visible;
+}
+.bn-line {
+  stroke: var(--bn-edge);
+  stroke-width: 1.65px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transition: opacity 0.12s;
+}
+.bn-line.cross {
+  stroke: var(--bn-cross);
+}
+.bn-line.to {
+  stroke: var(--bn-in);
+}
+.bn-line.from {
+  stroke: var(--bn-accent);
+}
+.bn-line[data-cross='true'] {
+  stroke-dasharray: 5 6;
+  stroke-width: 1.5;
+}
+.bn-line:is(.from, .to)[data-cross] {
+  stroke-width: 2.3;
+}
+.bn-world .bn-card {
+  position: absolute;
+  pointer-events: auto;
+  border: 1.4px solid var(--border-strong);
+  border-radius: 11px;
+  background: var(--bn-field);
+  text-align: left;
+  color: var(--bn-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  box-shadow: 0 2px 5px #00000009;
+  transition:
+    opacity 0.12s,
+    border-color 0.12s;
+}
+.bn-art {
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: 57px;
+  overflow: hidden;
+  color: var(--bn-muted);
+  background: var(--surface-3);
+}
+.bn-art svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.6;
+}
+.bn-art img {
+  width: 100%;
+  height: 57px;
+  object-fit: cover;
+  display: block;
+}
+.bn-card strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 19px;
+  margin: 7px 11px 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bn-card small {
+  font-size: 12px;
+  color: var(--bn-muted);
+  margin: 1px 11px 0;
+}
+.bn-card[data-dim='true'] {
+  opacity: 0.22;
+}
+.bn-card[data-relation='in'] {
+  border-color: var(--bn-in);
+}
+.bn-card[data-relation='out'] {
+  border-color: var(--bn-edge);
+}
+.bn-card[aria-pressed='true'],
+.bn-card[data-relation='self'],
+.bn-card:hover {
+  border-color: var(--bn-edge);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bn-edge) 34%, transparent);
+}
+.bn-card[aria-pressed='true'] .bn-art {
+  background: var(--bn-selected);
+  color: var(--bn-accent);
+}
+.bn-card:focus-visible,
+.bn-card:hover {
+  opacity: 1;
+}
+.bn-world[data-small='true'] .bn-card strong {
+  font-size: 16px;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  line-height: 18px;
+}
+.bn-world[data-small='true'] .bn-art {
+  height: 42px;
+}
+.bn-world[data-small='true'] .bn-card small {
+  font-size: 14px;
+}
+.bn-frame[data-layout='lr'] .bn-art {
+  display: none;
+}
+.bn-frame[data-layout='lr'] .bn-card {
+  justify-content: center;
+}
+.bn-frame[data-layout='lr'] .bn-card strong {
+  margin-top: 0;
+}
+.bn-frame[data-layout='lr'] .bn-card[aria-pressed='true'] {
+  background: var(--bn-selected);
+}
+.bn-dock {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  gap: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 4px;
+  color: var(--bn-secondary);
+  background: var(--bn-field);
+  font: 500 11.5px/1.25 var(--font-sans);
+  cursor: default;
+  box-shadow: 0 2px 6px #00000008;
+}
+.bn-dock button,
+.bn-dock .bn-key {
+  padding: 5px 7px;
+  border-radius: 5px;
+  gap: 5px;
+  justify-content: center;
+  height: 26px;
+}
+.bn-dock .bn-scale {
+  font-variant-numeric: tabular-nums;
+  width: 44px;
+}
+.bn-dock .bn-key,
+.bn-dock button:nth-child(4) {
+  border-left: 1px solid var(--bn-line);
+  border-radius: 0;
+  padding-left: 10px;
+}
+.bn-dock i {
+  width: 17px;
+  border-top: 2px solid var(--bn-edge);
+}
+.bn-dock .bn-cross i {
+  border-top: 1.5px dashed var(--bn-cross);
+}
+.bn-dock .bn-cross[aria-pressed='false'] {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.bn-map-empty {
+  position: absolute;
+  inset: 0 0 50px;
+  display: grid;
+  place-content: center;
+  gap: 7px;
+  text-align: center;
+  background: color-mix(in srgb, var(--bn-field) 84%, transparent);
+  font-size: 13px;
+}
+.bn-workspace.bible-dock .bn-map-article {
+  padding: 14px 12px;
+  min-height: 422px;
+}
+@container bn-map (max-width: 470px) {
+  .bn-dock .bn-key {
+    display: none;
+  }
+  .bn-dock {
+    right: 6px;
+    bottom: 6px;
+  }
+  .bn-dock button {
+    padding-inline: 5px;
+  }
+}
+@container bn-map (max-width: 300px) {
+  .bn-dock {
+    gap: 0;
+  }
+  .bn-dock button:nth-child(4) svg {
+    display: none;
+  }
+}

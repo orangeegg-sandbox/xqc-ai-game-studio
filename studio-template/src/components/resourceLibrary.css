@@ -23,13 +23,13 @@
   user-select: text;
 }
 .rl-dialog.rl-dark {
-  --paper: #182131;
-  --wash: #111a29;
-  --ink: #edf2fa;
-  --sub: #a6b5cc;
-  --line: #334055;
-  --accent: #c5c4ff;
-  --pale: #30335d;
+  --paper: var(--surface-2);
+  --wash: var(--surface-1);
+  --ink: var(--text-primary);
+  --sub: var(--text-muted);
+  --line: var(--border-subtle);
+  --accent: #c0b6fc;
+  --pale: #37334a;
   color-scheme: dark;
 }
 .rl-dialog::backdrop {

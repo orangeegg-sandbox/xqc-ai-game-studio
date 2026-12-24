@@ -36,7 +36,13 @@ export function documentRemoval(plan, id) {
       if (current !== plan || (linked && !keep)) return current;
       const next = {
         ...plan,
-        documents: plan.documents.filter((d) => d.id !== id),
+        documents: plan.documents
+          .filter((d) => d.id !== id)
+          .map((d) => {
+            if (d.parentId !== id) return d;
+            const { parentId, ...child } = d;
+            return doc.parentId === undefined ? child : { ...child, parentId: doc.parentId };
+          }),
         sections: plan.sections.flatMap((s) => {
           if (s.document !== id) return [s];
           if (!keep) return [];

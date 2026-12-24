@@ -220,7 +220,7 @@
   color: var(--bm-link);
 }
 .studio-dark .bm-modes button[aria-pressed='true'] {
-  background: #2a3447;
+  background: var(--surface-3);
   color: #fff;
 }
 .bm-wrapper svg.lucide,

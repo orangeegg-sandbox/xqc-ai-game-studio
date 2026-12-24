@@ -70,6 +70,18 @@ Try one small design decision first. In Game Bible, write “The player can see 
 - **Chat** shows the selection and project excerpts for each message. Use **Local planner** offline or choose **Codex**, **Claude Code**, **Antigravity (AGY)** or **DeepSeek API** for a model response. Review linked changes across tabs, rehearse a route before approval, or use Auto for supported edits. Chat can also propose Hotaru UI drafts and a specific change to the ferry crate.
 - **Last Lantern** and **Space Hoops** are the original temporary demos. Opening a tab in a saved project never adds those games’ screens, tracks or artwork. See the [original gallery](upstream-gallery.md) for the prototype designs.
 
+## Organize Game Bible documents
+
+In **Game Bible**, the left panel shows a collapsible document tree. **Overview & Core Loop** is the home page. Direct links to `[[Battle System]]` and `[[Character System]]` from Overview put both pages on the same level. A link from Battle to Character appears as a dashed arrow. The [example map](studio-plan/evidence/document-map.png) uses sample text and tags.
+
+- **Add a page.** Hover over a row and choose **+** to create a child. **New document** creates an independent page that can later follow wiki links. Use the arrow keys on document names to navigate. Studio remembers collapsed branches in this browser.
+- **Move a page.** Drag it onto its new parent or use **⋯ → Move document**. **Top level** keeps it separate. **Automatic from wiki links** restores the inferred position. A manual position is saved in the project and its backups. Moving a page keeps its Markdown text, links and visibility settings. Use **Ctrl+Z** to undo.
+- **Find a page.** Search names and notes, or use **Filter**. All selected tags must appear on the page or its sections. **Untagged** finds pages with no tags on either. [Filtered results](studio-plan/evidence/document-filters.png) keep their ancestors visible, even under a collapsed branch. Remove a chip to change the filter.
+- **Inspect a page.** Click a card in **Map** to inspect its outline, tags, children and incoming links. Double-click a card, press **Enter** on it or choose **Open Doc** to edit. The [right inspector](studio-plan/evidence/document-inspector.png) also works in **Doc**. On narrow screens, use the panel button to open it.
+- **Explore the map.** **Project** shows every page. **Local** limits the view to the active page, its parent, children and directly linked pages. Switch between top-down and left-to-right, drag the background to pan or use **Fit**. **Links** toggles dashed references. Solid lines always show the same parents as the tree.
+
+Existing pages follow the shortest route from Overview. Stable document order settles ties. An unlinked page stays at the top level. A loop gets one route through the tree and the remaining references stay visible as links. A manual parent takes priority over automatic placement. Deleting a page keeps its child documents.
+
 ## Write directly in Game Bible and Canvas
 
 Open a saved project's **Game Bible**. [Edit](studio-plan/evidence/bible-rich-edit.png) keeps headings, bold text, tables and lists rendered while the cursor is in the page. Type `##` and a space for a heading or `1.` and a space for an ordered list. The outline includes headings inside sections. Select a short line and choose **Heading** to promote it without formatting the following text.

@@ -27,6 +27,7 @@ The [runtime notices](studio-template/public/third-party-licenses.txt) and [edit
 | Component | Studio use | Licence |
 | --- | --- | --- |
 | [React, React DOM and Scheduler](https://github.com/facebook/react) | Workspace and interface state | MIT |
+| [D3 Hierarchy](https://github.com/d3/d3-hierarchy) by Mike Bostock | Game Bible document tree layout | ISC |
 | [Three.js](https://threejs.org/) and its example modules | GLB previews, WebGL scenes, captures and Three.js exports | MIT |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine | MeshoptDecoder 0.18 supplied with Three.js | MIT |
 | [Lucide](https://lucide.dev/) and [Feather](https://feathericons.com/) by Cole Bemis | Interface icons | ISC, with MIT for the original Feather portions |

@@ -64,7 +64,17 @@ export function TagFilter({
   );
 }
 
-export function TagButton({ w, targets, label }: { w: Workspace; targets: string[]; label: string }) {
+export function TagButton({
+  w,
+  targets,
+  label,
+  inline = false,
+}: {
+  w: Workspace;
+  targets: string[];
+  label: string;
+  inline?: boolean;
+}) {
   const ui = useText();
   const [open, show] = useState(false);
   const [editing, edit] = useState('');
@@ -97,8 +107,17 @@ export function TagButton({ w, targets, label }: { w: Workspace; targets: string
   return (
     <>
       <button type="button" className="dt-button" aria-label={label} title={label} onClick={() => show(true)}>
-        <Tag />
-        {targets.length === 1 && ids.length > 0 && <TagPills plan={w.plan} id={targets[0]} max={1} />}
+        {inline ? (
+          <>
+            <Plus />
+            {ui('Add tag')}
+          </>
+        ) : (
+          <Tag />
+        )}
+        {!inline && targets.length === 1 && ids.length > 0 && (
+          <TagPills plan={w.plan} id={targets[0]} max={1} />
+        )}
         {targets.length > 1 && !!ids.length && <span>{ids.length}</span>}
       </button>
       {open &&

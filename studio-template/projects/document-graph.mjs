@@ -1,0 +1,145 @@
+import { marked } from 'marked';
+
+// Documents created by earlier versions only have links. A manual position
+// takes precedence, null means a top-level page, and absence means automatic.
+const key = (value) => value.trim().toLowerCase();
+export function documentGraph(docs) {
+  const ids = /** @type {string[]} */ (docs.map((d) => d.id));
+  const names = new Map();
+  for (const doc of docs) {
+    for (const value of [doc.title, doc.slug])
+      if (value && !names.has(key(value))) names.set(key(value), doc.id);
+  }
+  const lists = () => new Map(ids.map((id) => [id, /** @type {string[]} */ ([])]));
+  const incoming = lists(),
+    outgoing = lists(),
+    children = lists();
+  for (const doc of docs) {
+    const links = new Set();
+    function read(text) {
+      for (const match of text.matchAll(/\[\[\s*([^|\]\n]+?)(?:\|[^\]\n]*)?\]\]/g)) {
+        const target = names.get(
+          key(match[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')),
+        );
+        if (target && target !== doc.id) links.add(target);
+      }
+    }
+    for (const section of doc.sections) {
+      if (section.markdown) {
+        if (section.markdown.source.includes('[[')) {
+          marked.walkTokens(section.markdown.tokens, (t) => {
+            if (t.type === 'text' && !t.tokens) read(t.text);
+          });
+        }
+      } else read(section.summary ?? '');
+      for (const b of section.bullets ?? []) read((b.lead ?? '') + ' ' + b.text);
+    }
+    // Use stable document order for equal-distance paths, independent of
+    // headings, formatting, filter state and the order of repeated links.
+    for (const id of ids)
+      if (links.has(id)) {
+        outgoing.get(doc.id).push(id);
+        incoming.get(id).push(doc.id);
+      }
+  }
+
+  const home = ids[0];
+  const parent = /** @type {Map<string, string | null>} */ (new Map([[home, null]]));
+  for (const d of docs.slice(1)) {
+    if (d.parentId === undefined || (d.parentId && !incoming.has(d.parentId))) continue;
+    parent.set(d.id, d.parentId);
+  }
+  // Breadth first gives every directly linked page priority over a longer
+  // route through one of its siblings. Visit isolated components separately.
+  const visited = new Set();
+  function walk(root) {
+    const queue = [root];
+    for (const id of queue) {
+      if (visited.has(id)) continue;
+      visited.add(id);
+      for (const target of outgoing.get(id)) {
+        if (!parent.has(target)) parent.set(target, id);
+      }
+      for (const child of ids) if (parent.get(child) === id) queue.push(child);
+    }
+  }
+  walk(home);
+  for (const id of ids) {
+    if (visited.has(id) || parent.get(id) || (!parent.has(id) && incoming.get(id).length)) continue;
+    parent.set(id, null);
+    walk(id);
+  }
+  for (const id of ids)
+    if (!visited.has(id) && !parent.has(id)) {
+      parent.set(id, null);
+      walk(id);
+    }
+  const roots = [];
+  for (const id of ids) {
+    const owner = parent.get(id);
+    if (owner) children.get(owner).push(id);
+    else roots.push(id);
+  }
+  const cross = [];
+  for (const id of ids)
+    for (const to of outgoing.get(id)) if (parent.get(to) !== id) cross.push({ from: id, to });
+  return { ids, roots, parent, children, incoming, outgoing, cross };
+}
+
+export function ancestors(graph, id) {
+  const path = [];
+  for (let p = graph.parent.get(id); p; p = graph.parent.get(p)) path.unshift(p);
+  return path;
+}
+
+export function relatedPages(graph, id) {
+  return new Set(
+    [
+      id,
+      graph.parent.get(id),
+      ...graph.children.get(id),
+      ...graph.outgoing.get(id),
+      ...graph.incoming.get(id),
+    ].filter(Boolean),
+  );
+}
+
+export function moveDocument(plan, graph, id, parentId) {
+  if (!plan.documents?.some((d) => d.id === id)) return plan;
+  if (parentId && (!graph.parent.has(parentId) || id === parentId || ancestors(graph, parentId).includes(id)))
+    return plan;
+  return {
+    ...plan,
+    documents: plan.documents.map((doc) => {
+      if (doc.id !== id) return doc;
+      if (parentId !== undefined) return { ...doc, parentId };
+      const { parentId: previous, ...automatic } = doc;
+      return automatic;
+    }),
+  };
+}
+
+export function filterDocuments(graph, docs, tagged, query, tags, untagged) {
+  const q = key(query);
+  const matches = new Set(),
+    visible = new Set();
+  const active = !!(q || tags.length || untagged);
+  for (const d of docs) {
+    const assigned = new Set([d.id, ...d.sections.map((s) => s.id)].flatMap((id) => tagged?.[id] ?? []));
+    if (untagged ? assigned.size : !tags.every((t) => assigned.has(t))) continue;
+    if (
+      q &&
+      !key(d.title).includes(q) &&
+      !d.sections.some(
+        (s) =>
+          key(s.title).includes(q) ||
+          key((s.markdown?.source ?? s.summary ?? '').replace(/\[\[[^\]\n]+\]\]/g, '')).includes(q),
+      )
+    )
+      continue;
+    matches.add(d.id);
+    visible.add(d.id);
+    for (const owner of ancestors(graph, d.id)) visible.add(owner);
+  }
+  return { active, matches, visible };
+}

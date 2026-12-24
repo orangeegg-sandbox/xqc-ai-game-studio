@@ -59,12 +59,15 @@ await fixture(async ({ page, root, url, click, button, save, shot }) => {
   await button('Lighting', nav).press('Shift+F10');
   await option('Open document').waitFor();
   await press('ArrowDown');
+  assert.ok(await option('Move document').evaluate((e) => e === document.activeElement));
+  await press('ArrowDown');
   assert.ok(await option('Delete document').evaluate((e) => e === document.activeElement));
   await press('Enter');
   await dialog.waitFor();
   await press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert.deepEqual(current(), before);
+  await button('Lighting', nav).hover();
   await click('Document actions · Lighting', nav);
   await remove();
   await click('Delete document', dialog);
@@ -120,12 +123,12 @@ await fixture(async ({ page, root, url, click, button, save, shot }) => {
   const dock = page.locator('.bible-dock');
   await dock.waitFor();
   await click('Index', dock);
+  await button('Village routes', dock).hover();
   await button('Document actions · Village routes', dock).last().click();
   await remove();
   assert.match(await dialog.innerText(), /in use/);
   assert.equal(await dialog.getByRole('checkbox').count(), 0);
   await click('Cancel', dialog);
-  await click('Index', dock);
   await button('Village routes', dock).click({ button: 'right' });
   await remove();
   await click('Move sections and delete document', dialog);
@@ -146,6 +149,7 @@ await fixture(async ({ page, root, url, click, button, save, shot }) => {
   await page.getByLabel('Interface language').selectOption('zh-Hant');
   await click('完成', dialog);
   await page.setViewportSize({ width: 1024, height: 640 });
+  await page.locator('.bn-tree .bn-page').filter({ hasText: 'Village routes' }).hover();
   await click('文件操作 · Village routes');
   await option('刪除文件').click();
   await dialog.waitFor();
@@ -165,6 +169,7 @@ await fixture(async ({ page, root, url, click, button, save, shot }) => {
   await click('Delete section', article);
   await save();
   assert.equal(current().sections.length, moved.sections.length);
+  await button('Unused page', nav).hover();
   await click('Document actions · Unused page', nav);
   await remove();
   assert.equal(await dialog.getByRole('checkbox').count(), 0);

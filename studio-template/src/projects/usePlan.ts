@@ -5,6 +5,7 @@ import { api, backup, message, projectPath, type Plan, type Project, type Change
 type FileChoice = { ticket: string; choice: 'studio' | 'file' };
 type MarkdownStatus = {
   directory: string;
+  modified?: Record<string, number>;
   pages: number;
   imported: string[];
   conflicts: {

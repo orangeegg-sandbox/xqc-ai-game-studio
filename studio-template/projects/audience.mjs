@@ -143,7 +143,11 @@ export function agentPlan(p, policy = visibility(p)) {
     ...base,
     ...visibleTags(p, hidden),
     artDirection: visible(p.artDirection) ? p.artDirection : undefined,
-    documents: p.documents?.filter(keep),
+    documents: p.documents?.filter(keep).map((doc) => {
+      if (visible(doc.parentId)) return doc;
+      const { parentId, ...shared } = doc;
+      return shared;
+    }),
     connectors: p.connectors?.filter((c) => Object.values(c.links).every((id) => allowedValues.has(id))),
     valueReviews: p.valueReviews?.filter((r) => visible(r.source) && visible(r.target)),
     sections: p.sections.filter(keep).map((s) => ({
