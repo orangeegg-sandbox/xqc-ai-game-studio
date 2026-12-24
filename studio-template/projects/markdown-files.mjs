@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { directory, readFile, locked, requireThat, digest, writeAtomic, StudioError } from './files.mjs';
-import { planSchema } from './model.mjs';
+import { imagesOf, planSchema } from './model.mjs';
+import { addedBibleImages } from './markdown-images.mjs';
 import { retainLinks } from './design.mjs';
 import { visibility } from './audience.mjs';
 import { markdownPages, importPage, instructions } from './markdown-pages.mjs';
@@ -148,7 +149,8 @@ function workspace(root, item) {
   );
   const entries = new Map(state.pages.map((r) => [r.id, r]));
   for (const folder of ['game-bible', 'canvas']) directory(join(dir, folder));
-  const privacy = digest(JSON.stringify([...visibility(item.plan).hidden].sort()));
+  const { hidden, media } = visibility(item.plan);
+  const privacy = digest(JSON.stringify([...hidden, ...media].sort()));
   return { dir, statePath, state, entries, privacy, raw };
 }
 
@@ -342,6 +344,7 @@ export function syncMarkdown(store, id, payload) {
   const accepted = new Map(),
     conflicts = [];
   let plan = item.plan;
+  let available;
   for (const row of changes) {
     const { path, old, disk, page, ticket } = row;
     const action = resolve?.ticket === ticket ? resolve.choice : undefined;
@@ -362,6 +365,13 @@ export function syncMarkdown(store, id, payload) {
         const parsed = importPage(plan, path, merged ?? disk.text, old?.id);
         const next = retainLinks(parsed.plan, plan);
         const valid = planSchema.parse(next);
+        for (const key of addedBibleImages(plan, valid)) {
+          if (!available) {
+            available = imagesOf(item.plan);
+            for (const blob of visibility(item.plan).media) available.delete(blob);
+          }
+          requireThat(available.has(key), 'Use a shared project image or paste the image in Studio.');
+        }
         requireThat(
           Buffer.byteLength(JSON.stringify(valid)) < 6 * 1024 * 1024 - 256,
           'The resulting project exceeds its size limit.',

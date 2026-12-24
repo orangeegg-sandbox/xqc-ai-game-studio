@@ -6,6 +6,13 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 24 日 · Game Bible 內文圖片
+
+在已儲存的企劃可直接貼上圖片，或按「插入媒體」。[圖片設定](evidence/bible-image-settings.png)可調整替代文字、寬高和對齊。另見[繁中窄視窗](evidence/bible-image-zh.png)和[檔案格式](project-files.zh-Hant.md#內文圖片)。
+
+- [瀏覽器驗收](../../studio-template/scripts/check-bible-images.mjs)在獨立企劃用模擬剪貼簿事件測試圖片、HTML 和文字並存時的貼上行為，並核對復原、重開、備份還原、同圖多次使用、延遲寫入及損壞檔案。沒有讀取或覆蓋系統剪貼簿。
+- [檔案測試](../../studio-template/tests/markdown-images.test.mjs)涵蓋相對路徑、Markdown 同步、舊附件、私人圖片、助理提案和備份。圖片儲存在本機，沒有使用模型或付費服務。
+
 ## 2026 年 12 月 24 日 · 對話企劃權限和素材編輯
 
 [操作指南](providers.zh-Hant.md#跨分頁閱讀和編輯企劃) · [英文指南](../guide.md#give-chat-project-access) · [企劃權限](evidence/access-menu.png) · [Ask 審批](evidence/access-ask.png) · [生成確認](evidence/access-generation.png)

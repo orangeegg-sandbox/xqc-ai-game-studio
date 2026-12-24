@@ -47,7 +47,8 @@ import { openMediaLightbox } from '../components/MediaLightbox';
 import { pastePlainText } from '../utils/pastePlainText';
 
 import type { Workspace } from '../projects/workspace';
-import { uid, message, upload, type Plan } from '../projects/api';
+import { uid, type Plan } from '../projects/api';
+import { insertSourceImages } from '../projects/BibleImages';
 import { Trash2 as DeleteSectionIcon } from 'lucide-react';
 import { BibleMarkdown, BibleModes, type BibleMode } from '../projects/BibleMarkdown';
 import { useBibleDocuments } from '../projects/BibleDocuments';
@@ -246,17 +247,20 @@ function escapeText(text: string) {
 // Section objects are immutable. Reuse parsed blocks when the user edits
 // a different section or an image URL finishes loading.
 const parsedSections = new WeakMap<Plan['sections'][number], {summary:string; markdown:BibleText}>();
-function openSection(s: Plan['sections'][number], urls: Record<string, string>): BibleSection {
+function sectionBody(s: Plan['sections'][number]) {
   let body = parsedSections.get(s);
   if (!body) {
     const summary = s.rich ? sanitizeInlineHtml(s.text) : escapeText(s.text);
     body = { summary, markdown: bibleText(s.id, s.text, s.rich ? summary : undefined) };
     parsedSections.set(s, body);
   }
+  return body;
+}
+function openSection(s: Plan['sections'][number], urls: Record<string, string>): BibleSection {
   return {
     id: s.id,
     title: s.title,
-    ...body,
+    ...sectionBody(s),
     linkedNodeId: s.id,
     showCanvasLink: false,
     origin: 'Streamer pick',
@@ -889,7 +893,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   }));
   const urls = useImageUrls(
     local?.id,
-    local?.plan.sections.flatMap((s) => s.media?.map((m) => m.blob) ?? []) ?? []
+    local?.plan.sections.flatMap((s) => [
+      ...sectionBody(s).markdown.images,
+      ...(s.media?.map((m) => m.blob) ?? []),
+    ]) ?? []
   );
   const objectMedia = useSceneArt(local?.id, local?.plan, undefined, 'objects');
   const vaultByGame = useMemo(
@@ -964,6 +971,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         y = 286 + row * 204;
       }
       const figureThumb = doc.sections.find((s) => s.figure?.src)?.figure?.src;
+      const inlineThumb = doc.sections.flatMap((s) => s.markdown?.images ?? []).map((key) => urls[key]).find(Boolean);
       const mediaThumb = doc.sections
         .flatMap((s) => s.insertedMedia || [])
         .find((m) => m.kind === 'image' && m.previewUrl)?.previewUrl;
@@ -977,7 +985,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
         title: doc.title,
         fileName: doc.fileName,
         sectionCount: doc.sections.length,
-        thumbnail: figureThumb || mediaThumb,
+        thumbnail: figureThumb || mediaThumb || inlineThumb,
         summaryPreview:
           rawSummary.length > 84 ? `${rawSummary.slice(0, 81).trimEnd()}…` : rawSummary,
         x,
@@ -1011,7 +1019,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
     }
 
     return { width, height, nodes, nodeById, edges, connectionCounts };
-  }, [vaultDocs]);
+  }, [vaultDocs, urls]);
 
   // Layout pane widths (full-page 3-pane resizable layout)
   const [tocWidth, setTocWidth] = useState<number>(local ? 242 : 220);
@@ -1646,24 +1654,11 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
   const handleInsertMediaFiles = (files: FileList | null) => {
     if (!files || files.length === 0 || !targetEditSectionId) return;
     if (local) {
-      const target = targetEditSectionId;
-      void Promise.all(
-        Array.from(files).map(async (file) => ({
-          id: uid(),
-          name: file.name.slice(0, 160),
-          size: formatFileSize(file.size),
-          blob: (await upload(local.id, file)).blob,
-        }))
-      )
-        .then((media) =>
-          local.edit((p) => ({
-            ...p,
-            sections: p.sections.map((s) =>
-              s.id === target ? { ...s, media: [...(s.media ?? []), ...media] } : s
-            ),
-          }))
-        )
-        .catch((e) => local.notify(message(e)));
+      const area = document.getElementById(targetEditSectionId)?.querySelector<HTMLTextAreaElement>('textarea[data-markdown-source]');
+      const insert = editors.current.get(targetEditSectionId)?.insertImages;
+      if (sourceMode && area) insertSourceImages(local, area, Array.from(files));
+      else if (insert) insert(Array.from(files));
+      else local.notify(ui('Click inside a section before inserting an image.'));
       return;
     }
     const added: BibleInsertedMedia[] = Array.from(files).map((file) => {
@@ -2372,7 +2367,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
           <button
             type="button"
             onClick={() => editorMediaInputRef.current?.click()}
-            title={ui('Insert image, video, GIF, or reference file into the active section')}
+            title={local ? ui('Insert an image at the cursor or paste from the clipboard') : ui('Insert image, video, GIF, or reference file into the active section')}
             className={btnCls}
           >
             <ImagePlus className="w-3.5 h-3.5" />
@@ -3014,6 +3009,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = ({
               {local&&local.plan.sections.find(s=>s.id===section.id)?.object&&<ObjectBadge w={local} preview={objectMedia[section.id]} section={local.plan.sections.find(s=>s.id===section.id)!} open={onJumpToCanvasNode} onPlacement={onPlacement}/>}
               {local && section.markdown ? (
                 <BibleMarkdown key={bibleMode} id={section.id} title={section.title} mode={bibleMode} doc={section.markdown}
+                  images={{ id: local.id, notify: local.notify, urls }}
                   inline={(text) => renderWikiLinkedContent(text, wikiDocRefs, handleOpenDoc, darkMode, true)}
                   onChange={(text) => changeMarkdown(section.id, text)}
                   selection={updateFormats}

@@ -1,5 +1,6 @@
 import { valueLinks } from './values.mjs';
 import { visibleTags } from './tags.mjs';
+import { sectionImages, visibleImageText } from './markdown-images.mjs';
 // This is an outbound view, never a draft to save. Human browsing, backups
 // and local search always use the complete plan. Identity, not a title match,
 // determines which items and linked copies belong to the same design.
@@ -81,7 +82,7 @@ export function visibility(p) {
         }
       }
     }
-  for (const s of p.sections) if (hidden.has(s.id)) for (const m of s.media ?? []) protect(m.blob);
+  for (const s of p.sections) if (hidden.has(s.id)) for (const m of sectionImages(s)) protect(m.blob);
   for (const s of p.scenes) if (hidden.has(s.id)) protect(s.image);
   for (const a of p.assets ?? [])
     if (hidden.has(a.id)) {
@@ -147,6 +148,7 @@ export function agentPlan(p, policy = visibility(p)) {
     valueReviews: p.valueReviews?.filter((r) => visible(r.source) && visible(r.target)),
     sections: p.sections.filter(keep).map((s) => ({
       ...s,
+      text: visibleImageText(s.text, media),
       media: s.media?.filter((m) => !media.has(m.blob)),
       object: s.object && !visible(s.object.asset) ? { ...s.object, asset: null } : s.object,
     })),
@@ -155,6 +157,7 @@ export function agentPlan(p, policy = visibility(p)) {
       sections: b.sections?.filter(visible),
       cards: b.cards.filter(keep).map((c) => ({
         ...c,
+        text: visibleImageText(c.text, media),
         image: art(c.image),
         attachments: c.attachments?.filter((a) => !media.has(a.blob) && !media.has(a.base)),
       })),
@@ -163,6 +166,7 @@ export function agentPlan(p, policy = visibility(p)) {
     rules: p.rules.filter(keep),
     scenes: p.scenes.filter(keep).map((s) => ({
       ...s,
+      action: visibleImageText(s.action, media),
       image: art(s.image),
       room: s.room && {
         ...s.room,

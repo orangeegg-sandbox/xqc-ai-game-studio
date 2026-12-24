@@ -80,7 +80,15 @@ Open a saved project's **Game Bible**. [Edit](studio-plan/evidence/bible-rich-ed
 - [Markdown](studio-plan/evidence/bible-md-source.png) opens the section source with a live preview. Insert a UTF-8 Markdown file at the caret, copy the source or download that section as `.md`. [Preview](studio-plan/evidence/bible-md-preview.png) hides the toolbar for reading and citing.
 - Click an [Idea Card or Pink Note](studio-plan/evidence/canvas-typography.png) to type directly into formatted text. For a numbered list, **Enter** continues the list. The card and its connectors adjust to the text. [Agent comments](studio-plan/evidence/canvas-agent-notes.png) and pinned designs use the same reading styles.
 - Existing sections stay intact when switching views. A visual edit saves the body as Markdown and can normalise list formatting, whitespace and escaping. Structured tables, attached images, links between boards and sections, and access settings remain project data. Use **Export backup** to keep those alongside the text.
-- The editor uses Tiptap and ProseMirror. Inter and Noto Sans TC cover interface text and notes, with JetBrains Mono for code. [Editor and font licences](../studio-template/public/editor-licenses.txt) are bundled locally. Remote Markdown images are represented by their labels. Use **Insert Media** for project images.
+- The editor uses Tiptap and ProseMirror. Inter and Noto Sans TC cover interface text and notes, with JetBrains Mono for code. [Editor and font licences](../studio-template/public/editor-licenses.txt) are bundled locally.
+
+### Paste images in Game Bible
+
+1. Copy a screenshot or picture. In a saved project, click inside a section in **Edit** or **Markdown** and press **Ctrl+V** or **⌘V**. You can also choose **Insert Media**. An image replaces any selected text. Studio accepts PNG, JPEG and WebP files up to 16 MB each.
+2. In **Edit**, click the picture to open [Image settings](studio-plan/evidence/bible-image-settings.png). Give it alternative text and choose left, center or right alignment. Set width or height in pixels to keep the original proportions. Set both to choose an exact shape. **Reset size** restores the stored dimensions. Pictures scale down to fit the page.
+3. Choose **Save**, then **Preview** to read the page or **Markdown** to inspect the link. **Remove image** removes that occurrence. **Ctrl+Z** undoes the edit.
+
+Studio stores a local PNG in the project's [media folder](project-files.md#inline-images), with a maximum long edge of 1,920 pixels. Pasting requires no AI provider. A remote image link displays its label. **Download Markdown** saves the section text and relative links. Use **Export backup** to take the referenced images with you.
 
 ## Delete a Game Bible document
 

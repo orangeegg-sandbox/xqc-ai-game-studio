@@ -1,12 +1,23 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Editor, Extension, InputRule, Node, type JSONContent } from '@tiptap/core';
 import { StarterKit } from '@tiptap/starter-kit';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { MarkdownManager } from '@tiptap/markdown';
-import { Plugin, TextSelection } from '@tiptap/pm/state';
+import { closeHistory } from '@tiptap/pm/history';
+import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { useText } from '../language';
+import { textNow, useText } from '../language';
+import { readBibleImage, writeBibleImage } from '../../projects/markdown-images.mjs';
+import {
+  BibleImageSettings,
+  BiblePicture,
+  clipboardImages,
+  insertImages,
+  type BibleImage,
+  type BibleImages,
+} from './BibleImages';
 import { Dialog, Field } from './ui';
 import { normalizeListMarkers, safeLink } from './Markdown';
 import { indentEditor } from './indentation';
@@ -64,6 +75,30 @@ const ImageReference = Node.create({
   renderMarkdown: (node) => node.attrs?.raw ?? '',
 });
 
+type PictureView = { dom: HTMLElement; image: BibleImage; getPos: () => number | undefined };
+const imageAttrs = (image: BibleImage) => ({ raw: writeBibleImage(image), label: image.name });
+
+// Use a node view only in a saved Game Bible. The editor's clipboard and
+// Markdown serializers never see the object URL used to display the PNG.
+function editableImages(mount: (picture: PictureView) => () => void) {
+  return ImageReference.extend({
+    renderText: ({ node }) => (readBibleImage(node.attrs.raw) ? node.attrs.raw : node.attrs.label),
+    addNodeView() {
+      return ({ node, getPos }) => {
+        const dom = document.createElement('span');
+        const image = readBibleImage(node.attrs.raw);
+        if (!image) {
+          dom.className = 'rt-image-ref';
+          dom.textContent = node.attrs.label || '▧';
+          return { dom };
+        }
+        dom.className = 'bm-image-node';
+        return { dom, stopEvent: () => true, destroy: mount({ dom, image, getPos }) };
+      };
+    },
+  });
+}
+
 const extensions = [
   StarterKit.configure({
     codeBlock: { enableTabIndentation: true, tabSize: 2 },
@@ -103,6 +138,7 @@ function parse(value: string): JSONContent {
 
 type EditorCommand = MarkdownCommand | 'fence' | 'row' | 'column' | 'remove-row' | 'remove-column';
 export type RichControls = {
+  insertImages?: (files: File[]) => void;
   run: (command: EditorCommand, argument?: string) => void;
   active: () => string[];
   jump: (index: number) => void;
@@ -119,6 +155,7 @@ type Props = {
   blur?: () => void;
   enter?: () => void;
   chat?: { send: () => void; disabled: boolean };
+  images?: BibleImages;
   wiki?: (target: string) => void;
   autoFocus?: boolean;
   point?: { x: number; y: number };
@@ -269,6 +306,8 @@ export default function RichEditor(props: Props) {
   const last = useRef(props.value);
   const [error, fail] = useState(false);
   const [link, editLink] = useState<string>();
+  const [pictures, setPictures] = useState<PictureView[]>([]);
+  const [editing, editImage] = useState<PictureView>();
   const ui = useText();
 
   useLayoutEffect(() => {
@@ -295,9 +334,38 @@ export default function RichEditor(props: Props) {
         }),
       ],
     });
+    const richImages =
+      original.images &&
+      editableImages((picture) => {
+        setPictures((list) => [...list, picture]);
+        return () => {
+          setPictures((list) => list.filter((p) => p !== picture));
+          editImage((active) => (active === picture ? undefined : active));
+        };
+      });
+    function pasteImages(files: File[]) {
+      const access = current.current.images;
+      if (!access) return;
+      const { selection, doc } = instance.state;
+      const focused = instance.view.hasFocus();
+      if (selection.$from.parent.type.spec.code)
+        return access.notify(textNow('Paste the image outside the code block.'));
+      void insertImages(access, files, (images) => {
+        if (instance.isDestroyed || instance.state.doc !== doc || (focused && !instance.view.hasFocus()))
+          return access.notify(textNow('The section changed. Paste the image again.'));
+        const { from, to } = selection;
+        const nodes = images.map((image) =>
+          instance.schema.nodes.studioImageReference.create(imageAttrs(image)),
+        );
+        const tr = closeHistory(instance.state.tr).replaceWith(from, to, nodes);
+        tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(to))));
+        instance.view.dispatch(tr.scrollIntoView());
+        instance.view.focus();
+      });
+    }
     const instance = new Editor({
       element: host.current!,
-      extensions: [...extensions, limit],
+      extensions: [...extensions.map((e) => (richImages && e === ImageReference ? richImages : e)), limit],
       content: parse(original.value),
       editable: !original.chat?.disabled,
       injectCSS: false,
@@ -322,6 +390,11 @@ export default function RichEditor(props: Props) {
             if (current.current.chat && event.clipboardData?.files.length) return true;
             event.preventDefault();
             event.stopPropagation();
+            const files = current.current.images && clipboardImages(event.clipboardData);
+            if (files?.length) {
+              pasteImages(files);
+              return true;
+            }
             const text = (
               event.clipboardData?.getData('text/markdown') ||
               event.clipboardData?.getData('text/plain') ||
@@ -362,6 +435,19 @@ export default function RichEditor(props: Props) {
         },
         handleKeyDown(view, event): boolean {
           const { chat, ready } = current.current;
+          if (
+            current.current.images &&
+            event.key === 'Enter' &&
+            view.state.selection instanceof NodeSelection
+          ) {
+            const element = view.nodeDOM(view.state.selection.from);
+            const button =
+              element instanceof HTMLElement && element.querySelector<HTMLButtonElement>('.bm-image button');
+            if (button) {
+              button.click();
+              return true;
+            }
+          }
           if (event.key === 'Escape') {
             view.dom.blur();
             return true;
@@ -444,6 +530,7 @@ export default function RichEditor(props: Props) {
       },
     });
     const actions = controls(instance, editLink);
+    if (original.images) actions.insertImages = pasteImages;
     editor.current = instance;
     last.current = original.value;
     sources.set(instance.state.doc, original.value);
@@ -491,6 +578,35 @@ export default function RichEditor(props: Props) {
   return (
     <div className="rt-box">
       <div ref={host} />
+      {props.images &&
+        pictures.map((picture) =>
+          createPortal(
+            <BiblePicture
+              url={props.images?.urls[picture.image.blob]}
+              image={picture.image}
+              edit={() => editImage(picture)}
+            />,
+            picture.dom,
+          ),
+        )}
+      {props.images && editing && (
+        <BibleImageSettings
+          url={props.images.urls[editing.image.blob]}
+          image={editing.image}
+          close={() => editImage(undefined)}
+          save={(next) => {
+            const view = editor.current?.view;
+            const pos = editing.getPos();
+            if (!view || pos === undefined || view.nodeDOM(pos) !== editing.dom) return;
+            const tr = closeHistory(view.state.tr);
+            if (next) tr.setNodeMarkup(pos, undefined, imageAttrs(next));
+            else tr.delete(pos, pos + 1);
+            view.dispatch(tr);
+            editImage(undefined);
+            view.focus();
+          }}
+        />
+      )}
       {link !== undefined && (
         <Dialog title={ui('Insert link')} close={() => editLink(undefined)}>
           <form

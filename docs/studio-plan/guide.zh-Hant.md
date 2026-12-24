@@ -106,12 +106,17 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 | 移動游標 | 在視覺表格內用 **Tab** 和 **Shift+Tab** 前後移動。在程式碼區塊內用這兩個鍵調整縮排。按 **Esc** 離開編輯器後，Tab 會移至下一個控制項。 |
 | 強調文字和變數 | 選取文字後按 **Ctrl+B**、**Ctrl+I** 或工具列的程式碼圖示。行內程式碼和 Markdown 原文使用 JetBrains Mono。 |
 | 加入網頁或文件連結 | 內文按 **Ctrl+K** 設定 HTTP 或 HTTPS 網址。用 **Link Doc** 或 `[[文件名]]` 連結同一專案的其他文件。 |
+| 貼上圖片 | 在「編輯」或 Markdown 原文內按 **Ctrl+V** 或 **⌘V**。也可以按「插入媒體」選檔。圖片會放在游標位置，取代已選取的文字。 |
 | 編輯表格 | 按 **Table** 插入表格。點儲存格編輯，工具列會提供增刪行和欄的操作。 |
 | 閱讀或引用 | 按 [Preview](evidence/bible-md-preview.png) 隱藏格式工具列，選取段落內的文字即可引用。 |
 
 **Markdown** 提供[原文及即時預覽](evidence/bible-md-source.png)。螢幕較窄時，預覽會移到原文下方。按 **Live preview** 可暫時收起預覽。原文旁的按鈕可在游標位置插入 UTF-8 的 `.md`、`.markdown` 或 `.txt` 檔、下載該段內文或複製 Markdown。選取文字時，插入檔案會取代選取範圍。切回 **Edit** 可繼續直接編輯。[繁中小視窗](evidence/bible-md-zh.png)
 
-來自舊版的圖文段落只在實際編輯內文後轉存 Markdown。視覺編輯器儲存時可能會調整空格、清單符號及跳脫字元。下載的 Markdown 只包含該段內文。舊版獨立表格、結構化項目、附圖、白板關係及權限會繼續保存在企劃。需要全部資料時請[匯出專案備份](guide.zh-Hant.md#儲存搬移及復原資料)。外部 Markdown 圖片只顯示標籤。要保存圖片，請用 **Insert Media**。
+在「編輯」中點一下圖片，開啟[圖片設定](evidence/bible-image-zh.png)，便可填寫替代文字、設定寬高及選擇靠左、置中或靠右。只填寬度或高度可保留原比例，同時填寫兩項可指定比例。按「重設大小」可還原儲存時的尺寸。圖片會隨頁面縮窄。「移除圖片」只移除這一次引用，可按 **Ctrl+Z** 復原。
+
+已儲存的企劃支援 PNG、JPEG 及 WebP，每張上限 16 MB。Studio 會在企劃的 [media 資料夾](project-files.zh-Hant.md#內文圖片)儲存 PNG 副本，長邊最多 1,920 像素。貼圖毋須呼叫 AI。外部圖片網址只顯示標籤。下載 Markdown 會保留該段內文及圖片相對路徑，想連同圖片一起搬移，請[匯出專案備份](guide.zh-Hant.md#儲存搬移及復原資料)。
+
+來自舊版的圖文段落只在實際編輯內文後轉存 Markdown。視覺編輯器儲存時可能會調整空格、清單符號及跳脫字元。舊版獨立表格、結構化項目、附圖、白板關係及權限會繼續保存在企劃。
 
 在 **Canvas** 直接點[構思卡或粉紅便條](evidence/canvas-typography.png)便能輸入。便條與一般文字使用相同的 Inter 和繁中後備字型。卡片會隨內容增高，連線也會移動。白板的[助理留言](evidence/canvas-agent-notes.png)、釘選內容和 Inspector 都會顯示 Markdown 排版。
 

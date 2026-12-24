@@ -1,6 +1,7 @@
 import { connectors, externalTools } from './connectors.mjs';
 import { resolveValues, timeBinding, textBinding, reviewSchema } from './values.mjs';
 import { audienceItems } from './audience.mjs';
+import { sectionImages } from './markdown-images.mjs';
 import { assignments, checkTags, tagSchema } from './tags.mjs';
 import { boardChain, feedback, attachment, attachmentLimit } from './board-data.mjs';
 import { objectSchema, checksSchema, boardKind, timing } from './objects.mjs';
@@ -443,7 +444,7 @@ export function imagesOf(plan) {
       ...plan.boards.flatMap((b) =>
         b.cards.flatMap((c) => [c.image, ...(c.attachments ?? []).flatMap((a) => [a.blob, a.base])]),
       ),
-      ...plan.sections.flatMap((s) => s.media?.map((m) => m.blob) ?? []),
+      ...plan.sections.flatMap((s) => sectionImages(s).map((m) => m.blob)),
       ...plan.scenes.map((s) => s.image),
       ...plan.reviews.flatMap((r) => r.versions.map((v) => v.blob)),
     ].filter(Boolean),

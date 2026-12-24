@@ -1,4 +1,5 @@
 import { textNow, useLanguage, useText } from '../language';
+import { sectionImages } from '../../projects/markdown-images.mjs';
 import { useState, useRef, useEffect, type ReactNode, type RefObject } from 'react';
 import {
   Columns2,
@@ -60,7 +61,7 @@ function newReview(origin: Origin, plan: Plan): Review {
           side: 'A',
           source: 'reference',
           created: Date.now(),
-          label: section.media?.find((m) => m.blob === origin.reference)?.name || title,
+          label: sectionImages(section).find((m) => m.blob === origin.reference)?.name.slice(0, 160) || title,
           captureId: null,
         }
       : undefined;

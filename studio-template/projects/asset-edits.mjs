@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sectionImages } from './markdown-images.mjs';
 
 const side = z.int().min(1).max(4096);
 const offset = z.int().min(0).max(4095);
@@ -112,7 +113,7 @@ export function assetMedia(asset, op, { resolve, scope, files, policy, makeId, d
       const candidates = [
         source.image,
         ...(source.attachments ?? []).map((i) => i.blob),
-        ...(source.media ?? []).map((i) => i.blob),
+        ...(row.kind === 'section' ? sectionImages(source).map((i) => i.blob) : []),
       ];
       const shared = [...new Set(candidates.filter((key) => key && !policy.media.has(key)))];
       check(

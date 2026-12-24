@@ -283,7 +283,8 @@ export function createStore(storageRoot) {
       const bytes = encode(next);
       // Existing content-addressed images never change. Verify new references at the boundary.
       let total = 0;
-      for (const key of imagesOf(next.plan)) {
+      const images = imagesOf(next.plan);
+      for (const key of images) {
         const path = media(projectId, key);
         requireThat(
           existsSync(path),
@@ -320,7 +321,7 @@ export function createStore(storageRoot) {
         total += stat.size;
       }
       requireThat(
-        total <= 60 * 1024 * 1024 && imagesOf(next.plan).size <= 350,
+        total <= 60 * 1024 * 1024 && images.size <= 350,
         'Limit of 350 images or 60 MB per project.',
         413,
       );

@@ -2,6 +2,7 @@ import type { Token } from 'marked';
 import type { KeyboardEvent } from 'react';
 import type { Section } from './api';
 import { markdownTokens } from './Markdown';
+import { imageTokens } from '../../projects/markdown-images.mjs';
 
 // Legacy HTML stays in an inert template. Only text and known formatting
 // become Markdown. Reading or switching modes never rewrites a project.
@@ -47,7 +48,7 @@ export function pinnedText(section: Section | undefined, fallback: string) {
 }
 
 export type MarkdownHeading = { id: string; title: string; depth: number; start: number };
-export type BibleText = { source: string; tokens: Token[]; headings: MarkdownHeading[] };
+export type BibleText = { source: string; tokens: Token[]; headings: MarkdownHeading[]; images: string[] };
 export function bibleText(id: string, text: string, richHtml?: string): BibleText {
   const source = (richHtml === undefined ? text : fromVisual(richHtml)).replace(/\r\n?/g, '\n');
   const tokens = markdownTokens(source);
@@ -63,7 +64,8 @@ export function bibleText(id: string, text: string, richHtml?: string): BibleTex
       .trim();
     headings.push({ id: id + '-md-' + headings.length, title, depth: token.depth, start });
   }
-  return { source, tokens, headings };
+  const images = source.includes('../../media/') ? imageTokens(tokens).map((image) => image.blob) : [];
+  return { source, tokens, headings, images };
 }
 export type MarkdownCommand =
   | 'heading'
@@ -160,7 +162,7 @@ export function formatMarkdown(area: HTMLTextAreaElement, cmd: MarkdownCommand, 
   insertMarkdown(area, c.from, c.to, c.text, c.start, c.end);
 }
 
-function inCodeFence(prefix: string) {
+export function inCodeFence(prefix: string) {
   let fence = '';
   for (const [, marker, suffix] of prefix.matchAll(/^ {0,3}(~{3,}|`{3,})(.*)$/gm)) {
     if (!fence) fence = marker;

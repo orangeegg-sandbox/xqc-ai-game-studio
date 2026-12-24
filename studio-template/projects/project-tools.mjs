@@ -13,6 +13,7 @@ import { assignTag, setTag, tagColor, tagKey, tagName } from './tags.mjs';
 import { reviewMemory } from './recall.mjs';
 import { valueChanges, reviewValues } from './values.mjs';
 import { visibility } from './audience.mjs';
+import { addedBibleImages, sectionImages } from './markdown-images.mjs';
 import { progress, progressNames, moveBoard, boardPath } from './board-data.mjs';
 import { newRoom, defaultRoom, propKinds, makeFeature, inside, floorOf, interactable } from './world.mjs';
 import { parseOutline } from './outline.mjs';
@@ -690,7 +691,7 @@ export function proposeProject(
       ) ||
       plan.links.some((e) => e.from === id || e.to === id) ||
       plan.start === id ||
-      row.media?.length ||
+      (kind === 'section' && sectionImages(row).length) ||
       row.versions?.length ||
       row.reference ||
       row.image;
@@ -1376,6 +1377,17 @@ export function proposeProject(
     }
   }
   const next = planSchema.parse(reviewMemory(reviewValues(retainLinks(aligned), original), original));
+  const added = addedBibleImages(original, next);
+  if (added.size) {
+    for (const s of original.sections) {
+      const row = scope.rows.find((r) => r.id === s.id && r.kind === 'section');
+      if (!row || policy.hidden.has(s.id)) continue;
+      for (const { blob } of sectionImages(s)) {
+        if (!policy.media.has(blob) && row.summary?.includes('../../media/' + blob + '.png')) added.delete(blob);
+      }
+    }
+    requireEdit(!added.size, 'Reuse an image link from a reviewed Game Bible section or paste the image in Studio.');
+  }
   for (const entry of valueChanges(original, next)) {
     if (!policy.hidden.has(entry.id)) change(entry.kind, entry.id, entry.title, entry.detail, 'calculate');
   }

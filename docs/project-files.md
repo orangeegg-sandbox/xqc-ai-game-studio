@@ -20,6 +20,7 @@ My game/
     canvas/
       World.md
     .state.json
+  media/
   project.json
   previous.json
   work/
@@ -32,6 +33,18 @@ My game/
 - **project.json** holds the full structured design, IDs, relationships and settings. **previous.json** holds the preceding saved revision when available. **.state.json** tracks sync hashes. Leave these to Studio. **work/** can contain private conversations, attachments, change records and recovery copies.
 
 New projects get their pages at creation. Opening an existing project starts sync. For a complete backup, keep the whole project folder and Studio's location registrations. A portable Studio backup includes saved tags and design data. Resolve external edits before exporting one.
+
+## Inline images
+
+[Paste a picture in Game Bible](guide.md#paste-images-in-game-bible) to save a local PNG under `media/`. Identical PNGs share one file. Each occurrence in `.gamestudio/game-bible/` has its own alternative text and optional layout. For example, a page might contain the following.
+
+```markdown
+![Ferry gate](../../media/0dea592c650a59a45bbf90b1084dd790f3c916beffe8e23c6eb29167c0baedf8.png "width=480 align=center")
+```
+
+Keep the filename Studio writes. The Markdown title can contain `width` and `height` in pixels (1–4,096) and `align=left`, `align=center` or `align=right`. Other Markdown viewers may display the title as a tooltip and use their own layout. You can reuse a shared project image link in another page. Add new files through Studio. A missing or private reference requires review.
+
+Removing a link leaves the local PNG available for undo and previous revisions. Portable backups include referenced images. When sharing a single page, keep its relative path to the approved PNGs. The media folder may also contain private or unused files.
 
 ## Create a page from another editor
 

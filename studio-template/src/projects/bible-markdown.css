@@ -466,6 +466,103 @@
   padding: 10px 14px 16px 6px;
   scrollbar-gutter: stable;
 }
+.bm-image-node,
+.bm-image {
+  display: block;
+  max-width: 100%;
+}
+.bm-image {
+  width: fit-content;
+  margin: 0.65em 0;
+  line-height: normal;
+}
+.bm-image[data-align='center'] {
+  margin-inline: auto;
+}
+.bm-image[data-align='right'] {
+  margin-left: auto;
+}
+.bm-image > button {
+  display: block;
+  width: 100%;
+  position: relative;
+  cursor: pointer;
+  border-radius: 7px;
+}
+.bm-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+}
+.bm-image-action {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: #111827cc;
+  color: white;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  opacity: 0;
+}
+.bm-image-action svg,
+.bm-align svg {
+  width: 16px;
+  height: 16px;
+}
+.bm-image > button:is(:hover, :focus-visible) .bm-image-action,
+.ProseMirror-selectednode .bm-image-action {
+  opacity: 1;
+}
+.sf-dialog:has(.bm-image-settings) {
+  width: min(404px, 94vw);
+}
+.bm-image-sample {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--wash);
+  display: grid;
+  align-items: center;
+  height: calc(min(164px, 25dvh) + 22px);
+}
+.bm-image-sample .bm-image {
+  margin-block: 0;
+  max-width: min(100%, calc(min(164px, 25dvh) * var(--image-ratio)));
+}
+.bm-size {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.bm-align {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 8px;
+  background: var(--wash);
+}
+.bm-align button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 26px;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.bm-align button:is(:hover, [aria-pressed='true']) {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--lift);
+}
+.bm-image-settings > .sf-line:last-child {
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
 .bm-wrapper [role='alert'] {
   margin-top: 8px;
   font-size: 12px;

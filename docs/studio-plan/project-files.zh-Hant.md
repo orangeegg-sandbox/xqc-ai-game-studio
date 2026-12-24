@@ -14,10 +14,23 @@
 | `.gamestudio/README.md` | 企劃摘要、文件、段落、白板和標籤索引。 |
 | `.gamestudio/game-bible/Overview & Core Loop.md` | 首頁。每份額外文件都有自己的 Markdown 檔案。可直接編輯。 |
 | `.gamestudio/canvas/` | 每張白板的文字、位置、連線和相關設計，供閱讀及交接。請在 Studio 內編輯白板。 |
+| `media/` | Game Bible 內文圖片及其他企劃圖片的本機副本。這裏亦可能有私人圖片及已移除的舊圖。 |
 | `project.json`、`previous.json` | 目前及上一版的完整結構化企劃。Studio 會管理這些檔案及同步狀態 `.gamestudio/.state.json`。 |
 | `work/` | 私人對話、附件、工作紀錄及復原資料。毋須交給編程助理。 |
 
 建立企劃時會產生這些設計文件。舊企劃在開啟後開始同步。未啟動 Studio 也可以用任何文字編輯器閱讀設計。文件名稱會避開系統保留字及重複檔名。
+
+## 內文圖片
+
+在 Game Bible 內貼圖，Studio 會儲存本機 PNG，並在 Markdown 寫入相對路徑。內容相同的 PNG 共用一個檔案，每次插入都能獨立設定替代文字和版面。
+
+```markdown
+![渡輪入口](../../media/0dea592c650a59a45bbf90b1084dd790f3c916beffe8e23c6eb29167c0baedf8.png "width=480 align=center")
+```
+
+請保留 Studio 寫入的實際檔名。可在引號內選填 `width`、`height`（1 至 4,096 像素）及 `align=left`、`align=center` 或 `align=right`。其他 Markdown 閱讀器可能會按自己的方式顯示圖片，並把引號內的設定當成提示文字。
+
+可以在其他頁面重用已公開的企劃圖片連結。新增圖片時請先在 Studio 貼上。若外部文件引用私人或不存在的圖片，Studio 會保留檔案供核對。移除連結後，本機副本仍可用於復原。專案備份會包含企劃仍有引用的圖片。只交接單頁時，請連同已核准的圖片一併複製並保留相對路徑。
 
 ## 讓另一個助理建立文件
 

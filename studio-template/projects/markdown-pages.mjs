@@ -160,6 +160,7 @@ export function markdownPages(input, allocate) {
     'To create a page, add game-bible/Name.md with a # Title. Optional ## headings start sections in new files.',
     'Keep existing studio:document and studio:section comments. Add a section with <!-- studio:section new --> then ## Title.',
     'A studio:tags line holds a JSON array of names. New names start in red. Leave generated studio:reference blocks intact.',
+    'Keep inline image links relative to the page. Paste new images in Studio. An optional image title sets width and height in pixels and alignment, e.g. "width=480 align=center".',
     'Use [[Page title]] to link pages. Move or delete sections and documents in Studio so their IDs and links survive.',
     'Studio imports safe changes while open or the next time it opens. Resolve conflicts from Project overview → Markdown files.',
     'Only published design material belongs here. Do not open the private Studio data or chat logs.',
@@ -332,10 +333,21 @@ export function importPage(original, path, raw, key) {
       if (titleOf(s) !== line(name)) s.title = validTitle(line(name));
     }
     const value = i === parts.length - 1 ? contents : contents.replace(/\n$/, '');
-    const extra = details(expected.find((row) => row.id === id) ?? s);
+    const published = expected.find((row) => row.id === id) ?? s;
+    const extra = details(published);
     const suffix = extra ? '\n\n' + reference + '\n' + extra : '';
     requireThat(!suffix || value.endsWith(suffix), 'Edit structured properties and references in Studio.');
     const nextBody = value.slice(0, value.length - suffix.length);
+    if (published.text !== s.text) {
+      // An edit elsewhere on the page must not replace the original image
+      // with the privacy placeholder from the agent-readable copy.
+      requireThat(
+        nextBody === body(published).replace(/\r\n?/g, '\n'),
+        'Edit sections with private images in Studio.',
+      );
+      readTags(plan, s.id, tags);
+      continue;
+    }
     requireThat(
       !s.rich || nextBody === body(s),
       'Open this legacy section in Studio and convert it to Markdown first.',

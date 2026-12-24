@@ -2,6 +2,7 @@ import { artGuide, visualRequest } from './art-direction.mjs';
 import { memoryQuery, memoryState, valueQuestion, valueSummary } from './recall.mjs';
 import { valueLinks } from './values.mjs';
 import { agentPlan } from './audience.mjs';
+import { sectionImages } from './markdown-images.mjs';
 import { tagQuery, tagsOf } from './tags.mjs';
 import { boardChain, openComments } from './board-data.mjs';
 import { sectionText, objectInfo, resolvedFeature, checksFor } from './objects.mjs';
@@ -60,7 +61,7 @@ export function sources(plan, hud) {
   for (const s of plan.sections)
     add('section', s.id, s.title, sectionText(s), [s.object?.asset], {
       type: s.object?.kind,
-      media: s.media?.length,
+      media: sectionImages(s).length || undefined,
     });
   for (const s of plan.scenes) {
     const out = plan.links.filter((l) => l.from === s.id || (l.both && l.to === s.id));

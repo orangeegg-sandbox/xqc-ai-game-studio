@@ -1,4 +1,5 @@
 import { agentPlan } from './audience.mjs';
+import { sectionImages } from './markdown-images.mjs';
 import { z } from 'zod';
 import { agents } from './chat-models.mjs';
 import { objectInfo } from './objects.mjs';
@@ -167,7 +168,7 @@ export function linkedImage(plan, id) {
   const selected = candidateFor(asset);
   return selected?.format === 'png'
     ? selected.blob
-    : (plan.sections.find((s) => s.id === id)?.media?.[0]?.blob ??
+    : (sectionImages(plan.sections.find((s) => s.id === id))[0]?.blob ??
         (source?.kind === 'scene' ? plan.scenes.find((s) => s.id === id)?.image : undefined));
 }
 export function cardCover(plan, card) {

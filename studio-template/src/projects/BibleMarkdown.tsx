@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import { CodeXml, Eye, Pencil, Columns2, FileUp, Download } from 'lucide-react';
 import { useText } from '../language';
 import { CopyText, renderMarkdown, type InlineText } from './Markdown';
+import { readBibleImage } from '../../projects/markdown-images.mjs';
+import { BiblePicture, clipboardImages, insertSourceImages, type BibleImages } from './BibleImages';
 import { download } from './api';
 import { sourceKeys, insertMarkdown, type BibleText } from './markdownEditing';
 import type { RichControls } from './RichEditor';
@@ -38,6 +40,7 @@ export function BibleModes({ mode, change }: { mode: BibleMode; change: (mode: B
 
 type Props = {
   id: string;
+  images: BibleImages;
   title: string;
   mode: BibleMode;
   doc: BibleText;
@@ -50,7 +53,18 @@ type Props = {
 
 const limit = 65536;
 
-export function BibleMarkdown({ id, title, mode, doc, onChange, inline, ready, selection, wiki }: Props) {
+export function BibleMarkdown({
+  id,
+  images,
+  title,
+  mode,
+  doc,
+  onChange,
+  inline,
+  ready,
+  selection,
+  wiki,
+}: Props) {
   const ui = useText();
   const [split, show] = useState(true);
   const writing = useRef<HTMLDivElement>(null);
@@ -112,6 +126,10 @@ export function BibleMarkdown({ id, title, mode, doc, onChange, inline, ready, s
   }
   function rendered() {
     let index = 0;
+    function picture(raw: string) {
+      const image = readBibleImage(raw);
+      if (image) return <BiblePicture url={images.urls[image.blob]} image={image} />;
+    }
     return (
       <div className="bm-prose" data-markdown-preview="" ref={preview}>
         {doc.tokens.map((token, i) =>
@@ -122,7 +140,7 @@ export function BibleMarkdown({ id, title, mode, doc, onChange, inline, ready, s
               data-block={token.type}
               id={token.type === 'heading' ? id + '-md-' + index++ : undefined}
             >
-              {renderMarkdown([token], inline)}
+              {renderMarkdown([token], inline, picture)}
             </div>
           ),
         )}
@@ -136,6 +154,7 @@ export function BibleMarkdown({ id, title, mode, doc, onChange, inline, ready, s
           <Suspense fallback={rendered()}>
             <div className="bm-prose">
               <RichEditor
+                images={images}
                 label={ui('Design requirements and acceptance criteria')}
                 placeholder={ui('Add design notes…')}
                 limit={limit}
@@ -216,6 +235,13 @@ export function BibleMarkdown({ id, title, mode, doc, onChange, inline, ready, s
               onKeyDown={sourceKeys}
               onPaste={(e) => {
                 const el = e.currentTarget;
+                const files = clipboardImages(e.clipboardData);
+                if (files.length) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  insertSourceImages(images, el, files);
+                  return;
+                }
                 if (
                   doc.source.length -
                     (el.selectionEnd - el.selectionStart) +

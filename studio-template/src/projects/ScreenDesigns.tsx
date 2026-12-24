@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BookOpen, Columns2, ImagePlus, PanelsTopLeft, Pencil, Pin, Plus, Scan } from 'lucide-react';
 import { sectionText } from '../../projects/objects.mjs';
 import { linkedImage } from '../../projects/board-data.mjs';
+import { sectionImages } from '../../projects/markdown-images.mjs';
 import { useText } from '../language';
 import type { Workspace } from './workspace';
 import { ImageInput, Picture } from './ui';
@@ -82,7 +83,7 @@ function ScreenDetails({
   const ui = useText();
   const [selected, select] = useState<string>();
   const images = [
-    ...new Set([linkedImage(w.plan, item.id), ...(item.media ?? []).map((m) => m.blob)].filter(Boolean)),
+    ...new Set([linkedImage(w.plan, item.id), ...sectionImages(item).map((m) => m.blob)].filter(Boolean)),
   ] as string[];
   const image = images.find((blob) => blob === selected) ?? images[0];
   const brief = sectionText(item);

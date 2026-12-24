@@ -29,7 +29,7 @@ On Windows, [Studio.cmd](Studio.cmd) starts or reopens Studio after the dependen
 
 ## Make your first game plan
 
-1. **Game Bible** — Write one player goal and one way to test it. Edit formatted text directly, switch to [Markdown](docs/studio-plan/evidence/bible-md-source.png) or use Preview to read and cite it.
+1. **Game Bible** — Write one player goal and one way to test it. [Paste a screenshot](docs/guide.md#paste-images-in-game-bible) beside the goal. Edit formatted text directly, switch to [Markdown](docs/studio-plan/evidence/bible-md-source.png) or use Preview to read and cite it.
 2. **Canvas** — Create a board for a location or mechanic. Add an Idea Card, a sketch or a reference image. Link it to the relevant Game Bible section. A story is optional.
 3. **Chat** — Select a card, choose **Local planner → Plan** and try `Develop this idea`. Inspect the proposed changes before approving. Use [chat history](docs/guide.md#find-a-conversation-or-a-project-folder) to organise separate conversations.
 4. **Assets, Game UI, Animations and Sounds** — Describe what the game needs, compare candidate versions and prepare selected files for your engine.

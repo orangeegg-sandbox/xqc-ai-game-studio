@@ -76,9 +76,9 @@ export function markdownTokens(source: string): Token[] {
 }
 
 export type InlineText = (text: string) => ReactNode;
-export function renderMarkdown(tokens: Token[], inline?: InlineText, depth = 0): ReactNode {
+export function renderMarkdown(tokens: Token[], inline?: InlineText, image?: InlineText, depth = 0): ReactNode {
   if (depth > 24) return tokens.map((t) => t.raw).join('');
-  const render = (list: Token[]) => renderMarkdown(list, inline, depth + 1);
+  const render = (list: Token[]) => renderMarkdown(list, inline, image, depth + 1);
   return tokens.map((value, i) => {
     const t = value as MarkedToken;
     switch (t.type) {
@@ -155,7 +155,7 @@ export function renderMarkdown(tokens: Token[], inline?: InlineText, depth = 0):
           </div>
         );
       case 'link': {
-        const content = renderMarkdown(t.tokens, undefined, depth + 1);
+        const content = renderMarkdown(t.tokens, undefined, image, depth + 1);
         const href = safeLink(t.href);
         if (!href) return <Fragment key={i}>{content}</Fragment>;
         return (
@@ -165,7 +165,7 @@ export function renderMarkdown(tokens: Token[], inline?: InlineText, depth = 0):
         );
       }
       case 'image':
-        return t.text || '';
+        return <Fragment key={i}>{image?.(t.raw) ?? t.text}</Fragment>;
       case 'text': {
         const text = t.text.replace(
           /&(amp|lt|gt|quot|#39|nbsp);/g,

@@ -5,6 +5,7 @@ import { proposalFor } from '../../projects/hud-proposal.mjs';
 import { studyHash, teahouseStudy } from '../../projects/teahouse-study.mjs';
 import { Check, Images, LoaderCircle, ImagePlus, Sparkles } from 'lucide-react';
 import { hudReview, referenceOf } from '../../projects/hud-screens.mjs';
+import { sectionImages } from '../../projects/markdown-images.mjs';
 import { useText } from '../language';
 import { api, projectPath, uid, request, message, type Review, type Version, type Plan } from './api';
 import { Dialog, Field, Picture, ImageInput } from './ui';
@@ -24,7 +25,7 @@ export function projectImages(plan: Plan) {
     ...plan.boards.flatMap((b) =>
       b.cards.flatMap((c) => (c.image ? [{ blob: c.image, name: c.title || b.title }] : [])),
     ),
-    ...plan.sections.flatMap((s) => s.media ?? []),
+    ...plan.sections.flatMap(sectionImages),
     ...plan.scenes.flatMap((s) => (s.image ? [{ blob: s.image, name: s.title }] : [])),
     ...(plan.sprites?.characters.flatMap((c) =>
       c.versions.map((v, i) => ({ blob: v.art, name: c.name + ' · v' + (i + 1) })),
