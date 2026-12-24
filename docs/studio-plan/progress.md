@@ -2,9 +2,17 @@
 
 [安裝及啟動](../../README.md#run-studio) · [工作單](persistent.zh-Hant.md) · [使用指南](guide.zh-Hant.md)
 
-開發分支 `codex/studio-projects` 以 `76d33b9` 為基準。2026 年 12 月 23 日，預設分支 `main` 已包含截至 `c0b7029` 的成果。後續驗收以當時的開發版本為準。請按[更新指引](guide.zh-Hant.md#開啟和關閉)核對目前使用的版本。
+使用預設分支 `main`，已有安裝請參閱[更新指引](guide.zh-Hant.md#開啟和關閉)。下方紀錄按驗收日期排列，舊版本的畫面及按鈕位置可能不同。最新操作請見[使用指南](guide.zh-Hant.md)。
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
+
+## 2026 年 12 月 24 日 · 文件樹、關係圖、深色介面與對話復原
+
+[`f4a50dc`](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/commit/f4a50dc5b8fd4e010762d6e3eed35524708f4361) 將[文件樹與關係圖](evidence/document-map-hant.png)接到同一份層級資料。首頁直連的四份文件保持同一層，額外引用以虛線表示。手動移動會保留 Markdown 位置及連結。[編輯畫面](evidence/document-inspector-zh.png)右側可查看大綱。白板、文件及其他工作區共用炭灰色深色介面。
+
+- [資料測試](../../studio-template/tests/document-graph.test.mjs)核對循環引用、獨立頁面、手動指定上層、復原、備份和私隱。此版本共通過 206 項 Node 測試及正式建置。
+- [瀏覽器測試](../../studio-template/scripts/check-document-graph.mjs)檢查搜尋與多標籤篩選、拖放、兩種排列方向、近鄰圖卡連按兩下、繁中窄視窗，以及 61 份文件、同層 12 份子文件的連線。以 SVG 路徑取樣檢查連線沒有穿過文件卡片。
+- [`9b702e1`](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/commit/9b702e100118307d5fc66da69205cc85830853d2) 修正企劃在助理工作期間變更後重新開啟 Chat 會白屏的問題。[離線驗收](../../studio-template/scripts/check-chat-recovery.mjs)涵蓋舊對話、草稿保留及重新批准提案。[操作方法](providers.zh-Hant.md#跨分頁閱讀和編輯企劃)
 
 ## 2026 年 12 月 24 日 · Game Bible 內文圖片
 

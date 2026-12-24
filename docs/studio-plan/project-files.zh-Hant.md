@@ -79,6 +79,10 @@
 
 核對[改動清單](evidence/organize-split.png)後再按 **Approve plan**。助理會搬移整個段落，保留全文及原有引用，並在首頁建立連結。若版本仍然符合，可按 **Undo this change** 一次復原。離線規劃器一次可處理同一份文件最多六個連續可見段落。
 
+在 **Game Bible** 展開「總覽與核心玩法」，就能看見四份子文件。打開戰鬥文件，可從右側「反向連結」回到首頁。所有文件仍然保存在同一個 `game-bible/` 資料夾。[移動文件](guide.zh-Hant.md#整理-game-bible-文件)會調整文件樹的位置，並保留內文連結。
+
+![拆分後的 Battle 與 Town Interaction、Character 和 Party 並列於首頁之下，右側可找到連回首頁的反向連結。](evidence/organize-result.png)
+
 可另試 `建立文件「天氣」並連結總覽` 或 `移動段落「風向」至「天氣」`。使用其他模型時可選 **Project** 範圍，讓助理看到本次可用的文件、段落次序及節錄。詳見[助理操作格式](../project-files.md#split-a-long-overview)。
 
 ## 共用標籤

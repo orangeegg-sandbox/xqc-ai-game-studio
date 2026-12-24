@@ -4,7 +4,9 @@
 
 These nine screenshots document teovg’s original `OPEN_STUDIO` prototype. Some controls and workflows have changed in this fork. The screenshots also show proposed tools, including motion capture, that are still demonstrations.
 
-Some source images, models and sounds were absent from the original checkout. The [local preview service](../studio-template/demo/previews.mjs) fills missing demo images with crops of these reference sheets. Missing GLB models use labelled 2D previews. These stand-ins are confined to the demo. For the current saved-project experience, see [Harbour Sprint](studio-plan/evidence/harbour-workspace.png).
+For the current saved-project interface, see the [Game Bible map](studio-plan/evidence/document-map.png), [document editor](studio-plan/evidence/document-inspector.png) and [Harbour Sprint workspace](studio-plan/evidence/harbour-workspace.png).
+
+Some source images, models and sounds were absent from the original checkout. The [local preview service](../studio-template/demo/previews.mjs) fills missing demo images with crops of these reference sheets. Missing GLB models use labelled 2D previews. These stand-ins are confined to the demo.
 
 ## Planning
 

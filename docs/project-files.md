@@ -96,6 +96,10 @@ Split sections 3–6 into separate documents and link them from Overview & Core 
 
 Check the [proposal](studio-plan/evidence/organize-split.png) before approving. Studio keeps the first two sections, moves the four complete sections into their own pages, and adds a list of links in Overview. Existing section IDs stay the same. Use **Undo this change** to restore the group while the revision still matches. The offline command handles up to six consecutive visible sections at once.
 
+In **Game Bible**, expand **Overview & Core Loop** to see the four child pages. Open **Battle** and look under **Backlinks** in the inspector to return to Overview. All the pages stay in the same `game-bible/` folder. [Moving a page in the tree](guide.md#organize-game-bible-documents) changes its placement without rewriting those links.
+
+![After the split, Battle appears under Overview alongside Town Interaction, Character and Party. The right inspector links back to Overview.](studio-plan/evidence/organize-result.png)
+
 Other examples include `Create document "Weather" and link it to Overview` and `Move section "Wind" to "Weather"`. The built-in planner recognises specific phrases. Connected agents can use normal language in **Project** scope. They get a bounded list of visible pages, section positions, reviewed excerpts and tags.
 
 The [structured operations](../studio-template/projects/project-tools.mjs) below run through Studio's proposal validator. They are useful when implementing a provider. A coding agent outside Studio can use the Markdown format above.

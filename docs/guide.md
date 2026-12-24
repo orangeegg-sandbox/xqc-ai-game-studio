@@ -5,7 +5,7 @@
 | I want to… | Start here |
 | --- | --- |
 | Make my first plan | [Start Studio](#start-studio) · [Saved projects](#start-a-saved-project) · [Write and format](#write-directly-in-game-bible-and-canvas) |
-| Organise my work | [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
+| Organise my work | [Document tree and map](#organize-game-bible-documents) · [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
 | Work outside Studio | [Markdown files](project-files.md) · [Split a page](project-files.md#split-a-long-overview) · [Tags](project-files.md#organise-with-tags) · [Claude Code sessions](project-files.md#resume-in-claude-code) |
 | Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
 | Test an idea | [Combat and art direction](#test-one-game-mechanic-and-its-art-direction) · [Linked workshop](#take-one-design-change-into-a-playable-test) · [Ferry comparison](#try-an-authorised-scene-edit) |
@@ -28,7 +28,7 @@ On a configured Windows checkout, double-click [Studio.cmd](../Studio.cmd). It o
 
 Open [Studio](http://127.0.0.1:5173/). Use the numeric loopback address. Both the development and built preview need the local Node service. Copying `dist/` alone cannot provide project storage, engine controls or chat.
 
-Use the **Settings** gear to select **English** (default) or **繁體中文** and light or dark mode. Your browser saves these choices. Project text and existing chats keep their original language. **Settings → Credits and licences** opens [the attribution page](http://127.0.0.1:5173/?credits=1) in another tab. The licence texts are available locally. Following an external source link opens the corresponding website.
+Use the sun or moon in the top bar to switch between light and charcoal dark mode. In [**Settings**](studio-plan/evidence/settings.png), choose **English** (default) or **繁體中文**. Your browser saves both choices. Project text and existing chats keep their original language. **Settings → Credits and licences** opens [the attribution page](http://127.0.0.1:5173/?credits=1) in another tab. The licence texts are available locally. Following an external source link opens the corresponding website.
 
 ### Update an existing checkout
 
@@ -42,9 +42,8 @@ git fetch origin
 git status -sb
 ```
 
-- **Update the version you use.** If your current branch tracks the matching branch on `origin`, run `git pull --ff-only`. This works on both `main` and a tracked development branch.
-- **Try the development version.** If the feature you need is still on `origin/codex/studio-projects`, use `git switch codex/studio-projects` after fetching, then check the tracking branch and run `git pull --ff-only`. The default installation uses `main`.
-- **Return to the default branch.** Check that `main` includes the features your projects use before running `git switch main` and `git pull --ff-only origin main`. Older builds can reject newer project formats.
+- **Already on `main`?** Run `git pull --ff-only origin main`. The document tree, map and charcoal theme ship on this branch.
+- **On a development branch?** Run `git log --oneline origin/main..HEAD` to check for commits unique to your branch. If your work is saved and the list is empty, run `git switch main` followed by `git pull --ff-only origin main`. If you still rely on unmerged changes, stay on your branch until you have reviewed them. Older builds can reject newer project formats.
 
 If Git reports a missing tracking branch or divergent history, review your local commits before continuing. After updating, repeat the [installation and launch steps](../README.md#run-studio) from inside `studio-template`, starting with `npm ci`. Refresh any open Studio tabs and re-enter temporary provider keys if needed.
 
@@ -72,7 +71,9 @@ Try one small design decision first. In Game Bible, write “The player can see 
 
 ## Organize Game Bible documents
 
-In **Game Bible**, the left panel shows a collapsible document tree. **Overview & Core Loop** is the home page. Direct links to `[[Battle System]]` and `[[Character System]]` from Overview put both pages on the same level. A link from Battle to Character appears as a dashed arrow. The [example map](studio-plan/evidence/document-map.png) uses sample text and tags.
+In **Game Bible**, the left panel shows a collapsible document tree. **Overview & Core Loop** is the home page. Direct links to `[[Battle System]]` and `[[Character System]]` from Overview put both pages on the same level. A link from Battle to Character appears as a dashed arrow. This example uses sample text and tags.
+
+![The four child pages share one row in Map. The selected page’s outline, tags and children appear on the right.](studio-plan/evidence/document-map.png)
 
 - **Add a page.** Hover over a row and choose **+** to create a child. **New document** creates an independent page that can later follow wiki links. Use the arrow keys on document names to navigate. Studio remembers collapsed branches in this browser.
 - **Move a page.** Drag it onto its new parent or use **⋯ → Move document**. **Top level** keeps it separate. **Automatic from wiki links** restores the inferred position. A manual position is saved in the project and its backups. Moving a page keeps its Markdown text, links and visibility settings. Use **Ctrl+Z** to undo.
@@ -81,6 +82,10 @@ In **Game Bible**, the left panel shows a collapsible document tree. **Overview 
 - **Explore the map.** **Project** shows every page. **Local** limits the view to the active page, its parent, children and directly linked pages. Switch between top-down and left-to-right, drag the background to pan or use **Fit**. **Links** toggles dashed references. Solid lines always show the same parents as the tree.
 
 Existing pages follow the shortest route from Overview. Stable document order settles ties. An unlinked page stays at the top level. A loop gets one route through the tree and the remaining references stay visible as links. A manual parent takes priority over automatic placement. Deleting a page keeps its child documents.
+
+In **Doc**, the left tree switches pages. The right inspector lets you jump to a section or heading within the current page. Use **Add tag** below the title or in the inspector. The **Edit**, **Markdown** and **Preview** controls appear in **Doc**.
+
+![Doc view showing the same four linked pages, editable Markdown and an outline in the right inspector](studio-plan/evidence/document-inspector.png)
 
 ## Write directly in Game Bible and Canvas
 
@@ -138,11 +143,11 @@ Open [My projects](http://127.0.0.1:5173/?projects=1) and choose [⋯ beside the
 
 ## Choose a model and asset providers
 
-In a saved project open **Chat**. Use the [bottom-right picker](studio-plan/evidence/chat-live-recent.png) to choose a recent model, set the thinking effort or search **All models** across providers. [Versioned options](studio-plan/evidence/chat-live-versions.png) pass the exact model ID. Default and Latest may change at the provider. Studio checks setup automatically on first send and remembers verified providers separately for this session and project.
+In a saved project open **Chat**. Use the [bottom-right picker](studio-plan/evidence/chat-live-recent.png) to choose a recent model, set the thinking effort or search **All models** across providers. [Versioned options](studio-plan/evidence/chat-live-versions.png) pass the exact model ID. Default and Latest may change at the provider. Studio checks setup automatically on first send and remembers verified providers separately for this session and project. The screenshots use simulated providers. Your model list and available effort levels depend on your setup.
 
 - **Settings → Providers** controls browser defaults and [per-project permissions](studio-plan/evidence/chat-live-settings.png). **Check setup** is optional. Codex uses the local ChatGPT login. Claude Code can return resolved model IDs. AGY lists variants by effort. AGY chat and DeepSeek V4 Pro are text-only.
 - Add images or UTF-8 documents with **+**, paste or drop. Preview attachments before sending. Press Enter to send and Shift+Enter for a newline. **…** opens the message review, scope and handoff controls. A direct attachment stays with that message in local history, outside portable project backups.
-- Use the shield menu to choose **Ask**, **Plan** or **Auto**. [Project access](#give-chat-project-access) controls whether Chat can propose edits. Open the [activity timeline](studio-plan/evidence/chat-v2-progress.png) to follow work. [Formatted answers](studio-plan/evidence/chat-v2-reply.png) use Markdown parsed locally with the MIT-licensed Marked lexer. React renders a limited set of elements and treats raw HTML as text. The two examples use simulated provider replies.
+- Use the [shield menu](studio-plan/evidence/chat-live-mode.png) to choose **Ask**, **Plan** or **Auto**. [Project access](#give-chat-project-access) controls whether Chat can propose edits. Open the [activity timeline](studio-plan/evidence/chat-v2-progress.png) to follow work. [Formatted answers](studio-plan/evidence/chat-v2-reply.png) use Markdown parsed locally with the MIT-licensed Marked lexer. React renders a limited set of elements and treats raw HTML as text.
 - **DeepSeek** accepts a temporary key through the key icon. It is held in the local server's browser session. Reloading starts a new session. **Forget key** removes the current session key. For a persistent setup define `STUDIO_DEEPSEEK_API_KEY` in the host environment before starting Studio. Never put a key in a Vite client variable, the project or a chat message.
 - **Images** can start with Codex Image, Antigravity Image, Gemini API or manual import. Override the starting choice inside the asset, sprite or UI reference editor. **3D model** and **Audio** choose the primary library action. Save a local WAV candidate from a Sounds Lab cue or import a clip. No video generation adapter is installed.
 
@@ -161,7 +166,7 @@ In a saved project, open **Chat** from any tab. Choose a provider and mode, then
 
 The choice follows you across workspaces in the current chat. Check it again after changing chat or provider, reloading Studio or opening an isolated brief. Switching into Ask from Edit project starts with read access. Select **Edit project** in Ask to allow proposals again.
 
-If the project changes while an agent is working, Chat keeps the reply and marks the attempted edit **Not applied**. Check the latest project, then choose **Reuse prompt** on the blocked turn to copy its text into an empty draft. Check the current selection and reattach any files you need. Studio waits for you to send the new request.
+If the project changes while an agent is working, Chat keeps the reply and marks the attempted edit [**Not applied**](studio-plan/evidence/chat-recovered.png). Check the latest project, then choose **Reuse prompt** on the blocked turn to copy its text into an empty draft. Check the current selection and reattach any files you need. Studio waits for you to send the new request.
 
 **Try the Canvas to Game Bible workflow.** In **Local planner**, choose **Edit project** and use `Collect board "Combat" into Game Bible "Combat Design"`. Substitute your board name. This groups the visible notes under card headings, creates or reuses the document and links the new section to the board. For a smaller set, select cards and use `Collect selected cards into Game Bible "Combat Design"`.
 
@@ -205,6 +210,8 @@ An unsupported CLI, missing sign-in or failed lookup can show **Unavailable**. A
 ## Design a game without a story
 
 Open **My projects → Harbour Sprint** for a new local copy of a hydrofoil time trial. Select **Kite 07** on [Boat & handling](studio-plan/evidence/sprint-live-main.png). Use the [Inspector](studio-plan/evidence/sprint-live-inspector.png) to change Grip from 72 to 78. Open Visual references or [Game Bible](studio-plan/evidence/sprint-live-bible.png) to see the same value. Open Assets and select the second hull version for export to switch the artwork across its references.
+
+Use **Open Game Bible alongside** in the top bar to [compare the board and its records](studio-plan/evidence/harbour-workspace.png) side by side. Select the boat’s name on the card to open its full entry.
 
 - Keep a loose sketch on Canvas, use **Promote** to turn it into a shared object, or start with **New object** in a Bible document. **Pin existing** places another instance. Annotations and placement stay local.
 - **New Board** offers Freeform, Moodboard, Flowchart, Spatial, System, Timeline and Custom. Try **Lap loop → Follow flow** or **Boost sequence → Edit timeline**. **Board brief** and **Selection brief** prepare exportable text with the selected sources and arrows.
@@ -289,7 +296,7 @@ This example needs a separate game folder. The repository includes the [adapter]
 4. In **Chat → …**, hover over the question mark, focus it, tap it or press **?** on the checkbox for details. **Esc** closes the hint first. Changing an option does not send a message.
 5. Use the **Settings** gear to select **English** (default) or **繁體中文** and light or dark mode. Preferences are saved in this browser. Project text, game content and existing conversations keep their original language.
 
-[Board and section](studio-plan/evidence/canvas-section.png) · [Full editor](studio-plan/evidence/bible-rich-edit.png) · [Settings](studio-plan/evidence/settings.png) · [Visual Review](studio-plan/evidence/workbench-review.png)
+[Board and section](studio-plan/evidence/canvas-section.png) · [Full editor](studio-plan/evidence/bible-editor.png) · [Settings](studio-plan/evidence/settings.png) · [Visual Review](studio-plan/evidence/workbench-review.png)
 
 ## Design the game interface
 
@@ -369,7 +376,7 @@ npm run check:usage
 npm run check:chat-access
 ```
 
-Use `npm run preview` to open [the built preview](http://127.0.0.1:4173/). Keep the security headers in the Vite config if you use a different local server. To check specific changes, use `check:outlines`, `check:writing`, `check:markdown`, `check:bible`, `check:history`, `check:project-menu` or `check:blank-project` with `npm run`. The [scripts](../studio-template/package.json) and [test history](studio-plan/progress.md) describe additional workflows. Some checks require the external RPG, Aseprite, Blender or a game engine.
+Use `npm run preview` to open [the built preview](http://127.0.0.1:4173/). Keep the security headers in the Vite config if you use a different local server. Run `npm run check:document-graph` for the tree, inspector and map, or `npm run check:chat-recovery` for conversations interrupted by project changes. The [contributor guide](../AGENTS.md#verify-and-hand-off), [scripts](../studio-template/package.json) and [test history](studio-plan/progress.md) describe other checks. Some checks require the external RPG, Aseprite, Blender or a game engine.
 
 `npm test` checks the collection credits and bundled notices against the snapshots, lockfile and installed licence files. `check:local` exercises the credits page in development and production, including the English and Traditional Chinese controls. `check:usage` uses simulated accounts to check quota display and switching without contacting live providers.
 

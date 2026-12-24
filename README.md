@@ -4,9 +4,9 @@ A local workspace for designing and testing a game plan. Write the rules in **Ga
 
 [User guide](docs/guide.md) · [繁體中文指南](docs/studio-plan/guide.zh-Hant.md) · [Examples](#try-an-example) · [Contributor guide](AGENTS.md) · [Credits and licences](CREDITS.md)
 
-![Harbour Sprint showing the boat, handling rule and boost on Canvas beside their shared Game Bible records](docs/studio-plan/evidence/harbour-workspace.png)
+![Game Bible in dark mode. The document tree and map show four systems under Overview & Core Loop. The inspector lists the selected page’s tags, outline and children.](docs/studio-plan/evidence/document-map.png)
 
-*In Harbour Sprint, the boat on the board and the vehicle in the document share one design record. Changing its grip updates every board that uses it.*
+*In this sample, Overview links to four systems. Solid lines show their place in the [document tree](docs/guide.md#organize-game-bible-documents). The dashed arrow shows Battle referencing Character. Select a card to inspect it or double-click to open it.*
 
 ## Run Studio
 
@@ -29,11 +29,19 @@ On Windows, [Studio.cmd](Studio.cmd) starts or reopens Studio after the dependen
 
 ## Make your first game plan
 
-1. **Game Bible** — Write one player goal and one way to test it. [Paste a screenshot](docs/guide.md#paste-images-in-game-bible) beside the goal. Edit formatted text directly, switch to [Markdown](docs/studio-plan/evidence/bible-md-source.png) or use Preview to read and cite it.
+1. **Game Bible** — Write one player goal and one way to test it in **Overview & Core Loop**. [Paste a screenshot](docs/guide.md#paste-images-in-game-bible) beside the goal. Edit formatted text directly, switch to [Markdown](docs/studio-plan/evidence/bible-md-source.png) or use Preview to read and cite it.
 2. **Canvas** — Create a board for a location or mechanic. Add an Idea Card, a sketch or a reference image. Link it to the relevant Game Bible section. A story is optional.
 3. **Chat** — Select a card, choose **Local planner → Plan** and try `Develop this idea`. Inspect the proposed changes before approving. Use [chat history](docs/guide.md#find-a-conversation-or-a-project-folder) to organise separate conversations.
 4. **Assets, Game UI, Animations and Sounds** — Describe what the game needs, compare candidate versions and prepare selected files for your engine.
 5. **Compare and Tasks** — Place a concept beside a screenshot, mark the differences and create a task with a clear acceptance check.
+
+## Organize the Game Bible
+
+Hover over **Overview & Core Loop** and choose **+** to create a child page. Use **New document** for an independent page. Drag a page onto a new parent or choose **⋯ → Move document**. Its Markdown file and references stay in place.
+
+Switch between [Doc](docs/studio-plan/evidence/document-inspector.png) and **Map**. In either view, [search and filter by tag](docs/studio-plan/evidence/document-filters.png) to find a decision without losing its parent pages. **Map → Local** shows the selected page and its nearest connections. **Project** brings the whole map back.
+
+Use the sun or moon button in the top bar to switch between charcoal and light mode. [Settings](docs/studio-plan/evidence/settings.png) also lets you change the interface language. These preferences stay in your browser.
 
 ## Try an example
 
@@ -48,6 +56,10 @@ Open **My projects** to create a local copy of an example. The first six work wi
 | [Hotaru · Linked workshop](docs/guide.md#take-one-design-change-into-a-playable-test) | Change the guard window and test the timing in a Three.js scene. |
 | [Create example and capture](docs/guide.md#try-an-authorised-scene-edit) | Inspect the ferry scene and compare a fixed camera capture against its target. The optional crate edit uses Codex. |
 | [Hotaru Crossing](examples/hotaru-ui/README.md) | Try the external RPG's live UI, sprite and sound editors. The full game must be supplied separately. |
+
+![Harbour Sprint in charcoal mode with the Boat & handling board on the left and the same design records open in Game Bible on the right](docs/studio-plan/evidence/harbour-workspace.png)
+
+*In [Harbour Sprint](docs/guide.md#design-a-game-without-a-story), use **Open Game Bible alongside** to see the boat and its handling rule together. Change Grip on the board and check the same value in the document.*
 
 ## Agents and engine support
 

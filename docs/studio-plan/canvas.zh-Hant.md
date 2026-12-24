@@ -12,6 +12,8 @@
 
 ## 用沒有故事的遊戲試一次
 
+在 **Canvas** 按頂欄的 **Open Game Bible alongside**，可[並排查看白板與文件](evidence/harbour-workspace.png)。點船隻卡片上的船名會開啟完整文件。左側文件樹用來切換文件，右側大綱用來跳到同一頁的段落。詳見[文件樹與關係圖](guide.zh-Hant.md#整理-game-bible-文件)。
+
 1. 在 **Studio ▾ → My projects** 的專案選單，點選 **Harbour Sprint** 下方標示 **Time trial · Shared objects and seven boards · New copy** 的入口。每次點選都會建立一份可編輯的本機副本。以後可從本機專案清單重開該副本。若收到 `HarbourSprint.zip`，也可解壓並用 **Import backup** 選 `Harbour-Sprint.studio.json`。
 2. 在 **Boat & handling** 按 **Kite 07** 卡片的空白處，再按右上角的 **Inspector**。由 **Edit properties** 把 **Grip** 從 72 改為 78。開啟 **Visual references**，再點卡片上的船名，會回到 Game Bible 的同一個物件。兩張白板和設計文件都會顯示 78。
 3. 在 **Assets** 選 **Kite · Hull study**，選第二版，按 **Select for export**。回到白板和 Game Bible，船身會由橙色變成藍色。只預覽另一個候選版本時，仍然顯示先前選定的版本。

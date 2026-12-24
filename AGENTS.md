@@ -17,7 +17,10 @@ The React interface lives in [src/](studio-template/src/). Shared design logic a
 | Area | Entry points |
 | --- | --- |
 | App shell and saved projects | [App.tsx](studio-template/src/App.tsx) · [Studio.tsx](studio-template/src/projects/Studio.tsx) · [workspace.ts](studio-template/src/projects/workspace.ts) |
-| Game Bible and Canvas | [GameBibleTab.tsx](studio-template/src/tabs/GameBibleTab.tsx) · [IdeasCanvasTab.tsx](studio-template/src/tabs/IdeasCanvasTab.tsx) · [CanvasHub.tsx](studio-template/src/projects/CanvasHub.tsx) · [objects.mjs](studio-template/projects/objects.mjs) · [tags.mjs](studio-template/projects/tags.mjs) |
+| Game Bible editor, tree and inspector | [GameBibleTab.tsx](studio-template/src/tabs/GameBibleTab.tsx) · [BibleNavigation.tsx](studio-template/src/projects/BibleNavigation.tsx) · [BibleDocuments.tsx](studio-template/src/projects/BibleDocuments.tsx) · [bible-documents.mjs](studio-template/projects/bible-documents.mjs) |
+| Document relationships and map | [document-graph.mjs](studio-template/projects/document-graph.mjs) · [document-layout.mjs](studio-template/projects/document-layout.mjs) · [BibleMap.tsx](studio-template/src/projects/BibleMap.tsx) · [graph tests](studio-template/tests/document-graph.test.mjs) |
+| Workspace colours and Game Bible layout | [index.css](studio-template/src/index.css) · [studio.css](studio-template/src/projects/studio.css) · [bible-navigation.css](studio-template/src/projects/bible-navigation.css) · [bible-map.css](studio-template/src/projects/bible-map.css) |
+| Canvas, shared objects and tags | [IdeasCanvasTab.tsx](studio-template/src/tabs/IdeasCanvasTab.tsx) · [CanvasHub.tsx](studio-template/src/projects/CanvasHub.tsx) · [objects.mjs](studio-template/projects/objects.mjs) · [tags.mjs](studio-template/projects/tags.mjs) · [DesignTags.tsx](studio-template/src/projects/DesignTags.tsx) |
 | Changes, undo and persistence | [usePlan.ts](studio-template/src/projects/usePlan.ts) · [design.mjs](studio-template/projects/design.mjs) · [model.mjs](studio-template/projects/model.mjs) · [store.mjs](studio-template/projects/store.mjs) |
 | Game-folder guides and Markdown sync | [markdown-pages.mjs](studio-template/projects/markdown-pages.mjs) · [markdown-files.mjs](studio-template/projects/markdown-files.mjs) · [MarkdownFiles.tsx](studio-template/src/projects/MarkdownFiles.tsx) |
 | Local API and file access | [api.ts](studio-template/src/projects/api.ts) · [server.mjs](studio-template/projects/server.mjs) · [files.mjs](studio-template/projects/files.mjs) · [locations.mjs](studio-template/projects/locations.mjs) · [vite.config.ts](studio-template/vite.config.ts) |
@@ -30,13 +33,14 @@ The React interface lives in [src/](studio-template/src/). Shared design logic a
 ## Preserve the workflow
 
 - Game Bible and Canvas share design records. Keep IDs, links and references stable when moving or renaming content. A new project can start without a story, sample content, engine or account.
+- The [document tree and map](docs/guide.md#organize-game-bible-documents) use the same graph. A missing `parentId` follows wiki links, `null` pins a top-level page and an ID pins a parent. Keep extra references as cross-links. Moving a document preserves its Markdown path, prose and visibility. Check cycles, deletion, undo and links to Human only pages.
 - Update saved plans through the existing change and revision checks. Keep older projects readable. Test save, reopen and undo for changes to stored data. Preserve external Markdown edits and surface conflicts before overwriting either version. Generate game-folder instructions in `projects/markdown-pages.mjs`.
 - Keep **Human only** material out of agent context, generated references and handoffs. Treat incoming Markdown, images, plugin data and model replies as untrusted data. Validate permissions, paths, scope and revisions on the server.
 - Keep [project access and approval](docs/guide.md#give-chat-project-access) separate. **Ask** defaults to read-only and requires review if the user enables **Edit project**. **Plan** waits for approval. **Auto** validates supported operations and asks before removal. **Read project** blocks writes in every mode. Use `projectPolicy` in `projects/project-context.mjs` on both sides.
 - Preserve explicit provider and model choices. Never replay a draft on a switch or retry a failed turn with a different provider. [Asset edits](studio-template/projects/asset-edits.mjs) and [local transforms](studio-template/projects/local-media.mjs) operate on reviewed versions. A project operation may save a prompt. Only an explicit user action in the provider dialog can request one generation.
 - Usage checks read account metadata without a model turn. Report only supplied windows and balances. Keep secrets, raw account responses and transcripts out of client preferences, examples, screenshots and Git. Use simulated providers for routine checks. Confirm scope before live account tests, paid generation or changes to a user's game files.
 - Keep the loopback origin, session checks, content security policy and restricted CLI execution intact. Keep `.studio/`, custom project folders, credentials and generated builds outside commits. A portable design backup excludes chat history and unsynced work.
-- Follow the current UI layout. Add English and Traditional Chinese labels through `src/language.tsx` and `src/labels.ts`. Check long text in a narrow dock, keyboard navigation and both themes.
+- Use the shared surface, text and border colours in `src/index.css` for Studio's light and charcoal themes. Add English and Traditional Chinese labels through `src/language.tsx` and `src/labels.ts`. Check long text in a narrow dock, keyboard navigation and both themes.
 
 ## Verify and hand off
 
@@ -51,5 +55,11 @@ From `studio-template/`, run `npm test` for the Node tests and `npm run build` f
 | Local service, credits and shell | `local`, `workspace` |
 
 Use the isolated projects in `scripts/studio-browser.mjs` for browser tests. Review individual scripts before running checks that require external games, engines, credentials or creative tools. The `--with-codex-ferry` option runs a live model test.
+
+### Refresh screenshots after UI changes
+
+Check the [root README](README.md), [Studio overview](docs/studio-plan/README.md), both user guides and any linked walkthroughs that show the changed controls. Keep the [original gallery](docs/upstream-gallery.md) and dated test history identifiable as historical material.
+
+After building, run the relevant browser checks. For example, [`npm run check:document-graph`](studio-template/scripts/check-document-graph.mjs) captures the map, inspector and filters under `.studio/checks/` at the repository root. Inspect the images at reading size, check the labels and captions, then copy only the intended sample PNGs into [docs/studio-plan/evidence/](docs/studio-plan/evidence/). Use disposable examples and simulated accounts. Keep personal projects, local paths and real account details out of the images.
 
 Update user-facing instructions in both languages when behaviour changes. Keep [credits](CREDITS.md) and bundled notices aligned with shipped dependencies and reference snapshots. Check local Markdown links and `git diff --check`. Stage only relevant paths. When publishing, verify the destination and remote commit. The fork is `orangeegg-sandbox/xqc-ai-game-studio`, and its default branch is `main`. Pushing a development branch leaves `main` unchanged.

@@ -2,9 +2,17 @@
 
 [安裝及啟動](../../README.md#run-studio) · [繁體中文指南](guide.zh-Hant.md) · [English guide](../guide.md) · [驗收紀錄及限制](progress.md) · [鳴謝及授權](../../CREDITS.md)
 
-2026 年 12 月 21 日 · 規劃基準 `5f01350` · 第一輪 A 至 E 已在本機完成。[實機前後對照](evidence/real-comparison.png)
+在 **Game Bible** 記下規則，切到「關係圖」查看各系統如何連接。在 **Canvas** 試排構思，再把採用的方案連回文件。從[第一份企劃](guide.zh-Hant.md#從空白企劃開始)或[共用設計物件](canvas.zh-Hant.md)開始。
+
+![深色介面中的 Game Bible。左側文件樹與中央關係圖都顯示「總覽與核心玩法」下的四份系統文件。右側屬性面板顯示標籤、大綱和子文件。](evidence/document-map-hant.png)
+
+*圖中的實線表示上、下層文件，虛線表示戰鬥系統引用角色系統。點一下圖卡可查看文件屬性，連按兩下即可編輯。示例採用測試資料。*
 
 ## 近期進展
+
+**2026 年 12 月 24 日 · 文件樹、關係圖與深色介面**　[整理 Game Bible 文件](guide.zh-Hant.md#整理-game-bible-文件)時可直接建立子文件、拖動調整層級，或按標籤篩選。大綱移至右側[屬性面板](evidence/document-inspector-zh.png)。深色介面採用炭灰色，按頂欄的太陽或月亮即可切換。[白板與文件並排](evidence/harbour-workspace.png)
+
+**2026 年 12 月 24 日 · 內文圖片與對話復原**　可[直接貼上圖片](guide.zh-Hant.md#直接編輯排版後的文字)並調整尺寸和對齊。若助理工作期間企劃已有改動，Chat 會保留回覆，並提供[重用提示詞](providers.zh-Hant.md#跨分頁閱讀和編輯企劃)的選項。
 
 **2026 年 12 月 24 日 · 對話企劃權限**　[從任何分頁整理白板和文件](providers.zh-Hant.md#跨分頁閱讀和編輯企劃)，分開控制資料範圍、修改及審批方式。圖片、音訊及靜態模型可在本機建立修改版本。[每次生成須另行確認](providers.zh-Hant.md#修改素材和確認生成)。
 
@@ -14,7 +22,7 @@
 
 **2026 年 12 月 23 日 · 文件管理**　可在 Game Bible 的文件選單[刪除文件](guide.zh-Hant.md#刪除遊戲設計文件)，並在同一工作階段復原。
 
-**2026 年 12 月 23 日 · 文件和鳴謝**　[目前工作台](evidence/harbour-workspace.png)展示白板和 Game Bible 如何共用同一筆設計。原版示範截圖已整理到[獨立圖集](../upstream-gallery.md)。可從「設定 → 鳴謝及授權」離線查看程式與字型的授權原文。
+**2026 年 12 月 23 日 · 文件和鳴謝**　[海港競速教學](canvas.zh-Hant.md)展示白板和 Game Bible 如何共用同一筆設計。原版示範截圖已整理到[獨立圖集](../upstream-gallery.md)。可從「設定 → 鳴謝及授權」離線查看程式與字型的授權原文。
 
 **2026 年 12 月 23 日 · 遊戲設計文件和白板排版**　[直接在標題、清單和表格內編輯](guide.zh-Hant.md#直接編輯排版後的文字)，也可以檢閱 Markdown 原文。白板卡片及助理留言會保留清單層次，粉紅便條改用一般字體。
 
@@ -53,6 +61,8 @@
 [插件與資料設計](integrations.zh-Hant.md) · [第一輪 Persistent 工作單](persistent.zh-Hant.md) · [放大審閱頁示意圖](visual-review.svg)
 
 ## 第一個值得交付的體驗
+
+以下是 2026 年 12 月 21 日的規劃基準 `5f01350`。第一輪 A 至 E 已在本機完成。[實機前後對照](evidence/real-comparison.png)
 
 你在 Game Bible 寫下「玩家進場就要看見渡輪入口的燈」。你從 Canvas → Flow 選中「渡輪閘口」，重播 Three.js 場景，發現燈被木箱擋住。你圈起木箱，寫下「把它移到右邊，保留鏡頭、碰撞和角色位置」。Studio 原地顯示 Codex 的處理進度、程式差異和重拍結果。你可以沿另一條路走進來，再決定是否接受。
 
