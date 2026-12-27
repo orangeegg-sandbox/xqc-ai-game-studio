@@ -7,6 +7,7 @@ import { randomUUID as uid } from 'node:crypto';
 import { createStore } from '../projects/store.mjs';
 import { emptyPlan } from '../projects/model.mjs';
 import { versionChanges, restoredPlan } from '../projects/version-diff.mjs';
+import { newClip, newEvent } from '../projects/creative.mjs';
 import { projectVersions } from '../projects/versions.mjs';
 
 const section = (title) => ({ id: uid(), title, text: 'Prior text' });
@@ -117,4 +118,35 @@ test('restore of a child from a private document and changed row order are indep
     ['Three', 'Two', 'One'],
   );
   assert.equal(moved.sections[1].document, undefined);
+});
+
+test('restore one clip or event by identity, preserving private versions and unrelated event edits', () => {
+  const current = emptyPlan('Timing study');
+  const lantern = newClip('Lantern', null, 4, 1),
+    other = newEvent('Step');
+  current.creative = { clips: [lantern], events: [other] };
+  const saved = structuredClone(current);
+  saved.creative.clips[0].times[2] = 500;
+  saved.creative.events[0].master = 55;
+  const flash = newEvent('Flash', lantern.id);
+  saved.creative.events.push(flash);
+  saved.humanOnly = [lantern.id];
+  const clipKey = 'clips/' + lantern.id,
+    eventKey = 'events/' + flash.id;
+  assert.deepEqual(
+    versionChanges(current, saved).map((r) => r.key),
+    [clipKey, 'events/' + other.id, eventKey],
+  );
+  const selected = restoredPlan(current, saved, [clipKey]);
+  assert.equal(selected.creative.clips[0].times[2], 500);
+  assert.deepEqual(selected.humanOnly, [lantern.id]);
+  assert.deepEqual(selected.creative.events, current.creative.events);
+  const eventOnly = restoredPlan(current, saved, [eventKey]);
+  assert.ok(eventOnly.humanOnly.includes(flash.id));
+  assert.deepEqual(eventOnly.creative.clips, current.creative.clips);
+  assert.throws(() => restoredPlan(emptyPlan('Without clip'), saved, [eventKey]), /depend/);
+  assert.equal(
+    restoredPlan(emptyPlan('Before'), saved, [clipKey, eventKey]).creative.events[0].clip,
+    lantern.id,
+  );
 });

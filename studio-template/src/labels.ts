@@ -2,6 +2,12 @@ import { traditionalFindings } from '../projects/findings.mjs';
 // Interface copy only. Project titles, notes and other authored content are never looked up here.
 export const traditional = {
   ...traditionalFindings,
+  "Frame times": "幀時間",
+  "Showing the first 80 changes. Expand the full record for the rest.": "只顯示首 80 項修改。請展開完整記錄查看其餘內容。",
+  "Full record": "完整記錄",
+  "Gain": "增益",
+  "Notes": "備註",
+  "Label": "標籤",
   "Asset batch": "素材批次處理",
   "Image and 3D generation in Asset batch": "在素材批次處理中生成圖像及 3D 模型",
   "Generator": "生成方式",

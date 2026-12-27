@@ -6,6 +6,7 @@ import type { Workspace } from './workspace';
 import { api, message, projectPath, type Plan, type Project } from './api';
 import { Dialog } from './ui';
 import './versions.css';
+import { VersionDetail } from './VersionDetail';
 
 type Version = {
   id: string;
@@ -45,7 +46,8 @@ const fields: Record<string, Label> = {
   delivery: 'Engine files',
   rules: 'Rules',
   connectors: 'Plugins',
-  creative: 'Animations',
+  clips: 'Sprite clips',
+  events: 'Event mixer',
 };
 const kinds: Record<string, Label> = { add: 'Add', remove: 'Remove', edit: 'Edit', order: 'Record order' };
 function describe(row: Row) {
@@ -55,25 +57,6 @@ function describe(row: Row) {
     return title || name || when || label || '';
   }
   return '';
-}
-function Detail({ row, side }: { row: Row; side: 'before' | 'after' }) {
-  const value = row[side];
-  if (value === undefined) return <pre>—</pre>;
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    const entries = Object.entries(value).filter(([k, v]) => {
-      if (k === 'id') return false;
-      const other = row[side === 'before' ? 'after' : 'before'] as Record<string, unknown> | undefined;
-      return JSON.stringify(other?.[k]) !== JSON.stringify(v);
-    });
-    return (
-      <pre>
-        {entries
-          .map(([k, v]) => k + '\n' + (typeof v === 'string' ? v : JSON.stringify(v, null, 2)))
-          .join('\n\n') || '—'}
-      </pre>
-    );
-  }
-  return <pre>{typeof value === 'string' ? value : JSON.stringify(value, null, 2)}</pre>;
 }
 
 export function VersionHistory({ w, close, back }: { w: Workspace; close: () => void; back: () => void }) {
@@ -357,7 +340,8 @@ export function VersionHistory({ w, close, back }: { w: Workspace; close: () => 
                         )}
                         <button title={name(r)} aria-pressed={r === selected} onClick={() => focus(r.key)}>
                           <small>
-                            {heading(r)} · {ui(kinds[r.kind])}
+                            {name(r) !== heading(r) ? heading(r) + ' · ' : ''}
+                            {ui(kinds[r.kind])}
                           </small>
                           <b>{name(r)}</b>
                         </button>
@@ -367,16 +351,12 @@ export function VersionHistory({ w, close, back }: { w: Workspace; close: () => 
                   {!visible.length && <small>{ui('No matches')}</small>}
                 </div>
                 {selected && (
-                  <div className="vh-side">
-                    <section>
-                      <small>{from ? label(list.find((v) => v.id === from)!) : ui('Current design')}</small>
-                      <Detail row={selected} side="before" />
-                    </section>
-                    <section>
-                      <small>{label(current)}</small>
-                      <Detail row={selected} side="after" />
-                    </section>
-                  </div>
+                  <VersionDetail
+                    key={selected.key}
+                    row={selected}
+                    left={from ? label(list.find((v) => v.id === from)!) : ui('Current design')}
+                    right={label(current)}
+                  />
                 )}
               </div>
             )}
