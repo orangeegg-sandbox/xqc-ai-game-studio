@@ -72,6 +72,8 @@ await fixture(async ({ page, click, button, save, shot }) => {
   await click('Add to chat');
   await page.getByText('A + B comparison · 3 marks', { exact: true }).waitFor();
   await aligned();
+  await click('Maximize chat');
+  assert.ok(await page.locator('.review-workspace').evaluate((el) => el.inert));
   await click('Review message');
   await page.locator('.compare-previews img').nth(1).waitFor();
   assert.equal(await page.locator('.compare-previews img').count(), 2);
@@ -81,6 +83,9 @@ await fixture(async ({ page, click, button, save, shot }) => {
     .getByText(/其他意見/)
     .waitFor();
   await click('Done');
+  await click('Restore chat to side');
+  assert.ok(!(await page.locator('.review-workspace').evaluate((el) => el.inert)));
+  await page.getByText('A + B comparison · 3 marks', { exact: true }).waitFor();
   await page.getByTitle('Zoom in', { exact: true }).click();
   await page.setViewportSize({ width: 1200, height: 780 });
   await aligned();

@@ -318,10 +318,15 @@ await fixture(
     await chat.getByLabel('Chat message', { exact: true }).fill('Set the first playtest goal.');
     await click('Send plan', chat);
     await button('Approve plan', chat).waitFor();
+    await click('Maximize chat', chat);
+    await button('Restore chat to side', chat).waitFor();
+    assert.equal(await guest.locator('.ch-rail').count(), 0);
+    assert.equal(await button('Chat history', chat).count(), 0);
     assert.equal(calls.length, 1);
     assert.equal(read().core, '');
     await click('Approve plan', chat);
     await chat.locator('.chat-turn[data-status=updated]').waitFor();
+    await click('Restore chat to side', chat);
     assert.equal(read().core, 'Cross before the tide turns.');
     await click('Studio chat', header(page));
     const hostChat = page.locator('.sf-chat');

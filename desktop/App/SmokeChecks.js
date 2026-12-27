@@ -162,6 +162,34 @@
     return { sprite: pic.width + 'x' + pic.height, triangles: mesh.triangles, versions: history.length };
   }
 
+  async function chatPanel(guest = false) {
+    await click('Studio chat', header);
+    const box = await wait('chat editor', () => find('.ct-draft [role=textbox]'));
+    await wait('chat focus', () => document.activeElement === box);
+    const draft = guest ? 'Shared draft' : 'Notes on the boarding bell';
+    // Exercise the native editor input path without a provider call.
+    assert(document.execCommand('insertText', false, draft), 'Could not type into the composer');
+    await click('Maximize chat', '.sf-chat');
+    const panel = await wait('maximized chat', () => find('.ct-window[data-maximized=true]'));
+    const bounds = panel.getBoundingClientRect();
+    assert(bounds.left === 0 && bounds.top === 0 &&
+      Math.abs(innerWidth - bounds.width) < 1 && Math.abs(innerHeight - bounds.height) < 1,
+      'Maximized Chat does not fill the application');
+    assert(find('header.studio-top').inert, 'Hidden workspace can still take focus');
+    if (guest) {
+      await wait('offline shared chat', () => find('.sf-chat')?.innerText.includes('Local planner only'));
+      assert(!find('.ch-rail, .sf-chat [aria-label="Chat history"]'), 'Guest opened host history');
+    } else if (innerWidth >= 830) {
+      await wait('history search', () => find('.ch-rail input[type=search]'));
+    }
+    await click('Restore chat to side', '.sf-chat');
+    await wait('docked chat', () => find('.ct-window[data-maximized=false]'));
+    assert(box === find('.ct-draft [role=textbox]') && box.textContent === draft,
+      'Resizing Chat lost the draft or replaced its editor');
+    await click('Close chat', '.sf-chat');
+    await wait('workspace focus', () => document.activeElement === find('#studio-chat-toggle'));
+  }
+
   async function workspace() {
     await click('Overview', header);
     await click('Version history', 'dialog[open]');
@@ -171,8 +199,7 @@
     await click('Close', 'dialog:has(.vh-root)');
     await click('Queue', header);
     await click('Close Review Queue');
-    await click('Studio chat', header);
-    await click('Close chat', '.sf-chat');
+    await chatPanel();
     for (const [tab, action] of [
       ['Canvas', 'New Board'],
       ['Assets', 'New asset'],
@@ -239,9 +266,7 @@
     await wait('guest editor', () => find(header + 'nav'));
     await click('Game Bible', header + 'nav');
     await wait('shared document', () => find('article[data-bible] section[data-section-id]'));
-    await click('Studio chat', header);
-    await wait('offline shared chat', () => find('.sf-chat')?.innerText.includes('Local planner only'));
-    await click('Close chat', '.sf-chat');
+    await chatPanel(true);
   }
 
   async function end(room) {

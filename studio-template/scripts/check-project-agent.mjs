@@ -35,6 +35,10 @@ await fixture(
     await button('Approve plan').waitFor();
     await page.locator('.cp-diff').waitFor();
     await shot('project-planner');
+    await click('Maximize chat');
+    await button('Restore chat to side').waitFor();
+    await page.locator('.ch-rail .ch-await').waitFor();
+    await shot('chat-panel-plan');
     const popup = page.waitForEvent('popup');
     await click('Rehearse before approval');
     const walk = await popup;
@@ -47,6 +51,8 @@ await fixture(
     assert.equal(read().revision, original.revision);
     await click('Approve plan');
     await page.locator('[data-status=updated]').waitFor();
+    await page.locator('.ch-rail .ch-await').waitFor({state:'hidden'});
+    await click('Restore chat to side');
     assert.equal(calls.length, 0);
     const project = read(),
       p = project.plan;
