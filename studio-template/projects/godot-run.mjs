@@ -107,7 +107,7 @@ export async function runGodot(game, target, signal, interactive = false) {
   signal.throwIfAborted();
   const exe = godotBinary(game);
   requireThat(exe, missing, 409);
-  const { path, camera: cameraPath, width, height, frames } = target;
+  const { path, camera: cameraPath = '', width, height, frames } = target;
   const root = mkdtempSync(join(tmpdir(), 'studio-godot-'));
   const output = join(root, 'view.png'),
     log = join(root, 'engine.log');

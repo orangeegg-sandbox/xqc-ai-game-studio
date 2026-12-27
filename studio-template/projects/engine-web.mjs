@@ -49,11 +49,22 @@ export async function webBuild(game, target, signal) {
         return;
       let type = types.get(extname(path).toLowerCase());
       if (path === 'index.html') type = 'text/html';
-      if (path === 'studio-game.json' || /^(?:assets?|scenes?|levels?|data)\/.+\.json$/i.test(path))
+      if (
+        path === 'studio-game.json' ||
+        path === 'cue.json' ||
+        /^(?:assets?|scenes?|levels?|data)\/.+\.json$/i.test(path)
+      )
         type = 'application/json';
       if (!type) return;
       if (assets.size >= 1000) return false;
       const { bytes } = gameFile(dir, path, budget);
+      if (path === 'cue.json') {
+        try {
+          if (JSON.parse(gameText(bytes))?.format !== 'studio-cue-1') return;
+        } catch {
+          return;
+        }
+      }
       budget -= bytes.length;
       mime.set(path, type);
       assets.set(path, bytes);

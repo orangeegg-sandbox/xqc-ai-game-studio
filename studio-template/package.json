@@ -58,6 +58,8 @@
     "check:review": "node scripts/check-review.mjs",
     "check:ferry": "node scripts/check-ferry.mjs",
     "pack:temple": "node scripts/pack-temple.mjs",
+    "pack:harbour": "node scripts/pack-harbour.mjs",
+    "check:harbour": "node scripts/check-harbour.mjs",
     "pack:aseprite": "node scripts/pack-aseprite.mjs",
     "pack:windows": "powershell.exe -NoProfile -NonInteractive -File ../desktop/Package.ps1",
     "check:windows": "powershell.exe -NoProfile -NonInteractive -File ../desktop/Check.ps1",
