@@ -23,7 +23,10 @@ await fixture(
       rail = page.locator('.cx-rail'),
       toolbar = page.locator('.cx-toolbar');
     const label = (name, where = page) => where.getByLabel(name, { exact: true });
-    const plugin = () => click('Project plugins', rail);
+    const plugin = async () => {
+      await click('Project plugins', rail);
+      await label('Plugin engine', dialog).waitFor();
+    };
     const artifact = async (name, node = dialog, host = page) => {
       const event = host.waitForEvent('download');
       await click(name, node);
