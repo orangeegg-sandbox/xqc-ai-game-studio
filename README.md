@@ -2,19 +2,19 @@
 
 Design a game in **Game Bible** and **Canvas**, test it in your own game folder and compare the result with your references. Studio saves the project locally. The offline planner, editor and asset tools work without an AI account.
 
-[Windows app](docs/windows-desktop.md) · [User guide](docs/guide.md) · [繁體中文指南](docs/studio-plan/guide.zh-Hant.md) · [Examples](#try-an-example) · [Contributor guide](AGENTS.md) · [Credits and licences](CREDITS.md)
+[Windows app](docs/windows-desktop.md) · [User guide](docs/guide.md) · [繁體中文指南](docs/studio-plan/guide.zh-Hant.md) · [Chat controls](#focus-on-a-conversation) · [Examples](#try-an-example) · [Contributor guide](AGENTS.md) · [Credits and licences](CREDITS.md)
 
-![Game Bible in dark mode. Mira’s character page is open on the left. Her parent document in Markdown and the game overview in Preview are stacked on the right.](docs/studio-plan/evidence/bible-splits.png)
+![Lantern Harbour in Studio with the Boarding bell section selected in Game Bible and a conversation about the same design open on the right.](docs/studio-plan/evidence/chat-panel-dock-en.png)
 
-*Keep the rules in sight while writing a character. In this [three-pane example](docs/guide.md#split-the-editor), the left editor, Markdown source and preview each scroll independently.*
+*How will players know when to board if the sound is muted? Select a Game Bible section and open **Chat** to discuss it. Use the diagonal arrows beside **×** to [expand the conversation](#focus-on-a-conversation). The example uses a simulated reply.*
 
 ## Run Studio
 
-**Windows app.** With a trusted local build, run the per-user installer or extract the whole portable ZIP and open `GameStudio.exe`. The [Windows guide](docs/windows-desktop.md) covers WebView2, build instructions, the local profile and optional update checks. Both packages include their own Node runtime.
+**Windows app.** [Build a local package](docs/windows-desktop.md#build-and-check-a-local-package) or use a trusted release when available. Run the per-user installer or extract the entire portable ZIP and open `GameStudio.exe`. Both packages include Node.js. A source checkout contains the build scripts and requires the setup below.
 
 **From source.** Install [Node.js](https://nodejs.org/) **22.12 or newer** with npm. Windows is the primary tested platform. Chrome with WebGL is needed for automated browser captures and checks.
 
-Clone the repository and start Studio. A normal clone checks out `main`. If you are reading a development branch on GitHub, [check which version you want](docs/guide.md#update-an-existing-checkout) before opening a project saved with newer features.
+A normal clone checks out `main`, which includes the Chat panel and Game Bible split editors.
 
 ```sh
 git clone https://github.com/orangeegg-sandbox/xqc-ai-game-studio.git
@@ -37,7 +37,7 @@ Open a saved project and choose **Settings → Collaboration**. Choose the invit
 
 A **Viewer** reads the shared design. A **Reviewer** can also leave comments and [pin feedback](docs/studio-plan/evidence/reviewer-pin.png). The default **Editor** role can read, change and export the entire design, including Human only pages. Reserve it for trusted co-designers. Editors can share cursors on Canvas and in Game Bible.
 
-**Guest AI access starts off.** Editors can use the offline planner. The host can enable provider use for the session and keep individual editors on **Local only**. [Roles, permissions and revocation](docs/shared-workspace.md)
+**Guest AI access starts off.** Editors can use the offline planner and [shared Chat](#focus-on-a-conversation). The host’s private conversations remain hidden from guests. The host can enable provider use for the session and keep individual editors on **Local only**. [Roles, permissions and revocation](docs/shared-workspace.md)
 
 ## Make your first game plan
 
@@ -58,9 +58,21 @@ Hover over **Overview & Core Loop** and choose **+** to create a child page. Use
 
 In a saved project's full-page **Game Bible**, right-click a document in the tree and choose **Open to the right** or **Open below**. To read a parent while writing a child, choose **Open parent to the right** beside the breadcrumb. [Split, resize and close panes](docs/guide.md#split-the-editor).
 
+![Game Bible in dark mode. Mira’s character page is open on the left. Her parent document in Markdown and the game overview in Preview are stacked on the right.](docs/studio-plan/evidence/bible-splits.png)
+
+*Keep the rules in sight while writing a character. In this [three-pane example](docs/guide.md#split-the-editor), the left editor, Markdown source and preview each scroll independently.*
+
 Switch between [Doc](docs/studio-plan/evidence/document-inspector.png) and [Map](docs/studio-plan/evidence/document-map.png). In either view, [search and filter by tag](docs/studio-plan/evidence/document-filters.png) to find a decision without losing its parent pages. **Map → Local** shows the selected page and its nearest connections. **Project** brings the whole map back.
 
 Use the sun or moon button in the top bar to switch between charcoal and light mode. [Settings](docs/studio-plan/evidence/settings.png) also lets you change the interface language. These preferences stay in your browser.
+
+## Focus on a conversation
+
+In a saved project, **Shift-click Chat** to fill the Studio window. Pin a discussion you want to revisit. Search by keyword or filter by category in the sidebar. Click the conversation title to open [Chat history](docs/guide.md#find-a-conversation-or-a-project-folder).
+
+![The same Boarding signal conversation maximized, with project history on the left and the selected Game Bible section above the draft.](docs/studio-plan/evidence/chat-panel-en.png)
+
+Use **Ctrl+Alt+I** to focus the message box. In Chat, **Ctrl+Shift+Enter** switches layouts. **Esc** or **Dock** restores the editor and its previous sidebar width. Your draft, attachments and any running reply stay in place. [All Chat controls and shortcuts](docs/guide.md#focus-and-maximize-chat)
 
 ## Try an example
 
@@ -89,8 +101,6 @@ For a shorter exercise, open **My projects** to create a local copy of one of th
 **Working on Studio itself?** The [repository's AGENTS.md](AGENTS.md) maps features to implementation files and checks. Keep private game folders separate from the application source.
 
 Use **Ctrl+K** with `#Core` to [find tagged decisions](docs/project-files.md#organise-with-tags) across the Game Bible and Canvas. In Chat, the planner can [split a long document](docs/project-files.md#split-a-long-overview) into linked pages while retaining the original sections.
-
-For a [full-window conversation](docs/guide.md#focus-and-maximize-chat), **Shift-click Chat** in a saved project or use the maximize icon in the dock. **Ctrl+Alt+I** focuses the message box. **Esc** returns to the dock. Search, pin and switch conversations in the [Chat sidebar](docs/studio-plan/evidence/chat-panel-en.png).
 
 **Settings → Providers** configures Codex, Claude Code, Antigravity (AGY), DeepSeek API and asset tools. Choose a model in Chat. Provider requests may use your account allowance. [Provider setup](docs/guide.md#choose-a-model-and-asset-providers)
 

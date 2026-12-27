@@ -6,7 +6,7 @@
 
 Use Windows 10 or 11 on x64 with the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Most current Windows computers already have it. The application includes Node.js, .NET and its web interface. Development tools, npm, a browser server and a GitHub login are unnecessary for normal use.
 
-1. Obtain the installer or portable ZIP and `SHA256SUMS.txt` from the same trusted [release](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/releases). Compare the SHA-256 digest before opening the package. For example, run `Get-FileHash -Algorithm SHA256 .\GameStudio-Setup-v1.0.0-windows-x64.exe` in PowerShell. Local builds are unsigned. Check the origin of any build before opening it.
+1. [Build the packages locally](#build-and-check-a-local-package) or download an installer or portable ZIP with its matching `SHA256SUMS.txt` from a trusted [release](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/releases) when available. The source checkout excludes the packaged app. Compare the package digest with the matching line in `SHA256SUMS.txt` before opening it. For the local build below, run `Get-FileHash -Algorithm SHA256 .\GameStudio-Setup-v1.0.1-windows-x64.exe` in the output folder. Local builds are unsigned.
 2. Run **GameStudio-Setup-vX.Y.Z-windows-x64.exe**, check the destination and choose **Install**. Setup defaults to a per-user, versioned folder under `%LOCALAPPDATA%\Programs\Orangeegg\GameStudio`. The optional Start menu shortcut points at the selected version. There is no administrator prompt or registry registration in this installer. Windows can still show a publisher warning for an unsigned build.
 3. Alternatively, extract the entire **GameStudio-vX.Y.Z-windows-x64.zip** into an empty folder and run **GameStudio.exe**. Keep the companion files beside it. The ZIP is a portable application folder. Data stays in the Windows account so different versions see the same projects.
 4. Close any earlier desktop version before opening the new one. Closing the main window asks Studio to save pending design changes, stops the private local service and ends hosted collaboration and game previews. Wait for an active generation or export to finish before closing. If Studio cannot verify a save, return to the editor to resolve it or explicitly discard unsaved changes.
@@ -38,11 +38,11 @@ On a Windows x64 build machine, use the [repository prerequisites](../AGENTS.md)
 ```powershell
 npm ci --ignore-scripts --no-audit --no-fund
 npm test
-npm run pack:windows -- -Version 1.0.0
-npm run check:windows -- -Version 1.0.0
+npm run pack:windows -- -Version 1.0.1
+npm run check:windows -- -Version 1.0.1
 ```
 
-The first package build restores the locked Microsoft WebView2 SDK, self-contained .NET 10.0.14 runtimes and the official [Node 26.15.0 ZIP](https://nodejs.org/dist/v26.15.0/SHASUMS256.txt) with a pinned digest. Artifacts remain under `.studio/windows/v1.0.0/`. The rebuild command `npm run pack:windows -- -Version 1.0.0 -Offline` reuses the local npm installation and the build cache under `.studio/desktop-cache/`. Use `-SkipWebBuild` only if the latest production web build already passed.
+The first package build restores the locked Microsoft WebView2 SDK, self-contained .NET 10.0.14 runtimes and the official [Node 26.15.0 ZIP](https://nodejs.org/dist/v26.15.0/SHASUMS256.txt) with a pinned digest. This example creates the installer, ZIP and `SHA256SUMS.txt` in `.studio/windows/v1.0.1/` at the repository root. The files stay local until you publish a release. The rebuild command `npm run pack:windows -- -Version 1.0.1 -Offline` reuses the local npm installation and the build cache under `.studio/desktop-cache/`. Use `-SkipWebBuild` only if the latest production web build already passed.
 
 The Windows check validates both digests, extracts the real installer in a disposable directory and rejects a second extraction over it. With development tools removed from the test process PATH, it launches the installed WebView twice and verifies the final save, reopen and private service shutdown. It exercises workspace tabs, linked folders, version comparison, local asset workers, the offline library, guest roles and the desktop update UI. Both host and guest checks type an unsent draft, maximize Chat, dock it and verify that the same editor and text survived.
 
@@ -59,7 +59,7 @@ Folder selection and release metadata are simulated. A damaged download, unexpec
 
 使用 Windows 10 或 11 x64，並安裝 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。大部分新電腦已備有此元件。應用程式已附上 Node.js、.NET 和工作區介面，一般使用毋須開發工具或 GitHub 帳戶。
 
-1. 從可信的[版本頁面](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/releases)下載同一版本的安裝程式或 ZIP 及 `SHA256SUMS.txt`，先用 PowerShell 的 `Get-FileHash` 比對檔案。自行建立的套件未經簽署，開啟前請核對來源。
+1. 原始碼倉庫不包含安裝檔。可[在本機建立套件](#build-and-check-a-local-package)，或在有可信的[公開版本](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/releases)時，下載同一版本的安裝程式或 ZIP 及 `SHA256SUMS.txt`。按上方步驟建立的套件存放在倉庫根目錄的 `.studio/windows/v1.0.1/`。本機套件未經簽署，開啟前請核對來源，並用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 比對檔案雜湊值。
 2. 執行 **GameStudio-Setup-vX.Y.Z-windows-x64.exe**，核對資料夾後按 **安裝**。預設安裝在目前帳戶的 `%LOCALAPPDATA%\Programs\Orangeegg\GameStudio`，每個版本各有資料夾。可選擇加入開始功能表捷徑。另一方法是將整份 ZIP 解壓到空白資料夾，再執行 **GameStudio.exe**。
 3. 同一帳戶的不同版本共用 `%LOCALAPPDATA%\Orangeegg\xQc AI Game Studio\.studio` 下的預設企劃、聊天記錄和外部企劃登記。介面偏好另存於 `WebView`，原有連接埠被佔用時可能重設。曾用自訂位置建立的外部企劃可從 **我的專案 → 開啟 Studio 企劃資料夾** [直接連結](studio-plan/project-files.zh-Hant.md#連結現有的-studio-企劃)，保留對話及版本。原本儲存在其他設定檔私人目錄的企劃需先匯出再匯入設計備份，備份不含聊天記錄、未儲存的草稿或實機連線。
 4. 關閉主視窗時會嘗試儲存設計，再結束私人本機服務、協作和預覽。若無法確認儲存成功，可返回編輯器處理問題。先等候生成及匯出完成。移除桌面版時只需移除應用程式版本資料夾及捷徑，並保留資料夾內的企劃備份和自訂企劃位置。

@@ -10,6 +10,8 @@ On a narrow window the Game Bible gives the page more room. Use **Expand table o
 
 At [1024 pixels](evidence/large-bible-1024.png), opening Chat left 561 pixels for the document text in the test project, up from 300. The test checks that the top bar, Chat title and close button remain usable at 740–1366 pixels. At 690 pixels and below Chat opens over the workspace and blocks interaction behind it.
 
+For a longer reply, use the diagonal arrows beside **×** to [maximize Chat](../guide.md#focus-and-maximize-chat). Below 830 pixels, the conversation list folds away. Click the conversation title to search history. **Esc** or **Dock** returns to the previous view.
+
 ### Work on a large Canvas
 
 Use **Search boards and cards** to reach a distant card. The search index, minimap, links and underlying design still include offscreen cards. On boards with 48 or more cards, the editor renders the area around the viewport, keeps the active text card mounted and fetches direct image references as they approach. Opening Chat keeps the board zoom.
@@ -48,6 +50,8 @@ The report is written to `.studio/checks/large-workspace.json` in the repository
 ## 大型企劃的編輯操作
 
 在較窄的視窗同時打開 Game Bible 和對話時，文件樹會收起，讓頁面保留足夠寬度。按路徑左方的「展開目錄」可再次查看文件樹。選取文件或按 **Esc** 即可收起。段落標題旁的 **⋯** 可開啟比較與決策等操作。加闊視窗後會恢復原來的目錄偏好。視窗闊度在 690 像素或以下時，對話會覆蓋工作區，防止誤觸後方內容。
+
+要閱讀較長的回覆，可按 **×** 旁的斜箭嘴[放大對話](providers.zh-Hant.md#放大及聚焦對話)。視窗闊度不足 830 像素時，左方的對話清單會自動收起。按對話標題仍可搜尋紀錄。按 **Esc** 或「還原側欄」返回原本的版面。
 
 白板有 48 張或以上卡片時，只在可見範圍和鄰近區域繪製卡片，直接引用的圖片會在接近時載入。搜尋及縮圖仍包含整塊白板。開啟對話會保留縮放比例。拖曳時先預覽，放開後才儲存一次。按 **Ctrl+Z** 可一次復原。如果協作者在拖曳期間已移動或刪除同一卡片，Studio 會保留對方的改動並提示重試。
 

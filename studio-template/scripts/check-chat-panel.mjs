@@ -305,6 +305,7 @@ await fixture(
     assert.equal(await body.textContent(), section.text);
     assert.equal(await body.locator('pre').count(), 0);
     assert.equal(await draft.innerText(), note);
+    await shot('chat-panel-dock-en');
     await click('Close chat', chat);
     await click('Toggle light or dark mode', header);
     await click('Settings', header);
@@ -328,6 +329,8 @@ await fixture(
     }
     await size.click();
     await within(false);
+    await waitFocus();
+    await shot('chat-panel-dock-zh');
     // Open directly from Canvas before the rich editor has been mounted.
     // On the dev server Strict Mode replays the editor's layout effect.
     const other = store.create('Second workspace');

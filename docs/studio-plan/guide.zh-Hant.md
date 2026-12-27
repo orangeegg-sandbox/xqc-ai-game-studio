@@ -24,7 +24,7 @@
 
 在版本庫根目錄用 `git remote -v` 確認 `origin` 指向 `orangeegg-sandbox/xqc-ai-game-studio`，再執行 `git fetch origin` 及 `git status -sb`。
 
-- 已在 `main` 時，執行 `git pull --ff-only origin main`。這個分支已包含文件樹、關係圖和炭灰色深色介面。
+- 已在 `main` 時，執行 `git pull --ff-only origin main`。這個分支已包含[對話面板](providers.zh-Hant.md#放大及聚焦對話)和 [Game Bible 分割編輯器](#分割編輯器)。
 - 仍在開發分支時，先用 `git log --oneline origin/main..HEAD` 查看尚未合併的提交。若清單為空且工作已儲存，先執行 `git switch main`，再執行 `git pull --ff-only origin main`。若仍需使用未合併的功能，請先保留原分支並核對改動。舊版本可能無法開啟新版格式。
 - 若 Git 提示分支已分歧或缺少追蹤分支，先核對本機提交。更新成功後，到 `studio-template` 從 `npm ci` 那一行開始執行[安裝及啟動指令](../../README.md#run-studio)。重新整理已開啟的分頁，按需要重新輸入臨時金鑰。
 
@@ -36,7 +36,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 
 ## 選擇起點
 
-**放大對話**　在企劃內按住 **Shift** 點擊「對話」，或按側欄右上方的斜箭嘴。**Ctrl+Alt+I** 可聚焦輸入框，**Esc** 可返回側欄。[對話面板及快捷鍵](providers.zh-Hant.md#放大及聚焦對話)
+**放大對話**　在已儲存的企劃內按住 **Shift** 點擊「對話」，或按側欄右上方的斜箭嘴。**Ctrl+Alt+I** 可聚焦輸入框，**Esc** 可返回側欄。[對話面板及快捷鍵](providers.zh-Hant.md#放大及聚焦對話)
 
 **選擇助理和模型**　在已儲存的企劃按 **Chat**。在右下角選模型、版本和推理強度，直接輸入訊息即可。首次送出會自動檢查連接。按 **＋** 附圖或文字檔，盾牌選 Ask、Plan 或 Auto，**…** 查看引用範圍及匯出工作稿。見[模型、附件和工作進度](providers.zh-Hant.md)。
 

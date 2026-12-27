@@ -4,11 +4,13 @@
 
 在 **Game Bible** 記下規則，切到「關係圖」查看各系統如何連接。在 **Canvas** 試排構思，再把採用的方案連回文件。從[第一份企劃](guide.zh-Hant.md#從空白企劃開始)或[共用設計物件](canvas.zh-Hant.md)開始。
 
-![Game Bible 三個窗格。左邊編輯 Mira 的角色設定，右上查看角色系統的 Markdown 原文，右下預覽遊戲總覽。](evidence/bible-splits-zh.png)
+![《螢燈渡口》的 Game Bible 和對話並排顯示。右邊的對話正在討論左邊選取的登船提示。](evidence/chat-panel-dock-zh.png)
 
-*試用[分割編輯器](guide.zh-Hant.md#分割編輯器)，一邊編輯子文件，一邊查閱上層規則。圖中的文件取自測試企劃。*
+*玩家關掉聲音後，怎樣知道可以上船？選取 Game Bible 段落，再開啟「對話」討論。按右上角 **×** 旁的斜箭嘴即可[放大對話](providers.zh-Hant.md#放大及聚焦對話)。圖中使用模擬回覆。*
 
 ## 近期進展
+
+**2026 年 12 月 27 日 · 對話面板**　在已儲存的企劃按住 **Shift** 點擊「對話」，即可在[完整視窗](evidence/chat-panel-zh-1450.png)搜尋、分類及釘選對話。按 **Ctrl+Alt+I** 回到輸入框，按 **Esc** 還原側欄。切換時會保留草稿、附件和處理中的回覆。[操作方法與快捷鍵](providers.zh-Hant.md#放大及聚焦對話)
 
 **2026 年 12 月 27 日 · 從設計到遊戲**　先存一個[設計版本](../design-versions.md#比較與還原設計版本)，在 [Game Bible 檢閱程式修改](../game-code.md#從遊戲聖經實作需求)，再用[現有遊戲](../engine-bridge.zh-Hant.md)擷取兩種尺寸。Unity、Unreal 和自訂引擎可交回畫面和數值。
 
@@ -21,6 +23,8 @@
 **2026 年 12 月 27 日 · 共同編輯企劃**　在已儲存的企劃開啟「設定 → 協作」，分開傳送邀請連結和加入碼。編輯者可在瀏覽器編輯 Game Bible 和畫布、上傳素材、使用共用對話和試玩 Three.js 預覽。[協作步驟及權限](guide.zh-Hant.md#與隊友共同編輯企劃)
 
 **2026 年 12 月 24 日 · Game Bible 多窗格**　在已儲存企劃的全頁編輯器，按文件路徑旁的「在右側開啟上層文件」。再於文件樹右鍵點選另一份文件，選「在下方開啟」，就能排成圖中的三個窗格。[操作方法與快捷鍵](guide.zh-Hant.md#分割編輯器)
+
+![Game Bible 三個窗格。左邊編輯 Mira 的角色設定，右上查看角色系統的 Markdown 原文，右下預覽遊戲總覽。](evidence/bible-splits-zh.png)
 
 **2026 年 12 月 24 日 · 文件樹、關係圖與深色介面**　[整理 Game Bible 文件](guide.zh-Hant.md#整理-game-bible-文件)時可直接建立子文件、拖動調整層級，或按標籤篩選。大綱移至右側[屬性面板](evidence/document-inspector-zh.png)。深色介面採用炭灰色，按頂欄的太陽或月亮即可切換。[白板與文件並排](evidence/harbour-workspace.png)
 

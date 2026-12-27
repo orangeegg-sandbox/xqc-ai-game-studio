@@ -50,7 +50,7 @@ git fetch origin
 git status -sb
 ```
 
-- **Already on `main`?** Run `git pull --ff-only origin main`. The document tree, map and charcoal theme ship on this branch.
+- **Already on `main`?** Run `git pull --ff-only origin main`. This includes [full-window Chat](#focus-and-maximize-chat) and [Game Bible split editors](#split-the-editor).
 - **On a development branch?** Run `git log --oneline origin/main..HEAD` to check for commits unique to your branch. If your work is saved and the list is empty, run `git switch main` followed by `git pull --ff-only origin main`. If you still rely on unmerged changes, stay on your branch until you have reviewed them. Older builds can reject newer project formats.
 
 If Git reports a missing tracking branch or divergent history, review your local commits before continuing. After updating, repeat the [installation and launch steps](../README.md#run-studio) from inside `studio-template`, starting with `npm ci`. Refresh any open Studio tabs and re-enter temporary provider keys if needed.
@@ -208,7 +208,11 @@ In a saved project, **Ctrl+Z** restores the document and its sections during the
 
 ## Focus and maximize Chat
 
-In a saved project, click **Chat** to type beside your work. Drag the divider to set a comfortable width. For a longer conversation, click the diagonal arrows beside **Close chat**, or **Shift-click Chat** in the Studio toolbar to open the full panel directly.
+In a saved project, select a Game Bible section and click **Chat**. Its title appears under the conversation name. Drag the divider to resize the dock. In this example, the designer is checking whether players can recognise the boarding signal with the sound muted.
+
+![Docked Chat beside the Boarding bell section. The maximize button is just to the left of the close button at the top right of the dock.](studio-plan/evidence/chat-panel-dock-en.png)
+
+Click the diagonal arrows beside **×** to give the conversation the entire Studio window. You can also **Shift-click Chat** in the toolbar to open this view directly. The selected section moves above the input box. The unsent line about keyboard focus stays in the draft.
 
 ![A full Studio conversation with the project’s pinned and recent chats on the left, a formatted answer in the centre and the active Game Bible section above the composer. The reply is from an offline test.](studio-plan/evidence/chat-panel-en.png)
 
@@ -220,7 +224,7 @@ In a saved project, click **Chat** to type beside your work. Drag the divider to
 | Close Chat and return to the Studio toolbar | **×** in the top right |
 
 - Use **New chat** for a different topic. Search the current project, select a category, or hover over a conversation to pin or rename it. The icon next to the title hides the sidebar. In a narrow window the sidebar folds away. Click the conversation title to open the [full catalogue](#find-a-conversation-or-a-project-folder).
-- The same conversation stays open as you resize it. Your unsent text, attachments, model, approval mode and reading position carry across. A [running reply](studio-plan/evidence/chat-panel-working.png) continues without a second request. The project selection and access control move above the composer. A [plan awaiting approval](studio-plan/evidence/chat-panel-plan.png) still requires your decision.
+- The same conversation stays open as you resize it. Your unsent text, attachments, model, approval mode and reading position carry across. A [running reply](studio-plan/evidence/chat-panel-working.png) continues without a second request. A [plan awaiting approval](studio-plan/evidence/chat-panel-plan.png) still requires your decision.
 - Chat fills the current Studio window. **Dock** returns to the previous width and workspace. Closing Chat keeps the draft in this tab. Save any unsent text separately before refreshing the page or quitting Studio.
 - An invited editor can expand the shared chat. The host’s private conversations stay out of the guest window.
 

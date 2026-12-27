@@ -15,11 +15,17 @@ The test started with a blank project and no connected engine. Two people design
 | A change in screen orientation shrank the text on every round trip. | Scale type and corner radius with the shorter edge of the frame. | Change 1280×720 to 720×1280 and back. The original font size survives. |
 | Highlighted-text handoff could be hard to verify while the page loaded. | Mount the active section immediately and give the brief preview and acceptance criteria more space. | [Export a sentence](studio-plan/evidence/implementation-brief.png) and check that nearby notes stay out. |
 
+## Chat beside the editor and in the full window
+
+The [panel check](../studio-template/scripts/check-chat-panel.mjs) follows one conversation from [Game Bible](studio-plan/evidence/chat-panel-dock-en.png) into [full-window Chat](guide.md#focus-and-maximize-chat). The simulated provider received the question once, even when the user switched layouts mid-reply. The checks also confirmed that resizing preserved the draft, attachment, Markdown selection and reading position. Returning to an earlier conversation restored its draft. Typing did not reload the history list.
+
+After `npm run build`, run `npm run check:chat-panel` in `studio-template/`. Run `npm run check:chat-panel -- --dev` to check focus on first open and repeated opens in React Strict Mode. Both checks use disposable projects and simulated replies. They cover English and Traditional Chinese, both themes, and widths from 390 to 1450 pixels. The [Windows check](windows-desktop.md#build-and-check-a-local-package) also verified host and guest drafts in WebView2. Refreshing the page or quitting Studio still discards unsent drafts.
+
 ## Production workflows
 
 The follow-up used separate Studio and game folders. A successful project save, a game-file change and a verified game frame are distinct outcomes. Studio keeps their approvals and recovery paths separate.
 
-The local integration passed 291 Node tests and 61 distinct workflow checks across the full run and focused reruns. The final production build passed all 12 checks repeated after the connection and Chat changes. Windows packaging was verified separately. [Timing results](studio-plan/large-workspace.md#local-verification) include the remaining pauses on tab switches.
+Before the full-window Chat update, the production workflows passed 291 Node tests and 61 distinct workflow checks across the full run and focused reruns. That build passed all 12 checks repeated after the connection and Chat changes. Windows packaging was verified separately. [Timing results](studio-plan/large-workspace.md#local-verification) include the remaining pauses on tab switches.
 
 | Workflow | Verified behaviour | Reproduce it |
 | --- | --- | --- |
