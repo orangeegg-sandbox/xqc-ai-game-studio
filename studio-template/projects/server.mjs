@@ -25,6 +25,7 @@ import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
 import { syncMarkdown } from './markdown-files.mjs';
 import { createGames } from './games.mjs';
+import { createEngineBridge } from './engine-bridge.mjs';
 import { characterService } from './characters.mjs';
 import { createJobs } from './jobs.mjs';
 import { imageLimit, requireThat, StudioError } from './files.mjs';
@@ -67,6 +68,7 @@ export function studioHandler(storageRoot, options = {}) {
   const desktop = options.desktop ?? localDesktop;
   let picking = false;
   const games = createGames(store, options);
+  const engine = createEngineBridge(store, { ...options, games });
   const jobs = createJobs(store, games, { ...options, onTurn: collaboration.turn });
   const assets = assetService(store, jobs, options);
   const characters = characterService(store, games, jobs, { ...options, assets });
@@ -171,10 +173,12 @@ export function studioHandler(storageRoot, options = {}) {
           const token = randomBytes(32).toString('hex');
           for (const [key, session] of sessions)
             if (Date.now() - session.last >= 12 * 3600000) {
+              engine.release(session);
               sessions.delete(key);
             }
           if (sessions.size >= 128) {
             const old = sessions.keys().next().value;
+            engine.release(sessions.get(old));
             sessions.delete(old);
           }
           sessions.set(token, { last: Date.now(), grants: new Map() });
@@ -183,6 +187,7 @@ export function studioHandler(storageRoot, options = {}) {
         token = req.headers['x-studio-session'];
         session = sessions.get(token);
         if (!session || Date.now() - session.last >= 12 * 3600000) {
+          if (session) engine.release(session);
           sessions.delete(token);
           throw new StudioError('Reopen the local Studio session.', 401);
         }
@@ -266,13 +271,14 @@ export function studioHandler(storageRoot, options = {}) {
       if (path === 'locations' && req.method === 'GET')
         return send({ base: store.base, separator: sep, browse: !!desktop.choose });
       if (path === 'locations/browse' && req.method === 'POST') {
-        z.strictObject({}).parse(await readBody(req, 128));
+        const { purpose } = z.strictObject({ purpose: z.literal('engine').optional() })
+          .parse(await readBody(req, 128));
         requireThat(desktop.choose && !picking, 'Use the open folder picker or paste a folder path.', 409);
         const controller = new AbortController();
         res.once('close', () => controller.abort());
         picking = true;
         try {
-          return send({ parent: await desktop.choose(controller.signal) });
+          return send({ parent: await desktop.choose(controller.signal, purpose) });
         } finally {
           picking = false;
         }
@@ -320,6 +326,15 @@ export function studioHandler(storageRoot, options = {}) {
       const project = /^projects\/([a-f0-9-]{36})(?:\/(.+))?$/.exec(path);
       if (project) {
         const [, id, action] = project;
+        // Native folder capabilities belong to this host session only. They
+        // cannot be imported via shared design data or guessed by a guest.
+        if (!guest && action === 'engine' && req.method === 'GET') return send(engine.status(session, id));
+        if (!guest && action?.startsWith('engine/') && req.method === 'POST') {
+          const controller = new AbortController();
+          res.once('close', () => controller.abort());
+          const body = await readBody(req, 16384);
+          return send(await engine.request(session, id, action.slice(7), body, controller.signal));
+        }
         if (req.method === 'GET') {
           if (!action) return send(guest ? store.get(id) : games.describe(store.get(id)));
           if (action === 'location') return send({ path: store.folder(id) });
@@ -426,6 +441,7 @@ export function studioHandler(storageRoot, options = {}) {
               !jobs.active.has(id) &&
                 !preparing.has(id) &&
                 !games.busy(id) &&
+                !engine.busy(id) &&
                 !assets.busy(id) &&
                 !characters.busy(id),
               'A project operation is in progress. Wait for it to finish before deleting.',
@@ -461,6 +477,7 @@ export function studioHandler(storageRoot, options = {}) {
             closeStory(id);
             jobs.closeProject(id);
             for (const client of sessions.values()) {
+              engine.disconnect(client, id);
               if (client.deletion?.review.project === id) delete client.deletion;
               for (const [agent, grant] of client.grants)
                 if (grant.project === id) client.grants.delete(agent);
@@ -778,6 +795,7 @@ export function studioHandler(storageRoot, options = {}) {
   }
   handle.dispose = () => {
     collaboration.close();
+    engine.dispose();
     sessions.clear();
     jobs.dispose();
     games.dispose();

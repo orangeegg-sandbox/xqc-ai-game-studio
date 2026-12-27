@@ -114,6 +114,7 @@ test('host keeps the invitation secret separate from the URL, guests, status and
   for (const endpoint of [
     'projects',
     'locations',
+    project + '/engine',
     'projects/' + other.id,
     project + '/location',
     project + '/agent/history',
@@ -134,6 +135,9 @@ test('host keeps the invitation secret separate from the URL, guests, status and
     project + '/agent/usage/codex',
     project + '/assets/edit',
     project + '/play',
+    ...['connect','disconnect','inspect','refresh','propose','apply','restore','play','stop','capture'].map(
+      (action) => project + '/engine/' + action,
+    ),
   ])
     assert.equal((await a.call(endpoint, {})).status, 403, endpoint);
   assert.equal(

@@ -463,6 +463,7 @@ export function Chat({
     mark.status !== 'resolved' &&
     !project.connection?.external &&
     project.proofs?.[tied.active] &&
+    !project.proofs[tied.active].mode &&
     project.connection?.connected &&
     !project.connection.error;
   const marks: Mark[] = comparisonNotes(tied, selection);

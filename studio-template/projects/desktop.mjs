@@ -34,7 +34,7 @@ try {
 export const desktop = {
   choose:
     process.platform === 'win32'
-      ? async (signal) => {
+      ? async (signal, purpose) => {
           const executable = join(
             process.env.SystemRoot,
             'System32',
@@ -43,9 +43,13 @@ export const desktop = {
             'powershell.exe',
           );
           try {
+            const script = purpose === 'engine'
+              ? picker.replace('a parent folder for the new project', 'an existing game folder')
+                  .replace('$dialog.ShowNewFolderButton = $true', '$dialog.ShowNewFolderButton = $false')
+              : picker;
             const { stdout } = await promisify(execFile)(
               executable,
-              ['-NoProfile', '-NonInteractive', '-STA', '-Command', picker],
+              ['-NoProfile', '-NonInteractive', '-STA', '-Command', script],
               { windowsHide: true, timeout: 300000, maxBuffer: 16384, signal },
             );
             return stdout || null;

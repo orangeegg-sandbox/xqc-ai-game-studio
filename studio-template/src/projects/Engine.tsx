@@ -1,6 +1,8 @@
 import { textNow, useLanguage } from '../language';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Check, Play, Plug, AlertTriangle, LogOut, ArrowUpRight } from 'lucide-react';
+import { Camera, Check, Play, Plug, AlertTriangle, LogOut, ArrowUpRight, FolderOpen } from 'lucide-react';
+import { engineNames } from '../../projects/design.mjs';
+import { useExistingGame } from './EngineBridge';
 import {
   api,
   isGuest,
@@ -62,8 +64,16 @@ export function playerWindow() {
 }
 export function verifiedPlayer(address: string) {
   const url = new URL(address);
-  if (isGuest && url.origin === location.origin && !url.username && !url.password &&
-      /^\/preview\/[0-9a-f]{36}\/$/.test(url.pathname) && !url.search && !url.hash) return url;
+  if (
+    isGuest &&
+    url.origin === location.origin &&
+    !url.username &&
+    !url.password &&
+    /^\/preview\/[0-9a-f]{36}\/$/.test(url.pathname) &&
+    !url.search &&
+    !url.hash
+  )
+    return url;
   if (
     isGuest ||
     url.protocol !== 'http:' ||
@@ -112,6 +122,7 @@ export function useEngine(
   reviewFrame: (review: string) => void,
   notify: (text: string) => void,
   openDelivery: () => void,
+  onImplement?: (sectionId: string) => void,
 ) {
   const { ui, language } = useLanguage();
   const [modal, show] = useState<'connection' | 'capture' | 'play' | null>(null);
@@ -121,6 +132,14 @@ export function useEngine(
   const [build, identify] = useState('');
   const abort = useRef<AbortController | null>(null);
   const { project } = editor;
+  const game = useExistingGame({
+    editor,
+    openDelivery,
+    onImplement,
+    reviewFrame,
+    playerWindow,
+    verifiedPlayer,
+  });
   const connection = project.connection;
   const bound = !!(connection?.external || connection?.connected || connection?.savedScene);
   const enabled = connection?.connected && !connection.error;
@@ -244,6 +263,13 @@ export function useEngine(
   }
   function controls(r: Review) {
     if (isGuest) return null;
+    if (!r.hudScreen && game.linked)
+      return (
+        <button className="sf-btn primary" onClick={() => game.open(r.sections[0], r.id, true)}>
+          {game.canPlay ? <Camera /> : <FolderOpen />}
+          {game.canPlay ? ui('Run & compare') : ui('Inspect scenes')}
+        </button>
+      );
     return enabled ? (
       <>
         <button className="sf-btn" disabled={working} onClick={() => run('play', r)}>
@@ -276,6 +302,21 @@ export function useEngine(
       <div className="sf-stack">
         {modal === 'connection' && (
           <>
+            {!isGuest && (
+              <button
+                className={bound ? 'sf-btn' : 'sf-btn primary'}
+                disabled={working}
+                onClick={() => {
+                  close();
+                  game.open();
+                }}
+              >
+                <FolderOpen />
+                {game.linked
+                  ? engineNames[game.linked] + ' · ' + ui('Inspect scenes')
+                  : ui('Open existing game')}
+              </button>
+            )}
             <button
               className="sf-btn"
               onClick={() => {
@@ -420,10 +461,24 @@ export function useEngine(
     </Dialog>
   );
   return {
-    panel,
+    panel: (
+      <>
+        {panel}
+        {game.panel}
+      </>
+    ),
     controls,
+    linked: game.linked,
+    canPlay: game.canPlay,
+    openExisting: (sectionId?: string) => game.open(sectionId),
+    name: game.linked ? engineNames[game.linked] : enabled ? 'Three.js' : undefined,
     connect: () => show('connection'),
-    play: (r?: Review) => (enabled ? void run('play', r) : show('connection')),
+    play: (r?: Review) =>
+      game.linked && !r?.hudScreen
+        ? game.open(r?.sections[0], r?.id, true)
+        : enabled
+          ? void run('play', r)
+          : show('connection'),
     enabled,
   };
 }
@@ -433,6 +488,31 @@ export function Evidence({ project, version }: { project: Project; version: Vers
   const proof = project.proofs?.[version.id];
   if (version.source !== 'capture') return null;
   if (!proof) return <div className="sf-info">{ui('The capture record could not be verified.')}</div>;
+  if (proof.mode === 'native')
+    return (
+      <details className="rv-proof">
+        <summary>
+          <b className="good">
+            <Check />
+            {ui('Game capture')}
+          </b>
+          <span>
+            {engineNames[proof.platform]} · {proof.size.join(' × ')} · {proof.build.slice(0, 8)}
+          </span>
+          <span className="push">{ui('Capture details ▾')}</span>
+        </summary>
+        <div>
+          <p className="sf-path">{proof.scene}</p>
+          <p>
+            {proof.viewpoint || ui('Game camera')} · {proof.frame}
+            {ui(' frames')} · {new Date(proof.captured).toLocaleString(language)}
+          </p>
+          <small>
+            {proof.engineRevision} {ui('· evidence')} {proof.id}
+          </small>
+        </div>
+      </details>
+    );
   if (proof.mode)
     return (
       <details className="rv-proof">
