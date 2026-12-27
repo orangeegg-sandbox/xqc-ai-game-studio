@@ -31,6 +31,7 @@ export function harbourKit() {
     });
     const fromFile = (path) => readFileSync(new URL(path, import.meta.url));
     const photo = fromFile('../../examples/lantern-harbour/lantern.png');
+    const before = fromFile('../../examples/lantern-harbour/before.png');
     const pier = fromFile('../public/harbour-target.png');
     const sheet = lanternSheet(),
       bell = wave(),
@@ -92,7 +93,8 @@ export function harbourKit() {
     cue.document = boarding.id;
     const change = section(
       'Pier 3 caption',
-      'For the Godot preview, change the **Mode** label from “Local preview” to “Pier 3”. Keep its position and colour.\n\nFor the browser preview, change the label on the **play** button in index.html from “Play” to “Ring bell”. Keep the existing ID, keyboard behaviour and timing.',
+      'For the Godot preview, change the **Mode** label from “Local preview” to “Pier 3”. Keep its position and colour.\n\nFor the browser preview, change the label on the **play** button in index.html from “Play” to “Ring bell”. Keep the existing ID, keyboard behaviour and timing.\n\n**Before the change · Godot**\n\n' +
+        writeBibleImage({ name: 'Original Godot caption', blob: digest(before) }),
       boarding.id,
     );
     const direction = section(
@@ -229,7 +231,7 @@ export function harbourKit() {
         target: { kind: 'section', id: change.id },
       },
     ];
-    const item = store.make(plan, media(photo, pier, sheet), new Map(), media(bell, wood), media(prop));
+    const item = store.make(plan, media(photo, pier, sheet, before), new Map(), media(bell, wood), media(prop));
     const backup = store.backup(item.id, item.plan);
     const imported = store.copy(backup);
     const game = creativePack(store, imported.id, {
