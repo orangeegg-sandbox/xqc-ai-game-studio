@@ -23,6 +23,7 @@ import { visibility } from '../../projects/audience.mjs';
 import { useText } from '../language';
 import { api, isGuest, message, projectPath, request, type Project, type Section } from './api';
 import { Dialog } from './ui';
+import { CaptureKit } from './CaptureKit';
 import type { usePlan } from './usePlan';
 import './engine-bridge.css';
 
@@ -60,6 +61,8 @@ type Options = {
 };
 type Focus = { section?: string; review?: string; run?: boolean };
 type Selection = Focus & {
+  plugin?: string;
+  kit?: boolean;
   path?: string;
   camera?: string;
   size?: string;
@@ -73,6 +76,12 @@ type Send = <T>(action: string, data: object, signal: AbortSignal) => Promise<T>
 const resolutions = ['1280x720', '1920x1080', '1024x640', '720x1280'];
 const runnable = (kind: Kind, path: string) =>
   kind === 'godot' || (['three', 'custom'].includes(kind) && /(^|\/)index\.html$/.test(path));
+const kitEngine = (kind: Kind, path: string) =>
+  kind === 'custom' ||
+  (kind === 'unity' && /^Assets\/.+\.unity$/i.test(path)) ||
+  (kind === 'unreal' && /^Content\/.+\.umap$/i.test(path))
+    ? kind
+    : undefined;
 const hint = {
   godot: 'project.godot',
   three: 'index.html · package.json',
@@ -101,6 +110,7 @@ export function useExistingGame(options: Options) {
   return {
     linked: game?.kind,
     canPlay: !!game && game.scenes.some((path) => runnable(game.kind, path)),
+    canKit: !!game && game.scenes.some((path) => kitEngine(game.kind, path)),
     open: (section?: string, review?: string, run = false) => {
       if (!isGuest) open({ section, review, run });
     },
@@ -147,6 +157,7 @@ function EngineBridge({
   const [selection, select] = useState<Selection>(() => ({
     ...saved,
     run: focus.run,
+    kit: false,
     ...(focus.section ? { section: focus.section, review: focus.review } : {}),
     ...(focus.review ? { review: focus.review } : {}),
   }));
@@ -216,7 +227,10 @@ function EngineBridge({
       remember(next);
       const path =
         run && !runnable(next.kind, selection.path ?? '')
-          ? next.scenes.find((p) => runnable(next.kind, p))
+          ? (next.scenes.find((p) => runnable(next.kind, p)) ??
+            (kitEngine(next.kind, selection.path ?? '')
+              ? selection.path
+              : next.scenes.find((p) => kitEngine(next.kind, p))))
           : selection.path;
       await inspect(next, path, signal);
     });
@@ -288,7 +302,9 @@ function EngineBridge({
     if (!pending.current) close();
   };
   const canRun = !!(scene?.hash && game && runnable(game.kind, scene.path));
-  const inRun = selection.run && canRun;
+  const kit = scene && game && kitEngine(game.kind, scene.path);
+  const inKit = !!kit && !!(selection.kit || (selection.run && !canRun));
+  const inRun = selection.run && canRun && !inKit;
   const ready = game?.kind !== 'godot' || !!game.executable;
   const camera = scene?.cameras.includes(selection.camera ?? '') ? selection.camera : '';
   const size = selection.size ?? resolutions[0];
@@ -315,6 +331,18 @@ function EngineBridge({
       for (const key of Object.keys(saved)) delete saved[key as keyof Selection];
       allowPicker((await api<{ browse: boolean }>('locations').catch(() => ({ browse: false }))).browse);
     });
+  }
+  function captured(current: Project, result: { item: Project; review: string }, signal: AbortSignal) {
+    if (!mounted.current || signal.aborted) return;
+    if (editor.latest.current !== current) {
+      fail(ui('Game frame saved. Export your draft before reopening this project.'));
+      return;
+    }
+    saved.review = result.review;
+    saved.section = section?.id;
+    editor.replace(result.item);
+    close();
+    reviewFrame(result.review);
   }
   function run(action: 'play' | 'capture') {
     if (!game || !scene || !trusted || pending.current) return;
@@ -345,16 +373,7 @@ function EngineBridge({
             { ...payload, sizes: second ? [size, second] : [size], section: section?.id, review: review?.id },
             signal,
           );
-          if (!mounted.current || signal.aborted) return;
-          if (editor.latest.current !== current) {
-            fail(ui('Game frame saved. Export your draft before reopening this project.'));
-            return;
-          }
-          saved.review = result.review;
-          saved.section = section?.id;
-          editor.replace(result.item);
-          close();
-          reviewFrame(result.review);
+          captured(current, result, signal);
         }
       } catch (e) {
         tab?.close();
@@ -490,7 +509,7 @@ function EngineBridge({
                     disabled={!game.scenes.length}
                     onChange={(e) => {
                       const path = e.target.value;
-                      pick({ camera: '', node: '' });
+                      pick({ camera: '', node: '', plugin: '' });
                       work('inspect', (s) => inspect(game, path, s));
                     }}
                   >
@@ -504,7 +523,7 @@ function EngineBridge({
                   {ui('Game Bible requirement')}
                   <select
                     value={section?.id ?? ''}
-                    onChange={(e) => pick({ section: e.target.value || 'none', review: '' })}
+                    onChange={(e) => pick({ section: e.target.value || 'none', review: '', plugin: '' })}
                   >
                     <option value="">{ui('No linked requirement')}</option>
                     {visible.sections.map((s) => (
@@ -528,14 +547,32 @@ function EngineBridge({
                 </details>
               )}
               <div className="sf-line eb-tabs">
-                <button className="sf-btn" aria-pressed={!inRun} onClick={() => pick({ run: false })}>
+                <button
+                  className="sf-btn"
+                  aria-pressed={!inRun && !inKit}
+                  onClick={() => pick({ run: false, kit: false })}
+                >
                   <Boxes />
                   {ui('Inspect')}
                 </button>
                 {canRun && (
-                  <button className="sf-btn" aria-pressed={!!inRun} onClick={() => pick({ run: true })}>
+                  <button
+                    className="sf-btn"
+                    aria-pressed={!!inRun}
+                    onClick={() => pick({ run: true, kit: false })}
+                  >
                     <Play />
                     {ui('Run & compare')}
+                  </button>
+                )}
+                {kit && (
+                  <button
+                    className="sf-btn"
+                    aria-pressed={inKit}
+                    onClick={() => pick({ run: false, kit: true })}
+                  >
+                    <Camera />
+                    {ui('Capture kit')}
                   </button>
                 )}
                 {onImplement && (
@@ -554,7 +591,23 @@ function EngineBridge({
                   </button>
                 )}
               </div>
-              {scene && inRun ? (
+              {scene && kit && inKit ? (
+                <CaptureKit
+                  key={[scene.path, section?.id].join('/')}
+                  editor={editor}
+                  token={game.token}
+                  scene={scene}
+                  engine={kit}
+                  selected={selection.plugin ?? ''}
+                  select={(plugin) => pick({ plugin })}
+                  section={section}
+                  review={review}
+                  reviews={reviews}
+                  chooseReview={(review) => pick({ review })}
+                  work={work}
+                  done={captured}
+                />
+              ) : scene && inRun ? (
                 <div className="sf-stack eb-run">
                   <div className="eb-pair">
                     {game.kind === 'godot' && (
@@ -690,9 +743,15 @@ function EngineBridge({
                   apply={(p) => write('apply', p.ticket, p.revision)}
                 />
               ) : null}
-              {!canRun && !busy && (
+              {!canRun && !busy && !inKit && (
                 <div className="sf-line eb-actions">
-                  <p>{ui('Play and capture support Godot text scenes and static web builds.')}</p>
+                  <p>
+                    {ui(
+                      kit
+                        ? 'Use Capture kit to bring back a frame from your editor.'
+                        : 'Play and capture support Godot text scenes and static web builds.',
+                    )}
+                  </p>
                   <button
                     className="sf-btn push"
                     onClick={() => {

@@ -474,8 +474,8 @@ test('Unity YAML, Unreal modules, binary maps and custom scenes have safe read-o
   );
   f.write('Assets/Hero.prefab', '%YAML 1.1\n--- !u!1 &12\nGameObject:\n  m_Name: Hero\n');
   const unity = await f.connect('unity');
-  assert.deepEqual(unity.scenes, ['Assets/Hero.prefab', 'Assets/Start.unity']);
-  const scene = await f.call('inspect', { path: unity.scenes[1] });
+  assert.deepEqual(unity.scenes, ['Assets/Start.unity', 'Assets/Hero.prefab']);
+  const scene = await f.call('inspect', { path: unity.scenes[0] });
   assert.equal(scene.nodes.length, 1);
   assert.equal(scene.nodes[0].name, 'Dock');
   assert.deepEqual(scene.nodes[0].properties, []);

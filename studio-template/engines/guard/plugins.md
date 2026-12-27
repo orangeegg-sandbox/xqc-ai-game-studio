@@ -93,3 +93,5 @@ The **Godot test** download includes an editor plugin. In a trusted Godot 4.7 pr
 The supplied guard scene reads its JSON on startup. Turn off **Read Json At Start** on the root to test Inspector overrides. Press **P** to write its runtime report. Other games supply their own reporting code. The starter and editor plugin are separate from installation of the JSON manifest in Studio.
 
 Only the built-in Lantern Guard contract includes playable Three.js and Godot starters. Studio can exchange data with Unity, Unreal and custom projects that have a compatible reader. A new mapping does not install a runner, execute engine scripts, monitor a folder or transmit the game source.
+
+For a screenshot and selected values together, connect an existing game and use [Capture kit](../../../docs/engine-bridge.md#bring-a-screenshot-back-from-unity-unreal-or-a-custom-engine). The [engine helpers](../capture/README.md) produce a matched PNG and report. Approving that pair saves a manual Compare version and updates the latest check. Unity reads serialized script fields during Play. Unreal reads editor properties. Custom games can supply either kind of snapshot.
