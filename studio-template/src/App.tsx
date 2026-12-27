@@ -1,5 +1,5 @@
 import { useText } from './language';
-import { lazy, Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import type { GalleryAssetItem, GameId, InlinePromptSegment } from './types/studio';
 import {
@@ -11,7 +11,6 @@ import {
 } from './utils/studioAdapters';
 import {chatTarget, type Workspace } from './projects/workspace';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
-import Brief from './projects/Brief';
 import CardActivity from './projects/CardActivity';
 import { DirectionDialog } from './projects/DesignAccess';
 import { CanvasNav,BoardDialog,BoardActions } from './projects/CanvasHub';
@@ -22,22 +21,17 @@ import type { Report } from './projects/intelligence';
 import './projects/planning.css';
 import './projects/canvas-hub.css';
 import { RecordDecision } from './projects/Decisions';
-import EngineDelivery from './projects/EngineDelivery';
 import {focusedIds} from '../projects/project-context.mjs';
-import { Chat } from './projects/Chat';
+import './projects/chat.css';
 import Tasks,{NewTask,queueTasks,taskLink} from './projects/Tasks';
 import {screens} from './projects/hud-layout';
 import {events as soundEvents} from '../projects/hotaru-audio.mjs';
 import { TopBar, type StudioTab } from './components/TopBar';
-import { ResourceLibrary } from './components/ResourceLibrary';
-import { CommandPalette } from './components/CommandPalette';
-import { ReviewQueueDrawer, type DrawerQueueItem } from './components/ReviewQueueDrawer';
+import type { DrawerQueueItem } from './components/ReviewQueueDrawer';
 import { HelpModal, AskCodexPopover } from './components/HelpAndAskModals';
 import { MediaLightbox } from './components/MediaLightbox';
 import { ResizeHandle, usePanelWidth } from './components/ResizeHandle';
 import { ModuleTour } from './components/ModuleTour';
-import { IdeasCanvasTab } from './tabs/IdeasCanvasTab';
-import Plugins from './projects/Plugins';
 import { Settings } from './components/Settings';
 import { isGuest } from './projects/api';
 import { useSharing } from './projects/Sharing';
@@ -46,11 +40,26 @@ import { LivePointers } from './projects/LivePointers';
 import { Providers } from './projects/Providers';
 import { useProviders } from './projects/ProviderState';
 import { openHotaru } from './projects/Engine';
-import { GameBibleTab } from './tabs/GameBibleTab';
-
-import { SystemsStoryTab } from './tabs/SystemsStoryTab';
-
 import type { AttachedMedia } from './components/FloatingPromptBox';
+
+const IdeasCanvasTab = lazy(() => import('./tabs/IdeasCanvasTab').then(m => ({default:m.IdeasCanvasTab})));
+const GameBibleTab = lazy(() => import('./tabs/GameBibleTab').then(m => ({default:m.GameBibleTab})));
+const SystemsStoryTab = lazy(() => import('./tabs/SystemsStoryTab').then(m => ({default:m.SystemsStoryTab})));
+const Chat = lazy(() => import('./projects/Chat').then(m => ({default:m.Chat})));
+const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({default:m.CommandPalette})));
+const ReviewQueueDrawer = lazy(() => import('./components/ReviewQueueDrawer').then(m => ({default:m.ReviewQueueDrawer})));
+const ResourceLibrary = lazy(() => import('./components/ResourceLibrary').then(m => ({default:m.ResourceLibrary})));
+const EngineDelivery = lazy(() => import('./projects/EngineDelivery'));
+const Plugins = lazy(() => import('./projects/Plugins'));
+const Brief = lazy(() => import('./projects/Brief'));
+
+// Defer these chunks until the first interaction. Closing a dock must keep
+// its in-progress chat, queue state or local delivery rollback available.
+function OnFirstOpen({open,children}:{open:boolean;children:ReactNode}) {
+  const [started, start] = useState(open);
+  useEffect(()=>{if (open) start(true)},[open]);
+  return open || started ? <Suspense fallback={null}>{children}</Suspense> : null;
+}
 
 const Sounds = lazy(()=>import('./projects/Sounds'));
 const Animations = lazy(()=>import('./projects/Animations'));
@@ -1002,8 +1011,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           {local.newBoard&&<BoardDialog w={local} navigate={navigate}/>}
           {local.author&&<ObjectDialog w={local} navigate={navigate}/>}
 
-          <EngineDelivery w={local}/>
-          {local.pluginsOpen && <Plugins w={local}/>}
+          <OnFirstOpen open={local.deliveryOpen}><EngineDelivery w={local}/></OnFirstOpen>
+          {local.pluginsOpen && <Suspense fallback={null}><Plugins w={local}/></Suspense>}
           {local.deciding && (
             <RecordDecision
               w={local}
@@ -1015,8 +1024,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
               }}
             />
           )}
-          {local.brief&&<Brief plan={local.contextPlan} hud={local.project.connection?.hud} initial={local.brief}
-            close={()=>local.openBrief(undefined)} stage={text=>{local.openBrief(undefined);local.attach(undefined);local.stageBrief(text);openChat()}}/>}
+          {local.brief&&<Suspense fallback={null}><Brief plan={local.contextPlan} hud={local.project.connection?.hud} initial={local.brief}
+            close={()=>local.openBrief(undefined)} stage={text=>{local.openBrief(undefined);local.attach(undefined);local.stageBrief(text);openChat()}}/></Suspense>}
           {local.implementation && !isGuest && <Suspense fallback={null}>
             <GameCode w={local} initial={local.implementation} close={()=>local.implement(undefined)}/>
           </Suspense>}
@@ -1273,6 +1282,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
               />
             )}
             <div className="workbench project-chat" hidden={!local.chat} style={{ width: chatWidth }}>
+              <OnFirstOpen open={local.chat}>
               <Chat
                 workspace={reviewing ? 'review' : activeTab}
                 canvasRequest={local.canvasRequest}
@@ -1311,6 +1321,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 busy={local.setAgentBusy}
                 go={local.openReview}
               />
+              </OnFirstOpen>
             </div>
           </>
         )}
@@ -1333,7 +1344,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 darkMode ? 'bg-slate-950 border-slate-700' : 'bg-white border-slate-200'
               }`}
             >
-              <GameBibleTab
+              <Suspense fallback={null}><GameBibleTab
                 local={local}
                 dataset={dataset}
                 activeGame={activeGame}
@@ -1353,12 +1364,13 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 }}
                 onAddToReviewQueue={handleAddToReviewQueue}
                 sectionTarget={bibleTarget}
-              />
+              /></Suspense>
             </div>
           </div>
         )}
 
         {/* Docked Push-Aside Review Queue Panel (No Backdrop Blur!) */}
+        <OnFirstOpen open={queueDrawerOpen}>
         <ReviewQueueDrawer
           privateProject={!!local}
           saveTasks={local?saveQueue:undefined}
@@ -1380,10 +1392,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           onAddBatchToReviewQueue={handleAddBatchToReviewQueue}
           darkMode={darkMode}
         />
+        </OnFirstOpen>
       </main>
 
       {/* Global Ctrl+K Quick-Jump Palette */}
-      <CommandPalette
+      {searchOpen && <Suspense fallback={null}><CommandPalette
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         dataset={dataset}
@@ -1400,7 +1413,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           if (game && !local) setActiveGame(game);
           navigate(tab,selectId);
         }}
-      />
+      /></Suspense>}
 
       {/* Start Here · Studio & Proven Method Modal */}
       <HelpModal
@@ -1416,7 +1429,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         darkMode={darkMode}
       />
 
-      {libraryOpen && <ResourceLibrary dark={darkMode} close={() => setLibraryOpen(false)} />}
+      {libraryOpen && <Suspense fallback={null}><ResourceLibrary dark={darkMode} close={() => setLibraryOpen(false)} /></Suspense>}
 
       {/* Clickable Ask Codex Anything Micro-Popover */}
       <AskCodexPopover
