@@ -253,6 +253,12 @@
 .sf-project-tools {
   flex-wrap: wrap;
 }
+.sp-file-actions .sf-search { flex-basis:100%; }
+.sp-file-actions > .sf-btn { flex:1 1 auto; }
+.sp-link-tag { color:var(--accent);font-weight:550; }
+.sp-folder-count {display:flex;gap:8px 16px;flex-wrap:wrap;font-size:12px;}
+.sp-folder-count strong {margin-left:4px;}
+.sp-folder-path {min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;}
 .sf-search {
   flex: 1;
   min-width: 130px;

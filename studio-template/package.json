@@ -17,6 +17,7 @@
     "check:responsive": "node scripts/check-responsive.mjs",
     "check:creative": "node scripts/check-creative.mjs",
     "check:project-menu": "node scripts/check-project-menu.mjs",
+    "check:open-project": "node scripts/check-open-project.mjs",
     "check:history": "node scripts/check-history.mjs",
     "check:versions": "node scripts/check-versions.mjs",
     "check:game-code": "node scripts/check-game-code.mjs",

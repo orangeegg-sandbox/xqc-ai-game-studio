@@ -129,8 +129,7 @@ function read(path, max = limit) {
   return { text, bytes, hash: digest(bytes) };
 }
 
-function workspace(root, item) {
-  const dir = directory(join(root, '.gamestudio'));
+function existingIndex(dir, project) {
   const statePath = join(dir, '.state.json');
   const raw = read(statePath, 256 * 1024);
   if (!raw)
@@ -139,14 +138,23 @@ function workspace(root, item) {
       'An existing .gamestudio folder has no Studio index. Its files were left untouched.',
       409,
     );
-  const state = raw ? index.parse(JSON.parse(raw.text)) : { pages: [], project: item.id };
+  const state = raw ? index.parse(JSON.parse(raw.text)) : { pages: [], project };
   requireThat(
-    state.project === item.id &&
+    state.project === project &&
       new Set(state.pages.map((r) => r.id)).size === state.pages.length &&
       new Set(state.pages.map((r) => key(r.path))).size === state.pages.length &&
       state.pages.every((r) => (r.id === 'index') === (r.path === 'README.md')),
     unsafe,
   );
+  return {statePath,raw,state};
+}
+export function validateMarkdownIdentity(root, project) {
+  const dir=join(root,'.gamestudio');
+  if(stat(dir))existingIndex(dir,project);
+}
+function workspace(root,item) {
+  const dir=directory(join(root,'.gamestudio'));
+  const {statePath,raw,state}=existingIndex(dir,item.id);
   const entries = new Map(state.pages.map((r) => [r.id, r]));
   for (const folder of ['game-bible', 'canvas']) directory(join(dir, folder));
   const { hidden, media } = visibility(item.plan);
@@ -321,6 +329,9 @@ export function verifyMarkdownClean(root, item) {
 export function syncMarkdown(store, id, payload) {
   const { revision, resolve, automatic } = syncRequest.parse(payload);
   const root = store.folder(id);
+  if (automatic && store.firstSync?.(id)) return {
+    directory:join(root,'.gamestudio'),pages:0,imported:[],conflicts:[],pending:true,
+  };
   const signature = stamp(root);
   const prior = lastCheck.get(store);
   if (
@@ -442,6 +453,7 @@ export function syncMarkdown(store, id, payload) {
     status.pages = published.entries.size - 1;
   }
   const result = { ...status, modified, imported, conflicts, ...(changed ? { item } : {}) };
+  if(!automatic)store.enableSync?.(id);
   if (!changed && !imported.length && !conflicts.length && signature && stamp(root) === signature)
     lastCheck.set(store, { id, revision, signature, status: result });
   return result;

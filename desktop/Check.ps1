@@ -70,6 +70,19 @@ try {
     if ($sample.Count -ne 1) { throw 'Expected one disposable sample.' }
     $saved = Get-Content -LiteralPath $sample[0].FullName -Encoding utf8 -Raw | ConvertFrom-Json
     if ($saved.plan.sections[0].text -ne 'Saved on close.') { throw 'The last editor change was not saved.' }
+    $external = Join-Path $profile 'Existing Studio'
+    $example = Join-Path $external 'project.json'
+    if ($round -eq 1) {
+      New-Item -ItemType Directory -Path $external | Out-Null
+      $record = [IO.File]::ReadAllText($sample[0].FullName).Replace($saved.id,[guid]::NewGuid().ToString())
+      [IO.File]::WriteAllText($example,$record)
+      $before = (Get-FileHash -LiteralPath $example).Hash
+    } else {
+      if ($before -ne (Get-FileHash -LiteralPath $example).Hash -or @(Get-ChildItem -LiteralPath $external -Force).Count -ne 1) {
+        throw 'Native relinking changed the selected project.'
+      }
+      Write-Output 'Desktop picker bridge, existing Studio folder review and nondestructive detach passed.'
+    }
     Write-Output ('Native start '+$round+', profile, update safeguards, local project, final edit and private worker exit passed.')
   }
 } finally { $env:PATH = $previous }

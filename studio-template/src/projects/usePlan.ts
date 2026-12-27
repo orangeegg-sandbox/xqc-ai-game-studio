@@ -20,6 +20,7 @@ type StateChange = { before: Plan; after: Plan };
 type Review = ReturnType<typeof mergePlans> & { incoming: Project; draft: Plan };
 type FileChoice = { ticket: string; choice: 'studio' | 'file' };
 type MarkdownStatus = {
+  pending?: boolean;
   directory: string;
   modified?: Record<string, number>;
   pages: number;

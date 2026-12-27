@@ -41,12 +41,21 @@ internal sealed class StudioWindow : Form
         FormClosed += (_, _) => { updates.Dispose(); service.Dispose(); };
     }
 
-    private string? PickFolder()
+    private string? PickFolder(string purpose)
     {
-        if (Program.Smoke) return Program.Data;
+        if (Program.Smoke)
+        {
+            var sample = Path.Combine(Program.Data, "Existing Studio");
+            return purpose != "studio" ? Program.Data : Directory.Exists(sample) ? sample : null;
+        }
+        bool zh = Program.Chinese;
         using var dialog = new FolderBrowserDialog {
-            Description = Program.Chinese ? "選擇企劃的上層資料夾" : "Choose a parent folder for your project",
-            UseDescriptionForTitle = true, ShowNewFolderButton = true, AutoUpgradeEnabled = true
+            Description = purpose switch {
+                "studio" => zh ? "選擇現有的 Studio 企劃資料夾" : "Choose an existing Studio project folder",
+                "engine" => zh ? "選擇現有遊戲資料夾" : "Choose an existing game folder",
+                _ => zh ? "選擇企劃的上層資料夾" : "Choose a parent folder for your project"
+            },
+            UseDescriptionForTitle = true, ShowNewFolderButton = purpose == "new", AutoUpgradeEnabled = true
         };
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.SelectedPath : null;
     }

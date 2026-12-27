@@ -8,6 +8,194 @@ import { Field } from './ui';
 type Destination = { parent: string; folder: string };
 type Defaults = { base: string; separator: string; browse: boolean };
 
+function useFolderPicker(choose: (path: string) => void, purpose?: 'studio') {
+  const [defaults, setDefaults] = useState<Defaults>();
+  const [error, fail] = useState('');
+  const [picker, picking] = useState(false);
+  const requestRef = useRef<AbortController | null>(null);
+  const stop = () => requestRef.current?.abort();
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void request('locations', undefined, ctrl.signal)
+      .then((r) => r.json())
+      .then(setDefaults)
+      .catch((e) => {
+        if (!ctrl.signal.aborted) fail(message(e));
+      });
+    return () => {
+      ctrl.abort();
+      stop();
+    };
+  }, []);
+  async function browse() {
+    picking(true);
+    fail('');
+    const ctrl = new AbortController();
+    requestRef.current = ctrl;
+    try {
+      const response = await request('locations/browse', { purpose }, ctrl.signal);
+      const result: { parent: string | null } = await response.json();
+      if (result.parent && !ctrl.signal.aborted) choose(result.parent);
+    } catch (e) {
+      if (!ctrl.signal.aborted) fail(message(e));
+    } finally {
+      requestRef.current = null;
+      picking(false);
+    }
+  }
+  return { defaults, error, fail, picker, stop, browse };
+}
+
+type Preview = {
+  ticket: string;
+  name: string;
+  path: string;
+  sections: number;
+  boards: number;
+  chats: number;
+  versions: number;
+};
+
+export function OpenProjectForm({
+  busy,
+  cancel,
+  clear,
+  submit,
+}: {
+  busy: boolean;
+  cancel: () => void;
+  clear: () => void;
+  submit: (ticket: string) => void;
+}) {
+  const ui = useText();
+  const [path, select] = useState('');
+  const [preview, show] = useState<Preview>();
+  const [checking, check] = useState(false);
+  const { defaults, error, fail, picker, stop, browse } = useFolderPicker(select, 'studio');
+  const disabled = busy || checking || picker;
+  async function review() {
+    if (!path.trim() || disabled) return;
+    clear();
+    fail('');
+    check(true);
+    try {
+      show(await api<Preview>('locations/review', { path: path.trim() }));
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      check(false);
+    }
+  }
+  return (
+    <form
+      className="sf-stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (disabled) return;
+        if (!preview) void review();
+        else {
+          submit(preview.ticket);
+          show(undefined);
+        }
+      }}
+    >
+      {preview ? (
+        <>
+          <div className="sp-destination">
+            <strong>{preview.name}</strong>
+            <span className="sp-folder-path" dir="auto">
+              {preview.path}
+            </span>
+            <div className="sp-folder-count">
+              {(
+                [
+                  ['Game Bible', preview.sections],
+                  ['Canvas', preview.boards],
+                  ['Chat history', preview.chats],
+                  ['Version history', preview.versions],
+                ] as const
+              ).map(([label, count]) => (
+                <span key={label}>
+                  {ui(label)}
+                  <strong>{count}</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+          <p>
+            {ui(
+              'Open this trusted project in place? Edits save directly to this folder. Close it in any other Studio window first.',
+            )}
+          </p>
+          <small>
+            {ui(
+              'Past chats are read-only. Provider permissions and game connections stay separate. Choose Sync now to start Markdown sync.',
+            )}
+          </small>
+        </>
+      ) : (
+        <>
+          <div className="sf-field">
+            <label htmlFor="sp-open-path">{ui('Project folder')}</label>
+            <div className="sf-line">
+              <input
+                id="sp-open-path"
+                autoFocus
+                maxLength={4096}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={ui('Folder containing project.json')}
+                value={path}
+                disabled={disabled}
+                onChange={(e) => {
+                  select(e.target.value);
+                  fail('');
+                  clear();
+                }}
+              />
+              {defaults?.browse && (
+                <button
+                  className="sf-btn"
+                  type="button"
+                  disabled={busy || checking}
+                  onClick={picker ? stop : browse}
+                >
+                  {picker ? <LoaderCircle className="animate-spin" /> : <FolderSearch />}
+                  {ui(picker ? 'Cancel picker' : 'Browse')}
+                </button>
+              )}
+            </div>
+          </div>
+          <small>
+            {ui(
+              'Choose an external Studio project created with a custom location. For a single backup file use Import backup.',
+            )}
+          </small>
+        </>
+      )}
+      {error && (
+        <p className="problem" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="sf-line">
+        <button
+          type="button"
+          className="sf-btn"
+          disabled={disabled}
+          onClick={() => (preview ? show(undefined) : cancel)}
+        >
+          {ui(preview ? 'Back' : 'Cancel')}
+        </button>
+        <button className="sf-btn primary push" disabled={disabled || !path.trim()} type="submit">
+          <FolderOpen />
+          {ui(preview ? 'Link and open' : checking ? 'Checking…' : 'Review folder')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function NewProjectForm({
   busy,
   submit,
@@ -21,10 +209,7 @@ export function NewProjectForm({
   const [name, rename] = useState('');
   const [parent, choose] = useState('');
   const [folder, setFolder] = useState<string>();
-  const [defaults, setDefaults] = useState<Defaults>();
-  const [error, fail] = useState('');
-  const [picker, picking] = useState(false);
-  const pickerRequest = useRef<AbortController | null>(null);
+  const { defaults, error, fail, picker, stop, browse } = useFolderPicker(choose);
   const here = parent.trim();
   const child =
     folder ??
@@ -33,28 +218,6 @@ export function NewProjectForm({
       .replace(/[<>:"/\\|?*]/g, '-')
       .replace(/[. ]+$/, '');
   const disabled = busy || picker;
-  useEffect(() => {
-    api<Defaults>('locations')
-      .then(setDefaults)
-      .catch((e) => fail(message(e)));
-    return () => pickerRequest.current?.abort();
-  }, []);
-  async function browse() {
-    picking(true);
-    fail('');
-    const ctrl = new AbortController();
-    pickerRequest.current = ctrl;
-    try {
-      const response = await request('locations/browse', {}, ctrl.signal);
-      const result: { parent: string | null } = await response.json();
-      if (result.parent && !ctrl.signal.aborted) choose(result.parent);
-    } catch (e) {
-      if (!ctrl.signal.aborted) fail(message(e));
-    } finally {
-      pickerRequest.current = null;
-      picking(false);
-    }
-  }
   const canCreate = !disabled && !!name.trim() && (!here || !!child.trim());
   return (
     <form
@@ -79,12 +242,7 @@ export function NewProjectForm({
             onChange={(e) => choose(e.target.value)}
           />
           {defaults?.browse && (
-            <button
-              className="sf-btn"
-              type="button"
-              disabled={busy}
-              onClick={picker ? () => pickerRequest.current?.abort() : browse}
-            >
+            <button className="sf-btn" type="button" disabled={busy} onClick={picker ? stop : browse}>
               {picker ? <LoaderCircle className="animate-spin" /> : <FolderSearch />}
               {ui(picker ? 'Cancel picker' : 'Browse')}
             </button>

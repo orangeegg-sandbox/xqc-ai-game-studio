@@ -1,13 +1,14 @@
 import { existsSync, lstatSync, readdirSync, mkdirSync, unlinkSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { projectLocations } from './locations.mjs';
+import { reviewExisting } from './open-project.mjs';
 import { publishMarkdown } from './markdown-files.mjs';
 import { removeFiles, reviewRemoval } from './project-removal.mjs';
 import { randomUUID } from 'node:crypto';
 import { assetBlobs } from './design.mjs';
 import { inspectModel, loadModel, saveModel, modelLimit } from './models.mjs';
 import { samplesOf } from './sounds.mjs';
-import { saveSample, loadSample, readClips } from './audio-files.mjs';
+import { saveSample, loadSample, readClips, waveLimit } from './audio-files.mjs';
 import { checkWave } from './hotaru-audio.mjs';
 import { z } from 'zod';
 import {
@@ -81,6 +82,73 @@ function verifyImages(plan, read) {
 export function createStore(storageRoot, onSave) {
   const base = directory(join(directory(resolve(storageRoot)), 'projects'));
   const locations = projectLocations(base);
+  const linked = locations.linked;
+  // The design is shared in place. Operational grants must originate
+  // in this profile and this attachment, never in the chosen folder.
+  function controls(project) {
+    const original = folder(project);
+    const binding = linked(project);
+    return binding ? directory(join(directory(join(base, '.linked')), binding)) : original;
+  }
+  function firstSync(project) {
+    return !!linked(project) && !existsSync(join(controls(project), 'markdown-enabled'));
+  }
+  function enableSync(project) {
+    if (firstSync(project)) writeAtomic(join(controls(project), 'markdown-enabled'), project);
+  }
+  function reviewLink(path) {
+    return reviewExisting(locations, path, record, planLimit, (root, plan) => {
+      // Use plain reads here. The normal write-capable media helpers create
+      // a missing parent directory, even when a blob is absent.
+      const media = (dir, key, ext, limit) => {
+        const bytes = readFile(join(root, dir, key + ext), limit);
+        requireThat(digest(bytes) === key, 'A required project asset is missing or damaged.', 422);
+        return bytes;
+      };
+      const images = new Map();
+      let total = verifyImages(plan, (key) => {
+        const bytes = readFile(join(root, 'media', key + '.png'), imageLimit);
+        images.set(key, bytes);
+        return bytes;
+      });
+      for (const item of plan.sprites?.characters ?? [])
+        for (const v of item.versions) checkAtlas(images.get(v.atlas), item.slot);
+      for (const key of assetBlobs(plan, 'glb')) {
+        const bytes = media('models', key, '.glb', modelLimit);
+        inspectModel(bytes);
+        total += bytes.length;
+      }
+      for (const key of soundKeys(plan)) {
+        const bytes = media('samples', key, '.wav', waveLimit);
+        requireThat(checkWave(bytes), 'This audio clip is missing or damaged.', 422);
+        total += bytes.length;
+      }
+      for (const [key, slot] of sourcesOf(plan)) {
+        const bytes = media('sprite-sources', key, '.aseprite', sourceLimit);
+        verifySource(bytes, slot);
+        total += bytes.length;
+      }
+      requireThat(total <= 60 * 1024 * 1024, 'Project media limit exceeded.', 413);
+    });
+  }
+  function attach(review) {
+    return locked(base, () => {
+      const { location, summary, stamp } = reviewLink(review.location.path);
+      requireThat(
+        stamp === review.stamp && summary.id === review.summary.id,
+        'The selected folder changed. Review it again.',
+        409,
+      );
+      locations.attach(summary.id, location);
+      return { id: summary.id };
+    });
+  }
+  function detach(project, binding) {
+    return locked(base, () => {
+      locations.detach(project, binding);
+      return { detached: true };
+    });
+  }
   const folder = (projectId) => {
     const key = id.parse(projectId);
     const external = locations.lookup(key);
@@ -125,6 +193,7 @@ export function createStore(storageRoot, onSave) {
   // mirror must never make an already committed game change appear to fail.
   function published(item, accepted) {
     try {
+      if (firstSync(item.id) && !accepted) return item;
       publishMarkdown(folder(item.id), item, accepted);
       return item;
     } catch (error) {
@@ -192,6 +261,7 @@ export function createStore(storageRoot, onSave) {
   const marker = (key) => join(base, id.parse(key) + '.removed');
   function setRemoved(key, removed) {
     const file = marker(key);
+    requireThat(!linked(key), 'Linked folders can only be detached.', 403);
     requireThat(typeof removed === 'boolean', 'Choose a project action.');
     requireThat(
       existsSync(join(base, key)) || existsSync(locations.pointer(key)),
@@ -208,11 +278,13 @@ export function createStore(storageRoot, onSave) {
     return save(key, revision, { ...current.plan, name: next });
   }
   function reviewDelete(key, revision) {
+    requireThat(!linked(key), 'Linked folders can only be detached.', 403);
     return reviewRemoval({ get, folder }, key, revision);
   }
   function deleteProject(review) {
     const key = id.parse(review.project);
     return locked(base, () => {
+      requireThat(!linked(key), 'Linked folders can only be detached.', 403);
       removeFiles({ get, folder }, review);
       for (const file of [locations.pointer(key), marker(key)]) if (existsSync(file)) unlinkSync(file);
       return { deleted: true };
@@ -238,6 +310,7 @@ export function createStore(storageRoot, onSave) {
             id,
             updated,
             name: plan.name,
+            linked: linked(key),
             path: folder(key),
             revision,
             removed,
@@ -258,7 +331,9 @@ export function createStore(storageRoot, onSave) {
           // A disconnected drive still has a useful path in My projects.
           // Reading this label grants no access to the missing directory.
           try {
-            result.path = locations.reference(key).path;
+            const ref = locations.reference(key);
+            result.path = ref.path;
+            result.linked = ref.linked;
             result.name = basename(result.path);
           } catch {}
           try {
@@ -422,6 +497,13 @@ export function createStore(storageRoot, onSave) {
   return {
     base,
     folder,
+    linked,
+    controls,
+    reviewLink,
+    attach,
+    detach,
+    firstSync,
+    enableSync,
     make,
     create,
     get,

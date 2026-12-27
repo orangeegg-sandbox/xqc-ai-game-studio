@@ -14,7 +14,7 @@ internal sealed class LocalService : IDisposable
     internal string Origin { get; private set; } = "";
     internal string Key { get; private set; } = "";
     internal event Action? Lost;
-    internal Func<string?> PickFolder { get; set; } = () => null;
+    internal Func<string, string?> PickFolder { get; set; } = _ => null;
     internal int Id => child.Id;
 
     internal async Task StartAsync()
@@ -72,7 +72,7 @@ internal sealed class LocalService : IDisposable
                     case "folder" when ready.Task.IsCompletedSuccessfully:
                         var id = msg.GetProperty("id").GetGuid();
                         string? path = null;
-                        try { path = PickFolder(); }
+                        try { path = PickFolder(msg.GetProperty("purpose").GetString() ?? "new"); }
                         catch { /* Cancel selection on native-dialog failure. */ }
                         if (!stopping) await WriteAsync(new { type = "folder", id, path });
                         break;

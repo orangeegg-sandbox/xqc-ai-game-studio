@@ -43,8 +43,8 @@ export const desktop = {
             'powershell.exe',
           );
           try {
-            const script = purpose === 'engine'
-              ? picker.replace('a parent folder for the new project', 'an existing game folder')
+            const script = purpose === 'engine' || purpose==='studio'
+              ? picker.replace('a parent folder for the new project', purpose==='engine'?'an existing game folder':'an existing Studio project folder')
                   .replace('$dialog.ShowNewFolderButton = $true', '$dialog.ShowNewFolderButton = $false')
               : picker;
             const { stdout } = await promisify(execFile)(

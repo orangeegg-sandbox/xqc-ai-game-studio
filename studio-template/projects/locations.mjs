@@ -1,4 +1,14 @@
-import { existsSync, lstatSync, mkdirSync, realpathSync, rmdirSync, unlinkSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  rmdirSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { basename, dirname, isAbsolute, join, parse, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -13,6 +23,7 @@ const registered = z.strictObject({
   path: z.string().min(1).max(4096),
   device: z.string(),
   inode: z.string(),
+  linked: z.uuid().optional(),
 });
 export const within = (root, path) => {
   const rest = relative(root, path);
@@ -68,8 +79,82 @@ export function projectLocations(base) {
     requireThat(ref.project === key, missing, 409);
     return ref;
   }
+  // lstat also sees dangling links. Never replace any existing registry entry.
+  const occupied = (path) => !!lstatSync(path, { throwIfNoEntry: false });
+  function linked(key) {
+    z.uuid().parse(key);
+    if (occupied(pointer(key))) return reference(key).linked;
+  }
+  function existing(input) {
+    let path;
+    try {
+      path = localDirectory(input);
+    } catch {
+      throw new StudioError(badPath);
+    }
+    allowed(path);
+    const parts = path.toLowerCase().split(sep);
+    requireThat(
+      dirname(path) !== path &&
+        !parts.includes('.gamestudio') &&
+        !parts.some(
+          (part, i) =>
+            part === '.studio' && (!parts[i + 1] || ['projects', 'library'].includes(parts[i + 1])),
+        ),
+      'Choose an external Studio project folder.',
+      409,
+    );
+    for (let p = dirname(path); ; p = dirname(p)) {
+      requireThat(
+        !occupied(join(p, 'project.json')),
+        'Choose a location outside an existing project folder.',
+        409,
+      );
+      if (dirname(p) === p) break;
+    }
+    const stat = lstatSync(path, { bigint: true });
+    return { path, device: String(stat.dev), inode: String(stat.ino) };
+  }
+  function checkFree(key, location) {
+    z.uuid().parse(key);
+    const collision = 'This project or folder is already registered. Open the existing entry in My projects.';
+    requireThat(
+      !occupied(join(base, key)) && !occupied(pointer(key)) && !occupied(join(base, key + '.removed')),
+      collision,
+      409,
+    );
+    for (const file of readdirSync(base)) {
+      if (!file.endsWith('.location.json')) continue;
+      const id = file.slice(0, -'.location.json'.length);
+      if (!z.uuid().safeParse(id).success) continue;
+      let ref;
+      try {
+        ref = reference(id);
+      } catch {
+        continue;
+      }
+      requireThat(
+        !(ref.device === location.device && ref.inode === location.inode) &&
+          !within(ref.path, location.path) &&
+          !within(location.path, ref.path),
+        collision,
+        409,
+      );
+    }
+  }
+  function attach(key, location) {
+    checkFree(key, location);
+    writeFileSync(pointer(key), JSON.stringify({ project: key, ...location, linked: randomUUID() }), {
+      flag: 'wx',
+      mode: 0o600,
+    });
+  }
+  function detach(key, link) {
+    requireThat(linked(key) === z.uuid().parse(link), 'This folder link changed. Reopen My projects.', 409);
+    unlinkSync(pointer(key));
+  }
   function lookup(key) {
-    if (!existsSync(pointer(key))) return;
+    if (!occupied(pointer(key))) return;
     try {
       const ref = reference(key);
       const path = localDirectory(ref.path);
@@ -141,5 +226,5 @@ export function projectLocations(base) {
       throw error;
     }
   }
-  return { lookup, create, reference, pointer };
+  return { lookup, create, reference, pointer, existing, checkFree, attach, detach, linked };
 }
