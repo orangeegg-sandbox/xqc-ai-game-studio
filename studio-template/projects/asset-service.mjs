@@ -79,7 +79,7 @@ export function assetService(
 ) {
   const busy = new Set();
   const receiptPath = (project, ticket) =>
-    join(directory(join(store.folder(project), 'asset-work')), id.parse(ticket) + '.json');
+    join(directory(join(store.controls(project), 'asset-work')), id.parse(ticket) + '.json');
   const pathFor = (token) => join(tmpdir(), 'studio-asset-' + id.parse(token));
   function status(project) {
     const plan = project ? store.get(project).plan : undefined;

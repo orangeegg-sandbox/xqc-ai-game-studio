@@ -87,6 +87,7 @@ export type Project = {
 };
 export type Recent = {
   id: string;
+  linked?: string;
   revision?: string;
   removed?: boolean;
   name: string;

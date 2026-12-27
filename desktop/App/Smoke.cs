@@ -83,6 +83,16 @@ internal static class Smoke
                 }
                 headers['x-studio-session']=(await api('session')).token;
                 if(!(await api('locations/browse',{})).parent)throw Error('Picker bridge');
+                const existing=(await api('locations/browse',{purpose:'studio'})).parent;
+                if(existing){
+                  const review=await api('locations/review',{path:existing});
+                  const linked=await api('locations/open',{ticket:review.ticket,confirm:true});
+                  const row=(await api('projects/all')).find(p=>p.id===linked.id);
+                  if(!row?.linked||row.path!==existing)throw Error('Linked folder identity');
+                  const current=await api('projects/'+row.id);
+                  if(current.plan.sections[0].text!=='Saved on close.')throw Error('Linked folder contents');
+                  await api('projects/'+row.id+'/detach',{confirm:true,link:row.linked});
+                }
                 const pack=await fetch('/api/library/texel');
                 if(!pack.ok || !(await pack.json()).entries?.length)throw Error('Offline references');
                 const list=await api('projects');

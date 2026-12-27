@@ -12,7 +12,7 @@ let running,
   closing = false,
   dialog;
 
-function choose(signal) {
+function choose(signal, purpose) {
   if (closing || signal.aborted || dialog) return Promise.resolve(null);
   return new Promise((resolve) => {
     const id = randomUUID();
@@ -24,7 +24,7 @@ function choose(signal) {
     }
     dialog = { id, finish };
     signal.addEventListener('abort', cancel, { once: true });
-    send({ type: 'folder', id });
+    send({ type: 'folder', id, purpose: purpose ?? 'new' });
   });
 }
 

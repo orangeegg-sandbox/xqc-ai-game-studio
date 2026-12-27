@@ -21,16 +21,20 @@ export function MarkdownFiles({
   const [open, show] = useState(false);
   const { files, fileError, checking, dirty, syncFiles } = w.editor;
   const conflicts = files?.conflicts ?? [];
-  const problem = fileError || conflicts.length > 0;
+  const problem = fileError || conflicts.length > 0 || files?.pending;
   const disabled = dirty || checking || w.agentBusy;
   if (isGuest || (alert && !open && !problem)) return null;
   return (
     <>
       {alert ? (
         <div className="workbench">
-          <div role="status" className="sf-line sf-error">
-            <TriangleAlert />
-            {ui('Markdown files need attention')}
+          <div role="status" className={'sf-line ' + (files?.pending ? 'sf-info' : 'sf-error')}>
+            {files?.pending ? <FileText /> : <TriangleAlert />}
+            {ui(
+              files?.pending
+                ? 'Markdown sync paused for this linked folder'
+                : 'Markdown files need attention',
+            )}
             <button type="button" onClick={() => show(true)}>
               {ui('Review files')}
             </button>
@@ -69,7 +73,9 @@ export function MarkdownFiles({
             )}
             <p>
               {ui(
-                'Start at .gamestudio/README.md. Edit or add Markdown in game-bible/. Studio imports safe changes automatically. Canvas files are read-only references.',
+                files?.pending
+                  ? 'Existing Markdown files are untouched. Choose Sync now to import safe edits, review conflicts and enable automatic sync.'
+                  : 'Start at .gamestudio/README.md. Edit or add Markdown in game-bible/. Studio imports safe changes automatically. Canvas files are read-only references.',
               )}
             </p>
             {fileError && (

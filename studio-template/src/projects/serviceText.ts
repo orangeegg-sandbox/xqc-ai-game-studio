@@ -358,6 +358,16 @@ const chinese = new Map<string, string>(
     'Studio could not complete this operation. Check local storage and try again.':
       '操作未完成。請核對本機儲存空間再重試。',
     'Choose an existing local folder without links.': '請選擇現有的本機資料夾，不可使用連結。',
+    'Choose a complete Studio project folder without links or nested projects.': '請選擇完整的 Studio 企劃資料夾，內部不可有連結或其他企劃。',
+    'Choose an external Studio project folder.': '請選擇 Studio 私人儲存區以外的企劃資料夾。',
+    'This project or folder is already registered. Open the existing entry in My projects.': '企劃或資料夾已登記，請在「我的企劃」開啟原有項目。',
+    'This folder link changed. Reopen My projects.': '資料夾連結已變更，請重新開啟「我的企劃」。',
+    'This folder is too large to verify safely.': '資料夾太大，未能安全核對。',
+    'The selected folder changed. Review it again.': '所選資料夾已更改，請重新核對。',
+    'A required project asset is missing or damaged.': '必需的企劃素材遺失或損壞。',
+    'Linked folders can only be detached.': '已連結的資料夾只能解除連結。',
+    'Earlier chat messages are read-only. Start a new request.': '過往對話只供閱讀。請再提交新請求。',
+    'End collaboration before detaching this folder.': '請先結束協作，再解除資料夾連結。',
     'The project folder is unavailable. Check its location or reconnect the drive.':
       '企劃資料夾無法存取。請核對位置或重新連接磁碟。',
     'Use a folder name without reserved characters or a trailing space or dot.':

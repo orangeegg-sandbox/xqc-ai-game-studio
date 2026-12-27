@@ -146,6 +146,7 @@ const states: Record<string, import('../language').Label> = {
   checking: 'Verifying',
   applying: 'Applying',
   interrupted: 'Needs review',
+  archived: 'Read-only history',
   waiting: 'Awaiting approval',
   applied: 'Applied · Review pending',
   restoring: 'Restoring',

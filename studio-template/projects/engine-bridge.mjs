@@ -158,7 +158,7 @@ function sceneFile(game, path, expected) {
 // path, a whole project copy, or a command in a portable design.
 function journal(store, project, game) {
   const key = digest(JSON.stringify([project, game.kind, game.root, game.identity]));
-  const file = join(store.folder(project), 'scene-recovery-' + key + '.json');
+  const file = join(store.controls(project), 'scene-recovery-' + key + '.json');
   function read() {
     if (!existsSync(file)) return;
     return entry.parse(JSON.parse(readFile(file, 32000).toString('utf8')));

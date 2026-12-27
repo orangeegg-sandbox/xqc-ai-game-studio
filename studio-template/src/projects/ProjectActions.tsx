@@ -14,7 +14,9 @@ export type DeletePreview = {
   bytes: number;
 };
 export type ProjectAction =
-  { kind: 'rename'; project: Recent } | { kind: 'delete'; project: Recent; preview: DeletePreview };
+  | { kind: 'rename'; project: Recent }
+  | { kind: 'detach'; project: Recent }
+  | { kind: 'delete'; project: Recent; preview: DeletePreview };
 
 export function ProjectMenu({
   project: p,
@@ -57,11 +59,18 @@ export function ProjectMenu({
             <RevealProject id={p.id} closeMenu={menu.close} fail={fail} />
           </>
         )}
-        <button type="button" role="menuitem" data-option="" onClick={() => choose('visibility')}>
-          {p.removed ? <RotateCcw /> : <ListMinus />}
-          {ui(p.removed ? 'Restore to list' : 'Remove from list')}
-        </button>
-        {!p.issue && (
+        {p.linked ? (
+          <button type="button" role="menuitem" data-option="" onClick={() => choose('detach')}>
+            <ListMinus />
+            {ui('Detach folder')}
+          </button>
+        ) : (
+          <button type="button" role="menuitem" data-option="" onClick={() => choose('visibility')}>
+            {p.removed ? <RotateCcw /> : <ListMinus />}
+            {ui(p.removed ? 'Restore to list' : 'Remove from list')}
+          </button>
+        )}
+        {!p.issue && !p.linked && (
           <>
             <hr />
             <button
@@ -96,6 +105,24 @@ export function ProjectActionForm({
   const p = action.project;
   const target = action.kind === 'delete' ? action.preview : undefined;
   const [name, type] = useState(target ? '' : p.name);
+  if (action.kind === 'detach')
+    return (
+      <div className="sf-stack sp-action-form">
+        <strong>{p.name}</strong>
+        <code dir="auto">{p.path}</code>
+        <p>
+          {ui('Remove this folder from My projects? All project files, chats and versions stay in place.')}
+        </p>
+        <div className="sf-line">
+          <button type="button" autoFocus className="sf-btn" disabled={busy} onClick={cancel}>
+            {ui('Cancel')}
+          </button>
+          <button type="button" className="sf-btn primary push" disabled={busy} onClick={() => apply(p.name)}>
+            {ui('Detach folder')}
+          </button>
+        </div>
+      </div>
+    );
   const ready = !busy && (target ? name === target.name : !!name.trim() && name.trim() !== p.name);
   return (
     <form
