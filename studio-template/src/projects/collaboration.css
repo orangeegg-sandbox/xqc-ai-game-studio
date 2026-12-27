@@ -238,6 +238,41 @@
 .co-member {
   border-bottom: 1px solid var(--line);
   padding: 9px 0;
+  flex-wrap: wrap;
+}
+.co-permissions {
+  max-width: 100%;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.co-panel select.co-role-select {
+  width: auto;
+  max-width: 100%;
+  flex-shrink: 1;
+  font-size: 11.5px;
+  padding: 5px 7px;
+}
+.co-inviting {
+  margin-bottom: 5px;
+}
+.co-inviting + small {
+  display: block;
+  margin-bottom: 12px;
+}
+@media (max-width: 520px) {
+  .co-permissions {
+    width: 100%;
+    padding-left: 31px;
+  }
+  .co-permissions select {
+    flex: 1;
+  }
+  .co-member b {
+    max-width: calc(100% - 130px);
+  }
+  .co-panel .sf-line {
+    gap: 5px;
+  }
 }
 .co-member b {
   overflow-wrap: anywhere;
@@ -312,4 +347,42 @@
 .co-top svg {
   width: 14px;
   height: 14px;
+}
+.co-pointers {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 40;
+}
+.co-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform 100ms linear;
+}
+.co-cursor svg {
+  width: 19px;
+  height: 19px;
+  fill: currentColor;
+  stroke: white;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 1px 1px #0004);
+}
+.co-cursor b {
+  display: block;
+  margin: -4px 0 0 14px;
+  border-radius: 2px 7px 7px;
+  padding: 4px 7px;
+  font-size: 11px;
+  color: white;
+  max-width: 180px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .co-cursor {
+    transition: none;
+  }
 }

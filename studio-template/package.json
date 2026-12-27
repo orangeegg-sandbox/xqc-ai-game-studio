@@ -15,6 +15,7 @@
     "check:history": "node scripts/check-history.mjs",
     "check:chat": "node scripts/check-chat.mjs",
     "check:collaboration": "node scripts/check-collaboration.mjs",
+    "check:shared-roles": "node scripts/check-shared-roles.mjs",
     "check:providers": "node scripts/check-providers.mjs",
     "check:usage": "node scripts/check-usage.mjs",
     "check:chat-access": "node scripts/check-chat-access.mjs",

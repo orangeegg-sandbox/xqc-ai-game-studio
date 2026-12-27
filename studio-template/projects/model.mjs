@@ -67,6 +67,7 @@ const board = z.strictObject({
 });
 const section = z.strictObject({
   id,
+  comments: feedback.comments,
   object: objectSchema.optional(),
   layout: screenLayout.optional(),
   title,
@@ -326,6 +327,7 @@ export const planSchema = z
             check(l.target !== section.id && screens.has(l.target), 'Missing destination screen.');
       }
       ids(section.media ?? []);
+      ids(section.comments ?? []);
       ids(section.object?.properties.filter((f) => f.id) ?? []);
     }
     try {

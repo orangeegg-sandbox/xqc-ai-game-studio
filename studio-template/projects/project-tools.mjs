@@ -728,7 +728,7 @@ export function proposeProject(
       ) ||
       plan.links.some((e) => e.from === id || e.to === id) ||
       plan.start === id ||
-      (kind === 'section' && sectionImages(row).length) ||
+      (kind === 'section' && (sectionImages(row).length || row.comments?.length)) ||
       row.versions?.length ||
       row.reference ||
       row.image;

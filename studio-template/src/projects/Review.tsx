@@ -27,6 +27,7 @@ import {
 import type { Editing } from './workspace';
 import { uid, type Review, type Version, type Mark, type Plan } from './api';
 import { Dialog, Field, ImageInput, Picture } from './ui';
+import { useSharedName } from './Sharing';
 import { Frame, blankPan, type Layout, type Geometry, type Tool } from './Frames';
 import './review.css';
 
@@ -226,6 +227,7 @@ function ReviewDetail({
   details,
 }: Props & { review: Review; update: (r: Review, key?: string) => void; setup: () => void }) {
   const { ui, language } = useLanguage();
+  const sharedName = useSharedName(id);
   // Generated capture labels are fixed by the service. Do not translate uploaded filenames or project text.
   function frameLabel(version: Version) {
     const match = version.source === 'capture' && /^(試玩|實機) (\d+ · [a-f0-9]{7})$/.exec(version.label);
@@ -342,7 +344,7 @@ function ReviewDetail({
       ...g,
       number,
       comment: '',
-      author: 'You',
+      author: sharedName ?? 'You',
       pair: null,
       status: 'open',
     };
@@ -714,6 +716,7 @@ function ReviewDetail({
                 <div className="sf-line spread">
                   <b>
                     #{n.number}　{frameLabel(ver(n.version))}
+                    {n.author && n.author !== 'You' && ' · ' + n.author}
                   </b>
                   <button className="ic" aria-label={ui('Collapse comment')} onClick={() => choose('')}>
                     <X />
@@ -791,6 +794,7 @@ function ReviewDetail({
                 <span>
                   <b>
                     {ver(m.version).side} · {frameLabel(ver(m.version))}
+                    {m.author && m.author !== 'You' && ' · ' + m.author}
                   </b>
                   <p>{m.comment || ui('No comment')}</p>
                 </span>

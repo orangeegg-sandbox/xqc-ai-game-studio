@@ -1,11 +1,31 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { ArrowRight, Compass, Globe2, KeyRound, Users } from 'lucide-react';
 import { useLanguage, useText } from '../language';
 import { api, isGuest, message, request } from './api';
 import { serviceText } from './serviceText';
 import './collaboration.css';
 
-type Participant = { id: string; name: string; online: boolean; view?: string };
+const GuestReview = lazy(() => import('./GuestReview'));
+export type Role = 'editor' | 'reviewer' | 'viewer';
+export const roleName = { editor: 'Editor', reviewer: 'Reviewer', viewer: 'Viewer', host: 'Host' } as const;
+type Participant = {
+  id: string;
+  name: string;
+  online: boolean;
+  view?: string;
+  role: Role | 'host';
+  allowAI?: boolean;
+};
 export type Room = {
   active: true;
   id: string;
@@ -16,6 +36,8 @@ export type Room = {
   chatVersion: number;
   revision: string;
   self?: string;
+  role?: Role;
+  inviteRole?: Role;
   url?: string;
   internet?: boolean;
   guestAI: boolean;
@@ -34,11 +56,15 @@ function useSharingState() {
   const [open, show] = useState(false);
   const [busy, wait] = useState(false);
   const [view, setView] = useState('canvas');
+  const [shareCursor, setShareCursor] = useState(true);
   const sequence = useRef(0);
   const room = status?.active ? status : undefined;
   const starting = !status?.active && status?.starting;
   const change = useCallback((value: Status) => {
-    set((old) => (JSON.stringify(old) === JSON.stringify(value) ? old : value));
+    set((old) => {
+      if (old?.active && value.active && old.id === value.id && old.version > value.version) return old;
+      return JSON.stringify(old) === JSON.stringify(value) ? old : value;
+    });
     lost(false);
     if (!value.active && value.failure) fail(serviceText(value.failure));
   }, []);
@@ -115,7 +141,21 @@ function useSharingState() {
       document.removeEventListener('visibilitychange', check);
     };
   }, [room?.id, busy, !!status, starting, change, open, view]);
-  return { status, room, update, open, show, busy, error, fail, setView, offline, starting };
+  return {
+    status,
+    room,
+    update,
+    open,
+    show,
+    busy,
+    error,
+    fail,
+    setView,
+    shareCursor,
+    setShareCursor,
+    offline,
+    starting,
+  };
 }
 
 const Context = createContext<ReturnType<typeof useSharingState> | null>(null);
@@ -124,13 +164,29 @@ export function useSharing() {
   if (!value) throw Error('Collaboration state missing.');
   return value;
 }
+export function useSharedName(project: string) {
+  const { room } = useSharing();
+  return room?.project === project
+    ? room.members.find((person) => person.id === (room.self ?? 'host'))?.name
+    : undefined;
+}
 
 export function Sharing({ children }: { children: ReactNode }) {
   const sharing = useSharingState();
   const ui = useText();
   return (
     <Context.Provider value={sharing}>
-      {isGuest && !sharing.room ? <Entrance /> : children}
+      {!isGuest ? (
+        children
+      ) : !sharing.room ? (
+        <Entrance />
+      ) : sharing.room.role === 'editor' ? (
+        children
+      ) : (
+        <Suspense fallback={<div role="status">{ui('Opening Studio…')}</div>}>
+          <GuestReview key={sharing.room.self} room={sharing.room} />
+        </Suspense>
+      )}
       {sharing.offline && (
         <div role="alert" className="co-offline">
           {ui('Connection lost. Keep this tab open while Studio reconnects.')}
@@ -204,7 +260,7 @@ function Entrance() {
           {ui(busy || !status ? 'Connecting…' : 'Join Studio')}
           <ArrowRight />
         </button>
-        <small>{ui('Edits save to the host. Shared chat and uploads are visible to the team.')}</small>
+        <small>{ui('Your host sets the role for this invitation. The team can see your feedback.')}</small>
       </form>
     </main>
   );

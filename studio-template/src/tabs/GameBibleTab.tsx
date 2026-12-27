@@ -55,6 +55,7 @@ import { Trash2 as DeleteSectionIcon } from 'lucide-react';
 import { BibleMarkdown, BibleModes, type BibleMode } from '../projects/BibleMarkdown';
 import { useBibleDocuments } from '../projects/BibleDocuments';
 import { TagButton } from '../projects/DesignTags';
+import { SectionDiscussion } from '../projects/CardActivity';
 import { documentGraph, ancestors, moveDocument } from '../../projects/document-graph.mjs';
 import { DocumentTree, DocumentInspector, DocumentTags, MoveDocument, useDocumentFilter, type Book } from '../projects/BibleNavigation';
 import { PaneGrid, PaneTitle, SplitButtons, useBiblePanes } from '../projects/BiblePanes';
@@ -2832,6 +2833,7 @@ function BibleEditor({
                     {!linked && isEditing && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
                     <AudienceToggle w={local} id={section.id} scope="source" compact/>
                     <TagButton w={local} targets={[section.id]} label={ui('Section tags') + ' · ' + section.title} />
+                    <SectionDiscussion w={local} id={section.id} />
                     <DirectionButton w={local} section={section.id} compact/>
                     {local.plan.reviews
                       .filter((r) => r.sections.includes(section.id))

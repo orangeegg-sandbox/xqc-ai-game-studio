@@ -18,6 +18,7 @@ export const progress = z.enum(/** @type {(keyof typeof progressNames)[]} */ (Ob
 export const comment = z.strictObject({
   id,
   author: z.enum(['user', ...agents.options]),
+  reviewer: z.string().trim().min(1).max(32).optional(),
   text: z.string().trim().min(1).max(2000),
   created: z.int().nonnegative().max(8640000000000000),
   resolved: z.boolean(),

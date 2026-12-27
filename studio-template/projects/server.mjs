@@ -29,6 +29,7 @@ import { characterService } from './characters.mjs';
 import { createJobs } from './jobs.mjs';
 import { imageLimit, requireThat, StudioError } from './files.mjs';
 import { createCollaboration } from './collaboration.mjs';
+import { appendFeedback, sharedView } from './shared-view.mjs';
 
 async function readRequest(req, limit, raw = false) {
   requireThat(
@@ -99,11 +100,12 @@ export function studioHandler(storageRoot, options = {}) {
     const member = guest?.member;
     // Capture permission before awaiting a request body. Re-enabling access
     // later must never revive an old upload, connection or pending model turn.
-    const guestGrant = room?.providers;
+    const guestGrant = member?.providerGrant;
+    const roleSignal = member?.controller.signal;
     function guestProviderSignal() {
       if (!guest) return;
       requireThat(guestGrant && !guestGrant.signal.aborted, 'The host has disabled guest AI access.', 403);
-      return AbortSignal.any([member.controller.signal, guestGrant.signal]);
+      return AbortSignal.any([roleSignal, guestGrant.signal]);
     }
     // Check again after uploads finish. Removing a participant also revokes
     // writes that were still awaiting a request body.
@@ -111,6 +113,7 @@ export function studioHandler(storageRoot, options = {}) {
       const data = await readRequest(req, limit, raw);
       if (member) {
         collaboration.check(room, member);
+        requireThat(!roleSignal.aborted, 'Your access changed. Reopen the workspace.', 403);
         if (
           raw ||
           path.endsWith('/sounds/clip') ||
@@ -148,12 +151,26 @@ export function studioHandler(storageRoot, options = {}) {
         requireThat(member, 'This collaboration session has ended.', 401);
         collaboration.check(room, member);
         if (path === 'session' && req.method === 'GET') return send(collaboration.status(member));
-        requireThat(collaboration.allowed(room, path, req.method), 'Only the host can do this.', 403);
+        requireThat(collaboration.allowed(room, member, path, req.method), 'Only the host can do this.', 403);
         if (path === 'leave') return send(collaboration.leave(room, member));
         if (path !== 'presence') {
           const revoke = () => res.destroy();
-          member.controller.signal.addEventListener('abort', revoke, { once: true });
-          res.once('close', () => member.controller.signal.removeEventListener('abort', revoke));
+          roleSignal.addEventListener('abort', revoke, { once: true });
+          res.once('close', () => roleSignal.removeEventListener('abort', revoke));
+        }
+        // A limited role never reaches an editor route. Serve only fields and
+        // media explicitly published for this revision, even for a known URL.
+        if (member.role !== 'editor' && path !== 'presence' && path !== 'collaboration') {
+          if (path.endsWith('/feedback')) {
+            const data = await readBody(req, 12000);
+            return send(appendFeedback(store, room.project, member, data), 201);
+          }
+          if (room.published?.space.revision !== room.revision)
+            room.published = sharedView(store.get(room.project));
+          if (path.endsWith('/review-space')) return send(room.published.space);
+          const blob = path.split('/').at(-1);
+          requireThat(room.published.images.has(blob), 'This item is not available for review.', 403);
+          return send(store.image(room.project, blob), 200, true);
         }
         session = member;
       } else {
@@ -196,6 +213,8 @@ export function studioHandler(storageRoot, options = {}) {
       }
       if (path === 'presence' && req.method === 'POST')
         return send(await collaboration.pulse(await readBody(req, 512), member, res));
+      if (path === 'presence/pointers' && req.method === 'POST')
+        return send(collaboration.positions(await readBody(req, 512), member));
       const toolsFor = (id) => {
         if (guest && !guestGrant) return { codex: false, agy: false, gemini: null, blender: false };
         const tools = assets.status(id);
@@ -664,7 +683,7 @@ export function studioHandler(storageRoot, options = {}) {
                 id,
                 data,
                 provider,
-                provider ? guestProviderSignal() : member?.controller.signal,
+                provider ? guestProviderSignal() : roleSignal,
               );
               return send(room ? sharedTurn(turn) : turn, 202);
             };
@@ -691,7 +710,7 @@ export function studioHandler(storageRoot, options = {}) {
               job[1],
               job[2],
               await readBody(req, 2048),
-              member?.controller.signal,
+              roleSignal,
             );
             return send(room ? sharedTurn(result) : result);
           }
