@@ -196,6 +196,13 @@ await fixture(
     await click('Image', dialog.locator('.pc-filters'));
     assert.equal(await dialog.locator('.pc-tool').count(), 1);
     assert.ok(await label('Antigravity Image', dialog).isChecked());
+    await label('Search providers', dialog).clear();
+    await label('Meshy CLI', dialog).waitFor();
+    assert.equal(await dialog.locator('.pc-tool').count(), 5);
+    await shot('studio-provider-images');
+    await click('3D', dialog.locator('.pc-filters'));
+    await label('Meshy CLI', dialog).waitFor();
+    assert.equal(await dialog.locator('.pc-tool').count(), 2);
     await click('Done', dialog);
     await setChatScope(page, 'selection');
     await send('deepseek');

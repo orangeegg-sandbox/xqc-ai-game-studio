@@ -699,24 +699,26 @@ export default function AssetBatch({ w, active, close }: Props) {
                           {ui(clear === row.id ? 'Forget this task without cancelling it' : 'Forget task')}
                         </button>
                       )}
-                      {row.done && (
-                        <small role="status">
-                          {ui('Candidate ready. Export selection unchanged.')}
-                          {row.credits !== undefined ? ' · ' + row.credits + ' ' + ui('credits') : ''}
-                        </small>
-                      )}
-                      <button
-                        className={'sf-btn ' + (action?.local ? '' : 'primary')}
-                        disabled={!action?.valid || !setup.available[row.provider] || clear === row.id}
-                        onClick={() => run('single', [row])}
-                      >
-                        <Sparkles />
-                        {row.ticket
-                          ? ui('Check result')
-                          : row.provider === 'local'
-                            ? ui('Build candidate')
-                            : ui('Generate once') + ' · ' + label[row.provider]}
-                      </button>
+                      <div className="ab-action">
+                        {row.done && (
+                          <small role="status">
+                            {ui('Candidate ready. Export selection unchanged.')}
+                            {row.credits !== undefined ? ' · ' + row.credits + ' ' + ui('credits') : ''}
+                          </small>
+                        )}
+                        <button
+                          className={'sf-btn ' + (action?.local ? '' : 'primary')}
+                          disabled={!action?.valid || !setup.available[row.provider] || clear === row.id}
+                          onClick={() => run('single', [row])}
+                        >
+                          <Sparkles />
+                          {row.ticket
+                            ? ui('Check result')
+                            : row.provider === 'local'
+                              ? ui('Build candidate')
+                              : ui('Generate once') + ' · ' + label[row.provider]}
+                        </button>
+                      </div>
                     </fieldset>
                   </>
                 )}

@@ -229,6 +229,17 @@ await fixture(
     await click('素材批次處理');
     await d.waitFor();
     await within();
+    const result = d.locator('.ab-action');
+    await result.getByRole('status').waitFor();
+    assert.ok(
+      await result.evaluate((row) => {
+        const status = row.querySelector('[role=status]').getBoundingClientRect();
+        const action = row.querySelector('button').getBoundingClientRect();
+        const region = row.closest('.ab-right').getBoundingClientRect();
+        return (status.right <= action.left || status.bottom <= action.top) && action.bottom <= region.bottom;
+      }),
+      'The compact action must be visible without covering the result.',
+    );
     await shot('asset-batch-zh');
     assert.equal(events.length, 1);
     assert.equal(submits, 1);

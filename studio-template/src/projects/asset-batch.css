@@ -134,6 +134,18 @@
   min-height: 66px;
   max-height: 24dvh;
 }
+.ab-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ab-action small {
+  flex: 1 1 190px;
+}
+.ab-action button:only-child {
+  flex: 1;
+}
 .ab-root select,
 .ab-root .sf-field,
 .ab-fields input {
@@ -241,13 +253,6 @@
   .ab-root .ab-controls input,
   .ab-root .ab-controls select {
     min-height: 0;
-  }
-  .ab-root .ab-controls button:last-of-type {
-    position: sticky;
-    bottom: 0;
-  }
-  .ab-root .ab-controls button:last-of-type:not(.primary) {
-    background: var(--surface-3);
   }
 }
 @media (max-width: 610px) {
