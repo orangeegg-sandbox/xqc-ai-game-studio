@@ -11,6 +11,8 @@ Use Windows 10 or 11 on x64 with the [Microsoft Edge WebView2 Evergreen Runtime]
 3. Alternatively, extract the entire **GameStudio-vX.Y.Z-windows-x64.zip** into an empty folder and run **GameStudio.exe**. Keep the companion files beside it. The ZIP is a portable application folder. Data stays in the Windows account so different versions see the same projects.
 4. Close any earlier desktop version before opening the new one. Closing the main window asks Studio to save pending design changes, stops the private local service and ends hosted collaboration and game previews. Wait for an active generation or export to finish before closing. If Studio cannot verify a save, return to the editor to resolve it or explicitly discard unsaved changes.
 
+In a saved project, **Shift-click Chat** to fill the app window. **Dock** returns to the editor. See [Chat controls and shortcuts](guide.md#focus-and-maximize-chat).
+
 ## Your files
 
 - The desktop profile is `%LOCALAPPDATA%\Orangeegg\xQc AI Game Studio`. Default projects, their chat history, the external-folder registry and reference updates live under its `.studio` folder. Browser preferences and session storage use the separate `WebView` folder. The private service reuses its last port when available. If that port is already occupied, Studio chooses a free one and window preferences can reset. Project records stay on disk.
@@ -42,7 +44,7 @@ npm run check:windows -- -Version 1.0.0
 
 The first package build restores the locked Microsoft WebView2 SDK, self-contained .NET 10.0.14 runtimes and the official [Node 26.15.0 ZIP](https://nodejs.org/dist/v26.15.0/SHASUMS256.txt) with a pinned digest. Artifacts remain under `.studio/windows/v1.0.0/`. The rebuild command `npm run pack:windows -- -Version 1.0.0 -Offline` reuses the local npm installation and the build cache under `.studio/desktop-cache/`. Use `-SkipWebBuild` only if the latest production web build already passed.
 
-The Windows check validates both digests, extracts the real installer in a disposable directory and rejects a second extraction over it. With development tools removed from the test process PATH, it launches the installed WebView twice and verifies the final save, reopen and private service shutdown. It exercises workspace tabs, linked folders, version comparison, local asset workers, the offline library, guest roles and the desktop update UI.
+The Windows check validates both digests, extracts the real installer in a disposable directory and rejects a second extraction over it. With development tools removed from the test process PATH, it launches the installed WebView twice and verifies the final save, reopen and private service shutdown. It exercises workspace tabs, linked folders, version comparison, local asset workers, the offline library, guest roles and the desktop update UI. Both host and guest checks type an unsent draft, maximize Chat, dock it and verify that the same editor and text survived.
 
 Folder selection and release metadata are simulated. A damaged download, unexpected repository or invalid redirect must fail. The check uses no provider accounts, public tunnel, personal installation or shortcut. The native folder dialog, interactive setup choice and a live GitHub update still require a release test.
 
@@ -61,6 +63,8 @@ Folder selection and release metadata are simulated. A damaged download, unexpec
 2. 執行 **GameStudio-Setup-vX.Y.Z-windows-x64.exe**，核對資料夾後按 **安裝**。預設安裝在目前帳戶的 `%LOCALAPPDATA%\Programs\Orangeegg\GameStudio`，每個版本各有資料夾。可選擇加入開始功能表捷徑。另一方法是將整份 ZIP 解壓到空白資料夾，再執行 **GameStudio.exe**。
 3. 同一帳戶的不同版本共用 `%LOCALAPPDATA%\Orangeegg\xQc AI Game Studio\.studio` 下的預設企劃、聊天記錄和外部企劃登記。介面偏好另存於 `WebView`，原有連接埠被佔用時可能重設。曾用自訂位置建立的外部企劃可從 **我的專案 → 開啟 Studio 企劃資料夾** [直接連結](studio-plan/project-files.zh-Hant.md#連結現有的-studio-企劃)，保留對話及版本。原本儲存在其他設定檔私人目錄的企劃需先匯出再匯入設計備份，備份不含聊天記錄、未儲存的草稿或實機連線。
 4. 關閉主視窗時會嘗試儲存設計，再結束私人本機服務、協作和預覽。若無法確認儲存成功，可返回編輯器處理問題。先等候生成及匯出完成。移除桌面版時只需移除應用程式版本資料夾及捷徑，並保留資料夾內的企劃備份和自訂企劃位置。
+
+在已儲存的企劃按住 **Shift** 點擊「對話」可放大至整個視窗。按「還原側欄」返回編輯器。[對話面板及快捷鍵](studio-plan/providers.zh-Hant.md#放大及聚焦對話)
 
 **離線使用** 支援 Game Bible、畫布、企劃、內置參考資料、本機規劃器及同一電腦上的協作。AI 供應商、外部編輯器、網上協作的 `cloudflared` 和擷取實機畫面的 Chrome 及 WebGL 2 需要另外準備。外部遊戲《螢火橋》不隨安裝程式發佈。如已有相容版本，可把完整 `HotaruCrossing` 資料夾放在桌面版的 `.studio` 目錄下，或置於應用程式資料夾旁。
 

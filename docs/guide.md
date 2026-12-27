@@ -7,7 +7,7 @@
 | Make my first plan | [Start Studio](#start-studio) · [Saved projects](#start-a-saved-project) · [Write and format](#write-directly-in-game-bible-and-canvas) |
 | Work with a teammate | [Host and join](#work-with-a-teammate) · [Roles and private feedback](shared-workspace.md) · [Concurrent edits and shared AI](#edit-and-play-together) |
 | Design a menu | [Create and link screens](#prototype-a-menu-in-game-ui) · [Edit layers with Chat](#edit-a-layout-in-chat) · [Anchors, components and device previews](studio-plan/responsive.md) |
-| Organise my work | [Document tree and map](#organize-game-bible-documents) · [Split the editor](#split-the-editor) · [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
+| Organise my work | [Document tree and map](#organize-game-bible-documents) · [Split the editor](#split-the-editor) · [Maximize Chat](#focus-and-maximize-chat) · [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
 | Work outside Studio | [Markdown files](project-files.md) · [Split a page](project-files.md#split-a-long-overview) · [Tags](project-files.md#organise-with-tags) · [Claude Code sessions](project-files.md#resume-in-claude-code) |
 | Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
 | Test an idea | [Combat and art direction](#test-one-game-mechanic-and-its-art-direction) · [Linked workshop](#take-one-design-change-into-a-playable-test) · [Ferry comparison](#try-an-authorised-scene-edit) |
@@ -206,6 +206,24 @@ Check the document name and section count in the [confirmation](studio-plan/evid
 
 In a saved project, **Ctrl+Z** restores the document and its sections during the same session. **Ctrl+Shift+Z** reapplies the change. Reloading clears the undo history.
 
+## Focus and maximize Chat
+
+In a saved project, click **Chat** to type beside your work. Drag the divider to set a comfortable width. For a longer conversation, click the diagonal arrows beside **Close chat**, or **Shift-click Chat** in the Studio toolbar to open the full panel directly.
+
+![A full Studio conversation with the project’s pinned and recent chats on the left, a formatted answer in the centre and the active Game Bible section above the composer. The reply is from an offline test.](studio-plan/evidence/chat-panel-en.png)
+
+| Action | Shortcut |
+| --- | --- |
+| Open Chat or focus the message box | **Ctrl+Alt+I** |
+| Maximize or restore while in Chat | **Ctrl+Shift+Enter** |
+| Restore the dock from the full panel | **Esc** or **Dock**. Close any open menu or dialog first. |
+| Close Chat and return to the Studio toolbar | **×** in the top right |
+
+- Use **New chat** for a different topic. Search the current project, select a category, or hover over a conversation to pin or rename it. The icon next to the title hides the sidebar. In a narrow window the sidebar folds away. Click the conversation title to open the [full catalogue](#find-a-conversation-or-a-project-folder).
+- The same conversation stays open as you resize it. Your unsent text, attachments, model, approval mode and reading position carry across. A [running reply](studio-plan/evidence/chat-panel-working.png) continues without a second request. The project selection and access control move above the composer. A [plan awaiting approval](studio-plan/evidence/chat-panel-plan.png) still requires your decision.
+- Chat fills the current Studio window. **Dock** returns to the previous width and workspace. Closing Chat keeps the draft in this tab. Save any unsent text separately before refreshing the page or quitting Studio.
+- An invited editor can expand the shared chat. The host’s private conversations stay out of the guest window.
+
 ## Write a formatted chat message
 
 In a saved project, open **Chat**. Type `##` and a space for a heading or `-` and a space for a bullet. **Shift+Enter** continues a list or starts a new line. Press **Tab** on the new item to nest it and **Shift+Tab** to move it back. **Enter** sends the message.
@@ -219,7 +237,7 @@ Use **Ctrl+B**, **Ctrl+I** and **Ctrl+K** for bold, italic and a link. The **`</
 Use **Project overview → Markdown files** to open the design index and check sync status. Outside agents can follow the project's `AGENTS.md` or `CLAUDE.md`. See [file structure, automatic imports and recovery](project-files.md).
 
 - Click the title at the top of **Chat** to open [Chat history](studio-plan/evidence/chat-catalogue.png). Search messages or attachment names, filter by workspace, pin a conversation or use the pencil to edit its title and category. **New chat** starts a separate conversation. Earlier Studio messages remain together in the original conversation.
-- Reopening a chat loads local history without replaying messages. The [usage indicator](#check-remaining-usage) can check account limits separately. Use **Quote this exchange** to include one earlier question and reply in a new request. The selection under the title shows the current workspace context. Each past message retains its own original context.
+- Reopening a chat loads local history without replaying messages. The [usage indicator](#check-remaining-usage) can check account limits separately. Use **Quote this exchange** to include one earlier question and reply in a new request. Check the current selection under the title in the dock or above the input in the full panel. Each past message retains its own original context.
 - **Claude Code** also retains a native conversation by default for new chats. The terminal icon shows its name, project folder and resume command. Turn this off in **Chat → … → Keep this chat in Claude Code**. See [what the CLI remembers](project-files.md#resume-in-claude-code).
 - In [New project](studio-plan/evidence/locations-preview.png), leave **Save in** empty for the default folder, or paste an existing local parent path. **Browse** opens the Windows picker. Adjust **Folder name** and check the destination before creating. Studio creates a fresh folder and refuses to overwrite an existing one.
 - To continue with an existing Studio project in another profile, close the previous service first and use the [existing project folder workflow](windows-desktop.md). Its past chats are reference material. Reconnect external games and providers explicitly. Detaching keeps the original folder intact.
@@ -476,6 +494,8 @@ npm run build
 npm run check:local
 npm run check:workspace
 npm run check:usage
+npm run check:chat-panel
+npm run check:chat-panel -- --dev
 npm run check:chat-access
 npm run check:collaboration
 npm run check:shared-roles
