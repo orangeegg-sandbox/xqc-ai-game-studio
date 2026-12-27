@@ -1,6 +1,6 @@
 # Studio workspace review
 
-27 December 2026 · [User guide](guide.md) · [繁體中文紀錄](studio-plan/progress.md#2026-年-12-月-27-日--一般企劃的遊戲介面及協作權限)
+27 December 2026 · [User guide](guide.md) · [繁體中文紀錄](studio-plan/progress.md#2026-年-12-月-27-日--由設計到實機與桌面版)
 
 ## What changed after the walkthrough
 
@@ -18,6 +18,8 @@ The test started with a blank project and no connected engine. Two people design
 ## Production workflows
 
 The follow-up used separate Studio and game folders. A successful project save, a game-file change and a verified game frame are distinct outcomes. Studio keeps their approvals and recovery paths separate.
+
+The local integration passed 291 Node tests and 61 distinct workflow checks across the full run and focused reruns. The final production build passed all 12 checks repeated after the connection and Chat changes. Windows packaging was verified separately. [Timing results](studio-plan/large-workspace.md#local-verification) include the remaining pauses on tab switches.
 
 | Workflow | Verified behaviour | Reproduce it |
 | --- | --- | --- |

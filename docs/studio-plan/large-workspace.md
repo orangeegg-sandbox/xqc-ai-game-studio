@@ -29,19 +29,19 @@ npm run check:large-workspace
 
 The [fixture](../../studio-template/scripts/check-large-workspace.mjs) creates a disposable project with 96 documents plus Overview, 160 sections, 10 boards and 900 cards. The active board has 180 cards and 179 connections. The check types into real editors, changes pages and tabs, drags a card, pauses before release, checks undo, pans, searches for a distant card, verifies its image loads when reached and edits its text. It checks saved data after a reload. No model is called.
 
-The following is one local Chrome comparison on 27 December 2026. The baseline was `62577f3`. A distant image was added to the final fixture to check loading. Each time is measured from the browser event timestamp to a timer queued by the next animation frame. The figures approximate visible response, with no claim about physical display latency. Machine load, content and later bundle changes affect them.
+The following is one local Chrome comparison on 27 December 2026. The baseline was `62577f3`. The integrated build was `b60b93d`. A distant image was added to the final fixture to check loading. Each time is measured from the browser event timestamp to a timer queued by the next animation frame. The figures approximate visible response, with no claim about physical display latency. Machine load, content and later bundle changes affect them.
 
 | Interaction | Events | Before | After |
 | --- | ---: | ---: | ---: |
-| Game Bible typing, median | 21 | 23 ms | 14 ms |
-| Game Bible typing with Chat, median | 17 | 22 ms | 11 ms |
-| Switch document, median | 5 | 37 ms | 33 ms |
-| Switch to Canvas | 1 | 387 ms | 113 ms |
+| Game Bible typing, median | 21 | 23 ms | 10 ms |
+| Game Bible typing with Chat, median | 17 | 22 ms | 12 ms |
+| Switch document, median | 5 | 37 ms | 29 ms |
+| Switch to Canvas | 1 | 387 ms | 103 ms |
 | Drag a card, median | 18 | 34 ms | 15 ms |
 | Pan, median | 18 | 31 ms | 15 ms |
-| Return to Game Bible | 1 | 125 ms | 81 ms |
+| Return to Game Bible | 1 | 125 ms | 73 ms |
 
-At the same 1440 × 900 opening viewport the number of mounted cards fell from 180 to 16, and total DOM elements from 10,898 to 1,802. The final run measured 9 ms median when typing on a distant Canvas card. Long tasks remained on tab entry (95 ms on Canvas and 63 ms on Game Bible). No task of 50 ms or more was observed while typing, dragging, panning or changing documents in that run.
+At the same 1440 × 900 opening viewport the number of mounted cards fell from 180 to 16, and total DOM elements from 10,898 to 1,832. The final run measured 9 ms median when typing on a distant Canvas card. Long tasks remained on tab entry (82 ms on Canvas and 61 ms on Game Bible). No task of 50 ms or more was observed while typing, dragging, panning or changing documents in that run.
 
 The report is written to `.studio/checks/large-workspace.json` in the repository root. The check enforces persistence, interaction and layout behaviour. Timings are diagnostic. To investigate a slow run, add `-- --profile` to record local Chrome CPU profiles. Use `-- --baseline` only to measure an older build with this script. This skips checks that require the new UI.
 
@@ -51,4 +51,4 @@ The report is written to `.studio/checks/large-workspace.json` in the repository
 
 白板有 48 張或以上卡片時，只在可見範圍和鄰近區域繪製卡片，直接引用的圖片會在接近時載入。搜尋及縮圖仍包含整塊白板。開啟對話會保留縮放比例。拖曳時先預覽，放開後才儲存一次。按 **Ctrl+Z** 可一次復原。如果協作者在拖曳期間已移動或刪除同一卡片，Studio 會保留對方的改動並提示重試。
 
-上表是本機 Chrome 的一次測量，使用 96 份文件、160 個段落及 900 張卡片的臨時企劃。文字輸入和拖曳時的回應有改善，切換分頁仍會出現較長的工作。裝置、素材和背景負載都會影響測量結果。
+上表是本機 Chrome 的一次測量，使用 96 份文件加上總覽、160 個段落及 900 張卡片的臨時企劃。開啟對話時輸入文字的反應中位數為 12 毫秒，拖曳卡片及平移為 15 毫秒。切換到白板用了 103 毫秒，返回 Game Bible 用了 73 毫秒。裝置、素材和背景負載都會影響結果。
