@@ -29,6 +29,8 @@ export const scopeNames = {
   section: 'Game Bible',
   character: 'Assets',
   animation: 'Animations',
+  clip: 'Sprite clips',
+  cue: 'Event mixer',
   sound: 'Sounds',
   task: 'Tasks',
   asset: 'Assets',

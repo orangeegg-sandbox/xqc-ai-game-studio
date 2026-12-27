@@ -6,6 +6,8 @@
 
 ## 自己的遊戲如何開始
 
+一般企劃可直接在 [Animations 和 Sounds 製作自訂動畫與事件](clips-and-cues.md#精靈動畫與事件混音器)。用精靈圖集設定時間，把指定幀連到聲音和遊戲介面的控制項，再匯出附有試播範例的 ZIP。
+
 在[空白企劃](guide.zh-Hant.md#從空白企劃開始)，從 **Assets → Character sprites** 加入自己的角色後即可編輯動畫時間。**Tasks → New task** 可直接開單。**Sounds → New sound** 可建立音訊素材，先記用途，稍後用 **Import Audio** 匯入錄音，或按 **Sounds Lab → Preview → Save audio candidate** 儲存本機合成的 WAV。回到 **Assets** 可選擇要交付的版本。這些操作不需要已連接的遊戲。
 
 ## 先在《螢火橋》試三件事

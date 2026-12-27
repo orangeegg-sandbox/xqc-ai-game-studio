@@ -13,6 +13,7 @@
     "check:blank-project": "node scripts/check-blank-project.mjs",
     "check:screen-layout": "node scripts/check-screen-layout.mjs",
     "check:responsive": "node scripts/check-responsive.mjs",
+    "check:creative": "node scripts/check-creative.mjs",
     "check:project-menu": "node scripts/check-project-menu.mjs",
     "check:history": "node scripts/check-history.mjs",
     "check:versions": "node scripts/check-versions.mjs",

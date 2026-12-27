@@ -60,6 +60,33 @@ export function localPlan({ prompt, context, placement }) {
       checks: [],
       operations,
     });
+    const retime = command.match(
+      /^(?:(?:set|retime)\s+frames?|設定第?)\s*(\d{1,3})(?:\s*(?:[-–]|to|至)\s*(\d{1,3}))?\s*(?:to|幀為)\s*(\d{1,4})\s*(?:ms|毫秒)[.。]?$/iu,
+    );
+    if (retime && focus?.kind === 'clip') {
+      const from = +retime[1], to = +(retime[2] || retime[1]), ms = +retime[3];
+      if (!focus.frameCount || from < 1 || to < from || to > focus.frameCount || ms < 16 || ms > 5000)
+        return ask('Choose frames in this clip and 16–5000 ms each.', '請指定片段內的幀，每幀 16–5000 毫秒。');
+      return proposal(
+        [{ tool: 'retimeClip', clip: focus.id, from, to, ms }],
+        'Set frames ' + from + '–' + to + ' to ' + ms + ' ms each.',
+        '將第 ' + from + '–' + to + ' 幀設為每幀 ' + ms + ' 毫秒。',
+      );
+    }
+    const volume = command.match(
+      /^(?:set\s+(?:track\s+(\d+)|master)\s+volume\s+to|設定(?:音軌\s*(\d+)|總)\s*音量為)\s*(\d{1,3})\s*[%％][.。]?$/iu,
+    );
+    if (volume && focus?.kind === 'cue') {
+      const number = volume[1] || volume[2], gain = +volume[3];
+      const track = number ? focus.tracks?.find((t) => t.number === +number)?.id : null;
+      if (!focus.tracks || (number && !track) || gain > 100)
+        return ask('Use an existing track and a volume from 0 to 100%.', '請指定現有音軌，音量為 0–100%。');
+      return proposal(
+        [{ tool: 'mixEvent', event: focus.id, track, change: { gain } }],
+        'Set ' + (number ? 'track ' + number : 'master') + ' volume to ' + gain + '%.',
+        '將' + (number ? '音軌 ' + number : '總') + '音量設為 ' + gain + '%。',
+      );
+    }
     const unique = (kind, title) => {
       const found = project.rows.filter(
         (r) => r.kind === kind && r.title.toLowerCase() === title.trim().toLowerCase(),

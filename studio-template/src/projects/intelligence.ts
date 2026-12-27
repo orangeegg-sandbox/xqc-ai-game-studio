@@ -83,7 +83,11 @@ export function goTo(props: DesignProps, source?: Source) {
       navigate('gallery', id);
       break;
     case 'sound':
+    case 'cue':
       navigate('sounds', id);
+      break;
+    case 'clip':
+      navigate('anim-mocap', id);
       break;
     case 'review':
       w.openReview(id);
@@ -97,6 +101,7 @@ export function goTo(props: DesignProps, source?: Source) {
     case 'animation': {
       const actor = w.plan.sprites?.characters.find((c) => c.versions.some((v) => v.id === id));
       if (actor) {
+        w.showClips(false);
         w.setActorView({ character: actor.id, version: id });
         w.setMotion({ clip: 0, from: 0, to: 0 });
         navigate('anim-mocap');
@@ -118,6 +123,8 @@ export function targetOf(row?: Source): TaskTarget | undefined {
     case 'asset':
     case 'character':
     case 'review':
+    case 'clip':
+    case 'cue':
       return { kind, id };
   }
 }

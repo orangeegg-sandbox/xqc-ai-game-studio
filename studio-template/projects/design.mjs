@@ -2,6 +2,7 @@ import { reviewMemory } from './recall.mjs';
 import { retainTags } from './tags.mjs';
 import { resolveValues, reviewValues } from './values.mjs';
 import { retainAudience } from './audience.mjs';
+import { retainCreative } from './creative.mjs';
 import { objectInfo, syncStoryboard } from './objects.mjs';
 import { z } from 'zod';
 
@@ -187,6 +188,8 @@ export function mappedArrow(plan, edge) {
 export function retainLinks(plan, previous) {
   plan = retainTags(plan);
   plan = syncStoryboard(plan, previous);
+  if (plan.creative && (plan.creative !== previous?.creative || plan.assets !== previous?.assets || plan.sections !== previous?.sections))
+    plan = retainCreative(plan, previous);
   // If an item was explicitly removed elsewhere, its instances become
   // editable notes. A project import with missing IDs is rejected instead.
   if (previous) {

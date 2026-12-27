@@ -20,6 +20,7 @@ import { parseOutline } from './outline.mjs';
 import { assetKind, retainLinks, emptyIntelligence, mappedArrow } from './design.mjs';
 import { planSchema } from './model.mjs';
 import { eventKey, starterMix } from './sounds.mjs';
+import { maxFrames, minTime, maxTime } from './creative.mjs';
 import { findVersion, tagNames } from './sprite-sheet.mjs';
 import { hudScreen } from './hud.mjs';
 import { screenInfo } from './hud-screens.mjs';
@@ -244,6 +245,24 @@ const operation = z.union([
   }),
   z.strictObject({ tool: z.literal('remove'), subject: ref }),
   z.strictObject({
+    tool: z.literal('retimeClip'),
+    clip: z.uuid(),
+    from: z.int().min(1).max(maxFrames),
+    to: z.int().min(1).max(maxFrames),
+    ms: z.int().min(minTime).max(maxTime),
+  }),
+  z.strictObject({
+    tool: z.literal('mixEvent'),
+    event: z.uuid(),
+    track: z.uuid().nullable(),
+    change: z.union([
+      z.strictObject({ gain: z.int().min(0).max(100) }),
+      z.strictObject({ pitch: z.int().min(-12).max(12) }),
+      z.strictObject({ delay: z.int().min(0).max(5000) }),
+      z.strictObject({ muted: z.boolean() }),
+    ]),
+  }),
+  z.strictObject({
     tool: z.literal('sound'),
     event: eventKey,
     gain: z.int().min(0).max(100),
@@ -274,6 +293,7 @@ export const projectAnswer = z.strictObject({
   operations: operations.nullable(),
 });
 export const projectPrompt = [
+  'Use retimeClip only for a clip row with frameCount. Its from/to are one-based positions in that clip, inclusive, ms is each frame duration. For a cue row use mixEvent with its event ID and a listed track ID to change one gain (%), pitch (semitones), delay (ms) or muted flag. For the master volume use track null and change gain. Never use the fixed sound/timing tools on these rows. No export or generation is implied.',
   'For Game UI use addLayer on an interface section ID with layout, or @object after creating an interface object. Bounds use whole pixels inside the frame, or null for automatic placement. For a new screen use 1280×720. Image layers use a listed PNG asset and version ID. A button target is another interface section ID or null. Use editLayer on a listed unlocked layer ID, preferably layout.selected for "this layer". Change one property or bounds per operation. Never infer unlisted layers or claim an engine change.',
   'Use editMedia with an asset ID, a listed version ID and one change to make a new local candidate. PNG images and sprites support resize (width,height), crop (x,y,width,height), mirror (axis horizontal or vertical), tint (color #RRGGBB,percent). WAV supports volume (percent) or trim (startMs,endMs). A static GLB supports scale (percent). Never guess an ambiguous version. The original and export choice stay intact unless the user explicitly asks to select @version.',
   'If project.overview is present use editOverview for the shared pitch, audience, platform, core loop (core), scope, budget or playtest question. Do not replace truncated fields. These are distinct from document sections.',
@@ -349,6 +369,8 @@ const tabFor = {
   task: 'kanban',
   hud: 'ui-hud',
   animation: 'anim-mocap',
+  clip: 'anim-mocap',
+  cue: 'sounds',
   sound: 'sounds',
 };
 function collection(plan, kind) {
@@ -1289,6 +1311,8 @@ export function proposeProject(
                 'rule',
                 'asset',
                 'sound',
+                'clip',
+                'cue',
                 'feature',
                 'decision',
               ].includes(type)),
@@ -1352,6 +1376,38 @@ export function proposeProject(
       case 'remove':
         remove(op);
         break;
+      case 'retimeClip': {
+        const clip = plan.creative?.clips.find((c) => c.id === op.clip);
+        const reviewed = scope.rows.find((r) => r.id === op.clip);
+        requireEdit(
+          allowed.get(op.clip) === 'clip' && clip && reviewed?.frameCount === clip.times.length &&
+            op.from <= op.to && op.to <= clip.times.length,
+          'Choose an available animation range.',
+        );
+        clip.times.fill(op.ms, op.from - 1, op.to);
+        change('clip', clip.id, clip.name, op.from + '–' + op.to + ' · ' + op.ms + ' ms', 'edit');
+        break;
+      }
+      case 'mixEvent': {
+        const event = plan.creative?.events.find((e) => e.id === op.event);
+        const reviewed = scope.rows.find((r) => r.id === op.event);
+        requireEdit(
+          allowed.get(op.event) === 'cue' && event && reviewed?.tracks,
+          'Choose a sound in the project context.',
+        );
+        const [field, value] = Object.entries(op.change)[0];
+        const key = op.track ? field : 'master';
+        const index = event.tracks.findIndex((t) => t.id === op.track);
+        const target = op.track ? event.tracks[index] : event;
+        requireEdit(
+          op.track ? target && reviewed.tracks.some((t) => t.id === op.track) : field === 'gain',
+          'Choose a sound in the project context.',
+        );
+        const detail = (op.track ? '#' + (index + 1) + ' · ' : '') + key + ' · ' + target[key] + ' → ' + value;
+        target[key] = value;
+        change('cue', event.id, event.name, detail, 'edit');
+        break;
+      }
       case 'sound': {
         requireEdit(allowed.get(op.event) === 'sound', 'Choose a sound in the project context.');
         const sound = (plan.sounds ??= { draft: structuredClone(starterMix), takes: [], favorites: [] });

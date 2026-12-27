@@ -184,12 +184,16 @@ export async function backup({ id, plan }: Project) {
   const res = await request(projectPath(id) + '/backup', { plan });
   download((plan.name || 'studio') + '.studio.json', await res.blob());
 }
-export async function normalisePicture(file: File) {
+export async function normalisePicture(file: File, preserveGrid = false) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 16 * 1024 * 1024)
     throw Error(textNow('Choose a PNG, JPG or WebP file up to 16 MB.'));
   const img = await createImageBitmap(file);
   try {
-    const scale = Math.min(1, 1920 / Math.max(img.width, img.height));
+    // Resampling an atlas can blend neighbouring cells. Preserve the original
+    // grid up to Studio's PNG limit and reject larger sheets explicitly.
+    if (preserveGrid && Math.max(img.width, img.height) > 4096)
+      throw Error(textNow('Choose a sheet up to 4096 pixels per side.'));
+    const scale = preserveGrid ? 1 : Math.min(1, 1920 / Math.max(img.width, img.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(scale * img.width));
     canvas.height = Math.max(1, Math.round(scale * img.height));
@@ -202,10 +206,10 @@ export async function normalisePicture(file: File) {
     img.close();
   }
 }
-export async function upload(project: string, file: File) {
+export async function upload(project: string, file: File, preserveGrid = false) {
   return api<{ blob: string; width: number; height: number }>(
     projectPath(project) + '/images',
-    await normalisePicture(file),
+    await normalisePicture(file, preserveGrid),
   );
 }
 export const message = (error: unknown) =>

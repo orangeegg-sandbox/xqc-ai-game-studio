@@ -55,12 +55,14 @@ export function NumberField({
   value,
   min,
   max,
+  mixed = false,
   set,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
+  mixed?: boolean;
   set: (n: number) => void;
 }) {
   const [draft, edit] = useState<string>();
@@ -71,7 +73,8 @@ export function NumberField({
       <input
         type="number"
         aria-label={label}
-        value={draft ?? value}
+        value={draft ?? (mixed ? '' : value)}
+        placeholder={mixed ? '—' : undefined}
         min={min}
         max={max}
         onChange={(e) => {
@@ -79,7 +82,10 @@ export function NumberField({
           edit(e.target.value);
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
           if (e.key === 'Escape') {
             e.stopPropagation();
             edit(undefined);
@@ -88,7 +94,7 @@ export function NumberField({
         onBlur={() => {
           if (initial === value && draft && Number.isFinite(+draft)) {
             const n = clamp(+draft, min, max);
-            if (n !== value) set(n);
+            if (n !== value || mixed) set(n);
           }
           edit(undefined);
         }}

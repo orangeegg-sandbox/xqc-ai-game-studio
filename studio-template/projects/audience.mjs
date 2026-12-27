@@ -2,6 +2,7 @@ import { valueLinks } from './values.mjs';
 import { visibleTags } from './tags.mjs';
 import { sectionImages, visibleImageText } from './markdown-images.mjs';
 import { screenImages } from './screen-layout.mjs';
+import { creativePrivacy } from './creative.mjs';
 // This is an outbound view, never a draft to save. Human browsing, backups
 // and local search always use the complete plan. Identity, not a title match,
 // determines which items and linked copies belong to the same design.
@@ -14,6 +15,8 @@ export function audienceItems(p) {
     ...p.scenes,
     ...p.rules,
     ...(p.assets ?? []),
+    ...(p.creative?.clips ?? []),
+    ...(p.creative?.events ?? []),
     ...(p.tasks ?? []),
     ...(p.intelligence?.decisions ?? []),
   ];
@@ -115,6 +118,7 @@ export function visibility(p) {
       for (const v of r.versions) for (const blob of v.layoutInputs ?? []) copy(blob, v.blob);
     for (const key of media) for (const copy of copies.get(key) ?? []) protect(copy);
   }
+  creativePrivacy(p, policy);
   for (const t of p.tasks ?? []) {
     inherit(t.id, t.target?.id);
     if (t.target?.kind === 'section' && t.target.layer) {
@@ -158,6 +162,10 @@ export function agentPlan(p, policy = visibility(p)) {
   return {
     ...base,
     ...visibleTags(p, hidden),
+    ...(p.creative ? {creative: {
+      clips: p.creative.clips.filter(keep),
+      events: p.creative.events.filter(keep),
+    }} : {}),
     artDirection: visible(p.artDirection) ? p.artDirection : undefined,
     documents: p.documents?.filter(keep).map((doc) => {
       if (visible(doc.parentId)) return doc;
@@ -247,6 +255,17 @@ export function retainAudience(p, previous) {
       priorBoards = new Map(previous.boards.map((b) => [b.id, b]));
     const priorSections = new Set(previous.sections.map((s) => s.id));
     const created = new Set(p.sections.filter((s) => !priorSections.has(s.id)).map((s) => s.id));
+    if (p.creative) {
+      const current = visibility(p);
+      for (const row of [...p.creative.clips, ...p.creative.events])
+        if (old.hidden.has(row.id) && !current.hidden.has(row.id) && !previous.humanOnly.includes(row.id)) {
+          // An explicit share action is intentional. Losing a source while
+          // editing or deleting media should keep the derived name private.
+          const owner = old.owners.get(row.id);
+          if (!live.has(owner) || p.humanOnly.includes(owner) || !previous.humanOnly.includes(owner))
+            next.add(row.id);
+        }
+    }
     const screens = new Set(p.sections.filter((s) => s.object?.kind === 'interface').map((s) => s.id));
     for (const s of previous.sections)
       if (

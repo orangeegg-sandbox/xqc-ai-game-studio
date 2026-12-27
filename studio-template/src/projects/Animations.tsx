@@ -123,6 +123,9 @@ export default function Animations(props: Props) {
         </p>
         <div className="sf-line">
           <GameSprites w={props.local} />
+          {!props.local.usesSoundMix && (
+            <button className="sf-btn" onClick={() => props.local.showClips(true)}>{ui('Sprite clips')}</button>
+          )}
           <button className="sf-btn primary" onClick={props.assets}>
             {ui('Open Assets')}
           </button>
@@ -473,6 +476,7 @@ function Timeline({
           <div className="an-header sf-line">
             <Film />
             <h2>{ui('Sprite animation')}</h2>
+            {!w.usesSoundMix && <button className="chat-link push" onClick={() => w.showClips(true)}>{ui('Sprite clips')}</button>}
           </div>
           <div className="an-list">
             <GameSprites w={w} />

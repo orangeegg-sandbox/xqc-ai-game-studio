@@ -25,6 +25,7 @@ const fields = [
   'tasks',
   'hud',
   'timings',
+  'creative',
   'intelligence',
   'sounds',
 ];

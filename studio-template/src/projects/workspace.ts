@@ -65,6 +65,15 @@ export function useWorkspace(initial: Project) {
   const screenLayer = screenDesign?.layout?.layers.find((l) => l.id === selectedLayer)?.id ?? '';
   const contextPlan = useMemo(() => soundView(plan, project.connection) as Plan, [plan, project.connection]);
   const usesSoundMix = !!contextPlan.sounds;
+  const [clipId, selectClip] = useState(() => new URLSearchParams(location.search).get('clip') ?? '');
+  const [cueId, selectCue] = useState(() => new URLSearchParams(location.search).get('event') ?? '');
+  const [clipView, showClips] = useState<boolean|undefined>(() => clipId ? true : undefined);
+  const [mixView, showMixer] = useState(!!cueId);
+  const usesClips = clipView ?? (!project.connection?.actors?.traveler &&
+    (!!plan.creative?.clips.length || !plan.sprites?.characters.length));
+  const usesMixer = !usesSoundMix && mixView;
+  const clip = plan.creative?.clips.find((c) => c.id === clipId) ?? plan.creative?.clips[0];
+  const cue = plan.creative?.events.find((e) => e.id === cueId) ?? plan.creative?.events[0];
   const [audioId, selectAudio] = useState(() => new URLSearchParams(location.search).get('audio') ?? '');
   const audio = plan.assets?.filter((item) => item.kind === 'audio');
   const audioAsset = audio?.find((item) => item.id === audioId) ?? audio?.[0];
@@ -229,6 +238,14 @@ export function useWorkspace(initial: Project) {
     selectScreenLayer,
     selectScreenDesign,
     usesSoundMix,
+    usesClips,
+    usesMixer,
+    clip,
+    cue,
+    selectClip,
+    selectCue,
+    showClips,
+    showMixer,
     usesHudEditor: !isGuest && !!(plan.hud || project.connection?.hud),
     audioAsset,
     selectAudio,
@@ -352,10 +369,12 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
   if (tab === 'systems' && w.scene) return { kind: 'scene', id: w.scene };
   if (tab === 'kanban' && w.task) return { kind: 'task', id: w.task };
   if (tab === 'sounds') {
+    if (w.usesMixer) return w.cue ? {kind:'cue', id:w.cue.id} : undefined;
     if (w.usesSoundMix) return { kind: 'sound', id: w.sound };
     return w.audioAsset ? { kind: 'asset', id: w.audioAsset.id } : undefined;
   }
   if (tab === 'anim-mocap') {
+    if (w.usesClips) return w.clip ? {kind:'clip', id:w.clip.id} : undefined;
     const { actor, version } = currentActor(w);
     if (actor && version)
       return {

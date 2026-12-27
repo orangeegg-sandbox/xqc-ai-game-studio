@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Game cue</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font: 16px system-ui;
+        background: #191919;
+        color: #e5e5e5;
+      }
+      body {
+        min-height: 95vh;
+        display: grid;
+        place-items: center;
+        margin: 0;
+      }
+      main {
+        max-width: min(90vw, 38rem);
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+      section {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 2rem;
+        flex-wrap: wrap;
+        padding: 2rem;
+      }
+      canvas {
+        width: min(36vw, 12rem);
+        max-height: 40vh;
+        object-fit: contain;
+        image-rendering: pixelated;
+      }
+      span,
+      button {
+        display: inline-block;
+        border-radius: 0.7rem;
+        padding: 0.8rem 1.2rem;
+        border: 1px solid #444;
+        background: #272727;
+        font-weight: 600;
+      }
+      [hidden] {
+        display: none;
+      }
+      button:enabled {
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid #ac9fff;
+      }
+      #ui,
+      #play {
+        background: #6955ce;
+        color: white;
+      }
+      #status {
+        font:
+          14px ui-monospace,
+          monospace;
+        color: #bbb;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="name">Game cue</h1>
+      <section>
+        <canvas id="sprite" aria-label="Sprite preview" hidden></canvas><span id="ui" hidden>UI target</span>
+      </section>
+      <button id="play" disabled>Play</button> <button id="stop" disabled>Stop</button>
+      <p role="status" id="status">Loading…</p>
+    </main>
+    <script type="module" src="./example.mjs"></script>
+  </body>
+</html>
