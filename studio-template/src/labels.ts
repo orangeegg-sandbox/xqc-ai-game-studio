@@ -2776,7 +2776,7 @@ export const traditional = {
   'Pitch (st)': '音高（半音）',
   'Delay (ms)': '延遲（毫秒）',
   'Export engine pack': '匯出引擎套件',
-  'The ZIP contains a cue manifest, selected media and a browser player. UI cues use screen and layer IDs. The game folder stays untouched.': 'ZIP 包含事件資料、已選素材及瀏覽器播放器。介面效果以畫面及圖層 ID 對應。匯出不會更改遊戲資料夾。',
+  'The ZIP includes selected media and examples for browsers and Godot 4. Extract it into an empty folder. UI cues use screen and layer IDs.': 'ZIP 包含已選素材、瀏覽器和 Godot 4 範例。請解壓到空白資料夾。介面效果以畫面及圖層 ID 對應。',
   'This updates the game versions in Assets. You can undo this choice.': '這會更改素材庫中選定的遊戲版本，可透過復原還原。',
   'Mix WAV': '混音 WAV',
   'Choose an available clip or event.': '請選擇可用的片段或事件。',

@@ -85,7 +85,23 @@ export function creativePack(store, project, input) {
   bundle['cue.json'] = Buffer.from(
     JSON.stringify({ format: 'studio-cue-1', clip: sprite, event: cue, media: mediaList }, null, 2) + '\n',
   );
-  for (const file of ['player.mjs', 'index.html', 'example.mjs', 'README.md'])
+  // Godot must keep the original atlas and mixed PCM available to FileAccess
+  // after a PCK export. These fixed sidecars never include user-supplied text.
+  const keep = Buffer.from('[remap]\n\nimporter="keep"\n');
+  if (sprite) bundle[sprite.sheet + '.import'] = keep;
+  if (mix) bundle['mix.wav.import'] = keep;
+  // Both players use the same approved files and manifest. Keep their
+  // source byte-for-byte independent of project text and model responses.
+  for (const file of [
+    'player.mjs',
+    'index.html',
+    'example.mjs',
+    'README.md',
+    'project.godot',
+    'godot/StudioCue.gd',
+    'godot/Example.gd',
+    'godot/Example.tscn',
+  ])
     bundle[file] = readFileSync(new URL('../engines/cues/' + file, import.meta.url));
   return { name: 'studio-cue.zip', bytes: Buffer.from(zipSync(bundle, { level: 0 })) };
 }

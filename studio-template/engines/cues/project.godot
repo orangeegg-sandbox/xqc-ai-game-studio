@@ -1,0 +1,19 @@
+; Extract into a new directory before opening this optional Godot example.
+config_version=5
+
+[application]
+
+config/name="Studio cue preview"
+run/main_scene="res://godot/Example.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/stretch/mode="canvas_items"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.09, 0.09, 0.1, 1)
