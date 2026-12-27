@@ -39,7 +39,11 @@ A connected planner can also adjust a reviewed track’s pitch, delay or mute fl
 
 Click **Export** and review the exact asset versions. **Select for export** changes their export selection in Assets and can be undone. A pack uses one version per asset and skips muted tracks. **Download ZIP** packages the current clip or event. **Mix WAV** downloads the audio alone, starting from the event trigger with any track delays included.
 
-Each ZIP includes `cue.json`, the required media and a small [browser player](../../studio-template/engines/cues/player.mjs). Serve the extracted directory locally and press **Play** to test it in isolation. The example shows a stand-in UI target. Connect your own game’s screen and layer IDs to the exported event when integrating it. Studio does not change the game folder or run an engine import.
+Extract the ZIP into a **new empty folder**. It contains `cue.json`, the required media and two offline examples. Serve it locally to use the [browser player](../../studio-template/engines/cues/player.mjs), or import the extracted `project.godot` in Godot 4, press **F5** and choose **Play event**. Both players use a stand-in UI target. The [Godot integration guide](../../studio-template/engines/cues/README.md#godot-4) shows how to bind the exported screen and layer IDs to your own Control. Studio leaves the game folder untouched.
+
+![The original lantern sprite in Godot. The event started at 200 ms and the linked button is at the peak of its pulse at 400 ms.](evidence/godot-cue-player.png)
+
+The [native check](../../studio-template/scripts/check-godot-cues.mjs) runs with `npm run check:godot-cues` from `studio-template` and a local Godot editor. It checks a standalone PCK and verifies sprite pixels, trigger time, mixed PCM and UI feedback in a disposable project. The dummy audio driver tests playback without measuring speaker latency.
 
 ## 精靈動畫與事件混音器
 
@@ -62,4 +66,8 @@ Each ZIP includes `cue.json`, the required media and a small [browser player](..
 
 選取片段或事件後，可在對話允許編輯企劃。離線規劃器支援 `設定第2至4幀為120毫秒`、`設定音軌 2 音量為 45%` 及 `設定總音量為70%`。Plan 先顯示改動等待審批，Auto 直接修改企劃草稿。可在同一修訂版復原。
 
-按「匯出」核對版本。確認選擇會更新素材庫內的遊戲版本，可復原。ZIP 包括 `cue.json`、已選素材和瀏覽器播放器，不含靜音音軌。「混音 WAV」只下載觸發後的音訊，已包括各音軌延遲。解壓後可用本機靜態伺服器試播。範例以示意按鈕代表介面，整合時由遊戲按畫面及圖層 ID 連結自己的控制項。Studio 不會自行寫入遊戲資料夾。
+按「匯出」核對版本。確認選擇會更新素材庫內的遊戲版本，可復原。ZIP 包括 `cue.json`、已選素材、瀏覽器和 Godot 4 範例，不含靜音音軌。「混音 WAV」只下載觸發後的音訊，已包括各音軌延遲。
+
+請把 ZIP 解壓到**全新的空白資料夾**。可用本機靜態伺服器試播，或在 Godot 4 匯入解壓後的 `project.godot`，按 **F5**，再按 **Play event**。範例以播放按鈕示範介面效果。整合時按[說明](../../studio-template/engines/cues/README.md#繁體中文)將畫面及圖層 ID 連結至自己的控制項。Studio 不會自行寫入遊戲資料夾。
+
+在 `studio-template` 執行 `npm run check:godot-cues`，可用本機 Godot 在暫存專案和獨立 PCK 中檢查圖集、混音、觸發時間及介面效果。測試使用虛擬音訊驅動程式，不會量度喇叭延遲。

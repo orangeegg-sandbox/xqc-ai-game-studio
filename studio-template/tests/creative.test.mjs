@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { unzipSync } from 'fflate';
@@ -314,6 +314,15 @@ test('validated portable packs only include selected inputs and stable IDs, neve
   assert.deepEqual(Buffer.from(zip[manifest.event.tracks[0].path]), audio);
   assert.deepEqual(Buffer.from(zip['mix.wav']), load({ format: 'wav' }).bytes);
   assert.ok(zip['player.mjs'] && zip['index.html']);
+  for (const name of ['project.godot', 'godot/Example.tscn', 'godot/Example.gd', 'godot/StudioCue.gd']) {
+    const source = readFileSync(new URL('../engines/cues/' + name, import.meta.url));
+    assert.deepEqual(Buffer.from(zip[name]), source);
+    assert.doesNotMatch(source.toString(), /Hidden generation request|Private notes|Purchase|Boarding/);
+  }
+  const keep = '[remap]\n\nimporter="keep"\n';
+  assert.equal(Buffer.from(zip[manifest.clip.sheet + '.import']).toString(), keep);
+  assert.equal(Buffer.from(zip['mix.wav.import']).toString(), keep);
+  assert.equal(Object.keys(zip).filter((name) => name.endsWith('.import')).length, 2);
   assert.equal(unzipSync(load({ kind: 'clip', id: clip.id }).bytes)['mix.wav'], undefined);
   assert.throws(() => load({ id: randomUUID() }));
   assert.throws(() => load({ revision: randomUUID() }));
@@ -327,4 +336,50 @@ test('validated portable packs only include selected inputs and stable IDs, neve
   plan.humanOnly = [cue.id];
   const hidden = store.save(made.id, saved.revision, plan);
   assert.throws(() => load({ revision: hidden.revision }), /Human only/);
+});
+
+test('the Godot example is static, leaves unrelated assets out and exports UI-only cues without media', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'studio-cue-source-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const store = createStore(root);
+  const { plan, cue, sound, screen, sheet } = scene();
+  cue.name = 'Keep "data" inside JSON / ../';
+  const muted = { ...sound.versions[0], id: randomUUID(), name: 'Muted variant', credit: 'Unused text' };
+  sound.versions.push(muted);
+  cue.tracks.push({ ...newTrack(muted.id), muted: true });
+  const ui = { ...newEvent('Feedback'), screen: screen.id };
+  plan.creative.events.push(ui);
+  const made = store.make(
+    plan,
+    new Map([[digest(sprite), sprite]]),
+    new Map(),
+    new Map([[digest(audio), audio]]),
+  );
+  function pack(id, revision = made.revision) {
+    return unzipSync(creativePack(store, made.id, { id, revision, kind: 'cue', format: 'zip' }).bytes);
+  }
+  const zip = pack(cue.id);
+  const data = JSON.parse(Buffer.from(zip['cue.json']));
+  assert.equal(data.event.name, cue.name);
+  assert.equal(data.media.length, 2);
+  assert.equal(data.event.tracks.length, 2);
+  assert.ok(!JSON.stringify(data).includes(muted.id));
+  assert.doesNotMatch(
+    JSON.stringify(data),
+    /Muted variant|Unused text|Private notes|Hidden generation request/,
+  );
+  assert.ok(Object.keys(zip).every((path) => !path.includes('..') && !path.includes(muted.id)));
+  const only = pack(ui.id);
+  const visible = JSON.parse(Buffer.from(only['cue.json']));
+  assert.equal(visible.event.ui.layer, null);
+  assert.deepEqual(visible.media, []);
+  assert.ok(!Object.keys(only).some((path) => /\.png|\.wav|\.import/.test(path)));
+  for (const file of ['project.godot', 'godot/Example.tscn', 'godot/Example.gd', 'godot/StudioCue.gd']) {
+    assert.deepEqual(only[file], zip[file]);
+    assert.ok(!Buffer.from(only[file]).toString().includes(cue.name));
+  }
+  for (const source of [screen, sheet, sound]) {
+    const hidden = store.save(made.id, store.get(made.id).revision, { ...plan, humanOnly: [source.id] });
+    assert.throws(() => pack(cue.id, hidden.revision), /Human only/);
+  }
 });
