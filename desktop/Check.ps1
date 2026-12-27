@@ -43,7 +43,8 @@ Invoke-StudioProof $setup '--extract' $folder 1
 Write-Output 'Installer, embedded ZIP, checksum and existing-folder protection passed.'
 foreach ($file in @('GameStudio.exe','WebView2Loader.dll','runtime/node.exe','runtime/LICENSE','LICENSE',
    'Notices/WebView2-LICENSE.txt','studio-template/desktop/boot.mjs','studio-template/dist/index.html',
-   'studio-template/projects/server.mjs','studio-template/library/snapshots/texel.json',
+   'studio-template/projects/server.mjs','studio-template/projects/pixel-worker.mjs',
+   'studio-template/projects/pixel-assets.mjs','studio-template/library/snapshots/texel.json',
    'studio-template/node_modules/three/LICENSE','studio-template/node_modules/playwright-core/LICENSE')) {
   if (!(Test-Path -LiteralPath (Join-Path $folder $file) -PathType Leaf)) { throw ('Missing installed file '+$file) }
 }
@@ -57,13 +58,32 @@ foreach ($file in $scripts) {
   if ($source -ne $installed) { throw ('Runtime mismatch in '+$file) }
 }
 Write-Output ('Verified '+$scripts.Count+' tracked project, worker, engine and bridge files.')
+if (Test-Path -LiteralPath (Join-Path $folder 'studio-template/node_modules/vite')) { throw 'Vite leaked into the package.' }
+if (Test-Path -LiteralPath (Join-Path $folder 'runtime/node_modules/npm')) { throw 'npm leaked into the package.' }
+function Get-FixtureSnapshot([string]$path) {
+  $lines = foreach ($item in Get-ChildItem -LiteralPath $path -Force -Recurse | Sort-Object FullName) {
+    # File enumeration on Windows can return a freshly copied directory's
+    # creation time as LastWriteTime. Read current attributes before comparing.
+    $item.Refresh()
+    $hash = if($item.PSIsContainer) { 'directory' } else { (Get-FileHash -LiteralPath $item.FullName).Hash }
+    $item.FullName.Substring($path.Length) + '|' + $item.LastWriteTimeUtc.Ticks + '|' + $hash
+  }
+  return $lines -join '|'
+}
 $previous = $env:PATH
 try {
   $env:PATH = $env:WINDIR + '\System32;' + $env:WINDIR
+  if (Get-Command npm,node,git -ErrorAction SilentlyContinue) { throw 'Developer tools still on test PATH.' }
   foreach ($round in @(1,2)) {
     Invoke-StudioProof (Join-Path $folder 'GameStudio.exe') '--smoke' $profile 0
     $result = Get-Content -LiteralPath (Join-Path $profile 'desktop-check.json') -Raw | ConvertFrom-Json
     if (!$result.success -or $result.version -ne $Version) { throw 'Desktop reported a failed check.' }
+    $runtime = Get-Content -LiteralPath (Join-Path $profile 'runtime-check.json') -Raw | ConvertFrom-Json
+    if (!$runtime.guest -or $runtime.externalRequests -ne 0 -or $runtime.assets.versions -ne 1 -or
+        $runtime.assets.sprite -ne '32x48' -or $runtime.assets.triangles -lt 1 -or $runtime.scripts -lt 2) {
+      throw 'Expected the packaged workers, version, lazy tabs and local guest to work offline.'
+    }
+    Write-Output ('Named version, '+$runtime.assets.sprite+' PNG, '+$runtime.assets.triangles+' triangle GLB, '+$runtime.scripts+' script resources and local reviewer/editor passed. No external application requests.')
     $childId = [int](Get-Content -LiteralPath (Join-Path $profile 'private-node-pid'))
     if (Get-Process -Id $childId -ErrorAction SilentlyContinue) { throw 'The private Node worker was left running.' }
     $sample = @(Get-ChildItem -LiteralPath (Join-Path $profile '.studio/projects') -Filter 'project.json' -File -Recurse)
@@ -76,9 +96,13 @@ try {
       New-Item -ItemType Directory -Path $external | Out-Null
       $record = [IO.File]::ReadAllText($sample[0].FullName).Replace($saved.id,[guid]::NewGuid().ToString())
       [IO.File]::WriteAllText($example,$record)
-      $before = (Get-FileHash -LiteralPath $example).Hash
+      foreach ($kind in @('media','models')) {
+        Copy-Item -LiteralPath (Join-Path $sample[0].DirectoryName $kind) -Destination $external -Recurse
+      }
+      $before = Get-FixtureSnapshot $external
     } else {
-      if ($before -ne (Get-FileHash -LiteralPath $example).Hash -or @(Get-ChildItem -LiteralPath $external -Force).Count -ne 1) {
+      $after = Get-FixtureSnapshot $external
+      if ($before -ne $after) {
         throw 'Native relinking changed the selected project.'
       }
       Write-Output 'Desktop picker bridge, existing Studio folder review and nondestructive detach passed.'

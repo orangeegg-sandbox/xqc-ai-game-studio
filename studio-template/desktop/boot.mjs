@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
+import { channel } from 'node:diagnostics_channel';
 import { isAbsolute } from 'node:path';
 import { createDesktop } from './service.mjs';
 
@@ -56,6 +57,15 @@ lines.on('line', async (line) => {
     )
       throw Error();
     starting = true;
+    if (data.offline === true) {
+      // In the native smoke profile both host and guest are HTTP clients.
+      // The packaged Node service should only accept incoming connections.
+      channel('net.client.socket').subscribe(({ socket }) => {
+        socket.destroy();
+        send({ type: 'error' });
+        stop(1);
+      });
+    }
     running = await createDesktop({
       storage: data.storage,
       version: data.version,
