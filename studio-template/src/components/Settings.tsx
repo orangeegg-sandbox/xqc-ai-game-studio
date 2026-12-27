@@ -14,6 +14,8 @@ import { Dialog } from '../projects/ui';
 import { useProviders } from '../projects/ProviderState';
 import { useSharing } from '../projects/Sharing';
 import { isGuest } from '../projects/api';
+import { DesktopUpdate } from './DesktopUpdate';
+import { desktop } from '../projects/desktopBridge';
 
 export function Settings({
   close,
@@ -78,7 +80,8 @@ export function Settings({
           </div>
         </div>
         <small>
-          {ui('Changes apply to Studio on this browser. Project content stays in its original language.')}
+          {ui(desktop ? 'Changes apply to this app. Project content stays in its original language.'
+            : 'Changes apply to Studio on this browser. Project content stays in its original language.')}
         </small>
         {!providers.localOnly && (
           <button
@@ -134,6 +137,7 @@ export function Settings({
           {ui('Credits and licences')}
           <ArrowUpRight className="push" />
         </a>
+        {!isGuest && <DesktopUpdate />}
         {!saved && (
           <small role="alert">
             {ui('Language will reset when you close this page. Browser storage is unavailable.')}

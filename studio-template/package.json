@@ -48,6 +48,8 @@
     "check:ferry": "node scripts/check-ferry.mjs",
     "pack:temple": "node scripts/pack-temple.mjs",
     "pack:aseprite": "node scripts/pack-aseprite.mjs",
+    "pack:windows": "powershell.exe -NoProfile -NonInteractive -File ../desktop/Package.ps1",
+    "check:windows": "powershell.exe -NoProfile -NonInteractive -File ../desktop/Check.ps1",
     "check:characters": "node scripts/check-characters.mjs",
     "check:hotaru": "node scripts/check-hotaru.mjs",
     "check:tasks": "node scripts/check-tasks.mjs",

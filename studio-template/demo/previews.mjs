@@ -40,33 +40,36 @@ add(hoops, '3d-gallery', [926, 155, 116, 91], ['ballskin_c.webp']);
 add(hoops, '3d-gallery', [696, 175, 84, 79], ['court.jpg']);
 add(hoops, '3d-gallery', [798, 175, 82, 60], ['fixes.jpg']);
 
+export function demoPreviewHandler(publicDir) {
+  const sources = new Map();
+  return (req, res, next) => {
+    const path = req.url?.split('?')[0];
+    const entry = regions.get(path);
+    if (!entry || req.method !== 'GET' || existsSync(join(publicDir, path))) return next();
+    const {
+      sheet,
+      bounds: [x, y, w, h],
+    } = entry;
+    if (!sources.has(sheet)) {
+      const file = new URL('../../docs/studio-' + sheet + '.png', import.meta.url);
+      if (!existsSync(file)) return next();
+      sources.set(sheet, readFileSync(file).toString('base64'));
+    }
+    res.writeHead(200, {
+      'Content-Type': 'image/svg+xml',
+      'Cache-Control': 'private, max-age=300',
+      'Content-Security-Policy': "default-src 'none'; img-src data:; frame-ancestors 'none'; sandbox",
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}"><title>Demo reference</title><image width="1520" height="964" href="data:image/png;base64,${sources.get(sheet)}"/></svg>`,
+    );
+  };
+}
 export function demoPreviews() {
   function install(server) {
-    const sources = new Map();
-    server.middlewares.use((req, res, next) => {
-      const path = req.url?.split('?')[0];
-      const entry = regions.get(path);
-      if (!entry || req.method !== 'GET' || existsSync(join(server.config.publicDir, path))) return next();
-      const {
-        sheet,
-        bounds: [x, y, w, h],
-      } = entry;
-      if (!sources.has(sheet)) {
-        const file = new URL('../../docs/studio-' + sheet + '.png', import.meta.url);
-        if (!existsSync(file)) return next();
-        sources.set(sheet, readFileSync(file).toString('base64'));
-      }
-      res.writeHead(200, {
-        'Content-Type': 'image/svg+xml',
-        'Cache-Control': 'private, max-age=300',
-        'Content-Security-Policy': "default-src 'none'; img-src data:; frame-ancestors 'none'; sandbox",
-        'Cross-Origin-Resource-Policy': 'same-origin',
-        'X-Content-Type-Options': 'nosniff',
-      });
-      res.end(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}"><title>Demo reference</title><image width="1520" height="964" href="data:image/png;base64,${sources.get(sheet)}"/></svg>`,
-      );
-    });
+    server.middlewares.use(demoPreviewHandler(server.config.publicDir));
   }
   return { name: 'bundled-demo-previews', configureServer: install, configurePreviewServer: install };
 }
