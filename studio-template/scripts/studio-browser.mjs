@@ -1,4 +1,4 @@
-import { preview } from 'vite';
+import { createServer, preview } from 'vite';
 import { chromium } from 'playwright';
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -33,16 +33,16 @@ export async function setChatScope(page, scope) {
 
 // Offline browser fixtures never query an actual external model list.
 const absent = { available: () => false };
-export async function fixture(run, options = {}) {
+export async function fixture(run, options = {}, { development = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'studio-ui-'));
   const shots = resolve('../.studio/checks');
   mkdirSync(shots, { recursive: true });
   let server, browser;
   async function start() {
     if (server) await server.close();
-    server = await preview({
+    const config = {
       configFile: false,
-      preview: { host: '127.0.0.1', port: 0, cors: false },
+      envDir: false,
       plugins: [
         libraryPlugin(),
         demoPreviews(),
@@ -58,7 +58,22 @@ export async function fixture(run, options = {}) {
           agents: { claude: absent, agy: absent, ...options.agents },
         }),
       ],
-    });
+    };
+    const local = { host: '127.0.0.1', port: 0, cors: false };
+    if (development) {
+      // Exercise React's development lifecycle with the same disposable
+      // storage and offline providers. Never load a personal Studio service.
+      const { default: react } = await import('@vitejs/plugin-react');
+      const { default: css } = await import('@tailwindcss/vite');
+      server = await createServer({
+        ...config,
+        plugins: [react(), css(), ...config.plugins],
+        cacheDir: join(root, 'vite-cache'),
+        optimizeDeps: { include: ['fflate'] },
+        server: { ...local, hmr: false },
+      });
+      await server.listen();
+    } else server = await preview({ ...config, preview: local });
     return server.resolvedUrls.local[0];
   }
   try {

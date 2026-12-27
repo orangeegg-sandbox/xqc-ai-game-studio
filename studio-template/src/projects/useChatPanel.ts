@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const widePanel = '(min-width: 830px)';
 
@@ -20,22 +20,33 @@ export function useChatPanel({
   open,
   maximized,
   showChat,
-  list,
-  following,
   guest,
 }: {
   open: boolean;
   maximized: boolean;
   showChat: (view: 'dock' | 'panel') => void;
-  list: RefObject<HTMLDivElement | null>;
-  following: RefObject<boolean>;
   guest: boolean;
 }) {
   const frame = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const [atBottom, stick] = useState(true);
   const [wide, setWide] = useState(() => window.matchMedia(widePanel).matches);
   const [collapsed, collapse] = useState(false);
   const sidebar = maximized && !guest && wide && !collapsed;
   const anchor = useRef<{ node: HTMLElement; offset: number } | null>(null);
+
+  function scrollDown() {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+    following.current = true;
+    stick(true);
+  }
+  function trackPosition() {
+    const log = list.current;
+    if (!log?.clientHeight) return;
+    following.current = log.scrollHeight - log.scrollTop - log.clientHeight < 58;
+    stick(following.current);
+  }
 
   function rememberPosition() {
     const log = list.current;
@@ -80,6 +91,7 @@ export function useChatPanel({
     const log = list.current;
     const observer = new ResizeObserver(() => {
       if (log && following.current && log.clientHeight) log.scrollTop = log.scrollHeight;
+      trackPosition();
     });
     if (log) observer.observe(log);
     const media = window.matchMedia(widePanel);
@@ -112,20 +124,26 @@ export function useChatPanel({
   useLayoutEffect(() => {
     const root = frame.current;
     if (!root || !open) return;
-    // The rich editor is loaded on demand. Do not steal focus if the user
-    // chooses a different control before its chunk arrives.
+    // Wait for the final editor DOM, including Strict Mode's mount replay.
+    // A user who chose another field during loading keeps that focus.
     const previous = document.activeElement;
-    if (!root.querySelector('.ct-loading')) {
-      focus();
-      return;
+    let nextFrame: number;
+    function schedule() {
+      nextFrame = requestAnimationFrame(() => {
+        if (document.activeElement === previous || document.activeElement === document.body) focus();
+      });
     }
     const observer = new MutationObserver(() => {
       if (root.querySelector('.ct-loading')) return;
       observer.disconnect();
-      if (document.activeElement === previous) focus();
+      schedule();
     });
-    observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    if (root.querySelector('.ct-loading')) observer.observe(root, { childList: true, subtree: true });
+    else schedule();
+    return () => {
+      cancelAnimationFrame(nextFrame);
+      observer.disconnect();
+    };
   }, [open, maximized]);
 
   useEffect(() => {
@@ -152,5 +170,16 @@ export function useChatPanel({
     return () => window.removeEventListener('keydown', key, true);
   }, [open, maximized, showChat]);
 
-  return { frame, toggle, sidebar, toggleSidebar, canToggleSidebar: maximized && !guest && wide };
+  return {
+    frame,
+    toggle,
+    sidebar,
+    toggleSidebar,
+    canToggleSidebar: maximized && !guest && wide,
+    list,
+    following,
+    atBottom,
+    scrollDown,
+    trackPosition,
+  };
 }

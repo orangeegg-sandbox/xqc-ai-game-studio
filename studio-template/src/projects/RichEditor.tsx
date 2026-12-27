@@ -301,6 +301,7 @@ function controls(editor: Editor, editLink: (href: string) => void): RichControl
 export default function RichEditor(props: Props) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<Editor | null>(null);
+  const restoreChatFocus = useRef(false);
   const current = useRef(props);
   current.current = props;
   const last = useRef(props.value);
@@ -542,9 +543,14 @@ export default function RichEditor(props: Props) {
           instance.state.tr.setSelection(TextSelection.near(instance.state.doc.resolve(pos.pos))),
         );
     }
-    if (original.chat && original.autoFocus) instance.commands.focus('end');
+    if (original.chat && restoreChatFocus.current && document.activeElement === document.body)
+      instance.view.focus();
+    else if (original.chat && original.autoFocus) instance.commands.focus('end');
     else if (original.autoFocus || original.point) instance.view.focus();
     return () => {
+      // Replaying this layout effect (including development Strict Mode)
+      // replaces the editable DOM within the same Chat composer.
+      restoreChatFocus.current = !!original.chat && instance.view.hasFocus();
       original.ready?.(undefined);
       editor.current = null;
       instance.destroy();

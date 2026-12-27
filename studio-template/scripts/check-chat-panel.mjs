@@ -328,6 +328,25 @@ await fixture(
     }
     await size.click();
     await within(false);
+    // Open directly from Canvas before the rich editor has been mounted.
+    // On the dev server Strict Mode replays the editor's layout effect.
+    const other = store.create('Second workspace');
+    await page.evaluate(() => localStorage.setItem('studio:language', 'en'));
+    await page.goto(url + '?project=' + other.id + '&tab=canvas&notour=1');
+    await page.locator('.cx-rail').waitFor();
+    await header.locator('#studio-chat-toggle').click({ modifiers: ['Shift'] });
+    await sidebar.getByText('No chats yet').waitFor();
+    await waitFocus();
+    await page.keyboard.type('Leave this unsent.');
+    for (let cycle = 0; cycle < 3; cycle++) {
+      await click('Close chat', chat);
+      await page.keyboard.press('Control+Alt+i');
+      await waitFocus();
+      await page.keyboard.press('Control+Shift+Enter');
+      await within();
+      await waitFocus();
+      assert.equal(await draft.innerText(), 'Leave this unsent.');
+    }
     assert.equal(calls.length, 3);
     assert.equal(store.get(item.id).revision, item.revision);
     console.log(
@@ -335,4 +354,5 @@ await fixture(
     );
   },
   { agent },
+  { development: process.argv.includes('--dev') },
 );

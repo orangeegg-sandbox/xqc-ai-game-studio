@@ -429,8 +429,8 @@ export function Chat({
     stored.plan.humanOnly?.join('/') ?? '',
   );
   const photos = uploads.files.filter((file) => file.kind === 'image');
-  const [atBottom, stick] = useState(true);
-  const following = useRef(true);
+  const panel = useChatPanel({ open, maximized, showChat, guest: isGuest });
+  const { list, following, atBottom, scrollDown } = panel;
   const lastScroll = useRef({ id: '', status: '' });
   const composer = useRef<HTMLDivElement>(null);
   const [lastSent, setLastSent] = useState('');
@@ -450,8 +450,6 @@ export function Chat({
   }>();
   const [previewWorld, previewRooms] = useState<{ plan: Project['plan']; start: string }>();
   const [restoring, confirmRestore] = useState<Job>();
-  const list = useRef<HTMLDivElement>(null);
-  const panel = useChatPanel({ open, maximized, showChat, list, following, guest: isGuest });
   const last = jobs.at(-1);
   const tied = project.plan.reviews.find((r) => r.id === selection?.review);
   const mark = tied?.notes.find((m) => m.id === selection?.mark);
@@ -718,11 +716,6 @@ export function Chat({
     isGuest && room?.chatVersion,
   ]);
 
-  function scrollDown() {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
-    following.current = true;
-    stick(true);
-  }
   useEffect(() => {
     const el = list.current;
     if (!open || !el || !last) return;
@@ -1203,11 +1196,7 @@ export function Chat({
         ref={list}
         role="log"
         aria-label={ui('Conversation')}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 58;
-          stick(following.current);
-        }}
+        onScroll={panel.trackPosition}
       >
         {history.earlier && jobs.length > 0 && (
           <button
