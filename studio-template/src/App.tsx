@@ -1,5 +1,5 @@
 import { useText } from './language';
-import { lazy, Suspense, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
+import { lazy, Suspense, use, useState, useEffect, useMemo, useCallback, useRef, type ReactNode, type ComponentType } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import type { GalleryAssetItem, GameId, InlinePromptSegment } from './types/studio';
 import {
@@ -42,10 +42,23 @@ import { useProviders } from './projects/ProviderState';
 import { openHotaru } from './projects/Engine';
 import type { AttachedMedia } from './components/FloatingPromptBox';
 
-const IdeasCanvasTab = lazy(() => import('./tabs/IdeasCanvasTab').then(m => ({default:m.IdeasCanvasTab})));
-const GameBibleTab = lazy(() => import('./tabs/GameBibleTab').then(m => ({default:m.GameBibleTab})));
+// React.lazy suspends on first mount even when import() hit the module cache.
+// Reuse the resolved view directly after an idle preload so changing a tab
+// doesn't replace a ready editor with a loading state.
+function editorView<P extends object>(load: () => Promise<ComponentType<P>>) {
+  let ready: ComponentType<P> | undefined;
+  let pending: Promise<ComponentType<P>> | undefined;
+  const preload = () => pending ??= load().then(view => (ready = view));
+  function Editor(props: P) {
+    const View = ready ?? use(preload());
+    return <View {...props}/>;
+  }
+  return Object.assign(Editor, {preload});
+}
+const IdeasCanvasTab = editorView(() => import('./tabs/IdeasCanvasTab').then(m => m.IdeasCanvasTab));
+const GameBibleTab = editorView(() => import('./tabs/GameBibleTab').then(m => m.GameBibleTab));
 const SystemsStoryTab = lazy(() => import('./tabs/SystemsStoryTab').then(m => ({default:m.SystemsStoryTab})));
-const Chat = lazy(() => import('./projects/Chat').then(m => ({default:m.Chat})));
+const Chat = editorView(() => import('./projects/Chat').then(m => m.Chat));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({default:m.CommandPalette})));
 const ReviewQueueDrawer = lazy(() => import('./components/ReviewQueueDrawer').then(m => ({default:m.ReviewQueueDrawer})));
 const ResourceLibrary = lazy(() => import('./components/ResourceLibrary').then(m => ({default:m.ResourceLibrary})));
@@ -199,6 +212,26 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     local && initial.tab === '3d-inspect' ? 'gallery' :
     initial.tab === 'canvas' && local?.chapter && window.innerWidth < 960 ? 'bible' : initial.tab
   );
+  // In a saved design these are the common next views. Fetch their local
+  // modules after the first paint without mounting editors or opening Chat.
+  useEffect(() => {
+    if (!local?.id || !window.requestIdleCallback) return;
+    const next = [GameBibleTab.preload, IdeasCanvasTab.preload, Chat.preload];
+    let handle = 0, stopped = false;
+    const warm = () => {
+      if (stopped || !next.length) return;
+      handle = window.requestIdleCallback(() => {
+        const load = next.shift();
+        if (load && !document.hidden) void load().catch(() => {}).finally(warm);
+      });
+    };
+    const frame = requestAnimationFrame(warm);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+      window.cancelIdleCallback(handle);
+    };
+  }, [local?.id]);
   const [inspected3DAssetId, setInspected3DAssetId] = useState<string>(
     initial.assetId || 'sh-mech-v2'
   );

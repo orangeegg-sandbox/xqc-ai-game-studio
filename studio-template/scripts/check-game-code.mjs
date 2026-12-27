@@ -40,15 +40,28 @@ try {
       const panel = page.locator('.gc-work');
       const button = (name) => click(name, panel);
       const field = (name) => panel.getByLabel(name, { exact: true });
+      const implement = async (chinese = false) => {
+        const menu = page.getByRole('button', {
+          name: (chinese ? '段落操作' : 'Section actions') + ' · ' + section.title,
+          exact: true,
+        });
+        const action = page.getByRole('button', {
+          name: chinese ? '在遊戲中實作' : 'Implement in game',
+          exact: true,
+        });
+        await menu.or(action).first().waitFor();
+        if (!(await action.isVisible())) await menu.click();
+        await action.click();
+      };
       const open = async () => {
-        await click('Implement in game');
+        await implement();
         await field('Find game files').fill('guard');
         await panel.getByRole('checkbox', { name: 'guard.js' }).check();
         await button('Review files');
       };
       const bridge = page.locator('.eb-root');
       const connect = async () => {
-        await click('Implement in game');
+        await implement();
         await button('Connect game folder');
         await bridge.getByRole('combobox', { name: 'Engine', exact: true }).selectOption('three');
         await bridge.getByRole('textbox', { name: 'Game folder', exact: true }).fill(folder);
@@ -117,7 +130,7 @@ try {
       await click('Settings', page.locator('header.studio-top'));
       await page.getByRole('dialog').getByLabel('Interface language').selectOption('zh-Hant');
       await click('完成', page.getByRole('dialog'));
-      await click('在遊戲中實作');
+      await implement(true);
       await panel.getByRole('checkbox', { name: 'guard.js' }).check();
       await button('檢閱檔案');
       await panel.getByRole('textbox', { name: '給 Codex 的需求' }).waitFor();

@@ -265,7 +265,7 @@ const recovery = z.strictObject({
     .max(6),
 });
 function privateWork(store, project) {
-  return directory(join(store.controls?.(project) ?? store.folder(project), 'work'));
+  return directory(join(store.controls(project), 'work'));
 }
 // Only a matching, explicitly connected game can offer a restore. The review
 // reconstructs every destination and reads the live file again. Recovery data
