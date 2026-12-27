@@ -2,6 +2,15 @@ import { traditionalFindings } from '../projects/findings.mjs';
 // Interface copy only. Project titles, notes and other authored content are never looked up here.
 export const traditional = {
   ...traditionalFindings,
+  "Focus chat": "聚焦對話輸入框",
+  "Shift-click to maximize chat": "按住 Shift 並點擊以最大化對話",
+  "Maximize chat": "最大化對話",
+  "Restore chat to side": "將對話還原至側欄",
+  "Dock": "還原側欄",
+  "Hide chat sidebar": "隱藏對話側欄",
+  "Show chat sidebar": "顯示對話側欄",
+  "Project chats": "企劃對話",
+  "Recent chats": "最近對話",
   'Review the original files before restoring.': '請在還原前檢閱原始檔案。',
   "Remove file": "移除檔案",
   "Test the change in your game. Reconnect this folder to review and restore your last change.": "請在遊戲中測試修改。重新連接此資料夾即可檢閱及還原上次的修改。",

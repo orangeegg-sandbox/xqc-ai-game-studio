@@ -71,7 +71,7 @@ interface TopBarProps {
   masterMuted?: boolean;
   onToggleMasterMute?: () => void;
   askCodexOpen: boolean;
-  onToggleAskCodex: () => void;
+  onToggleAskCodex: (panel: boolean) => void;
   reviewQueueCount: number;
   queueOpen?: boolean;
   onOpenReviewQueue: () => void;
@@ -199,6 +199,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header
+      inert={local?.chatPanel}
       data-sample={!local || undefined}
       className={`studio-top h-[48px] shrink-0 border-b px-2 flex items-center justify-between gap-1 z-30 select-none overflow-hidden ${surfaceCls}`}
     >
@@ -544,8 +545,11 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* Ask Codex (Clean Neutral Raised Surface) */}
         <button
           type="button"
-          onClick={onToggleAskCodex}
-          title={local ? ui('Studio chat') : ui('Draft a question for the local review queue')}
+          id={local ? 'studio-chat-toggle' : undefined}
+          aria-controls={local ? 'studio-chat' : undefined}
+          aria-keyshortcuts={local ? 'Control+Alt+I' : undefined}
+          onClick={(event) => onToggleAskCodex(!!local && event.shiftKey)}
+          title={local ? ui('Focus chat') + ' · Ctrl+Alt+I\n' + ui('Shift-click to maximize chat') : ui('Draft a question for the local review queue')}
           aria-label={local ? ui('Studio chat') : ui('Draft')}
           aria-pressed={askCodexOpen}
           className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shadow-2xs shrink-0 ${

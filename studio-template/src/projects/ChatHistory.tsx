@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  Clock3,
+  LoaderCircle,
   Folder,
   FolderOpen,
   History,
@@ -139,16 +142,20 @@ function EditChat({
   );
 }
 
-export function ChatHistory({
+export const ChatHistory = memo(function ChatHistory({
   history,
   select,
   project,
   disabled,
+  sidebar,
+  running,
 }: {
   history: ReturnType<typeof useChatHistory>;
   select: (id?: string, hit?: string) => void;
   project: string;
   disabled: boolean;
+  sidebar: boolean;
+  running?: string;
 }) {
   const { ui, language } = useLanguage();
   const [query, search] = useState('');
@@ -162,7 +169,17 @@ export function ChatHistory({
   const [version, refresh] = useState(0);
   const { base } = history;
   const text = query.trim();
+  const dates = useMemo(
+    () => ({
+      full: new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }),
+      short: new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric' }),
+    }),
+    [language],
+  );
+  const visible = sidebar || history.show;
+  const activity = sidebar ? history.activity : '';
   useEffect(() => {
+    if (!visible) return;
     const ctrl = new AbortController();
     wait(true);
     const timer = window.setTimeout(
@@ -182,13 +199,20 @@ export function ChatHistory({
           if (!ctrl.signal.aborted) wait(false);
         }
       },
-      text ? 200 : 0,
+      text ? 200 : sidebar ? 60 : 0,
     );
     return () => {
       ctrl.abort();
       clearTimeout(timer);
     };
-  }, [base, text, version]);
+  }, [base, text, version, activity, visible, sidebar]);
+
+  function newChat() {
+    search('');
+    filter('');
+    choose('all');
+    select();
+  }
 
   async function update(row: ChatRow) {
     if (saving) return;
@@ -210,7 +234,8 @@ export function ChatHistory({
     }
   }
 
-  const results = data.chats.filter((r) => !area || r.kinds.some((k) => areas[k] === area));
+  if (!visible && !editing) return null;
+  const results = data.chats.filter((r) => !history.show || !area || r.kinds.some((k) => areas[k] === area));
   const matches = (r: ChatRow, v: View) =>
     typeof v === 'object'
       ? r.category === v.category
@@ -239,174 +264,280 @@ export function ChatHistory({
     );
   };
   const busy = saving || history.loading;
-  return (
-    <Dialog
-      wide={!editing}
-      title={editing ? ui('Edit chat') : ui('Chat history')}
-      close={() => {
-        if (busy) return;
-        fail('');
-        history.fail('');
-        if (editing) {
-          edit(undefined);
-          refresh((n) => n + 1);
-        } else history.display(false);
-      }}
-    >
-      {editing ? (
-        <EditChat
-          row={editing}
-          categories={data.categories}
-          save={update}
-          busy={busy}
-          cancel={() => {
-            edit(undefined);
+  const actions = (row: ChatRow) => {
+    const pin = row.pinned ? ui('Unpin chat') : ui('Pin chat');
+    return (
+      <div className="sf-line ch-actions">
+        <button
+          type="button"
+          className="ic"
+          disabled={busy || loading}
+          title={pin}
+          aria-label={pin}
+          onClick={() => update({ ...row, pinned: !row.pinned })}
+        >
+          {row.pinned ? <PinOff /> : <Pin />}
+        </button>
+        <button
+          type="button"
+          className="ic"
+          disabled={busy || loading}
+          title={ui('Edit chat')}
+          aria-label={ui('Edit chat')}
+          onClick={() => {
             fail('');
-            refresh((n) => n + 1);
+            edit(row);
           }}
+        >
+          <Pencil />
+        </button>
+      </div>
+    );
+  };
+  // Both presentations use the same query, per-project permissions and edit
+  // revision. Opening the full catalogue keeps the rail in place behind it.
+  const rail = sidebar && (
+    <nav className="ch-rail" aria-label={ui('Project chats')}>
+      <div className="ch-project" title={project}>
+        <FolderOpen />
+        <strong>{project}</strong>
+      </div>
+      <button type="button" className="ch-create" disabled={disabled || busy} onClick={newChat}>
+        <SquarePen />
+        {ui('New chat')}
+      </button>
+      <label className="sf-search">
+        <Search />
+        <input
+          type="search"
+          maxLength={160}
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          aria-label={ui('Search chats')}
+          placeholder={ui('Search chats')}
         />
-      ) : (
-        <div className="ch-history">
-          <div className="sf-line ch-tools">
-            <label className="sf-search">
-              <Search />
-              <input
-                autoFocus
-                type="search"
-                maxLength={160}
-                value={query}
-                onChange={(e) => search(e.target.value)}
-                aria-label={ui('Search chats')}
-                placeholder={ui('Search titles and messages…')}
-              />
-            </label>
-            <select value={area} onChange={(e) => filter(e.target.value)} aria-label={ui('Workspace')}>
-              <option value="">{ui('All workspaces')}</option>
-              {[...new Set(Object.values(areas))].map((k) => (
-                <option key={k} value={k}>
-                  {ui(k)}
+      </label>
+      <label className="ch-filter">
+        <select
+          value={typeof view === 'object' ? 'cat:' + view.category : view}
+          onChange={(e) => {
+            const value = e.target.value;
+            choose(value.startsWith('cat:') ? { category: value.slice(4) } : (value as View));
+          }}
+          aria-label={ui('Chat categories')}
+        >
+          <option value="all">{ui('All chats')}</option>
+          <option value="pinned">{ui('Pinned')}</option>
+          <option value="uncategorised">{ui('Uncategorised')}</option>
+          {data.categories.length > 0 && (
+            <optgroup label={ui('Categories')}>
+              {data.categories.map((category) => (
+                <option key={category} value={'cat:' + category}>
+                  {category}
                 </option>
               ))}
-            </select>
-            <button className="sf-btn primary" disabled={disabled || busy} onClick={() => select()}>
-              <SquarePen />
-              {ui('New chat')}
-            </button>
-          </div>
-          <div className="ch-contents">
-            <nav aria-label={ui('Chat categories')}>
-              <b title={project}>{project}</b>
-              {menu('all', ui('All chats'), History)}
-              {menu('pinned', ui('Pinned'), Pin)}
-              <h4>{ui('Categories')}</h4>
-              {menu('uncategorised', ui('Uncategorised'), Inbox)}
-              {data.categories.map((category) =>
-                menu(
-                  { category },
-                  category,
-                  typeof view === 'object' && view.category === category ? FolderOpen : Folder,
-                ),
-              )}
-            </nav>
-            <div className="ch-results" aria-busy={loading} role="list">
-              {rows.map((row) => {
-                const pin = row.pinned ? ui('Unpin chat') : ui('Pin chat');
-                const areaName = areas[row.kind] ?? 'General';
-                return (
-                  <div role="listitem" key={row.id} className="ch-row" data-current={row.id === history.id}>
-                    <button
-                      className="ch-open"
-                      disabled={disabled || busy || loading}
-                      aria-current={row.id === history.id}
-                      aria-label={row.title}
-                      onClick={() => select(row.id, row.hit)}
-                    >
-                      <span className="sf-line">
-                        <ProviderIcon id={row.agent} />
-                        <b title={row.title}>{row.title}</b>
-                        {row.pinned && <Pin className="ch-pinned" />}
-                        <time className="push" title={new Date(row.updated).toLocaleString(language)}>
-                          {new Date(row.updated).toLocaleString(language, {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </time>
-                      </span>
-                      <Excerpt text={row.snippet || row.preview} query={text} />
-                      <span className="sf-line ch-meta">
-                        {row.category && <span className="ch-tag">{row.category}</span>}
-                        <small>
-                          {[
-                            ui(areaName),
-                            row.subject,
-                            row.agent === 'local' ? ui('Local planner') : agentNames[row.agent],
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </small>
-                        {row.pending > 0 && <small className="ch-await">{ui('Awaiting approval')}</small>}
-                        <small className="ch-count">
-                          {row.count} {ui(row.count === 1 ? 'exchange' : 'exchanges')}
-                        </small>
-                      </span>
-                    </button>
-                    <div className="sf-line ch-actions">
-                      <button
-                        type="button"
-                        className="ic"
-                        disabled={busy || loading}
-                        title={pin}
-                        aria-label={pin}
-                        onClick={() => update({ ...row, pinned: !row.pinned })}
-                      >
-                        {row.pinned ? <PinOff /> : <Pin />}
-                      </button>
-                      <button
-                        type="button"
-                        className="ic"
-                        disabled={busy || loading}
-                        title={ui('Edit chat')}
-                        aria-label={ui('Edit chat')}
-                        onClick={() => {
-                          fail('');
-                          edit(row);
-                        }}
-                      >
-                        <Pencil />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-              {!rows.length && (
-                <div className="ch-empty">
-                  <History />
-                  <b>
-                    {loading
-                      ? ui('Loading…')
-                      : text || area || view !== 'all'
-                        ? ui('No matching chats')
-                        : ui('No chats yet')}
-                  </b>
-                  {!loading && !text && !area && view === 'all' && (
-                    <p>{ui('Send a message to start this project’s history.')}</p>
+            </optgroup>
+          )}
+        </select>
+        <ChevronDown />
+      </label>
+      <div className="ch-rail-list" role="list" aria-busy={loading}>
+        {rows.map((row, i) => (
+          <div key={row.id} role="listitem">
+            {(!i || row.pinned !== rows[i - 1].pinned) && (
+              <h4>{row.pinned ? ui('Pinned') : ui('Recent chats')}</h4>
+            )}
+            <div className="ch-thread" data-current={row.id === history.id}>
+              <button
+                type="button"
+                className="ch-switch"
+                disabled={disabled || busy || loading}
+                aria-current={row.id === history.id}
+                aria-label={row.title}
+                title={row.title}
+                onClick={() => select(row.id, row.hit)}
+              >
+                <span className="ch-line">
+                  {running === row.id ? (
+                    <LoaderCircle className="ct-spin" aria-label={ui('Working')} />
+                  ) : row.pending > 0 ? (
+                    <Clock3 className="ch-await" aria-label={ui('Awaiting approval')} />
+                  ) : (
+                    <ProviderIcon id={row.agent} />
                   )}
-                </div>
-              )}
+                  <span>{row.title}</span>
+                  <time title={dates.full.format(row.updated)}>{dates.short.format(row.updated)}</time>
+                </span>
+                {text && row.snippet ? (
+                  <Excerpt text={row.snippet} query={text} />
+                ) : (
+                  row.category && <small>{row.category}</small>
+                )}
+              </button>
+              {actions(row)}
             </div>
           </div>
-          {!!data.chats.length && (
-            <small>{ui('Use the pencil to rename a chat or give it a category.')}</small>
-          )}
-        </div>
-      )}
-      {(error || history.error) && (
-        <p role="alert" className="problem">
-          {error || history.error}
-        </p>
-      )}
-    </Dialog>
+        ))}
+        {!rows.length && (
+          <p>
+            {ui(loading ? 'Loading…' : text || area || view !== 'all' ? 'No matching chats' : 'No chats yet')}
+          </p>
+        )}
+        {error && !editing && !history.show && (
+          <p role="alert" className="problem">
+            {error}
+          </p>
+        )}
+      </div>
+    </nav>
   );
-}
+  if (sidebar && !editing && !history.show) return rail;
+  return (
+    <>
+      {rail}
+      <Dialog
+        wide={!editing}
+        title={editing ? ui('Edit chat') : ui('Chat history')}
+        close={() => {
+          if (busy) return;
+          fail('');
+          history.fail('');
+          if (editing) {
+            edit(undefined);
+            refresh((n) => n + 1);
+          } else history.display(false);
+        }}
+      >
+        {editing ? (
+          <EditChat
+            row={editing}
+            categories={data.categories}
+            save={update}
+            busy={busy}
+            cancel={() => {
+              edit(undefined);
+              fail('');
+              refresh((n) => n + 1);
+            }}
+          />
+        ) : (
+          <div className="ch-history">
+            <div className="sf-line ch-tools">
+              <label className="sf-search">
+                <Search />
+                <input
+                  autoFocus
+                  type="search"
+                  maxLength={160}
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                  aria-label={ui('Search chats')}
+                  placeholder={ui('Search titles and messages…')}
+                />
+              </label>
+              <select value={area} onChange={(e) => filter(e.target.value)} aria-label={ui('Workspace')}>
+                <option value="">{ui('All workspaces')}</option>
+                {[...new Set(Object.values(areas))].map((k) => (
+                  <option key={k} value={k}>
+                    {ui(k)}
+                  </option>
+                ))}
+              </select>
+              <button className="sf-btn primary" disabled={disabled || busy} onClick={newChat}>
+                <SquarePen />
+                {ui('New chat')}
+              </button>
+            </div>
+            <div className="ch-contents">
+              <nav aria-label={ui('Chat categories')}>
+                <b title={project}>{project}</b>
+                {menu('all', ui('All chats'), History)}
+                {menu('pinned', ui('Pinned'), Pin)}
+                <h4>{ui('Categories')}</h4>
+                {menu('uncategorised', ui('Uncategorised'), Inbox)}
+                {data.categories.map((category) =>
+                  menu(
+                    { category },
+                    category,
+                    typeof view === 'object' && view.category === category ? FolderOpen : Folder,
+                  ),
+                )}
+              </nav>
+              <div className="ch-results" aria-busy={loading} role="list">
+                {rows.map((row) => {
+                  const areaName = areas[row.kind] ?? 'General';
+                  return (
+                    <div role="listitem" key={row.id} className="ch-row" data-current={row.id === history.id}>
+                      <button
+                        className="ch-open"
+                        disabled={disabled || busy || loading}
+                        aria-current={row.id === history.id}
+                        aria-label={row.title}
+                        onClick={() => select(row.id, row.hit)}
+                      >
+                        <span className="sf-line">
+                          <ProviderIcon id={row.agent} />
+                          <b title={row.title}>{row.title}</b>
+                          {row.pinned && <Pin className="ch-pinned" />}
+                          <time className="push" title={new Date(row.updated).toLocaleString(language)}>
+                            {new Date(row.updated).toLocaleString(language, {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </time>
+                        </span>
+                        <Excerpt text={row.snippet || row.preview} query={text} />
+                        <span className="sf-line ch-meta">
+                          {row.category && <span className="ch-tag">{row.category}</span>}
+                          <small>
+                            {[
+                              ui(areaName),
+                              row.subject,
+                              row.agent === 'local' ? ui('Local planner') : agentNames[row.agent],
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </small>
+                          {row.pending > 0 && <small className="ch-await">{ui('Awaiting approval')}</small>}
+                          <small className="ch-count">
+                            {row.count} {ui(row.count === 1 ? 'exchange' : 'exchanges')}
+                          </small>
+                        </span>
+                      </button>
+                      {actions(row)}
+                    </div>
+                  );
+                })}
+                {!rows.length && (
+                  <div className="ch-empty">
+                    <History />
+                    <b>
+                      {loading
+                        ? ui('Loading…')
+                        : text || area || view !== 'all'
+                          ? ui('No matching chats')
+                          : ui('No chats yet')}
+                    </b>
+                    {!loading && !text && !area && view === 'all' && (
+                      <p>{ui('Send a message to start this project’s history.')}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+            {!!data.chats.length && (
+              <small>{ui('Use the pencil to rename a chat or give it a category.')}</small>
+            )}
+          </div>
+        )}
+        {(error || history.error) && (
+          <p role="alert" className="problem">
+            {error || history.error}
+          </p>
+        )}
+      </Dialog>
+    </>
+  );
+});

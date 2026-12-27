@@ -656,7 +656,7 @@ export default function GameUI({ local: w, darkMode }: Props) {
                     split(false);
                     showOriginal(false);
                     w.attach({ review: r.id, left: v.id });
-                    w.showChat(true);
+                    w.showChat('dock');
                   }}
                 />
                 <div className="gu-pick-layer">

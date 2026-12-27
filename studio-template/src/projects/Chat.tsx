@@ -12,7 +12,7 @@ import { artGuide, visualRequest } from '../../projects/art-direction.mjs';
 import { defaultProjectScope, projectPolicy } from '../../projects/project-context.mjs';
 import { playerWindow, verifiedPlayer } from './Engine';
 import { ProjectPreview, projectPreview, type Proposal, type ProjectChange } from './ProjectPreview';
-import { lazy, Suspense, useEffect, useRef, useState, useMemo } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { DraftPreview, ScopeName, type Scope, type ScreenLink } from './ChatScope';
 import type { ChatTarget, TaskIntent } from './api';
 import {
@@ -34,6 +34,10 @@ import {
   ListPlus,
   BookmarkPlus,
   History,
+  Maximize2,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
   ChevronDown,
   SquarePen,
   FileOutput,
@@ -70,6 +74,8 @@ import { maxChatImages } from '../../projects/chat-files.mjs';
 import './conversation.css';
 import { ChatHistory } from './ChatHistory';
 import { useChatHistory } from './useChatHistory';
+import { useChatPanel } from './useChatPanel';
+import './chat-panel.css';
 import { useSharing } from './Sharing';
 
 const WorldPreview = lazy(() => import('./WorldPreview'));
@@ -129,6 +135,8 @@ type Props = {
   brief: (reply?: string, checks?: string[]) => void;
   editor: ReturnType<typeof usePlan>;
   open: boolean;
+  maximized: boolean;
+  showChat: (view: 'dock' | 'panel') => void;
   close: () => void;
   selection?: AttachmentSelection;
   target?: ChatTarget;
@@ -289,6 +297,8 @@ export function Chat({
   brief,
   editor,
   open,
+  maximized,
+  showChat,
   close,
   selection: incoming,
   setSelection,
@@ -424,10 +434,10 @@ export function Chat({
   const lastScroll = useRef({ id: '', status: '' });
   const composer = useRef<HTMLDivElement>(null);
   const [lastSent, setLastSent] = useState('');
-  const focusComposer = () =>
+  const focusComposer = useCallback(() =>
     requestAnimationFrame(() =>
       composer.current?.querySelector<HTMLElement>('textarea, [role="textbox"]')?.focus(),
-    );
+    ), []);
   const [showRequest, inspect] = useState<Job>();
   const [expanded, expand] = useState(false);
   const [designEnabled, setDesign] = useState(false);
@@ -441,6 +451,7 @@ export function Chat({
   const [previewWorld, previewRooms] = useState<{ plan: Project['plan']; start: string }>();
   const [restoring, confirmRestore] = useState<Job>();
   const list = useRef<HTMLDivElement>(null);
+  const panel = useChatPanel({ open, maximized, showChat, list, following, guest: isGuest });
   const last = jobs.at(-1);
   const tied = project.plan.reviews.find((r) => r.id === selection?.review);
   const mark = tied?.notes.find((m) => m.id === selection?.mark);
@@ -751,8 +762,13 @@ export function Chat({
   }, [history.jump]);
   const switchingDisabled = posting || uploads.loading || !!providers.connecting || isolated;
   const runningThread = running?.thread ?? running?.project;
-  async function selectChat(id?: string, hit?: string) {
+  const selectChat = useCallback(async (id?: string, hit?: string) => {
     if (switchingDisabled || history.loading) return;
+    if (id === history.id && !hit && !history.newer) {
+      history.display(false);
+      focusComposer();
+      return;
+    }
     if (id) {
       if (!(await history.load(id, hit))) return;
     } else history.start();
@@ -768,7 +784,7 @@ export function Chat({
     rememberForMessage(true);
     following.current = true;
     if (!hit) focusComposer();
-  }
+  }, [switchingDisabled, history, setSelection, focusComposer]);
 
   async function operate(fn: () => Promise<void>) {
     post(true);
@@ -1012,7 +1028,8 @@ export function Chat({
     !follow &&
     (!last.target || JSON.stringify(last.target) === JSON.stringify(target));
   const drafting = !waiting || expanded || !!running;
-  return (
+  const sizeLabel = ui(maximized ? 'Restore chat to side' : 'Maximize chat');
+  const conversation = (
     <aside
       className={'sf-chat ct-chat' + (uploads.dragging ? ' ct-drag' : '')}
       aria-label={ui('Studio chat')}
@@ -1027,6 +1044,18 @@ export function Chat({
       )}
       <div className="chat-head">
         <div className="sf-line ch-bar">
+          {panel.canToggleSidebar && (
+            <button
+              className="ic"
+              type="button"
+              title={ui(panel.sidebar ? 'Hide chat sidebar' : 'Show chat sidebar')}
+              aria-label={ui(panel.sidebar ? 'Hide chat sidebar' : 'Show chat sidebar')}
+              aria-expanded={panel.sidebar}
+              onClick={panel.toggleSidebar}
+            >
+              {panel.sidebar ? <PanelLeftClose /> : <PanelLeftOpen />}
+            </button>
+          )}
           {isGuest ? (
             <strong className="ch-title">{ui('Shared chat')}</strong>
           ) : (
@@ -1035,26 +1064,29 @@ export function Chat({
                 type="button"
                 className="ch-title"
                 aria-label={ui('Chat history')}
-                title={ui('Chat history')}
+                title={[stored.plan.name, history.title, ui('Chat history')].filter(Boolean).join(' · ')}
                 aria-haspopup="dialog"
                 onClick={() => history.display(true)}
               >
-                <History />
-                <span>{history.title || ui('Chat history')}</span>
+                {!maximized && <History />}
+                <span>{history.title || ui(maximized ? 'New chat' : 'Chat history')}</span>
                 <ChevronDown />
               </button>
-              <button
-                type="button"
-                className="ic push"
-                aria-label={ui('New chat')}
-                title={ui('New chat')}
-                disabled={switchingDisabled || history.loading}
-                onClick={() => selectChat()}
-              >
-                <SquarePen />
-              </button>
+              {!panel.sidebar && (
+                <button
+                  type="button"
+                  className="ic push"
+                  aria-label={ui('New chat')}
+                  title={ui('New chat')}
+                  disabled={switchingDisabled || history.loading}
+                  onClick={() => selectChat()}
+                >
+                  <SquarePen />
+                </button>
+              )}
             </>
           )}
+          {(panel.sidebar || isGuest) && <span className="push" />}
           {!isGuest && team && (
             <button
               type="button"
@@ -1087,6 +1119,18 @@ export function Chat({
               <Terminal />
             </button>
           )}
+          <button
+            type="button"
+            className="ic ct-size"
+            data-chat-size=""
+            title={sizeLabel + ' · Ctrl+Shift+Enter'}
+            aria-label={sizeLabel}
+            aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
+            onClick={panel.toggle}
+          >
+            {maximized ? <Minimize2 /> : <Maximize2 />}
+            {maximized && <span>{ui('Dock')}</span>}
+          </button>
           <button
             type="button"
             className="ic"
@@ -1516,14 +1560,6 @@ export function Chat({
           </section>
         ))}
       </div>
-      {history.show && (
-        <ChatHistory
-          history={history}
-          project={stored.plan.name}
-          disabled={switchingDisabled}
-          select={(id, hit) => void selectChat(id, hit)}
-        />
-      )}
       {runningThread && runningThread !== history.id && (
         <button
           type="button"
@@ -1576,12 +1612,18 @@ export function Chat({
       )}
       <div className="chat-compose">
         {!drafting ? (
-          <button className="sf-btn" onClick={() => expand(true)}>
+          <button className="sf-btn" onClick={() => { expand(true); focusComposer(); }}>
             {ui('New message')}
           </button>
         ) : (
           <>
-            <div className="chat-input">
+            <div
+              className="chat-input"
+              onClick={(e) => {
+                if ((e.target as HTMLElement).matches('.chat-input, .ct-draft, .ct-draft .ct-rich, .chat-bottom'))
+                  focusComposer();
+              }}
+            >
               {uploads.loading && <small role="status">{ui('Preparing attachments…')}</small>}
               {uploads.files.length > 0 && (
                 <ChatFiles
@@ -2280,5 +2322,25 @@ export function Chat({
         </Suspense>
       )}
     </aside>
+  );
+  return (
+    <div
+      ref={panel.frame}
+      className="ct-window"
+      data-maximized={maximized}
+      onKeyDown={maximized ? (event) => event.stopPropagation() : undefined}
+    >
+      {!isGuest && (maximized || history.show) && (
+        <ChatHistory
+          history={history}
+          project={stored.plan.name}
+          disabled={switchingDisabled}
+          select={selectChat}
+          sidebar={panel.sidebar}
+          running={runningThread}
+        />
+      )}
+      {conversation}
+    </div>
   );
 }

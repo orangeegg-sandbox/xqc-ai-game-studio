@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, isGuest, message, projectPath, uid } from './api';
 import type { Job } from './Chat';
 import { chatLabel } from '../../projects/chat-label.mjs';
@@ -36,6 +36,7 @@ export function useChatHistory(project: string, team?: string) {
   const [show, display] = useState(false);
   const [loading, wait] = useState(false);
   const [error, fail] = useState('');
+  const [activity, markActivity] = useState('');
   const [jump, scroll] = useState<{ id?: string; before?: string }>();
   const first = useRef(true);
   const sequence = useRef(0);
@@ -57,6 +58,10 @@ export function useChatHistory(project: string, team?: string) {
   // The live stream is project-wide. Only turns in the open chat can
   // enter the displayed log. An older search result stays on its page.
   function observe(records: Job[]) {
+    // Refresh the visible catalogue on turn/status changes, including a
+    // different running thread. Typing and switching threads are local.
+    const recent = records.at(-1);
+    if (recent) markActivity(recent.id + ':' + recent.status);
     set((old) => {
       const incoming = records.filter(
         (job) => belongs(job, old.id) && (!old.newer || old.jobs.some((item) => item.id === job.id)),
@@ -110,21 +115,26 @@ export function useChatHistory(project: string, team?: string) {
   function edit(id: string, title: string, category: string) {
     set((prev) => (prev.id === id ? { ...prev, title, category } : prev));
   }
-  const title = page.title || (page.jobs.length ? chatLabel(page.jobs[0].prompt) : '');
-  return {
-    ...page,
-    base,
-    title,
-    show,
-    display,
-    error,
-    fail,
-    loading,
-    jump,
-    start,
-    edit,
-    load,
-    connect,
-    observe,
-  };
+  // The open sidebar can contain many rows. Its contents are independent
+  // of the current draft, cursor, attachments and project editor.
+  return useMemo(
+    () => ({
+      ...page,
+      base,
+      title: page.title || (page.jobs.length ? chatLabel(page.jobs[0].prompt) : ''),
+      show,
+      display,
+      error,
+      fail,
+      loading,
+      jump,
+      activity,
+      start,
+      edit,
+      load,
+      connect,
+      observe,
+    }),
+    [page, base, show, error, loading, jump, activity, team, saved],
+  );
 }

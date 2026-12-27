@@ -1,0 +1,362 @@
+/* Keep the dock's allocated width behind the full-window surface. This avoids
+   re-fitting the board or remounting a split document when the user returns. */
+.ct-window {
+  height: 100%;
+  display: flex;
+  min-width: 0;
+}
+main[data-chat-panel] {
+  z-index: 31;
+}
+.ct-window[data-maximized='true'] {
+  --thread-width: 830px;
+  --thread-gutter: clamp(14px, 3vw, 30px);
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--paper);
+}
+.ct-window[data-maximized='true'] > .ct-chat {
+  min-width: 0;
+  flex: 1;
+}
+.ct-window[data-maximized='true'] .chat-head {
+  display: contents;
+}
+.ct-window[data-maximized='true'] .ch-bar {
+  flex: none;
+  gap: 6px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.ct-window[data-maximized='true'] .ch-title {
+  font-size: 14px;
+  gap: 6px;
+  margin: 0;
+}
+.ct-window[data-maximized='true'] .ch-bar .ic {
+  width: 31px;
+  height: 31px;
+}
+.ct-window[data-maximized='true'] .ch-bar .ic svg {
+  width: 16px;
+  height: 16px;
+}
+.ct-window[data-maximized='true'] .ch-bar .ct-size {
+  width: auto;
+  gap: 5px;
+  padding: 0 9px;
+  color: var(--sub);
+  background: var(--wash);
+  font-size: 12px;
+}
+.ct-window[data-maximized='true'] .chat-log {
+  scrollbar-gutter: stable both-edges;
+  padding-block: 6px;
+  min-height: min(100px, 17dvh);
+}
+.ct-window[data-maximized='true'] .chat-turn,
+.ct-window[data-maximized='true'] .chat-compose,
+.ct-window[data-maximized='true'] .ct-heading,
+.ct-window[data-maximized='true'] .chat-offline,
+.ct-window[data-maximized='true'] .chat-head > :is(small, .chat-scope) {
+  width: min(100%, var(--thread-width));
+  padding-inline: var(--thread-gutter);
+  margin-inline: auto;
+}
+.ct-window[data-maximized='true'] .chat-turn {
+  padding-block: 26px 16px;
+  gap: 12px;
+}
+.ct-window[data-maximized='true'] .chat-user {
+  max-width: min(86%, 630px);
+  padding: 11px 16px;
+}
+.ct-window[data-maximized='true'] .ct-answer {
+  gap: 8px;
+}
+.ct-window[data-maximized='true'] .ct-rich {
+  font-size: 15px;
+}
+.ct-window[data-maximized='true'] .ct-rich :is(h1,h3) {
+  font-size: 19px;
+  letter-spacing: -.02em;
+}
+.ct-window[data-maximized='true'] .ct-rich :is(h2,h4) {
+  font-size: 16px;
+}
+.ct-window[data-maximized='true'] :is(.ct-byline,.ct-table table,.ct-code pre) {
+  font-size: 13px;
+}
+.ct-window[data-maximized='true'] :is(.ct-byline .pc-record,.ct-progress,.ct-mode,.ct-access) {
+  font-size: 12px;
+}
+/* Keep the current target and write permission next to the unsent message. */
+.ct-window[data-maximized='true'] .ct-heading {
+  order: 1;
+  flex-shrink: 0;
+}
+.ct-window[data-maximized='true'] .chat-compose {
+  order: 2;
+  padding-block: 6px 16px;
+  min-height: 0;
+  max-height: 53%;
+}
+.ct-window[data-maximized='true'] .chat-input {
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: 0 2px 9px #00000009;
+}
+.chat-input, .ct-draft, .chat-bottom {
+  cursor: text;
+}
+.ct-window[data-maximized='true'] .chat-input:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border-strong));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.ct-window[data-maximized='true'] .ct-draft textarea {
+  font-size: 14px;
+}
+.ct-window[data-maximized='true'] .ct-rich .ProseMirror {
+  min-height: 50px;
+}
+.ct-window[data-maximized='true'] .chat-head > :is(small, .chat-scope) {
+  padding-block: 6px;
+}
+.ct-window[data-maximized='true'] .chat-log:has(.chat-welcome) {
+  flex: 0 1 auto;
+  margin-top: auto;
+}
+.ct-window[data-maximized='true'] .chat-log:has(.chat-welcome) ~ .chat-compose {
+  margin-bottom: auto;
+}
+.ct-window[data-maximized='true'] .chat-welcome {
+  margin: 14px auto 18px;
+  max-width: 620px;
+  padding: 0 18px;
+  gap: 10px;
+  text-align: center;
+  justify-items: center;
+}
+.ct-window[data-maximized='true'] .chat-welcome h3 {
+  font-weight: 580;
+  font-size: clamp(21px, 3.1cqi, 30px);
+  letter-spacing: -.032em;
+  line-height: 1.25;
+}
+.ct-window[data-maximized='true'] .chat-welcome p {
+  font-size: 14px;
+}
+.ct-window[data-maximized='true'] .chat-welcome .wrap {
+  justify-content: center;
+}
+.ct-window[data-maximized='true'] .chat-welcome .chat-link {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 6px 12px;
+  color: var(--sub);
+}
+.ct-window[data-maximized='true'] .chat-welcome .chat-link:hover {
+  background: var(--wash);
+}
+.ch-rail {
+  width: clamp(236px, 20vw, 294px);
+  background: var(--wash);
+  border-right: 1px solid var(--line);
+  padding: 0 12px 12px;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+  font-size: 13px;
+}
+.ch-project, .ch-create, .ch-line {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-width: 0;
+}
+.ch-project {
+  height: 56px;
+  padding: 0 7px;
+  font-size: 14px;
+  letter-spacing: -.015em;
+  flex-shrink: 0;
+}
+.ch-rail :is(.ch-project, .ch-create) > svg {
+  width: 17px;
+  height: 17px;
+}
+.ch-project svg {
+  color: var(--muted);
+}
+.ch-project strong,
+.ch-line > span:not(.pc-icon),
+.ch-rail :is(.ch-snippet, .ch-switch small) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ch-create {
+  padding: 9px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-weight: 520;
+  box-shadow: var(--lift);
+}
+.ch-rail .sf-search {
+  flex: none;
+  border: 1px solid transparent;
+  padding-inline: 9px;
+  border-radius: 9px;
+  background: transparent;
+}
+.ch-rail .sf-search input {
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  padding-inline: 22px 0;
+}
+.ch-rail .sf-search:focus-within {
+  background: var(--paper);
+  border-color: var(--border-strong);
+}
+.ch-rail .sf-search input:focus {
+  box-shadow: none;
+}
+.ch-filter {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  position: relative;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.ch-filter select {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--sub);
+  text-overflow: ellipsis;
+  padding-right: 30px;
+}
+.ch-filter select option,
+.ch-filter select optgroup {
+  background: var(--paper);
+}
+.ch-filter svg {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+  color: var(--muted);
+}
+.ch-rail-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ch-rail-list h4 {
+  margin: 14px 9px 4px;
+  font-weight: 510;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.ch-rail-list > :first-child h4 {
+  margin-top: 0;
+}
+.ch-rail-list > p {
+  margin: 14px 9px;
+  color: var(--muted);
+}
+.ch-thread {
+  position: relative;
+  border-radius: 8px;
+  margin-bottom: 2px;
+}
+.ch-thread[data-current="true"] {
+  background: var(--pale);
+  color: var(--accent);
+}
+.ch-thread[data-current="true"] .ch-line {
+  font-weight: 540;
+}
+.ch-thread:not([data-current="true"]):is(:hover,:focus-within),
+.ch-filter select:hover, .ch-create:not(:disabled):hover,
+.ch-rail .sf-search:not(:focus-within):hover {
+  background: var(--surface-3);
+}
+.ch-switch {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  width: 100%;
+  gap: 2px;
+  padding: 9px;
+  border-radius: inherit;
+  text-align: left;
+}
+.ch-rail :is(.ch-snippet,.ch-switch small) {
+  padding-left: 26px;
+  font-size: 11.5px;
+}
+.ch-thread .ch-actions {
+  position: absolute;
+  right: 1px;
+  top: 6px;
+  opacity: 0;
+  pointer-events: none;
+  gap: 1px;
+  padding: 0;
+}
+.ch-thread:focus-within .ch-actions,
+.ch-thread:hover .ch-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ch-line time {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  margin-left: auto;
+}
+.ch-thread:is(:hover,:focus-within) .ch-line {
+  padding-right: 50px;
+}
+.ch-thread:is(:hover,:focus-within) time {
+  display: none;
+}
+.ch-rail .ch-switch:focus-visible {
+  outline-offset: -2px;
+}
+@container thread (width < 550px) {
+  .ct-window[data-maximized='true'] .ch-bar {
+    gap: 3px;
+    padding: 7px 9px;
+  }
+  .ct-window[data-maximized='true'] .ch-bar .ic {
+    width: 26px;
+    height: 26px;
+  }
+  .ct-window[data-maximized='true'] .ct-size span {
+    display: none;
+  }
+  .ct-window[data-maximized='true'] .ct-rich {
+    font-size: 14px;
+  }
+  .ct-window[data-maximized='true'] .chat-input {
+    padding: 8px;
+  }
+}
+@media (max-height: 580px) {
+  .ct-window[data-maximized='true'] .chat-welcome {
+    margin-block: 4px;
+  }
+  .ct-window[data-maximized='true'] .chat-compose {
+    padding-bottom: 6px;
+  }
+}

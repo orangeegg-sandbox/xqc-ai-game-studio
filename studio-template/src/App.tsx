@@ -1,5 +1,5 @@
 import { useText } from './language';
-import { lazy, Suspense, use, useState, useEffect, useMemo, useCallback, useRef, type ReactNode, type ComponentType } from 'react';
+import { lazy, Suspense, use, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, type ReactNode, type ComponentType } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import type { GalleryAssetItem, GameId, InlinePromptSegment } from './types/studio';
 import {
@@ -31,6 +31,7 @@ import type { DrawerQueueItem } from './components/ReviewQueueDrawer';
 import { HelpModal, AskCodexPopover } from './components/HelpAndAskModals';
 import { MediaLightbox } from './components/MediaLightbox';
 import { ResizeHandle, usePanelWidth } from './components/ResizeHandle';
+import { chatFocusKey } from './projects/useChatPanel';
 import { ModuleTour } from './components/ModuleTour';
 import { Settings } from './components/Settings';
 import { isGuest } from './projects/api';
@@ -264,6 +265,12 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     activeTab === 'canvas' && !!local?.chapter && !local.reviewOpen
   );
   const [chatWidth,setChatWidth]=useState(372);
+  const returnToChatButton = useRef(false);
+  useLayoutEffect(() => {
+    if (local?.chat || !returnToChatButton.current) return;
+    returnToChatButton.current = false;
+    document.getElementById('studio-chat-toggle')?.focus({ preventScroll: true });
+  }, [local?.chat]);
   const [bibleDrawerWidth, setBibleDrawerWidth] = useState<number>(500);
   const [tourOpenNonce, setTourOpenNonce] = useState<number>(0);
   const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
@@ -380,13 +387,18 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     if (bibleDrawerOpen) setBibleDrawerOpen(false);
     else openBibleBeside();
   };
-  const openChat = (withCurrent=false) => {
+  const openChat = (withCurrent=false, panel=false) => {
+    if (local?.chat && panel) {
+      local.showChat('panel');
+      return;
+    }
     closeDocks();
     if(withCurrent&&local?.reviewOpen&&local.comparison.current)local.attach(local.comparison.current);
     if(withCurrent&&!local?.reviewOpen&&!uiOpen)local?.attach(undefined);
-    local?.showChat(true);
+    local?.showChat(panel ? 'panel' : 'dock');
   };
   const navigate = (tab: StudioTab, target?: string | null) => {
+    if (local?.chatPanel) closeDocks();
     if(local && tab==='3d-inspect') tab='gallery';
     local?.attach(undefined);
     if(tab==='kanban'){
@@ -621,7 +633,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || (e.target as HTMLElement).closest?.('dialog')) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (local && !local.chat && chatFocusKey(e) && !searchOpen && !helpOpen && !libraryOpen &&
+        !document.querySelector('dialog[open], :popover-open, [aria-modal=true]')) {
+        e.preventDefault();
+        openChat(true);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((v) => !v);
       } else if (
@@ -1006,10 +1022,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         masterMuted={masterMuted}
         onToggleMasterMute={() => setMasterMuted((v) => !v)}
         askCodexOpen={local ? local.chat : askCodexOpen}
-        onToggleAskCodex={() => {
+        onToggleAskCodex={(panel) => {
           if (local) {
-            if (local.chat) local.showChat(false);
-            else openChat(true);
+            if (local.chat && !panel) local.showChat(false);
+            else openChat(true, panel);
           } else setAskCodexOpen((v) => !v);
         }}
         reviewQueueCount={currentQueue.length}
@@ -1093,7 +1109,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         </div>
       )}
       {/* Main Active Studio Workspace + Docked Push-Aside Review Queue */}
-      <main ref={mainRef} className="relative isolate flex-1 flex min-h-0 overflow-hidden">
+      <main ref={mainRef} data-chat-panel={local?.chatPanel || undefined} className="relative isolate flex-1 flex min-h-0 overflow-hidden">
         {local && reviewing ? (
           <LocalReview
             local={local}
@@ -1109,7 +1125,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             attach={openChat}
           />
         ) : (
-          <div data-workspace-view inert={focusDrawer} className={`flex-1 flex min-w-0 min-h-0 overflow-hidden ${focusDrawer ? 'absolute inset-0 -z-10' : ''}`}>
+          <div data-workspace-view inert={focusDrawer || local?.chatPanel} className={`flex-1 flex min-w-0 min-h-0 overflow-hidden ${focusDrawer ? 'absolute inset-0 -z-10' : ''}`}>
             <Suspense
               fallback={
                 <div role="status" data-loading-workspace className="m-auto text-xs text-slate-500">
@@ -1293,7 +1309,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           </div>
         )}
 
-        {focusDrawer && (
+        {focusDrawer && !local?.chatPanel && (
           <button type="button" aria-label={ui('Return to the workspace')} title="Esc"
             className="flex-1 cursor-pointer bg-slate-950/55" onClick={closeDocks} />
         )}
@@ -1303,7 +1319,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
               <Inspector w={local} tab={activeTab} report={assessment} navigate={navigate}
                 close={() => showInspector(false)} analyze={analyze} chat={() => openChat(true)} />
             )}
-            {local.chat && (
+            {local.chat && !local.chatPanel && (
               <ResizeHandle
                 side="left"
                 width={chatWidth}
@@ -1314,7 +1330,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 ariaLabel={ui('Resize Studio chat')}
               />
             )}
-            <div className="workbench project-chat" hidden={!local.chat} style={{ width: chatWidth }}>
+            <div id="studio-chat" className="workbench project-chat" hidden={!local.chat} style={{ width: chatWidth }}>
               <OnFirstOpen open={local.chat}>
               <Chat
                 workspace={reviewing ? 'review' : activeTab}
@@ -1331,7 +1347,12 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 brief={(reply,checks)=>local.openBrief(reply?{ids:[],passage:reply,criteria:checks?.join('\n')}:{ids:focusedIds(chatTarget(local,activeTab),local.reviewOpen?local.plan.reviews.find(r=>r.id===local.reviewId):undefined)})}
                 editor={local.editor}
                 open={local.chat}
-                close={() => local.showChat(false)}
+                maximized={local.chatPanel}
+                showChat={local.showChat}
+                close={() => {
+                  returnToChatButton.current = true;
+                  local.showChat(false);
+                }}
                 target={chatTarget(local,activeTab)}
                 task={(intent,target)=>local.startTask({
                   ...intent,target:intent.target??taskLink(target),
@@ -1352,7 +1373,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 implement={isGuest ? undefined : (section,prompt)=>local.implement({section,prompt})}
                 setSelection={local.attach}
                 busy={local.setAgentBusy}
-                go={local.openReview}
+                go={id => {
+                  if (local.chatPanel) closeDocks();
+                  local.openReview(id);
+                }}
               />
               </OnFirstOpen>
             </div>

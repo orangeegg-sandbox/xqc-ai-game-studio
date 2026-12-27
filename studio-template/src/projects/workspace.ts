@@ -33,7 +33,7 @@ export function useWorkspace(initial: Project) {
     screen(value);
   };
   const [notice, notify] = useState('');
-  const [chat, showChat] = useState(false);
+  const [chatView, showChat] = useState<'dock' | 'panel' | false>(false);
   const [agentBusy, setAgentBusy] = useState(false);
   const [boardFrame, frameBoard] = useState(0);
   const [imageRequest, requestImage] = useState(0);
@@ -195,7 +195,8 @@ export function useWorkspace(initial: Project) {
     edit,
     notice,
     notify,
-    chat,
+    chat: !!chatView,
+    chatPanel: chatView === 'panel',
     showChat,
     agentBusy,
     setAgentBusy,

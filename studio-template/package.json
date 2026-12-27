@@ -25,6 +25,7 @@
     "check:versions": "node scripts/check-versions.mjs",
     "check:game-code": "node scripts/check-game-code.mjs",
     "check:chat": "node scripts/check-chat.mjs",
+    "check:chat-panel": "node scripts/check-chat-panel.mjs",
     "check:collaboration": "node scripts/check-collaboration.mjs",
     "check:shared-roles": "node scripts/check-shared-roles.mjs",
     "check:providers": "node scripts/check-providers.mjs",

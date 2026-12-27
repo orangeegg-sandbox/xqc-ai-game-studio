@@ -341,6 +341,7 @@
 }
 
 .ct-chat .ct-rich > * + *,
+.ct-chat .ct-rich > * + p,
 .ct-chat .ct-rich blockquote > * + * {
   margin-top: 10px;
 }

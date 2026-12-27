@@ -752,7 +752,7 @@ export function LocalReview({
 }) {
   const ui = useText();
   return (
-    <div className="workbench review-workspace">
+    <div className="workbench review-workspace" inert={w.chatPanel}>
       <div className="sf-line rv-nav">
         <button className="sf-btn" aria-label={ui('Back to workspace')} onClick={back}>
           <ArrowLeft />
