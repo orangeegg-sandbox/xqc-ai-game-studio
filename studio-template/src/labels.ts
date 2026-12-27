@@ -490,8 +490,7 @@ export const traditional = {
   'Your queue is empty. Use Queue note on a Pink Note in Canvas to add a draft.':
     '佇列是空的。在畫布的粉紅便條按「加入佇列」即可加入草稿。',
   'Room | Action > Next room': '房間 | 行動 > 下一個房間',
-  'Game connection': '遊戲連接',
-  'Use Engine files to choose an engine and prepare this project’s assets.': '在引擎檔案選擇引擎，準備交付企劃素材。',
+  'Import Ferry Gate scene': '匯入渡輪閘口場景',
   'Reconnect saved scene': '重新連接已儲存的場景',
   'Import a compatible Three.js dock.scene.json': '匯入相容的 Three.js dock.scene.json',
   'Invalid audio file.': '音訊檔案無效。',

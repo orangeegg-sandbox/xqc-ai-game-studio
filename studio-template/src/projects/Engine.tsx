@@ -302,9 +302,15 @@ export function useEngine(
       <div className="sf-stack">
         {modal === 'connection' && (
           <>
+            {game.linked && (
+              <div className="sf-line spread">
+                <h3>{ui('Game folder')}</h3>
+                <b className="good">{ui('Connected')}</b>
+              </div>
+            )}
             {!isGuest && (
               <button
-                className={bound ? 'sf-btn' : 'sf-btn primary'}
+                className={bound && !game.linked ? 'sf-btn' : 'sf-btn primary'}
                 disabled={working}
                 onClick={() => {
                   close();
@@ -327,18 +333,14 @@ export function useEngine(
               {ui('Engine files')}
               {project.plan.start && ' · ' + ui('Play story preview')}
             </button>
-            <div className="sf-line spread">
-              <h3>
-                {connection?.external
-                  ? ui('Hotaru Crossing · Three.js')
-                  : bound
-                    ? ui('Three.js · Ferry Gate')
-                    : ui('Game connection')}
-              </h3>
-              <b className={enabled ? 'good' : ''}>
-                {enabled ? ui('Connected') : connection?.error ? ui('Needs attention') : ui('Not connected')}
-              </b>
-            </div>
+            {(bound || connection?.error) && (
+              <div className="sf-line spread">
+                <h3>{connection?.external ? ui('Hotaru Crossing · Three.js') : ui('Three.js · Ferry Gate')}</h3>
+                <b className={enabled ? 'good' : ''}>
+                  {enabled ? ui('Connected') : connection?.error ? ui('Needs attention') : ui('Not connected')}
+                </b>
+              </div>
+            )}
             {connection?.error && <p className="problem">{serviceText(connection.error, language)}</p>}
             {connection?.external ? (
               <Info>
@@ -349,9 +351,7 @@ export function useEngine(
                   )}
                 </p>
               </Info>
-            ) : !bound ? (
-              <p>{ui('Use Engine files to choose an engine and prepare this project’s assets.')}</p>
-            ) : (
+            ) : bound ? (
               <>
                 <p>
                   {ui('Studio uses a private copy of the ferry scene. Your selected file stays unchanged.')}
@@ -364,7 +364,7 @@ export function useEngine(
                   </Info>
                 )}
               </>
-            )}
+            ) : null}
             {enabled && (
               <button className="sf-btn primary" onClick={() => run('play')} disabled={working}>
                 <Play />
@@ -405,20 +405,23 @@ export function useEngine(
                 )}
               </button>
             )}
-            {!bound && (
-              <label className="sf-field">
-                {ui('Import a compatible Three.js dock.scene.json')}
-                <input
-                  type="file"
-                  disabled={working}
-                  accept=".json"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (f) void run('connection', undefined, f);
-                  }}
-                />
-              </label>
+            {!isGuest && !bound && !game.linked && (
+              <details className="engine-ferry-import">
+                <summary>{ui('Import Ferry Gate scene')}</summary>
+                <label className="sf-field">
+                  {ui('Import a compatible Three.js dock.scene.json')}
+                  <input
+                    type="file"
+                    disabled={working}
+                    accept=".json"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) void run('connection', undefined, f);
+                    }}
+                  />
+                </label>
+              </details>
             )}
           </>
         )}

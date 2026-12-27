@@ -1,3 +1,12 @@
+.engine-ferry-import summary {
+  width: fit-content;
+  color: var(--sub);
+  font-size: 12px;
+  cursor: pointer;
+}
+.engine-ferry-import label {
+  margin-top: 8px;
+}
 .rv-proof {
   margin: 0 0 16px;
   padding: 12px 16px;
