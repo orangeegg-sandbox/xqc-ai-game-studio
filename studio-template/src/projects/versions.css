@@ -1,0 +1,135 @@
+.sf-dialog.wide:has(.vh-root) {
+  width: min(1120px, 96vw);
+}
+.vh-root {
+  min-width: 0;
+  font-size: 12px;
+}
+.vh-root .sf-empty {
+  min-height: min(220px, 30vh);
+  gap: 10px;
+  text-align: center;
+}
+.vh-root .sf-empty > svg {
+  width: 26px;
+  height: 26px;
+  color: var(--accent);
+}
+.vh-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.vh-pair > svg,
+.vh-pair > .ic {
+  margin-bottom: 6px;
+}
+.vh-pair > label,
+.vh-side section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--sub);
+}
+.vh-body {
+  display: grid;
+  grid-template-columns: minmax(165px, 23%) minmax(0, 1fr);
+  gap: 12px;
+  height: min(47dvh, 480px);
+}
+.vh-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+.vh-list > div {
+  overflow: auto;
+}
+.vh-choice {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 7px;
+}
+.vh-choice[data-active='true'] {
+  background: var(--pale);
+  color: var(--accent);
+}
+.vh-choice:hover {
+  background: var(--surface-3);
+}
+.vh-choice button {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  padding: 4px;
+}
+.vh-choice b,
+.vh-choice small {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vh-side {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
+}
+.vh-side section {
+  padding: 10px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 0;
+}
+.vh-side pre {
+  flex: 1;
+  overflow: auto;
+  font: 12px/1.65 var(--font-mono);
+  padding: 10px 1px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+}
+.vh-confirm {
+  background: var(--wash);
+  padding: 12px;
+  border-radius: 8px;
+}
+@media (max-width: 780px) {
+  .vh-side {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 550px) {
+  .vh-pair {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .vh-pair > svg {
+    display: none;
+  }
+  .vh-pair > label:first-child {
+    grid-column: 1/-1;
+  }
+  .vh-body {
+    display: flex;
+    flex-direction: column;
+    height: 64dvh;
+  }
+  .vh-list {
+    max-height: 24dvh;
+  }
+  .vh-side {
+    flex: 1;
+  }
+}

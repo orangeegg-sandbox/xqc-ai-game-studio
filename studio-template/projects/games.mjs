@@ -21,6 +21,7 @@ import { findVersion, sheetMeta } from './sprite-sheet.mjs';
 import { emptyPlan, id } from './model.mjs';
 import { digest, directory, locked, readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
 import { imageProvider } from './asset-service.mjs';
+import { engineNames } from './design.mjs';
 import { engineRevision, original, parseLevel, renderGame, serveGame } from './ferry-render.mjs';
 
 export const plugin = {
@@ -367,10 +368,12 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
       created,
       captureId: uid(),
       label:
-        (rendered.proof.mode === 'play' ? '試玩 ' : '實機 ') +
-        String(n).padStart(2, '0') +
-        ' · ' +
-        rendered.proof.build.slice(0, 7),
+        rendered.proof.mode === 'native'
+          ? [engineNames[rendered.proof.platform], rendered.proof.size.join('×'), String(n).padStart(2, '0')].join(' · ')
+          : (rendered.proof.mode === 'play' ? '試玩 ' : '實機 ') +
+            String(n).padStart(2, '0') +
+            ' · ' +
+            rendered.proof.build.slice(0, 7),
     };
     const details = { ...rendered.proof, blob, id: v.captureId, version: v.id, reviewId };
     writeAtomic(join(evidenceDir(item.id), v.captureId + '.json'), JSON.stringify(details));

@@ -25,11 +25,15 @@ import { loadSample, saveSample, decodeSample, encodeMix, importMix, soundLimit 
 import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
 import { syncMarkdown } from './markdown-files.mjs';
+import { projectVersions } from './versions.mjs';
+import { createGameCode } from './game-code.mjs';
 import { createGames } from './games.mjs';
+import { createEngineBridge } from './engine-bridge.mjs';
 import { characterService } from './characters.mjs';
 import { createJobs } from './jobs.mjs';
 import { imageLimit, requireThat, StudioError } from './files.mjs';
 import { createCollaboration } from './collaboration.mjs';
+import { appendFeedback, sharedView } from './shared-view.mjs';
 
 async function readRequest(req, limit, raw = false) {
   requireThat(
@@ -68,9 +72,11 @@ export function studioHandler(storageRoot, options = {}) {
   const desktop = options.desktop ?? localDesktop;
   let picking = false;
   const games = createGames(store, options);
+  const engine = createEngineBridge(store, { ...options, games, hasImplementationChanges: (id) => code.busy(id) });
   const jobs = createJobs(store, games, { ...options, onTurn: collaboration.turn });
   const assets = assetService(store, jobs, options);
   const characters = characterService(store, games, jobs, { ...options, assets });
+  const code = createGameCode(store, engine, jobs.agent);
   // A secret belongs to the expiring browser session, never to a project,
   // a job, the provider catalog or an exported backup.
   const installed = { codex: jobs.agent, claude, agy: antigravity(), ...options.agents };
@@ -100,11 +106,12 @@ export function studioHandler(storageRoot, options = {}) {
     const member = guest?.member;
     // Capture permission before awaiting a request body. Re-enabling access
     // later must never revive an old upload, connection or pending model turn.
-    const guestGrant = room?.providers;
+    const guestGrant = member?.providerGrant;
+    const roleSignal = member?.controller.signal;
     function guestProviderSignal() {
       if (!guest) return;
       requireThat(guestGrant && !guestGrant.signal.aborted, 'The host has disabled guest AI access.', 403);
-      return AbortSignal.any([member.controller.signal, guestGrant.signal]);
+      return AbortSignal.any([roleSignal, guestGrant.signal]);
     }
     // Check again after uploads finish. Removing a participant also revokes
     // writes that were still awaiting a request body.
@@ -112,6 +119,7 @@ export function studioHandler(storageRoot, options = {}) {
       const data = await readRequest(req, limit, raw);
       if (member) {
         collaboration.check(room, member);
+        requireThat(!roleSignal.aborted, 'Your access changed. Reopen the workspace.', 403);
         if (
           raw ||
           path.endsWith('/sounds/clip') ||
@@ -149,12 +157,26 @@ export function studioHandler(storageRoot, options = {}) {
         requireThat(member, 'This collaboration session has ended.', 401);
         collaboration.check(room, member);
         if (path === 'session' && req.method === 'GET') return send(collaboration.status(member));
-        requireThat(collaboration.allowed(room, path, req.method), 'Only the host can do this.', 403);
+        requireThat(collaboration.allowed(room, member, path, req.method), 'Only the host can do this.', 403);
         if (path === 'leave') return send(collaboration.leave(room, member));
         if (path !== 'presence') {
           const revoke = () => res.destroy();
-          member.controller.signal.addEventListener('abort', revoke, { once: true });
-          res.once('close', () => member.controller.signal.removeEventListener('abort', revoke));
+          roleSignal.addEventListener('abort', revoke, { once: true });
+          res.once('close', () => roleSignal.removeEventListener('abort', revoke));
+        }
+        // A limited role never reaches an editor route. Serve only fields and
+        // media explicitly published for this revision, even for a known URL.
+        if (member.role !== 'editor' && path !== 'presence' && path !== 'collaboration') {
+          if (path.endsWith('/feedback')) {
+            const data = await readBody(req, 12000);
+            return send(appendFeedback(store, room.project, member, data), 201);
+          }
+          if (room.published?.space.revision !== room.revision)
+            room.published = sharedView(store.get(room.project));
+          if (path.endsWith('/review-space')) return send(room.published.space);
+          const blob = path.split('/').at(-1);
+          requireThat(room.published.images.has(blob), 'This item is not available for review.', 403);
+          return send(store.image(room.project, blob), 200, true);
         }
         session = member;
       } else {
@@ -172,10 +194,12 @@ export function studioHandler(storageRoot, options = {}) {
           const token = randomBytes(32).toString('hex');
           for (const [key, session] of sessions)
             if (Date.now() - session.last >= 12 * 3600000) {
+              engine.release(session);
               sessions.delete(key);
             }
           if (sessions.size >= 128) {
             const old = sessions.keys().next().value;
+            engine.release(sessions.get(old));
             sessions.delete(old);
           }
           sessions.set(token, { last: Date.now(), grants: new Map() });
@@ -184,6 +208,7 @@ export function studioHandler(storageRoot, options = {}) {
         token = req.headers['x-studio-session'];
         session = sessions.get(token);
         if (!session || Date.now() - session.last >= 12 * 3600000) {
+          if (session) engine.release(session);
           sessions.delete(token);
           throw new StudioError('Reopen the local Studio session.', 401);
         }
@@ -197,6 +222,8 @@ export function studioHandler(storageRoot, options = {}) {
       }
       if (path === 'presence' && req.method === 'POST')
         return send(await collaboration.pulse(await readBody(req, 512), member, res));
+      if (path === 'presence/pointers' && req.method === 'POST')
+        return send(collaboration.positions(await readBody(req, 512), member));
       const toolsFor = (id) => {
         if (guest && !guestGrant) return { codex: false, agy: false, gemini: null, blender: false };
         const tools = assets.status(id);
@@ -267,13 +294,14 @@ export function studioHandler(storageRoot, options = {}) {
       if (path === 'locations' && req.method === 'GET')
         return send({ base: store.base, separator: sep, browse: !!desktop.choose });
       if (path === 'locations/browse' && req.method === 'POST') {
-        z.strictObject({}).parse(await readBody(req, 128));
+        const { purpose } = z.strictObject({ purpose: z.literal('engine').optional() })
+          .parse(await readBody(req, 128));
         requireThat(desktop.choose && !picking, 'Use the open folder picker or paste a folder path.', 409);
         const controller = new AbortController();
         res.once('close', () => controller.abort());
         picking = true;
         try {
-          return send({ parent: await desktop.choose(controller.signal) });
+          return send({ parent: await desktop.choose(controller.signal, purpose) });
         } finally {
           picking = false;
         }
@@ -321,6 +349,15 @@ export function studioHandler(storageRoot, options = {}) {
       const project = /^projects\/([a-f0-9-]{36})(?:\/(.+))?$/.exec(path);
       if (project) {
         const [, id, action] = project;
+        // Native folder capabilities belong to this host session only. They
+        // cannot be imported via shared design data or guessed by a guest.
+        if (!guest && action === 'engine' && req.method === 'GET') return send(engine.status(session, id));
+        if (!guest && action?.startsWith('engine/') && req.method === 'POST') {
+          const controller = new AbortController();
+          res.once('close', () => controller.abort());
+          const body = await readBody(req, 16384);
+          return send(await engine.request(session, id, action.slice(7), body, controller.signal));
+        }
         if (req.method === 'GET') {
           if (!action) return send(guest ? store.get(id) : games.describe(store.get(id)));
           if (action === 'location') return send({ path: store.folder(id) });
@@ -406,6 +443,26 @@ export function studioHandler(storageRoot, options = {}) {
             const result = syncMarkdown(store, id, data);
             return send({ ...result, item: result.item ? games.describe(result.item) : undefined });
           }
+          if (!guest && action === 'code') {
+            const controller = new AbortController();
+            res.once('close', () => controller.abort());
+            const data = await readBody(req, 420000);
+            requireThat(
+              !jobs.active.has(id) && !preparing.has(id) && !games.busy(id),
+              'A project operation is in progress.',
+              409,
+            );
+            return send(await code.run(session, id, data, controller.signal));
+          }
+          if (!guest && action === 'versions') {
+            const data = await readBody(req, 512 * 1024);
+            if (data.action === 'restore')
+              requireThat(!jobs.active.has(id) && !code.busy(id) && !preparing.has(id) && !games.busy(id) && !assets.busy(id) && !characters.busy(id),
+                'A project operation is in progress.',409);
+            const result=projectVersions(store,id,data,games);
+            if(result.item) result.item=games.describe(result.item);
+            return send(result);
+          }
           if (action === 'visibility') {
             const { removed } = z.strictObject({ removed: z.boolean() }).parse(await readBody(req, 128));
             return send(store.setRemoved(id, removed));
@@ -425,8 +482,10 @@ export function studioHandler(storageRoot, options = {}) {
             requireThat(!collaboration.sharing(id), 'End collaboration before deleting the project.', 409);
             requireThat(
               !jobs.active.has(id) &&
+                !code.busy(id) &&
                 !preparing.has(id) &&
                 !games.busy(id) &&
+                !engine.busy(id) &&
                 !assets.busy(id) &&
                 !characters.busy(id),
               'A project operation is in progress. Wait for it to finish before deleting.',
@@ -462,6 +521,8 @@ export function studioHandler(storageRoot, options = {}) {
             closeStory(id);
             jobs.closeProject(id);
             for (const client of sessions.values()) {
+              client.code?.delete(id);
+              engine.disconnect(client, id);
               if (client.deletion?.review.project === id) delete client.deletion;
               for (const [agent, grant] of client.grants)
                 if (grant.project === id) client.grants.delete(agent);
@@ -654,6 +715,7 @@ export function studioHandler(storageRoot, options = {}) {
           }
           if (action === 'agent/tasks') {
             const data = await readBody(req, 36 * 1024 * 1024);
+            requireThat(!code.busy(id), 'A project operation is in progress.', 409);
             if (room)
               requireThat(
                 data?.thread === room.thread &&
@@ -669,7 +731,7 @@ export function studioHandler(storageRoot, options = {}) {
                 id,
                 data,
                 provider,
-                provider ? guestProviderSignal() : member?.controller.signal,
+                provider ? guestProviderSignal() : roleSignal,
               );
               return send(room ? sharedTurn(turn) : turn, 202);
             };
@@ -696,7 +758,7 @@ export function studioHandler(storageRoot, options = {}) {
               job[1],
               job[2],
               await readBody(req, 2048),
-              member?.controller.signal,
+              roleSignal,
             );
             return send(room ? sharedTurn(result) : result);
           }
@@ -783,6 +845,7 @@ export function studioHandler(storageRoot, options = {}) {
   }
   handle.dispose = () => {
     collaboration.close();
+    engine.dispose();
     sessions.clear();
     jobs.dispose();
     games.dispose();

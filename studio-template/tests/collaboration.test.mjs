@@ -75,9 +75,9 @@ async function fixture(t, options = {}, initialAccess = {}) {
   const code = (await admin('reveal')).code;
   const origin = new URL(status.url).origin;
   const guest = () => client(origin, '/api/guest/' + status.id + '/', 'guest');
-  async function enter(name = 'Teammate') {
+  async function enter(name = 'Teammate', invite = code) {
     const who = guest();
-    const res = await who.call('join', { name, code: code.toLowerCase() });
+    const res = await who.call('join', { name, code: invite.toLowerCase() });
     assert.equal(res.status, 200);
     const cookie = res.headers.get('set-cookie');
     assert.match(cookie, /HttpOnly; SameSite=Strict; Path=\/api\/guest\//);
@@ -114,6 +114,7 @@ test('host keeps the invitation secret separate from the URL, guests, status and
   for (const endpoint of [
     'projects',
     'locations',
+    project + '/engine',
     'projects/' + other.id,
     project + '/location',
     project + '/agent/history',
@@ -134,6 +135,9 @@ test('host keeps the invitation secret separate from the URL, guests, status and
     project + '/agent/usage/codex',
     project + '/assets/edit',
     project + '/play',
+    ...['connect','disconnect','inspect','refresh','propose','apply','restore','play','stop','capture'].map(
+      (action) => project + '/engine/' + action,
+    ),
   ])
     assert.equal((await a.call(endpoint, {})).status, 403, endpoint);
   assert.equal(
@@ -409,7 +413,7 @@ test('pending status requests wake on project changes and end securely on revoca
   assert.equal((await last).status, 401);
 });
 
-for (const revoke of ['kick', 'providers'])
+for (const revoke of ['kick', 'providers', 'role', 'individual'])
   test(revoke + ' stops pending guest AI before it can commit', async (t) => {
     let stopped = false;
     const { host, item, enter, admin, project, status } = await fixture(t, {
@@ -444,7 +448,15 @@ for (const revoke of ['kick', 'providers'])
       reviewed: JSON.stringify(selectedText(item.plan, null, null, false)),
     });
     if (revoke === 'kick') await admin('kick', guest.info.self);
-    else {
+    else if (revoke === 'role' || revoke === 'individual') {
+      await host.json('collaboration', {
+        room: status.id,
+        action: 'participant',
+        member: guest.info.self,
+        ...(revoke === 'role' ? { role: 'reviewer' } : { allowAI: false }),
+      });
+      assert.equal((await guest.json('session')).guestAI, false);
+    } else {
       await host.json('collaboration', { room: status.id, action: 'providers', guestAI: false });
       assert.equal((await guest.json('session')).guestAI, false);
       assert.equal((await guest.json(project)).revision, item.revision);
@@ -453,3 +465,331 @@ for (const revoke of ['kick', 'providers'])
     assert.equal((await host.json(endpoint)).jobs.at(-1).status, 'cancelled');
     assert.equal((await host.json(project)).revision, item.revision);
   });
+
+test('a viewer can see only current public content. Reviewers append durable scoped feedback, never a plan', async (t) => {
+  const { host, project, item, admin, status, enter, guest, code } = await fixture(
+    t,
+    {},
+    { inviteRole: 'viewer', guestAI: true },
+  );
+  const viewer = await enter('June');
+  assert.equal(viewer.info.role, 'viewer');
+  assert.equal(viewer.info.guestAI, false);
+  assert.equal(viewer.info.thread, undefined);
+  const picture = (await host.json(project + '/images', png)).blob;
+  const { PNG } = await import('pngjs');
+  const artwork = new PNG({ width: 2, height: 2 });
+  artwork.data.fill(180);
+  const secret = (await host.json(project + '/images', PNG.sync.write(artwork))).blob;
+  const publicId = randomUUID(),
+    hiddenId = randomUUID(),
+    document = randomUUID(),
+    card = randomUUID(),
+    review = randomUUID(),
+    version = randomUUID(),
+    old = randomUUID();
+  const privateImage = { id: randomUUID(), blob: secret, name: 'Restricted art', size: 'PNG' };
+  const initial = {
+    ...item.plan,
+    documents: [{ id: document, title: 'Unreleased', slug: 'unreleased' }],
+    sections: [
+      {
+        id: publicId,
+        title: 'Market',
+        text: 'Review [[Unreleased]] [[Unreleased#act|Finale]] [[' + document + ']]',
+        media: [privateImage, { id: randomUUID(), blob: picture, name: 'Market stall', size: 'PNG' }],
+      },
+      {
+        id: hiddenId,
+        title: 'Unreleased plot',
+        document,
+        text: 'Do not disclose',
+        media: [{ ...privateImage, id: randomUUID() }],
+      },
+    ],
+    boards: [
+      {
+        ...item.plan.boards[0],
+        cards: [
+          { id: card, title: 'Road', text: 'Cross at dawn', x: 0, y: 0, image: null, color: 'ink' },
+          {
+            id: randomUUID(),
+            title: 'Unreleased door',
+            text: 'Hidden path',
+            reference: hiddenId,
+            x: 0,
+            y: 0,
+            image: secret,
+            color: 'mint',
+          },
+        ],
+      },
+    ],
+    humanOnly: [document],
+    reviews: [
+      {
+        id: review,
+        name: 'Stall',
+        route: 'arrival',
+        sections: [publicId],
+        scenes: [],
+        versions: [
+          {
+            id: old,
+            label: 'Unreleased history',
+            blob: secret,
+            source: 'manual',
+            captureId: null,
+            side: 'B',
+            created: 1,
+          },
+          {
+            id: version,
+            label: 'Now',
+            blob: picture,
+            source: 'manual',
+            captureId: null,
+            side: 'B',
+            created: 2,
+          },
+        ],
+        active: version,
+        target: null,
+        notes: [],
+      },
+    ],
+  };
+  const { revision } = await host.json(project, { revision: item.revision, plan: initial });
+  const space = project + '/review-space',
+    feedback = project + '/feedback';
+  const view = await viewer.json(space);
+  const payload = JSON.stringify([view, await viewer.json('session')]);
+  assert.match(payload, /Market stall/);
+  for (const key of [
+    hiddenId,
+    document,
+    secret,
+    old,
+    status.thread,
+    'Restricted art',
+    'Unreleased',
+    'Hidden path',
+    'Do not disclose',
+  ])
+    assert.ok(!payload.includes(key), key);
+  assert.equal((await viewer.call(project + '/images/' + picture)).status, 200);
+  const note = { kind: 'section', id: publicId, text: 'Looks good', revision };
+  assert.equal((await viewer.call(feedback, note)).status, 403);
+  for (const action of [
+    '',
+    '/agent',
+    '/agent/history/' + status.thread,
+    '/images/' + secret,
+    '/characters',
+    '/assets',
+    '/samples/' + picture,
+    '/models/' + picture,
+  ])
+    assert.equal((await viewer.call(project + action)).status, 403, action);
+  for (const action of [
+    '',
+    '/agent/tasks',
+    '/agent/connect',
+    '/backup',
+    '/assets/generate',
+    '/images',
+    '/delivery',
+    '/delivery/play',
+    '/plugins/play',
+  ])
+    assert.equal((await viewer.call(project + action, {})).status, 403, action);
+  assert.equal((await viewer.call('providers')).status, 403);
+  assert.equal(
+    (
+      await viewer.call('collaboration', {
+        room: status.id,
+        action: 'participant',
+        role: 'editor',
+        member: viewer.info.self,
+      })
+    ).status,
+    403,
+  );
+  await host.json('collaboration', { action: 'invitation', room: status.id, inviteRole: 'reviewer' });
+  const newCode = (await admin('reveal')).code;
+  assert.notEqual(newCode, code);
+  assert.equal((await guest().call('join', { name: 'New', code })).status, 403);
+  assert.equal((await viewer.json('session')).role, 'viewer');
+  const person = await enter('Mira', newCode);
+  assert.equal(person.info.role, 'reviewer');
+  assert.equal((await person.call(project, { revision, plan: initial })).status, 403);
+  assert.equal((await person.call(feedback, { ...note, id: hiddenId })).status, 403);
+  assert.equal((await person.call(feedback, { ...note, author: 'Host' })).status, 422);
+  const pin = { kind: 'review', id: review, version, x: 0.15, y: 0.68, text: 'Move the stall', revision };
+  assert.equal((await person.call(feedback, { ...pin, version: old })).status, 403);
+  assert.equal((await person.call(feedback, { ...pin, x: 2 })).status, 422);
+  const saved = await person.json(feedback, note);
+  assert.equal((await person.call(feedback, pin)).status, 409);
+  const b = await person.json(feedback, { ...note, kind: 'card', id: card, revision: saved.revision });
+  const c = await person.json(feedback, {
+    ...note,
+    kind: 'board',
+    id: initial.boards[0].id,
+    revision: b.revision,
+  });
+  const d = await person.json(feedback, { ...pin, revision: c.revision });
+  const after = await host.json(project);
+  assert.equal(after.plan.sections[0].comments[0].reviewer, 'Mira');
+  assert.equal(after.plan.sections[1].comments, undefined);
+  assert.equal(after.plan.sections[1].text, 'Do not disclose');
+  assert.equal(after.plan.boards[0].cards[0].comments[0].text, 'Looks good');
+  assert.equal(after.plan.boards[0].comments[0].reviewer, 'Mira');
+  const mark = after.plan.reviews[0].notes[0];
+  assert.deepEqual(
+    [mark.version, mark.author, mark.number, mark.comment, mark.shape],
+    [version, 'Mira', 1, 'Move the stall', 'pin'],
+  );
+  assert.match(JSON.stringify(await viewer.json(space)), /Move the stall/);
+  const hidden = await host.json(project, {
+    revision: d.revision,
+    plan: { ...after.plan, humanOnly: [document, publicId] },
+  });
+  assert.doesNotMatch(JSON.stringify(await person.json(space)), /Move the stall|Market/);
+  assert.equal((await person.call(feedback, { ...note, revision: hidden.revision })).status, 403);
+  assert.equal((await person.call(project + '/images/' + picture)).status, 403);
+});
+
+test('the host can limit an editor independently, revoke a stale code and switch roles without granting provider use', async (t) => {
+  const { host, enter, guest, code, status, project, admin } = await fixture(
+    t,
+    {
+      agent: {
+        id: 'codex',
+        available: () => true,
+        check: async () => ({ images: true, version: 'fixture' }),
+      },
+    },
+    { guestAI: true },
+  );
+  const one = await enter('Mira'),
+    two = await enter('An');
+  const connect = { agent: 'codex', enabled: true };
+  const path = project + '/agent/connect';
+  const change = (patch) =>
+    host.json('collaboration', { room: status.id, action: 'participant', member: one.info.self, ...patch });
+  await one.json(path, connect);
+  await two.json(path, connect);
+  await change({ allowAI: false });
+  assert.equal((await one.call(path, connect)).status, 403);
+  assert.equal((await one.json(project + '/agent')).connections.length, 0);
+  assert.equal((await two.json(project + '/agent')).connections.length, 1);
+  assert.equal((await one.json('session')).guestAI, false);
+  assert.equal((await two.json('session')).guestAI, true);
+  assert.equal((await guest().call('join', { name: 'Other', code })).status, 403);
+  await change({ role: 'viewer' });
+  assert.equal((await one.call(project)).status, 403);
+  assert.equal((await one.call(project + '/review-space')).status, 200);
+  assert.equal((await one.call(project + '/agent/history/' + status.thread)).status, 403);
+  assert.equal(
+    (
+      await host.call('collaboration', {
+        room: status.id,
+        action: 'participant',
+        member: one.info.self,
+        allowAI: true,
+      })
+    ).status,
+    403,
+  );
+  await change({ role: 'editor' });
+  assert.equal((await one.call(project)).status, 200);
+  assert.equal((await one.call(path, connect)).status, 403);
+  await change({ allowAI: true });
+  assert.equal((await one.call(path, connect)).status, 200);
+  await host.json('collaboration', { room: status.id, action: 'providers', guestAI: false });
+  assert.equal((await one.call(path, connect)).status, 403);
+  assert.equal((await two.call(path, connect)).status, 403);
+  await admin('end');
+});
+
+test('cursor and editing focus stay scoped to current editors and never trigger project or room saves', async (t) => {
+  const { host, status, item, project, enter } = await fixture(t);
+  const editor = await enter('Mira'),
+    peer = await enter('Alex');
+  const endpoint = 'presence/pointers';
+  const base = { room: status.id, project: item.id, point: null };
+  const before = await host.json('collaboration');
+  const canvas = { kind: 'canvas', board: item.plan.boards[0].id, x: -13.5, y: 210, editing: false };
+  const bible = { kind: 'bible', section: randomUUID(), x: 0.25, y: 0.5, editing: true };
+  assert.deepEqual(await editor.json(endpoint, { ...base, point: canvas }), []);
+  assert.deepEqual(await host.json(endpoint, { ...base, point: bible }), [
+    { id: editor.info.self, name: 'Mira', point: canvas },
+  ]);
+  assert.equal((await peer.json(endpoint, base)).length, 2);
+  assert.equal((await editor.call(endpoint, { ...base, project: randomUUID() })).status, 409);
+  assert.equal((await editor.call(endpoint, { ...base, room: randomUUID() })).status, 409);
+  assert.equal((await editor.call(endpoint, { ...base, point: { ...bible, y: 3 } })).status, 422);
+  assert.equal((await peer.call(endpoint, { ...base, point: { ...bible, name: 'Host' } })).status, 422);
+  assert.equal((await host.json('collaboration')).version, before.version);
+  assert.equal((await host.json(project)).revision, item.revision);
+  for (const role of ['reviewer', 'viewer']) {
+    await host.json('collaboration', {
+      room: status.id,
+      action: 'participant',
+      member: editor.info.self,
+      role,
+    });
+    assert.equal((await editor.call(endpoint, base)).status, 403);
+    assert.deepEqual(await peer.json(endpoint, base), [{ id: 'host', name: 'Host', point: bible }]);
+    assert.ok(!JSON.stringify(await editor.json('session')).includes(bible.section));
+  }
+  await host.json(endpoint, base);
+  assert.deepEqual(await peer.json(endpoint, base), []);
+});
+
+test('a demotion cuts off any in-flight project upload even if the same member is immediately promoted', async (t) => {
+  const { host, status, item, project, origin, enter } = await fixture(t);
+  const editor = await enter('Kai');
+  const data = JSON.stringify({ revision: item.revision, plan: { ...item.plan, core: 'Stale write' } });
+  let started;
+  const sending = new Promise((resolve) => {
+    started = resolve;
+  });
+  let req;
+  const finished = new Promise((resolve, reject) => {
+    req = request(
+      origin + '/api/guest/' + status.id + '/' + project,
+      {
+        method: 'POST',
+        headers: {
+          ...editor.headers,
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(data),
+          expect: '100-continue',
+        },
+      },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      },
+    );
+    req.on('error', (e) => (e.code === 'ECONNRESET' ? resolve(0) : reject(e)));
+    req.once('continue', () => {
+      req.write(data.slice(0, 70));
+      started();
+    });
+    req.flushHeaders();
+  });
+  await sending;
+  for (const role of ['viewer', 'editor'])
+    await host.json('collaboration', {
+      room: status.id,
+      action: 'participant',
+      member: editor.info.self,
+      role,
+    });
+  req.end(data.slice(70));
+  assert.ok([0, 403].includes(await finished));
+  assert.equal((await host.json(project)).revision, item.revision);
+  assert.equal((await editor.json(project)).plan.core, '');
+});

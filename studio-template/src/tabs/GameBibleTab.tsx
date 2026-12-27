@@ -49,12 +49,13 @@ import { openMediaLightbox } from '../components/MediaLightbox';
 import { pastePlainText } from '../utils/pastePlainText';
 
 import type { Workspace } from '../projects/workspace';
-import { uid, type Plan } from '../projects/api';
+import { isGuest, uid, type Plan } from '../projects/api';
 import { insertSourceImages } from '../projects/BibleImages';
 import { Trash2 as DeleteSectionIcon } from 'lucide-react';
 import { BibleMarkdown, BibleModes, type BibleMode } from '../projects/BibleMarkdown';
 import { useBibleDocuments } from '../projects/BibleDocuments';
 import { TagButton } from '../projects/DesignTags';
+import { SectionDiscussion } from '../projects/CardActivity';
 import { documentGraph, ancestors, moveDocument } from '../../projects/document-graph.mjs';
 import { DocumentTree, DocumentInspector, DocumentTags, MoveDocument, useDocumentFilter, type Book } from '../projects/BibleNavigation';
 import { PaneGrid, PaneTitle, SplitButtons, useBiblePanes } from '../projects/BiblePanes';
@@ -1297,7 +1298,7 @@ function BibleEditor({
 
   const editedSectionIds = editedSectionIdsByGame[activeGame] || [];
   const hasBibleEdits = editedSectionIds.length > 0;
-  const activeProject = local ? {name:local.plan.name, engine:local.engine.enabled?'Three.js':'Planning'} : dataset.projects.find((p) => p.id === activeGame);
+  const activeProject = local ? {name:local.plan.name, engine:local.engine.name ?? 'Planning'} : dataset.projects.find((p) => p.id === activeGame);
 
   const handleOpenDoc = book.select;
   const docHistory = pane.history;
@@ -2832,7 +2833,11 @@ function BibleEditor({
                     {!linked && isEditing && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
                     <AudienceToggle w={local} id={section.id} scope="source" compact/>
                     <TagButton w={local} targets={[section.id]} label={ui('Section tags') + ' · ' + section.title} />
+                    <SectionDiscussion w={local} id={section.id} />
                     <DirectionButton w={local} section={section.id} compact/>
+                    {!isGuest && !local.policy.hidden.has(section.id) &&
+                      <button className="studio-mini" title={ui('Implement in game')} aria-label={ui('Implement in game')}
+                        onClick={()=>local.implement({section:section.id})}><CodeXml className="w-3.5 h-3.5"/></button>}
                     {local.plan.reviews
                       .filter((r) => r.sections.includes(section.id))
                       .map((r) => (

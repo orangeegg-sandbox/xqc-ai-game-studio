@@ -48,6 +48,7 @@ export function useWorkspace(initial: Project) {
   const [asset, selectAsset] = useState(() => new URLSearchParams(location.search).get('asset') ?? '');
   const [reviewAsset, reviewAssetPrompt] = useState<string>();
   const [brief, openBrief] = useState<import('./Brief').BriefStart>();
+  const [implementation,implement]=useState<{section:string;prompt?:string}>();
   const [staged, stageBrief] = useState<string>();
   const [libraryChoice, showAssetLibrary] = useState<boolean | undefined>(() => (asset ? true : undefined));
   const assetLibrary =
@@ -137,6 +138,7 @@ export function useWorkspace(initial: Project) {
     },
     notify,
     () => deliveryPanel(true),
+    isGuest ? undefined : (section: string) => implement({section}),
   );
   // Several original tab actions (e.g. add card + wire it) dispatch multiple
   // updates in one event. Compose those changes against the newest plan.
@@ -224,6 +226,8 @@ export function useWorkspace(initial: Project) {
     reviewAssetPrompt,
     brief,
     openBrief,
+    implementation,
+    implement,
     staged,
     stageBrief,
     contextPlan,

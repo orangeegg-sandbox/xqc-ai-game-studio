@@ -1,0 +1,188 @@
+.gc-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.gc-work small,
+.gc-work summary,
+.gc-work label {
+  color: var(--sub);
+  font-size: 12px;
+}
+.gc-work small {
+  font-weight: 400;
+}
+.gc-work .gc-context {
+  font-size: 14px;
+  align-items: center;
+}
+.gc-work .gc-context svg,
+.gc-done svg {
+  color: var(--accent);
+}
+.gc-work .gc-done {
+  color: var(--accent);
+  font-size: 15px;
+}
+.gc-work .gc-path,
+.gc-work .gc-search,
+.gc-picks,
+.gc-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gc-work input:not([type='checkbox']),
+.gc-work select {
+  min-width: 0;
+  flex: 1;
+}
+.gc-work .gc-options select + select {
+  flex: 0 1 165px;
+}
+.gc-work .gc-search small {
+  white-space: nowrap;
+}
+.gc-work .gc-list,
+.gc-patches {
+  max-height: min(36dvh, 370px);
+  overflow: auto;
+}
+.gc-work .gc-list {
+  min-height: 108px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.gc-work .gc-list label {
+  padding: 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  font: 12px var(--font-mono, monospace);
+  color: var(--ink);
+}
+.gc-work .gc-list label:hover,
+.gc-picks button:hover {
+  background: var(--surface-3);
+}
+.gc-list label:has(:checked),
+.gc-picks button {
+  background: var(--pale);
+  color: var(--accent);
+}
+.gc-work .gc-list input {
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.gc-picks {
+  flex-wrap: wrap;
+}
+.gc-picks button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 12px;
+  max-width: 100%;
+  text-align: left;
+}
+.gc-work pre,
+.gc-work .gc-text {
+  padding: 11px 12px;
+  max-height: 23dvh;
+  overflow: auto;
+  font: 12px/1.6 var(--font-mono, monospace);
+  white-space: pre-wrap;
+  tab-size: 2;
+  unicode-bidi: plaintext;
+  background: var(--wash);
+  border-radius: 7px;
+}
+.gc-work .gc-text {
+  max-height: 42dvh;
+}
+.gc-work .gc-patches pre {
+  max-height: none;
+  border-radius: 0;
+}
+.gc-patches,
+.gc-undo {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.gc-work .gc-undo {
+  padding: 9px 12px;
+  font-size: 12px;
+}
+.gc-work .gc-undo .sf-line,
+.gc-work .gc-bar {
+  flex-wrap: wrap;
+}
+.gc-work .gc-bar {
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+}
+.gc-work .gc-bar small,
+.gc-work .gc-bar .problem {
+  flex: 1 1 160px;
+}
+.gc-work summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.gc-file summary {
+  padding: 8px 12px;
+}
+.gc-file + .gc-file {
+  border-top: 1px solid var(--line);
+}
+.gc-work .gc-file summary b {
+  color: var(--ink);
+}
+.gc-file summary svg {
+  display: inline;
+  margin: 0 6px 2px;
+}
+.gc-file summary small {
+  float: right;
+}
+.gc-work .gc-old,
+.gc-work .gc-new {
+  display: block;
+  margin: 0 -12px;
+  padding: 0 12px;
+}
+.gc-old {
+  background: color-mix(in srgb, #e14a48 13%, transparent);
+}
+.gc-new {
+  background: color-mix(in srgb, #22b476 16%, transparent);
+}
+.gc-work ul {
+  list-style: disc;
+  margin: 4px 0 0 20px;
+  color: var(--sub);
+  font-size: 12px;
+}
+@media (max-width: 580px) {
+  .gc-work .gc-options {
+    flex-wrap: wrap;
+  }
+  .gc-work .gc-options select {
+    flex-basis: 100%;
+  }
+  .gc-work .gc-bar small {
+    flex-basis: 100%;
+  }
+  .gc-file summary small {
+    float: none;
+    display: block;
+  }
+  .gc-work .gc-search small {
+    font-size: 11px;
+  }
+}

@@ -50,6 +50,7 @@ import {
   type Plan,
 } from './api';
 import { Dialog, Picture } from './ui';
+import { useSharedName } from './Sharing';
 import type { Workspace } from './workspace';
 import type { DesignProps } from './Planning';
 import { SketchEditor } from './SketchEditor';
@@ -285,18 +286,58 @@ export function CreationChoices({ choose }: { choose: (item: CreationChoice) => 
     </div>
   );
 }
-function Thread({
+export function SectionDiscussion({ w, id }: { w: Workspace; id: string }) {
+  const ui = useText();
+  const [visible, show] = useState(false);
+  const [comment, write] = useState('');
+  const section = w.plan.sections.find((item) => item.id === id);
+  if (!section) return null;
+  const total = openComments(section).length;
+  const title = ui('Comments') + ' · ' + section.title;
+  return (
+    <>
+      <button
+        type="button"
+        className="studio-text-link ca-section"
+        aria-label={title}
+        title={title + ' · ' + total}
+        onClick={() => show(true)}
+      >
+        <MessageCircle aria-hidden="true" />{total || ''}
+      </button>
+      {visible && (
+        <Dialog title={title} close={() => show(false)}>
+          <Thread
+            project={w.id}
+            node={section}
+            update={(fn) => w.edit((plan) => ({
+              ...plan,
+              sections: plan.sections.map((item) => item.id === id ? fn(item) : item),
+            }))}
+            text={comment}
+            write={write}
+          />
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function Thread<T extends { comments?: CanvasComment[] }>({
+  project,
   node,
   update,
   text,
   write,
 }: {
-  node: Node;
-  update: (fn: Update) => void;
+  project: string;
+  node: T;
+  update: (fn: (item: T) => T) => void;
   text: string;
   write: (s: string) => void;
 }) {
   const { ui, language } = useLanguage();
+  const sharedName = useSharedName(project);
   const [show, toggle] = useState(false);
   const [deleting, confirm] = useState('');
   const all = node.comments ?? [],
@@ -316,6 +357,7 @@ function Thread({
     const next: CanvasComment = {
       id: uid(),
       author: 'user',
+      reviewer: sharedName,
       created: Date.now(),
       text: text.trim(),
       resolved: false,
@@ -342,7 +384,7 @@ function Thread({
               <div className="sf-line">
                 <strong>
                   {c.author === 'user'
-                    ? ui('You')
+                    ? c.reviewer ?? ui('You')
                     : c.author === 'local'
                       ? ui('Local planner')
                       : agentNames[c.author]}
@@ -806,7 +848,7 @@ export default function CardActivity({ w, navigate }: Pick<DesignProps, 'w' | 'n
                 )}
               </>
             )}
-            <Thread node={node} update={update} text={comment} write={write} />
+            <Thread project={w.id} node={node} update={update} text={comment} write={write} />
             <div className="sf-line">
               <button
                 className="sf-btn"

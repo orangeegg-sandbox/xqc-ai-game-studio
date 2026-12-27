@@ -133,6 +133,7 @@ type Props = {
   selection?: AttachmentSelection;
   target?: ChatTarget;
   openScreen: ScreenLink;
+  implement?: (section:string,prompt?:string)=>void;
   jump: (change: ProjectChange) => void;
   task: (intent: TaskIntent, target?: ChatTarget) => void;
   setSelection: (a?: AttachmentSelection) => void;
@@ -294,6 +295,7 @@ export function Chat({
   busy,
   target: activeTarget,
   openScreen,
+  implement,
   jump,
   task,
 }: Props) {
@@ -463,6 +465,7 @@ export function Chat({
     mark.status !== 'resolved' &&
     !project.connection?.external &&
     project.proofs?.[tied.active] &&
+    !project.proofs[tied.active].mode &&
     project.connection?.connected &&
     !project.connection.error;
   const marks: Mark[] = comparisonNotes(tied, selection);
@@ -1864,6 +1867,10 @@ export function Chat({
                   </select>
                 </label>
               )}
+              {implement && !isolated && target?.kind==='section' && !readOnly &&
+                <button className="sf-btn" onClick={()=>{previewContext(false);implement(target.id,draft)}}>
+                  {ui('Implement in game')}
+                </button>}
               {!isolated && (
                 <button
                   type="button"

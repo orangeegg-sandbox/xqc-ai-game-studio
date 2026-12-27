@@ -19,6 +19,7 @@ import {
   Download,
   Link2,
   Redo2,
+  History,
   Undo2,
   Flame,
   Orbit,
@@ -28,6 +29,7 @@ import { ConflictReview } from './Collaboration';
 import { Dialog, Field } from './ui';
 import { NewProjectForm, ProjectLocation } from './ProjectLocation';
 import { MarkdownFiles } from './MarkdownFiles';
+import { VersionHistory } from './VersionHistory';
 import { ProjectMenu, ProjectActionForm, type DeletePreview, type ProjectAction } from './ProjectActions';
 import { capture, Evidence, openHotaru } from './Engine';
 import { ReviewPage } from './Review';
@@ -511,6 +513,8 @@ export function Overview({
 }) {
   const ui = useText();
   const p = w.plan;
+  const [history, setHistory]=useState(false);
+  if(!isGuest && history) return <VersionHistory w={w} close={close} back={()=>setHistory(false)}/>;
   const rows = [
     ['name', ui('Game name'), 0],
     ['pitch', ui('One-line pitch'), 2],
@@ -538,7 +542,7 @@ export function Overview({
               }}
             >
               <Link2 />
-              {w.engine.enabled ? 'Three.js' : ui('Connections')}
+              {w.engine.name ?? ui('Connections')}
             </button>
           </>
         )}
@@ -552,6 +556,7 @@ export function Overview({
           <Columns2 />
           {ui('Visual Review')}
         </button>
+        {!isGuest && <button className="sf-btn" onClick={()=>setHistory(true)}><History/>{ui('Version history')}</button>}
         <button
           className="sf-btn push"
           onClick={() => void w.editor.exportDraft().catch((e) => w.notify(message(e)))}

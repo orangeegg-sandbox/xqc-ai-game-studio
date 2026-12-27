@@ -42,6 +42,7 @@ import { Settings } from './components/Settings';
 import { isGuest } from './projects/api';
 import { useSharing } from './projects/Sharing';
 import { Collaboration } from './projects/Collaboration';
+import { LivePointers } from './projects/LivePointers';
 import { Providers } from './projects/Providers';
 import { useProviders } from './projects/ProviderState';
 import { openHotaru } from './projects/Engine';
@@ -65,6 +66,7 @@ const Model3DInspectorTab = lazy(() =>
   import('./tabs/Model3DInspectorTab').then(({ Model3DInspectorTab }) => ({ default: Model3DInspectorTab }))
 );
 const ScreenDesigns = lazy(()=>import('./projects/ScreenDesigns'));
+const GameCode = lazy(()=>import('./projects/GameCode'));
 const GameUI = lazy(() => import('./projects/GameUI'));
 const UiHudPreviewTab = lazy(() =>
   import('./tabs/UiHudPreviewTab').then(({ UiHudPreviewTab }) => ({ default: UiHudPreviewTab }))
@@ -248,7 +250,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         ...activeProject,
         name: local.plan.name,
         tagline: local.plan.pitch,
-        engine: local.engine.enabled ? 'Three.js' : 'Planning',
+        engine: local.engine.name ?? 'Planning',
         status: 'Local',
         aiSummary: '',
       }
@@ -984,6 +986,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         <Settings plugins={local ? () => local.showPlugins(true) : undefined} dark={darkMode} toggle={() => setDarkMode(v => !v)} close={() => setSettingsOpen(false)} />
       )}
       {sharing.open && <Collaboration w={local} />}
+      {local && sharing.room?.project === local.id &&
+        sharing.room.members.filter((m) => m.online && (m.role === 'host' || m.role === 'editor')).length > 1 &&
+        <LivePointers room={sharing.room.id} project={local.id} share={sharing.shareCursor} />}
       {projectsOpen && !isGuest && (
         <ProjectPicker local={local} close={() => setProjectsOpen(false)} startupError={startupError} />
       )}
@@ -1012,6 +1017,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           )}
           {local.brief&&<Brief plan={local.contextPlan} hud={local.project.connection?.hud} initial={local.brief}
             close={()=>local.openBrief(undefined)} stage={text=>{local.openBrief(undefined);local.attach(undefined);local.stageBrief(text);openChat()}}/>}
+          {local.implementation && !isGuest && <Suspense fallback={null}>
+            <GameCode w={local} initial={local.implementation} close={()=>local.implement(undefined)}/>
+          </Suspense>}
           {local.taskIntent&&<NewTask w={local} intent={local.taskIntent} show={id=>navigate('kanban',id)}/>}
           {local.overview && (
             <Overview
@@ -1298,6 +1306,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   navigate(change.tab,change.id);
                 }}
                 openScreen={(screen,layer)=>{navigate('ui-hud');local.setHudScreen(screen);local.setHudLayer(layer);local.showInGame(false);}}
+                implement={isGuest ? undefined : (section,prompt)=>local.implement({section,prompt})}
                 setSelection={local.attach}
                 busy={local.setAgentBusy}
                 go={local.openReview}

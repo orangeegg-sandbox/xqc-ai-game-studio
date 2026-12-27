@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { readFile, requireThat, StudioError, writeAtomic } from './files.mjs';
 
-const appRoot = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
+export const appRoot = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
 const badPath = 'Choose an existing local folder without links.';
 const missing = 'The project folder is unavailable. Check its location or reconnect the drive.';
 const invalidName = 'Use a folder name without reserved characters or a trailing space or dot.';
@@ -14,11 +14,11 @@ const registered = z.strictObject({
   device: z.string(),
   inode: z.string(),
 });
-const within = (root, path) => {
+export const within = (root, path) => {
   const rest = relative(root, path);
   return !isAbsolute(rest) && rest !== '..' && !rest.startsWith('..' + sep);
 };
-function checkPart(name) {
+export function checkPart(name) {
   requireThat(
     !!name &&
       name.length <= 180 &&
@@ -30,7 +30,7 @@ function checkPart(name) {
 
 // Resolve only real local directories. Never create missing ancestors or follow
 // a link in a saved path when an external drive is removed or replaced.
-function localDirectory(input) {
+export function localDirectory(input) {
   requireThat(
     typeof input === 'string' &&
       input.length <= 4096 &&
