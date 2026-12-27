@@ -1,6 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Download,
+  Component,
   Gauge,
   Image as Photo,
   LayoutPanelTop,
@@ -9,7 +10,15 @@ import {
   Square,
   Type,
 } from 'lucide-react';
-import { emptyScreen, fitLayer, layerLimit } from '../../projects/screen-layout.mjs';
+import {
+  emptyScreen,
+  layerLimit,
+  resizeScreen,
+  layerTree,
+  copyLayers,
+  removeLayer,
+  changeLayer,
+} from '../../projects/screen-layout.mjs';
 import { useText } from '../language';
 import type { Workspace } from './workspace';
 import {
@@ -26,7 +35,14 @@ import {
 } from './api';
 import { Dialog, ImageInput, Picture } from './ui';
 import { newReview } from './Review';
-import { layerNames, makeLayer, screenPng } from './screenDrawing';
+import { layerNames, makeLayer, screenPng, screenChecks } from './screenDrawing';
+import {
+  Components,
+  GuideSwitch,
+  PreviewControls,
+  ScreenChecks,
+  type PreviewOptions,
+} from './ScreenResponsive';
 import { LayerTools, ScreenInspector } from './ScreenInspector';
 import ScreenStage, { useScreenArt } from './ScreenStage';
 
@@ -120,6 +136,8 @@ export default function ScreenEditor({
   reference,
   list,
   preview,
+  device,
+  setDevice,
   jump,
   design,
 }: {
@@ -129,19 +147,39 @@ export default function ScreenEditor({
   reference?: string;
   list: ReactNode;
   preview: boolean;
+  device: PreviewOptions;
+  setDevice: (v: PreviewOptions) => void;
   jump: (target: string) => void;
   design: () => void;
 }) {
   const ui = useText();
-  const frame: ScreenLayout = item.layout ?? emptyScreen();
+  const frame: ScreenLayout = useMemo(() => item.layout ?? emptyScreen(), [item.layout]);
   const layers = frame.layers;
+  const { display, issues } = useMemo(() => {
+    const constrained = new Set<string>();
+    const size = device.size ?? frame;
+    const display: ScreenLayout =
+      preview && (device.size || device.insets)
+        ? resizeScreen(frame, size.width, size.height, device.insets ?? frame.insets, constrained)
+        : frame;
+    return { display, issues: screenChecks(display, constrained) };
+  }, [frame, preview, device.size, device.insets]);
+  const showGuides = !!display.insets && Object.values(display.insets).some(Boolean);
+  const tree = layerTree(frame, true) as {
+    layer: ScreenLayer;
+    depth: number;
+    locked: boolean;
+    hidden: boolean;
+  }[];
   const { screenLayer: current, selectScreenLayer: select } = w;
   const [picker, pick] = useState<'add' | 'replace'>();
+  const [library, showLibrary] = useState(false);
   const [busy, wait] = useState(false);
   const [problem, fail] = useState('');
   const canvas = useRef<HTMLCanvasElement>(null);
   const art = useScreenArt(w.id, frame);
-  const active = layers.find((l) => l.id === current);
+  const selected = tree.find((v) => v.layer.id === current);
+  const active = selected?.layer;
   const full = layers.length >= layerLimit;
 
   function change(layout: ScreenLayout, batch?: string) {
@@ -159,10 +197,7 @@ export default function ScreenEditor({
     );
   }
   function update(l: ScreenLayer, patch: Partial<ScreenLayer>, batch?: string) {
-    change(
-      { ...frame, layers: layers.map((v) => (v.id === l.id ? ({ ...v, ...patch } as ScreenLayer) : v)) },
-      batch && l.id + ':' + batch,
-    );
+    change(changeLayer(frame, l, patch), batch && l.id + ':' + batch);
   }
   function insert(layer: ScreenLayer) {
     if (full) return;
@@ -170,33 +205,31 @@ export default function ScreenEditor({
     select(layer.id);
   }
   function remove() {
-    if (!active || active.locked) return;
-    change({ ...frame, layers: layers.filter((l) => l.id !== active.id) });
+    if (!active || active.locked || selected?.locked) return;
+    change(removeLayer(frame, active.id));
     select('');
   }
   function duplicate() {
-    if (!active || active.locked || full) return;
-    insert(
-      fitLayer(frame, {
-        ...active,
-        id: uid(),
-        x: active.x + 18,
-        y: active.y + 18,
-        name: (active.name + ' 2').slice(0, 100),
-      }),
-    );
+    if (!active || active.locked || selected?.locked || full) return;
+    const copied = copyLayers(frame, active.id, frame);
+    if (!copied) return fail(ui('Layer limit reached'));
+    change(copied.frame);
+    select(copied.root);
   }
   function reorder(by: number) {
-    if (!active || active.locked) return;
+    if (!active || active.locked || selected?.locked) return;
+    const siblings = layers.filter((l) => l.parent === active.parent);
+    const adjacent = siblings[siblings.indexOf(active) + by];
+    if (!adjacent) return;
     const index = layers.indexOf(active);
     const next = layers.slice();
-    next.splice(index, 1);
-    next.splice(index + by, 0, active);
+    next[index] = adjacent;
+    next[layers.indexOf(adjacent)] = active;
     change({ ...frame, layers: next });
   }
   function image(blob: string, name: string) {
     if (picker === 'add') insert(makeLayer(frame, 'image', name, blob));
-    else if (active?.kind === 'image' && !active.locked) update(active, { blob });
+    else if (active?.kind === 'image' && !active.locked && !selected?.locked) update(active, { blob });
     pick(undefined);
   }
 
@@ -207,7 +240,8 @@ export default function ScreenEditor({
     fail('');
     try {
       const png = await screenPng(node);
-      if (!compare) return download(item.title + '.png', png);
+      const sizeSuffix = preview && device.size ? ' · ' + display.width + '×' + display.height : '';
+      if (!compare) return download(item.title + sizeSuffix + '.png', png);
       const { blob } = await api<{ blob: string }>(projectPath(w.id) + '/images', png);
       if (canvas.current !== node) return;
       const plan = w.editor.latest.current.plan;
@@ -239,7 +273,11 @@ export default function ScreenEditor({
         captureId: null,
         created: Date.now(),
         layoutInputs: art.keys,
-        label: ui('Layout preview') + ' · ' + (1 + review.versions.filter((v) => v.layoutInputs).length),
+        label:
+          ui('Layout preview') +
+          ' · ' +
+          (1 + review.versions.filter((v) => v.layoutInputs).length) +
+          sizeSuffix,
       };
       if (!existing || review.active !== existing.id) {
         const next = {
@@ -259,7 +297,6 @@ export default function ScreenEditor({
       wait(false);
     }
   }
-  const ordered = layers.slice().reverse();
   return (
     <div className="sl-space" data-mode={preview ? 'preview' : 'edit'}>
       {!preview && (
@@ -269,18 +306,25 @@ export default function ScreenEditor({
             {ui('Layers')} · {layers.length}
           </h4>
           <div className="sl-layers">
-            {ordered.map((l) => {
+            {tree.map(({ layer: l, depth, hidden, locked }) => {
               const Icon = icons[l.kind];
               const label = l.name || ui(layerNames[l.kind]);
               return (
-                <div key={l.id} className="sf-line" data-active={l.id === active?.id}>
+                <div
+                  key={l.id}
+                  className="sf-line"
+                  style={{ paddingLeft: Math.min(depth, 4) * 14 }}
+                  data-child={depth > 0}
+                  data-hidden={hidden}
+                  data-active={l.id === active?.id}
+                >
                   <button title={label} aria-pressed={l.id === active?.id} onClick={() => select(l.id)}>
-                    <Icon />
+                    {l.component ? <Component className="sl-master" /> : <Icon />}
                     <span>
                       <b>{label}</b>
                     </span>
                   </button>
-                  <LayerTools l={l} update={(patch) => update(l, patch)} />
+                  {!locked && <LayerTools l={l} update={(patch) => update(l, patch)} />}
                 </div>
               );
             })}
@@ -307,7 +351,20 @@ export default function ScreenEditor({
                 </button>
               );
             })}
-          {preview && <b>{ui('Layout preview')}</b>}
+          {preview ? (
+            <PreviewControls frame={frame} options={device} change={setDevice} />
+          ) : (
+            <button
+              className="sf-btn"
+              title={ui('Components')}
+              aria-label={ui('Components')}
+              onClick={() => showLibrary(true)}
+            >
+              <Component />
+              <span>{ui('Components')}</span>
+            </button>
+          )}
+          {showGuides && <GuideSwitch options={device} change={setDevice} />}
           <span className="push" />
           <button
             className="sf-btn"
@@ -335,7 +392,8 @@ export default function ScreenEditor({
         )}
         <div className="sl-bed canvas-dot-grid">
           <ScreenStage
-            frame={frame}
+            frame={display}
+            guides={device.guides}
             art={art}
             canvas={canvas}
             preview={preview}
@@ -346,7 +404,7 @@ export default function ScreenEditor({
             remove={remove}
             move={(before, next, batch) => {
               const now = layers.find((l) => l.id === before.id);
-              if (!now || now.locked || JSON.stringify(before) !== JSON.stringify(now))
+              if (!now || now.locked || selected?.locked || JSON.stringify(before) !== JSON.stringify(now))
                 return fail(ui('The screen changed. Try again.'));
               if (
                 before.x === next.x &&
@@ -373,7 +431,7 @@ export default function ScreenEditor({
         </div>
         <div className="sf-line sl-foot">
           <button disabled={preview} onClick={() => select('')} title={ui('Screen settings')}>
-            {frame.width} × {frame.height}
+            {display.width} × {display.height}
           </button>
           {!preview && (
             <>
@@ -383,8 +441,9 @@ export default function ScreenEditor({
                 onChange={(e) => select(e.target.value)}
               >
                 <option value="">{ui('Screen')}</option>
-                {ordered.map((l) => (
+                {tree.map(({ layer: l, depth }) => (
                   <option key={l.id} value={l.id}>
+                    {'　'.repeat(Math.min(depth, 4))}
                     {l.name || ui(layerNames[l.kind])}
                   </option>
                 ))}
@@ -399,6 +458,13 @@ export default function ScreenEditor({
             </>
           )}
           {preview && <small>{ui('Click a linked button to open another screen.')}</small>}
+          <ScreenChecks
+            issues={issues}
+            select={(id) => {
+              design();
+              select(id);
+            }}
+          />
         </div>
       </section>
       {!preview && (
@@ -431,6 +497,23 @@ export default function ScreenEditor({
       )}
       {picker && (
         <ScreenImages w={w} item={item} images={images} choose={image} close={() => pick(undefined)} />
+      )}
+      {library && (
+        <Components
+          w={w}
+          available={layerLimit - layers.length}
+          close={() => showLibrary(false)}
+          insert={(source, layer) => {
+            const copied = copyLayers(source.layout, layer.id, frame, {
+              originScreen: source.id,
+              screen: item.id,
+            });
+            if (!copied) return fail(ui('The screen changed. Try again.'));
+            change(copied.frame);
+            select(copied.root);
+            showLibrary(false);
+          }}
+        />
       )}
     </div>
   );

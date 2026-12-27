@@ -1,63 +1,20 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Lock, Trash2, Unlock } from 'lucide-react';
 import {
-  clamp,
+  boundsFor,
   minFrame,
   maxFrame,
   minLayer,
   resizeScreen,
   layerLimit,
+  branchOf,
+  layerTree,
 } from '../../projects/screen-layout.mjs';
 import { useText } from '../language';
 import type { ScreenLayout, ScreenLayer, Section } from './api';
-import { layerNames } from './screenDrawing';
+import { labelMetrics, layerNames } from './screenDrawing';
+import { NumberField, LayerConstraints, SafeAreaControls } from './ScreenResponsive';
 
-function NumberField({
-  label,
-  value,
-  min,
-  max,
-  set,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  set: (n: number) => void;
-}) {
-  const [draft, edit] = useState<string>();
-  const [initial, remember] = useState(value);
-  return (
-    <label>
-      {label}
-      <input
-        type="number"
-        aria-label={label}
-        value={draft ?? value}
-        min={min}
-        max={max}
-        onChange={(e) => {
-          if (draft === undefined) remember(value);
-          edit(e.target.value);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            edit(undefined);
-          }
-        }}
-        onBlur={() => {
-          if (initial === value && draft && Number.isFinite(+draft)) {
-            const n = clamp(+draft, min, max);
-            if (n !== value) set(n);
-          }
-          edit(undefined);
-        }}
-      />
-    </label>
-  );
-}
 function Swatch({ label, value, set }: { label: string; value: string; set: (color: string) => void }) {
   return (
     <label>
@@ -128,7 +85,16 @@ export function ScreenInspector({
   const ui = useText();
   if (!l) {
     const aspect = frame.width + '×' + frame.height;
-    const sizes = ['1280×720', '1920×1080', '1024×768', '720×1280', '1080×1920', '1080×1080'];
+    const sizes = [
+      '1280×720',
+      '1920×1080',
+      '1680×720',
+      '1024×768',
+      '720×1280',
+      '1080×1920',
+      '390×844',
+      '1080×1080',
+    ];
     return (
       <aside className="sl-inspector">
         <b>{ui('Screen settings')}</b>
@@ -173,11 +139,16 @@ export function ScreenInspector({
           value={frame.background}
           set={(background) => change({ ...frame, background }, 'background')}
         />
-        <small>{ui('Changing the frame scales all layers. Select a layer to edit it.')}</small>
+        <small>{ui('Frame edits resize the saved design. Use Preview to test other sizes.')}</small>
+        <SafeAreaControls frame={frame} change={change} />
       </aside>
     );
   }
-  const idx = frame.layers.findIndex((row) => row.id === l.id);
+  const siblings = frame.layers.filter((row) => row.parent === l.parent);
+  const idx = siblings.indexOf(l);
+  const parent = boundsFor(frame, l);
+  const inherited = layerTree(frame).find(({ layer }: { layer: ScreenLayer }) => layer.id === l.id);
+  const metrics = 'text' in l ? labelMetrics(l) : undefined;
   return (
     <aside className="sl-inspector">
       <div className="sf-line">
@@ -187,9 +158,18 @@ export function ScreenInspector({
         <span> / </span>
         <b>{ui(layerNames[l.kind])}</b>
         <span className="push" />
-        <LayerTools l={l} update={update} />
+        {!inherited?.locked && <LayerTools l={l} update={update} />}
       </div>
-      <fieldset disabled={l.locked}>
+      {(inherited?.locked || inherited?.hidden) && (
+        <small>
+          {ui(
+            inherited.locked
+              ? 'Unlock the parent panel to edit this layer.'
+              : 'This layer is hidden by its panel.',
+          )}
+        </small>
+      )}
+      <fieldset disabled={l.locked || inherited?.locked}>
         <label>
           {ui('Layer name')}
           <input
@@ -200,29 +180,36 @@ export function ScreenInspector({
           />
         </label>
         <div className="sl-fields">
-          <NumberField label="X" min={0} max={frame.width - l.width} value={l.x} set={(x) => update({ x })} />
+          <NumberField
+            label="X"
+            min={parent.x}
+            max={parent.x + parent.width - l.width}
+            value={l.x}
+            set={(x) => update({ x })}
+          />
           <NumberField
             label="Y"
-            min={0}
-            max={frame.height - l.height}
+            min={parent.y}
+            max={parent.y + parent.height - l.height}
             value={l.y}
             set={(y) => update({ y })}
           />
           <NumberField
             label={ui('Width')}
             min={minLayer}
-            max={frame.width - l.x}
+            max={parent.x + parent.width - l.x}
             value={l.width}
             set={(width) => update({ width })}
           />
           <NumberField
             label={ui('Height')}
             min={minLayer}
-            max={frame.height - l.y}
+            max={parent.y + parent.height - l.y}
             value={l.height}
             set={(height) => update({ height })}
           />
         </div>
+        <LayerConstraints frame={frame} layer={l} update={update} change={change} />
         {'text' in l && (
           <>
             <label>
@@ -256,10 +243,36 @@ export function ScreenInspector({
                 </select>
               </label>
             </div>
-            <label className="sl-bold">
-              <input type="checkbox" checked={l.bold} onChange={(e) => update({ bold: e.target.checked })} />
-              {ui('Bold')}
-            </label>
+            <div className="sf-line sl-type-tools">
+              <label className="sl-bold">
+                <input
+                  type="checkbox"
+                  checked={l.bold}
+                  onChange={(e) => update({ bold: e.target.checked })}
+                />
+                {ui('Bold')}
+              </label>
+              <label className="sl-bold">
+                <input
+                  type="checkbox"
+                  checked={!!l.autoFit}
+                  onChange={(e) => update({ autoFit: e.target.checked })}
+                />
+                {ui('Fit text')}
+              </label>
+            </div>
+            {metrics?.overflow ? (
+              <small className="sl-overflow" role="status">
+                {ui('Text is clipped')}
+              </small>
+            ) : (
+              metrics &&
+              metrics.size < l.fontSize && (
+                <small>
+                  {ui('Rendered size')} · {metrics.size} px
+                </small>
+              )
+            )}
           </>
         )}
         {l.kind === 'meter' && (
@@ -332,7 +345,7 @@ export function ScreenInspector({
           <button
             className="ic"
             title={ui('Move forward')}
-            disabled={idx === frame.layers.length - 1}
+            disabled={idx === siblings.length - 1}
             onClick={() => reorder(1)}
           >
             <ArrowUp />
@@ -343,7 +356,7 @@ export function ScreenInspector({
           <button
             className="ic"
             title={ui('Duplicate layer')}
-            disabled={frame.layers.length >= layerLimit}
+            disabled={frame.layers.length + branchOf(frame, l.id).length > layerLimit}
             onClick={duplicate}
           >
             <Copy />

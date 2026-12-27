@@ -3,7 +3,7 @@ import { memoryQuery, memoryState, valueQuestion, valueSummary } from './recall.
 import { valueLinks } from './values.mjs';
 import { agentPlan } from './audience.mjs';
 import { sectionImages } from './markdown-images.mjs';
-import { screenSummary, layoutContext } from './screen-layout.mjs';
+import { screenSummary, layoutContext, paintedLayers } from './screen-layout.mjs';
 import { tagQuery, tagsOf } from './tags.mjs';
 import { boardChain, openComments } from './board-data.mjs';
 import { sectionText, objectInfo, resolvedFeature, checksFor } from './objects.mjs';
@@ -65,7 +65,7 @@ export function sources(plan, hud) {
       s.id,
       s.title,
       block(sectionText(s), screenSummary(s)),
-      [s.object?.asset, ...(s.layout?.layers ?? []).filter((l) => !l.hidden).map((l) => l.target)],
+      [s.object?.asset, ...paintedLayers(s.layout).map((l) => l.target)],
       {
         type: s.object?.kind,
         media: sectionImages(s).length || undefined,

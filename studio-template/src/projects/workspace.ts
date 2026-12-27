@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { visibility } from '../../projects/audience.mjs';
+import { paintedLayers } from '../../projects/screen-layout.mjs';
 import { soundView } from '../../projects/sounds.mjs';
 import {
   type Plan,
@@ -293,7 +294,7 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
   if (!review && tab === 'ui-hud' && !w.usesHudEditor) {
     const screen = w.screenDesign;
     if (!screen) return;
-    const layer = screen.layout?.layers.find((l) => l.id === w.screenLayer && !l.hidden);
+    const layer = paintedLayers(screen.layout).find((l) => l.id === w.screenLayer);
     return { kind: 'section', id: screen.id, ...(layer ? { layer: layer.id } : {}) };
   }
   if (review?.hudScreen || tab === 'ui-hud') {

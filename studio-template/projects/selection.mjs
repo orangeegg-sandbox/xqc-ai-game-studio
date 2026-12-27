@@ -3,7 +3,7 @@ import { enabled, tools, implementationSummary } from './connectors.mjs';
 import { recall, valueQuestion, valueAnswer } from './recall.mjs';
 import { artGuide } from './art-direction.mjs';
 import { agentPlan } from './audience.mjs';
-import { screenSummary } from './screen-layout.mjs';
+import { screenSummary, paintedLayers } from './screen-layout.mjs';
 import { tagsOf } from './tags.mjs';
 import { boardPath, canvasSummary } from './board-data.mjs';
 import { soundInfo } from './sounds.mjs';
@@ -166,7 +166,7 @@ export function selectionContext(plan, target, connection) {
   }
   if (kind === 'section') {
     const s = plan.sections.find((s) => s.id === id);
-    const selected = s?.layout?.layers.find((l) => !l.hidden && l.id === target.layer);
+    const selected = paintedLayers(s?.layout).find((l) => l.id === target.layer);
     if (target.layer && !selected) return;
     if (s)
       return {
