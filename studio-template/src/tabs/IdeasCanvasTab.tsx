@@ -3143,6 +3143,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       {/* FULL-WIDTH SPATIAL IDEAS CANVAS (Warm off-white paper dot-grid / Rich slate Dark Mode) */}
       <div
         ref={viewportRef}
+        data-peer-board={local ? currentBoard.id : undefined}
         tabIndex={0}
         aria-label={ui('Ideas canvas')}
         onPaste={(event) => {
@@ -3356,6 +3357,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         {/* Transformed Spatial Canvas Plane */}
         <div
           className="absolute inset-0 origin-top-left"
+          data-peer-plane={local ? '' : undefined}
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`,
           }}

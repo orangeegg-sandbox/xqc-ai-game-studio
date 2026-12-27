@@ -1,0 +1,344 @@
+.gr-root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.gr-header {
+  padding: 9px 14px;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.gr-header > b {
+  max-width: min(24vw, 360px);
+  font-size: 14px;
+}
+.gr-role {
+  color: var(--accent) !important;
+  background: var(--pale);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 550;
+}
+.gr-header nav {
+  display: flex;
+  gap: 3px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px;
+  margin-left: auto;
+}
+.gr-header nav button {
+  display: flex;
+  align-items: center;
+  padding: 4px 10px;
+  gap: 5px;
+  font-weight: 500;
+  border-radius: 6px;
+}
+.gr-header nav button:hover,
+.gr-list button:hover {
+  background: var(--surface-3);
+}
+.gr-header nav button[aria-pressed='true'],
+.gr-list button[aria-pressed='true'] {
+  background: var(--pale);
+  color: var(--accent);
+}
+.gr-area,
+.gr-detail {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+}
+.gr-area[data-refreshing='true'] .gr-browse {
+  cursor: progress;
+}
+.gr-browse,
+.gr-thread {
+  background: var(--wash);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 12px;
+  min-width: 0;
+}
+.gr-browse {
+  width: clamp(210px, 20vw, 288px);
+  border-right: 1px solid var(--line);
+}
+.gr-thread {
+  width: clamp(252px, 23vw, 330px);
+  border-left: 1px solid var(--line);
+}
+.gr-browse select {
+  display: none;
+}
+.gr-list,
+.gr-comments,
+.gr-page {
+  min-height: 0;
+  overflow: auto;
+}
+.gr-search {
+  position: relative;
+}
+.gr-search svg {
+  position: absolute;
+  left: 9px;
+  color: var(--muted);
+}
+.gr-search input[type='search'] {
+  padding-left: 30px;
+}
+.gr-list small {
+  line-height: 1.4;
+  display: block;
+  margin: 10px 8px 5px;
+}
+.gr-list button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 7px;
+  width: 100%;
+  min-width: 0;
+}
+.gr-list button small {
+  margin: 0 3px;
+}
+.gr-list button span {
+  margin-right: auto;
+}
+.gr-list button[data-kind='board'] {
+  font-weight: 600;
+}
+.gr-list button[data-kind='card'] {
+  padding-left: 25px;
+}
+.gr-list button svg {
+  opacity: 0.38;
+}
+.gr-page {
+  flex: 1;
+  min-width: 0;
+}
+.gr-reading {
+  max-width: 1140px;
+  margin: auto;
+  padding: clamp(18px, 3.2vw, 56px);
+}
+.gr-reading > small {
+  color: var(--accent);
+}
+.gr-reading h1 {
+  margin: 6px 0 21px;
+  font-size: clamp(22px, 2.25vw, 34px);
+  font-weight: 630;
+  line-height: 1.26;
+  letter-spacing: -0.6px;
+}
+.gr-reading .cx-prose {
+  font-size: 15px;
+  line-height: 1.67;
+  color: var(--ink);
+  max-width: 74ch;
+}
+.gr-reading p {
+  font-size: 13px;
+}
+.gr-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 18px;
+  margin: 20px auto;
+}
+.gr-figure {
+  margin: 0;
+  padding: 8px 12px 16px;
+  min-width: 0;
+  align-self: start;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.gr-figure[data-expanded='true'] {
+  grid-column: 1/-1;
+}
+.gr-image-scroll {
+  overflow: auto;
+  padding: 12px;
+  margin: -12px;
+}
+.gr-figure[data-expanded='true'] .gr-image-scroll {
+  max-height: 68vh;
+}
+.gr-figure[data-expanded='true'] .gr-pixels {
+  width: max-content;
+  max-width: none;
+}
+.gr-figure[data-expanded='true'] img {
+  max-width: none;
+}
+.gr-figure figcaption {
+  margin-bottom: 9px;
+  font-size: 11px;
+}
+.gr-figure figcaption b {
+  color: var(--accent);
+}
+.gr-pixels {
+  width: fit-content;
+  max-width: 100%;
+  margin: auto;
+  position: relative;
+}
+.gr-target,
+.gr-pixels img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: auto;
+}
+.gr-figure:not([data-expanded='true']) img {
+  max-height: 54vh;
+}
+.gr-target {
+  padding: 0;
+  cursor: crosshair;
+}
+.gr-pixels .gr-pin {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  border-radius: 99px;
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  border: 2px solid white;
+  background: #c64027;
+  box-shadow: 0 2px 5px #0003;
+}
+.gr-pixels .gr-pin[data-resolved='true'] {
+  background: #357258;
+}
+.gr-pin[aria-pressed='true'] {
+  outline: 3px solid #9280fb;
+}
+.gr-pixels .gr-new {
+  background: #5742c9;
+  pointer-events: none;
+}
+.gr-thread h3 {
+  font-size: 13px;
+}
+.gr-comments {
+  flex: 1;
+}
+.gr-comment {
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  margin-bottom: 8px;
+  padding: 10px;
+}
+.gr-comment[data-active='true'] {
+  border-color: var(--accent);
+}
+.gr-comment p {
+  white-space: pre-wrap;
+  margin: 6px 0 0;
+}
+.gr-thread form {
+  display: grid;
+  gap: 8px;
+}
+.gr-reading,
+.gr-comment {
+  overflow-wrap: anywhere;
+}
+.gr-thread form button {
+  justify-self: end;
+}
+@media (max-width: 1000px) {
+  .gr-detail {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .gr-page {
+    overflow: visible;
+    min-height: auto;
+    flex: 1 0 auto;
+  }
+  .gr-thread {
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 18px;
+    flex: none;
+  }
+  .gr-comments {
+    max-height: 230px;
+    flex: auto;
+  }
+}
+@media (max-width: 825px) {
+  .gr-header {
+    gap: 6px;
+    padding: 7px 10px;
+  }
+  .gr-header nav {
+    order: 1;
+    width: 100%;
+    justify-content: space-around;
+  }
+  .gr-header nav button {
+    justify-content: center;
+    flex: 1;
+    padding: 5px;
+    white-space: nowrap;
+  }
+  .gr-header > b {
+    flex: 1;
+    max-width: none;
+    min-width: 60px;
+  }
+  .gr-header .sf-btn {
+    padding: 5px 8px;
+  }
+  .gr-header .sf-btn svg {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .gr-area {
+    flex-direction: column;
+  }
+  .gr-browse {
+    width: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .gr-list {
+    display: none;
+  }
+  .gr-browse select {
+    display: block;
+  }
+  .gr-search {
+    display: none;
+  }
+  .gr-role {
+    font-size: 10px !important;
+    padding-inline: 4px;
+  }
+}

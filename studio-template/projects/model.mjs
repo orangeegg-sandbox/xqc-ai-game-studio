@@ -67,6 +67,7 @@ const board = z.strictObject({
 });
 const section = z.strictObject({
   id,
+  comments: feedback.comments,
   object: objectSchema.optional(),
   layout: screenLayout.optional(),
   title,
@@ -329,6 +330,7 @@ export const planSchema = z
         }
       }
       ids(section.media ?? []);
+      ids(section.comments ?? []);
       ids(section.object?.properties.filter((f) => f.id) ?? []);
     }
     try {

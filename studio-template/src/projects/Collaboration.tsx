@@ -18,7 +18,7 @@ import { useText, type Label } from '../language';
 import { api, isGuest, message } from './api';
 import { Dialog } from './ui';
 import { CopyText } from './Markdown';
-import { useSharing, type Room } from './Sharing';
+import { roleName, useSharing, type Room, type Role } from './Sharing';
 import type { Workspace } from './workspace';
 
 const area: Record<string, Label> = {
@@ -41,6 +41,11 @@ const actions: Record<string, Label> = {
   planner: 'Used Local planner',
   allowAI: 'Enabled guest AI access',
   stopAI: 'Disabled guest AI access',
+  grantMember: 'Allowed session AI settings for',
+  blockMember: 'Limited to Local planner',
+  editor: 'Granted editor access to',
+  reviewer: 'Granted reviewer access to',
+  viewer: 'Granted viewer access to',
   bible: 'Edited Game Bible',
   canvas: 'Edited Canvas',
   gallery: 'Updated assets',
@@ -68,6 +73,43 @@ const fields: Record<string, Label> = {
 const time = (value: number) =>
   new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+const roles: Role[] = ['viewer', 'reviewer', 'editor'];
+const roleHelp = {
+  viewer: 'Read shared Game Bible sections, Canvas cards and current comparison images.',
+  reviewer: 'Read the shared design, leave comments and pin feedback to current comparison images.',
+  editor:
+    'Edit and export the full design, including Human only pages. Editors can upload files and use Shared chat.',
+} as const;
+
+function RoleField({
+  role,
+  change,
+  label,
+  disabled,
+}: {
+  role: Role;
+  change: (next: Role) => void;
+  label: string;
+  disabled: boolean;
+}) {
+  const ui = useText();
+  return (
+    <select
+      className="co-role-select"
+      disabled={disabled}
+      aria-label={label}
+      value={role}
+      onChange={(e) => change(e.target.value as Role)}
+    >
+      {roles.map((key) => (
+        <option value={key} key={key}>
+          {ui(roleName[key])}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function Invitation({ room }: { room: Room }) {
   const ui = useText();
   const { busy, update, fail } = useSharing();
@@ -87,6 +129,20 @@ function Invitation({ room }: { room: Room }) {
   }
   return (
     <div className="co-invite">
+      <div className="sf-line spread co-inviting">
+        <b>{ui('Invitation role')}</b>
+        <RoleField
+          role={room.inviteRole!}
+          label={ui('Invitation role')}
+          disabled={busy}
+          change={(inviteRole) =>
+            void update('collaboration', { room: room.id, action: 'invitation', inviteRole })
+          }
+        />
+      </div>
+      <small>
+        {ui(roleHelp[room.inviteRole!])} {ui('Changing the invitation role replaces the access code.')}
+      </small>
       <div className="sf-line">
         <Link2 />
         <b>{ui('Invite link')}</b>
@@ -167,8 +223,8 @@ function GuestAccess({
         <small>
           {ui(
             value
-              ? 'Guests can spend your allowance on chat and image generation. Turning this off stops pending guest requests. Usage already incurred still counts.'
-              : 'Guests can edit and use Local planner. Turn on to let them spend your allowance on chat and image generation.',
+              ? 'Eligible editors can spend your allowance. Turning this off cancels pending requests. Usage already incurred still counts.'
+              : 'Editors can use Local planner. Turn on to share your allowance for chat and images with eligible editors.',
           )}
         </small>
       </span>
@@ -186,9 +242,11 @@ function GuestAccess({
 
 export function Collaboration({ w }: { w?: Workspace }) {
   const ui = useText();
-  const { room, busy, update, error, fail, show, starting } = useSharing();
+  const { room, busy, update, error, fail, show, starting, shareCursor, setShareCursor } = useSharing();
   const [internet, setInternet] = useState(false);
   const [guestAI, allowGuests] = useState(false);
+  const [inviteRole, invite] = useState<Role>('editor');
+  const [changeRole, change] = useState<{ member: string; role: Role }>();
   const [remove, disconnect] = useState('');
   const [pending, setPending] = useState(false);
   const close = () => {
@@ -206,6 +264,7 @@ export function Collaboration({ w }: { w?: Workspace }) {
         revision: saved.revision,
         internet,
         guestAI,
+        inviteRole,
       });
       if (started) allowGuests(false);
     } catch (e) {
@@ -215,6 +274,7 @@ export function Collaboration({ w }: { w?: Workspace }) {
     }
   }
   const who = room?.members.find((user) => user.id === remove);
+  const changing = room?.members.find((user) => user.id === changeRole?.member);
   async function exit() {
     if (!room) return;
     try {
@@ -240,13 +300,36 @@ export function Collaboration({ w }: { w?: Workspace }) {
               </span>
             </div>
             {room.url && <Invitation key={room.id + ':' + room.generation} room={room} />}
-            <GuestAccess
-              value={room.guestAI}
-              disabled={!!locked}
-              change={(allowed) =>
-                void update('collaboration', { room: room.id, action: 'providers', guestAI: allowed })
-              }
-            />
+            {room.role && room.role !== 'editor' ? (
+              <p className="co-access">{ui(roleHelp[room.role])}</p>
+            ) : (
+              <GuestAccess
+                value={room.guestAI}
+                disabled={!!locked}
+                change={(allowed) =>
+                  void update('collaboration', { room: room.id, action: 'providers', guestAI: allowed })
+                }
+              />
+            )}
+            {(!room.role || room.role === 'editor') && (
+              <label className="co-access">
+                <span>
+                  <b>{ui('Share my cursor')}</b>
+                  <small>
+                    {ui(
+                      'Editors can see my pointer and editing position on the Canvas and in the Game Bible.',
+                    )}
+                  </small>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label={ui('Share my cursor')}
+                  checked={shareCursor}
+                  onChange={(e) => setShareCursor(e.currentTarget.checked)}
+                />
+              </label>
+            )}
             <section aria-label={ui('Participants')}>
               <div className="sf-line">
                 <Users />
@@ -259,24 +342,100 @@ export function Collaboration({ w }: { w?: Workspace }) {
                   <span className="co-initial">{Array.from(user.name)[0].toUpperCase()}</span>
                   <b>{user.id === 'host' ? ui('Host') : user.name}</b>
                   {user.id === room.self && <small>{ui('You')}</small>}
+                  {isGuest && user.id !== 'host' && <small>{ui(roleName[user.role])}</small>}
                   <small className="sf-line push">
                     <i className={'co-dot ' + (user.online ? 'good' : '')} />
                     {ui(!user.online ? 'Away' : area[user.view ?? ''] || 'Connected')}
                   </small>
                   {!isGuest && user.id !== 'host' && (
-                    <button
-                      className="ic"
-                      title={ui('Disconnect')}
-                      aria-label={ui('Disconnect') + ' · ' + user.name}
-                      disabled={busy}
-                      onClick={() => disconnect(user.id)}
-                    >
-                      <X />
-                    </button>
+                    <div className="sf-line co-permissions">
+                      <RoleField
+                        role={user.role as Role}
+                        disabled={busy}
+                        label={ui('Role') + ' · ' + user.name}
+                        change={(role) => change({ member: user.id, role })}
+                      />
+                      {user.role === 'editor' && (
+                        <select
+                          className="co-role-select"
+                          aria-label={ui('AI permission') + ' · ' + user.name}
+                          disabled={busy}
+                          value={user.allowAI ? 'room' : 'local'}
+                          onChange={(e) =>
+                            void update('collaboration', {
+                              action: 'participant',
+                              room: room.id,
+                              member: user.id,
+                              allowAI: e.target.value === 'room',
+                            })
+                          }
+                        >
+                          <option value="room">{ui('Follow session')}</option>
+                          <option value="local">{ui('Local only')}</option>
+                        </select>
+                      )}
+                      <button
+                        className="ic"
+                        title={ui('Disconnect')}
+                        aria-label={ui('Disconnect') + ' · ' + user.name}
+                        disabled={busy}
+                        onClick={() => disconnect(user.id)}
+                      >
+                        <X />
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}
             </section>
+            {!isGuest && room.members.some((user) => user.role === 'editor') && (
+              <small>
+                {ui(
+                  'Follow session uses the Guest AI access switch. Local only blocks provider requests and renews the invitation code.',
+                )}
+              </small>
+            )}
+            {changeRole && changing && (
+              <Dialog title={ui('Change role') + ' · ' + changing.name} close={() => change(undefined)}>
+                <div className="sf-stack">
+                  <b>
+                    {ui(roleName[changing.role])} → {ui(roleName[changeRole.role])}
+                  </b>
+                  <p>{ui(roleHelp[changeRole.role])}</p>
+                  <small>
+                    {ui(
+                      'Ask them to save first. This refreshes their workspace, cancels active requests and replaces the code. New editors start with Local planner only.',
+                    )}
+                  </small>
+                  <div className="sf-line">
+                    <button className="sf-btn push" disabled={busy} onClick={() => change(undefined)}>
+                      {ui('Cancel')}
+                    </button>
+                    <button
+                      className="sf-btn primary"
+                      disabled={busy}
+                      onClick={async () => {
+                        if (
+                          await update('collaboration', {
+                            action: 'participant',
+                            room: room.id,
+                            ...changeRole,
+                          })
+                        )
+                          change(undefined);
+                      }}
+                    >
+                      {ui('Change role')}
+                    </button>
+                  </div>
+                  {error && (
+                    <p className="problem" role="alert">
+                      {error}
+                    </p>
+                  )}
+                </div>
+              </Dialog>
+            )}
             {room.activity.length > 0 && (
               <details className="co-log">
                 <summary className="sf-line">
@@ -331,9 +490,7 @@ export function Collaboration({ w }: { w?: Workspace }) {
         ) : w ? (
           <>
             <h3>{w.plan.name}</h3>
-            <p>
-              {ui('Invite teammates to edit this project together. Keep Studio running while they work.')}
-            </p>
+            <p>{ui('Invite teammates to this project. Keep Studio running while you share.')}</p>
             <fieldset className="co-modes" disabled={!!locked}>
               <legend className="sr-only">{ui('Connection type')}</legend>
               {([false, true] as const).map((online) => (
@@ -358,14 +515,19 @@ export function Collaboration({ w }: { w?: Workspace }) {
                 </label>
               ))}
             </fieldset>
+            <div className="sf-line spread">
+              <b>{ui('Invitation role')}</b>
+              <RoleField
+                role={inviteRole}
+                label={ui('Invitation role')}
+                change={invite}
+                disabled={!!locked}
+              />
+            </div>
             <GuestAccess value={guestAI} disabled={!!locked} change={allowGuests} />
             <div className="sf-info">
               <b>{ui('Only invite people you trust.')}</b>
-              <p>
-                {ui(
-                  'Anyone with the link and code can read, edit and export the whole design, including Human only pages, and upload files.',
-                )}
-              </p>
+              <p>{ui(roleHelp[inviteRole])}</p>
             </div>
             <div className="sf-line co-footer">
               <small>{ui('The session lasts up to 12 hours.')}</small>

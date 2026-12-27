@@ -18,13 +18,45 @@ const identity = z
   .max(32)
   .regex(/^[\p{L}\p{N}\p{M} ._-]+$/u);
 const join = z.strictObject({ name: identity, code: z.string().max(32) });
+const role = z.enum(['editor', 'reviewer', 'viewer']);
+const coordinate = z.number().min(-1e7).max(1e7);
+const fraction = z.number().min(0).max(1);
+const pointers = z.strictObject({
+  room: z.uuid(),
+  project: z.uuid(),
+  point: z
+    .discriminatedUnion('kind', [
+      z.strictObject({
+        kind: z.literal('canvas'),
+        board: z.uuid(),
+        x: coordinate,
+        y: coordinate,
+        editing: z.boolean(),
+      }),
+      z.strictObject({
+        kind: z.literal('bible'),
+        section: z.uuid(),
+        x: fraction,
+        y: fraction,
+        editing: z.boolean(),
+      }),
+    ])
+    .nullable(),
+});
 const start = z.strictObject({
   action: z.literal('start'),
   project: z.uuid(),
   revision: z.uuid(),
   internet: z.boolean(),
   guestAI: z.boolean().default(false),
+  inviteRole: role.default('editor'),
 });
+const inviteControl = z.strictObject({ action: z.literal('invitation'), room: z.uuid(), inviteRole: role });
+const participant = z.strictObject({ action: z.literal('participant'), room: z.uuid(), member: z.uuid() });
+const participantControl = z.union([
+  participant.extend({ role }),
+  participant.extend({ allowAI: z.boolean() }),
+]);
 const providerControl = z.strictObject({
   action: z.literal('providers'),
   room: z.uuid(),
@@ -64,10 +96,20 @@ const maxAge = 12 * 3600 * 1000;
 
 // This is the entire guest API surface. Adding a local Studio endpoint never
 // makes it remotely available. All project IDs come from the current room.
-function allowed(room, path, method) {
-  if (method === 'GET' && ['providers', 'collaboration'].includes(path)) return true;
+function allowed(room, guest, path, method) {
+  if (method === 'GET' && path === 'collaboration') return true;
   if (method === 'POST' && ['leave', 'presence'].includes(path)) return true;
   const root = 'projects/' + room.project;
+  if (guest.role !== 'editor') {
+    if (method === 'POST') return guest.role === 'reviewer' && path === root + '/feedback';
+    return (
+      method === 'GET' &&
+      (path === root + '/review-space' ||
+        (path.startsWith(root + '/') && /^images\/[a-f0-9]{64}$/.test(path.slice(root.length + 1))))
+    );
+  }
+  if (method === 'GET' && path === 'providers') return true;
+  if (method === 'POST' && path === 'presence/pointers') return true;
   if (path === root) return method === 'POST' || method === 'GET';
   if (!path.startsWith(root + '/')) return false;
   const action = path.slice(root.length + 1);
@@ -182,9 +224,25 @@ export function createCollaboration({
   function announceCode(r) {
     announce('Studio collaboration · ' + r.url + '\nAccess code · ' + formatted(r.code));
   }
+  // Never reuse a code after reducing access. A second browser with the
+  // previous code must not be able to regain a revoked capability.
+  function rotate(r) {
+    r.code = code();
+    r.generation++;
+    r.attempts.clear();
+    announceCode(r);
+    changed(r);
+  }
+  function resetProviders(r, guest) {
+    guest.grants.clear();
+    guest.providerGrant?.abort();
+    guest.providerGrant =
+      r.guestAI && guest.role === 'editor' && guest.allowAI ? new AbortController() : undefined;
+  }
   function revoke(r, guest) {
     r.members.delete(guest.token);
     guest.grants.clear();
+    guest.providerGrant?.abort();
     guest.preview = undefined;
     guest.controller.abort();
   }
@@ -207,6 +265,7 @@ export function createCollaboration({
   function status(guest) {
     const r = active;
     if (!r?.url) return { active: false, starting: !!r, failure };
+    const restricted = guest && guest.role !== 'editor';
     return {
       active: true,
       id: r.id,
@@ -214,35 +273,74 @@ export function createCollaboration({
       project: r.project,
       name: r.name,
       revision: r.revision,
-      thread: r.thread,
-      chatVersion: r.chatVersion,
-      guestAI: !!r.providers,
+      ...(!restricted && { thread: r.thread, chatVersion: r.chatVersion }),
+      guestAI: guest ? !!guest.providerGrant : r.guestAI,
       expires: r.expires,
-      ...(guest ? { self: guest.id } : { url: r.url, internet: r.internet, generation: r.generation }),
-      members: [r.host, ...r.members.values()].map(({ id, name, view, last }) => ({
+      ...(guest
+        ? { self: guest.id, role: guest.role }
+        : { url: r.url, internet: r.internet, generation: r.generation, inviteRole: r.inviteRole }),
+      members: [r.host, ...r.members.values()].map(({ id, name, view, last, role, allowAI }) => ({
         id,
         name,
         view,
+        role,
+        ...(!guest && role === 'editor' && { allowAI }),
         online: Date.now() - last < 60000,
       })),
-      activity: r.activity,
+      activity: restricted ? [] : r.activity,
     };
   }
   function check(r, guest) {
     requireMember(active === r && !guest.controller.signal.aborted && Date.now() < r.expires);
   }
   async function host(body, signal) {
+    if (body?.action === 'invitation') {
+      const request = inviteControl.parse(body);
+      const r = active;
+      requireThat(r?.url && r.id === request.room, inactive, 409);
+      if (r.inviteRole !== request.inviteRole) {
+        r.inviteRole = request.inviteRole;
+        rotate(r);
+      }
+      return status();
+    }
+    if (body?.action === 'participant') {
+      const request = participantControl.parse(body);
+      const r = active;
+      requireThat(r?.url && r.id === request.room, inactive, 409);
+      const guest = [...r.members.values()].find((g) => g.id === request.member);
+      requireThat(guest, 'This participant already left.', 409);
+      if ('role' in request && request.role !== guest.role) {
+        // Revoke uploads, preview links, old grants and pending turns before
+        // handing this participant a fresh controller for the new role.
+        guest.role = request.role;
+        guest.preview = undefined;
+        guest.pointer = undefined;
+        guest.allowAI = false;
+        guest.controller.abort();
+        guest.controller = new AbortController();
+        resetProviders(r, guest);
+        rotate(r);
+        note(r, request.role, 'Host', guest.name);
+      }
+      if ('allowAI' in request) {
+        requireThat(guest.role === 'editor', 'AI access is for editors only.', 403);
+        if (guest.allowAI !== request.allowAI) {
+          guest.allowAI = request.allowAI;
+          resetProviders(r, guest);
+          if (!guest.allowAI) rotate(r);
+          note(r, guest.allowAI ? 'grantMember' : 'blockMember', 'Host', guest.name);
+        }
+      }
+      return status();
+    }
     if (body?.action === 'providers') {
       const { room, guestAI } = providerControl.parse(body);
       const r = active;
       requireThat(r?.url && r.id === room, inactive, 409);
-      if (guestAI !== !!r.providers) {
-        // This grant belongs only to guest requests in this room. Keep
-        // editing, Local planner jobs and the host's own sessions intact.
-        const previous = r.providers;
-        r.providers = guestAI ? new AbortController() : undefined;
-        for (const guest of r.members.values()) guest.grants.clear();
-        previous?.abort();
+      if (guestAI !== r.guestAI) {
+        r.guestAI = guestAI;
+        for (const guest of r.members.values()) resetProviders(r, guest);
         note(r, guestAI ? 'allowAI' : 'stopAI');
       }
       return status();
@@ -262,15 +360,10 @@ export function createCollaboration({
         revoke(r, guest);
         note(r, 'left', guest.name);
       }
-      // A disconnected participant must not be able to re-enter with the previous code.
-      r.code = code();
-      r.generation++;
-      r.attempts.clear();
-      announceCode(r);
-      changed(r);
+      rotate(r);
       return status();
     }
-    const { project, revision, internet, guestAI } = start.parse(body);
+    const { project, revision, internet, guestAI, inviteRole } = start.parse(body);
     requireThat(!active, 'A project is already being shared.', 409);
     const item = store.get(project);
     requireThat(revision === item.revision, 'The project changed. Reopen the latest version.', 409);
@@ -281,8 +374,9 @@ export function createCollaboration({
       revision,
       name: item.plan.name,
       internet,
-      providers: guestAI ? new AbortController() : undefined,
-      host: { id: 'host', name: 'Host', last: Date.now() },
+      guestAI,
+      inviteRole,
+      host: { id: 'host', role: 'host', name: 'Host', last: Date.now() },
       version: 0,
       listeners: new Set(),
       code: code(),
@@ -432,11 +526,14 @@ export function createCollaboration({
       token,
       id: randomUUID(),
       name,
+      role: r.inviteRole,
+      allowAI: r.inviteRole === 'editor',
       last: now,
       grants: new Map(),
       controller: new AbortController(),
       remaining: 128 * 1024 * 1024,
     };
+    resetProviders(r, guest);
     r.members.set(token, guest);
     res.setHeader(
       'Set-Cookie',
@@ -458,6 +555,7 @@ export function createCollaboration({
     const entering = user.view !== view || Date.now() - user.last >= 60000;
     user.last = Date.now();
     user.view = view;
+    if (user.pointer?.point.kind !== view) user.pointer = undefined;
     if (entering) changed(r);
     // An ordinary bounded HTTP response also works through Quick Tunnels,
     // which can buffer an open event stream. There is no edit replay.
@@ -478,8 +576,33 @@ export function createCollaboration({
     if (member) check(r, member);
     return status(member);
   }
+  // Cursor samples are ephemeral. They never enter project files, activity
+  // history, the workspace poll or the limited review endpoint.
+  function positions(body, member) {
+    const { room, project, point } = pointers.parse(body);
+    const r = active;
+    requireThat(r?.id === room && r.project === project, inactive, 409);
+    if (member) {
+      check(r, member);
+      requireThat(member.role === 'editor', 'Only editors share cursors.', 403);
+    }
+    const actor = member ?? r.host;
+    const now = Date.now();
+    actor.pointer = point ? { point, at: now } : undefined;
+    return [r.host, ...r.members.values()].flatMap((peer) => {
+      if (
+        peer === actor ||
+        !peer.pointer ||
+        now - peer.pointer.at > 3500 ||
+        (peer.role !== 'host' && peer.role !== 'editor')
+      )
+        return [];
+      return [{ id: peer.id, name: peer.name, point: peer.pointer.point }];
+    });
+  }
   function preview(r, member, files) {
     check(r, member);
+    requireThat(member.role === 'editor', 'Only an editor can run a preview.', 403);
     const prefix = '/preview/' + randomBytes(18).toString('hex') + '/';
     member.preview = { prefix, files, expires: Date.now() + 1800000 };
     return { url: r.origin.origin + prefix };
@@ -489,6 +612,7 @@ export function createCollaboration({
     enter,
     leave,
     pulse,
+    positions,
     preview,
     status,
     updated,

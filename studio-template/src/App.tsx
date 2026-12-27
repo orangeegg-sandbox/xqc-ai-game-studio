@@ -42,6 +42,7 @@ import { Settings } from './components/Settings';
 import { isGuest } from './projects/api';
 import { useSharing } from './projects/Sharing';
 import { Collaboration } from './projects/Collaboration';
+import { LivePointers } from './projects/LivePointers';
 import { Providers } from './projects/Providers';
 import { useProviders } from './projects/ProviderState';
 import { openHotaru } from './projects/Engine';
@@ -974,6 +975,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         <Settings plugins={local ? () => local.showPlugins(true) : undefined} dark={darkMode} toggle={() => setDarkMode(v => !v)} close={() => setSettingsOpen(false)} />
       )}
       {sharing.open && <Collaboration w={local} />}
+      {local && sharing.room?.project === local.id &&
+        sharing.room.members.filter((m) => m.online && (m.role === 'host' || m.role === 'editor')).length > 1 &&
+        <LivePointers room={sharing.room.id} project={local.id} share={sharing.shareCursor} />}
       {projectsOpen && !isGuest && (
         <ProjectPicker local={local} close={() => setProjectsOpen(false)} startupError={startupError} />
       )}
