@@ -6,6 +6,7 @@ import { createStore } from '../projects/store.mjs';
 import { digest } from '../projects/files.mjs';
 import { emptyPlan } from '../projects/model.mjs';
 import { createObject } from '../projects/objects.mjs';
+import { agentPlan } from '../projects/audience.mjs';
 import { emptyScreen, makeLayer } from '../projects/screen-layout.mjs';
 
 await fixture(
@@ -14,6 +15,7 @@ await fixture(
       plan = emptyPlan('Lantern Harbour');
     const first = createObject(plan, { title: 'Ferry gate', body: 'Choose a crossing.', kind: 'interface' });
     const second = createObject(plan, { title: 'Timetable', body: 'Read the timetable.', kind: 'interface' });
+    const third = createObject(plan, { title: 'Return tickets', body: '', kind: 'interface' });
     const img = readFileSync('public/harbour-target.png'),
       hash = digest(img);
     const frame = (first.layout = emptyScreen());
@@ -41,6 +43,7 @@ await fixture(
       ...emptyScreen(),
       layers: [layer('button', 'Back', 500, 400, 280, 90, { text: 'Back', target: first.id })],
     };
+    third.layout = { ...emptyScreen(), layers: [makeLayer(frame, 'image', 'Pier', hash, true)] };
     const project = service.make(plan, new Map([[hash, img]]));
     const read = () => service.get(project.id);
     const layout = () => read().plan.sections[0].layout;
@@ -166,6 +169,110 @@ await fixture(
     assert.equal(member.layers.length, 4);
     assert.ok(member.layers[1].id !== panel.id && member.layers[2].parent === member.layers[1].id);
     assert.equal(member.layers[3].target, null);
+    assert.ok(!member.layers.some((l) => l.styleLink));
+
+    const screen = (name) => click(name, main.locator('.sl-screens'));
+    const linked = () => read().plan.sections[2].layout;
+    const reviewStyles = () => click('Review styles', inspector);
+    const undo = async () => {
+      await page.keyboard.press('Control+z');
+      await save();
+    };
+    await screen(third.title);
+    await click('Components', main);
+    await field('Link styles for manual updates', dialog).check();
+    await dialog.getByRole('button', { name: /Insert linked copy/ }).click();
+    await number('X', 730);
+    await field('Layer name').fill('Return panel');
+    await pick('Destination');
+    await field('Display text').fill('Harbour return');
+    await click('Lock layer', inspector);
+    await pick('Departure time');
+    await field('Display text').fill('Return to gate');
+    await field('Open screen').selectOption(first.id);
+    await save();
+    const local = linked();
+    assert.ok(local.layers[1].styleLink);
+    await screen(first.title);
+    await pick('Departure panel');
+    await field('Fill').fill('#44312b');
+    await number('Radius', 34);
+    await pick('Departure time');
+    await field('Fill').fill('#a65325');
+    await number('Font size', 31);
+    await pick('Destination');
+    await field('Color').fill('#f2c877');
+    await save();
+    assert.deepEqual(linked(), local);
+    assert.deepEqual(read().plan.sections[1].layout, member);
+    await screen(third.title);
+    await pick('Return panel');
+    await reviewStyles();
+    await dialog.getByText('Affected layers · 2').waitFor();
+    await dialog.getByText(/Skipped locked.*1/).waitFor();
+    const rendered = () => dialog.locator('canvas').evaluateAll((nodes) => nodes.map((c) => c.toDataURL()));
+    const [beforeStyles, afterStyles] = await rendered();
+    assert.ok(beforeStyles && afterStyles && beforeStyles !== afterStyles);
+    await shot('screen-linked-styles');
+    await click('Cancel', dialog);
+    assert.deepEqual(linked(), local);
+    await page.setViewportSize({ width: 690, height: 625 });
+    assert.ok(await inspector.evaluate((n) => n.scrollWidth <= n.clientWidth + 1));
+    await reviewStyles();
+    assert.ok(await dialog.evaluate((n) => n.scrollWidth <= n.clientWidth + 1));
+    await click('Apply styles', dialog);
+    await save();
+    const applied = linked();
+    const [background, box, label, action] = local.layers;
+    assert.deepEqual(applied.layers, [
+      background,
+      { ...box, fill: '#44312b', radius: 34 },
+      label,
+      { ...action, fill: '#a65325', fontSize: 31 },
+    ]);
+    await undo();
+    assert.deepEqual(linked(), local);
+    await page.keyboard.press('Control+y');
+    await save();
+    assert.deepEqual(linked(), applied);
+    await page.reload();
+    await size(1280, 720);
+    await reviewStyles();
+    await dialog.getByText('No style changes to apply.').waitFor();
+    await click('Detach styles', dialog);
+    await save();
+    assert.ok(!linked().layers[1].styleLink);
+    assert.equal(linked().layers[1].originScreen, first.id);
+    await undo();
+    assert.deepEqual(linked(), applied);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await screen(first.title);
+    await pick('Departure panel');
+    await inspector.getByTitle('Delete layer').click();
+    await save();
+    await screen(third.title);
+    await pick('Return panel');
+    await reviewStyles();
+    await dialog.getByText(/original is unavailable/).waitFor();
+    assert.equal(await button('Apply styles', dialog).count(), 0);
+    await page.keyboard.press('Escape');
+    await undo();
+    await screen(first.title);
+    await main.locator('.sl-title .da-access').click();
+    await save();
+    assert.equal(agentPlan(read().plan).sections.length, 0);
+    await screen(third.title);
+    await pick('Return panel');
+    await reviewStyles();
+    await dialog.getByText(/original is unavailable/).waitFor();
+    assert.doesNotMatch(await dialog.innerText(), /Departure panel|Ferry gate/);
+    await click('Cancel', dialog);
+    await click('Components', main);
+    await dialog.getByText('No shared components yet.').waitFor();
+    await click('Close', dialog);
+    await undo();
+    assert.deepEqual(linked(), applied);
+    assert.deepEqual(read().plan.sections[1].layout, member);
     await click('Ferry gate', main.locator('.sl-screens'));
     await pick('Destination');
     await constraints();
@@ -185,6 +292,16 @@ await fixture(
     await click('關閉', dialog);
     await page.setViewportSize({ width: 1024, height: 640 });
     await shot('screen-constraints-zh');
+    await click('切換淺色或深色模式', header);
+    await screen(third.title);
+    await pick('Destination');
+    await click('解鎖圖層', inspector);
+    await pick('Return panel');
+    await click('核對樣式', inspector);
+    await dialog.getByText('受影響圖層 · 1').waitFor();
+    await shot('screen-linked-styles-zh');
+    await click('取消', dialog);
+    await screen(first.title);
     await click('預覽', main);
     await field('預覽尺寸', main).selectOption('720×1280');
     await size(720, 1280);
@@ -195,7 +312,7 @@ await fixture(
       assert.ok(await canvas.evaluate((c) => c.clientWidth >= 80 && c.clientHeight >= 80));
     }
     console.log(
-      'Responsive screens passed: inherited locks, parent movement, fit, safe areas, private component copies, custom/portrait/ultrawide previews, clean PNG, comparison, linked buttons and bilingual compact UI.',
+      'Responsive screens passed: locks, fit, safe areas, independent and linked copies, private or missing sources, style review, detach, undo, reload, previews, PNG, comparison and bilingual compact UI.',
     );
   },
   { agent: { available: () => false } },

@@ -211,7 +211,10 @@ export function retainLinks(plan, previous) {
                     if (!detached(l)) return l;
                     const copy = { ...l };
                     if (l.target && !screens.has(l.target)) copy.target = null;
-                    if (l.originScreen && !screens.has(l.originScreen)) delete copy.originScreen;
+                    if (l.originScreen && !screens.has(l.originScreen)) {
+                      if (l.styleLink?.screen === l.originScreen) delete copy.styleLink;
+                      delete copy.originScreen;
+                    }
                     return copy;
                   }),
                 },

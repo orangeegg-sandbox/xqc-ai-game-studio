@@ -21,6 +21,20 @@ In a saved project, open **Game UI → Layout**. **Preview** lets you test the d
 - Mark a layer or panel as a **Reusable component**. On another screen choose **Components → Insert copy**. Children keep their hierarchy and get new IDs. Links back to the destination screen are cleared. Later design edits are independent. Only visible shared components are listed. Marking the source screen **Human only** also protects screens containing its copies from agent context.
 - **Container** moves one layer into a panel or back to the screen. **Release children** detaches the visible unlocked children. Deleting a panel keeps its children in place. Each screen holds up to 64 layers.
 
+## Share a style across screens
+
+For example, use the same departure panel at the ferry gate and the return ticket counter. Each needs different text and a different button destination.
+
+1. Mark **Departure panel** as a **Reusable component**. Open the return ticket screen, choose **Components**, check **Link styles for manual updates**, then choose **Insert linked copy**. The checkbox starts off each time. Ordinary copies, duplicates and older screens stay independent.
+2. Rename the copy to **Return panel**, move it, edit the label and link the button to the gate. On the original, change the panel fill and the button font size. The return screen stays unchanged.
+3. Select **Return panel** by its chain icon. **Review styles** shows the source, the affected layers and a before-and-after preview using the copy’s own text and artwork. **Apply styles** updates this copy in one undoable edit. **Cancel** or **Esc** leaves it alone.
+
+![A linked departure panel keeps the return ticket wording and skips a locked label.](evidence/screen-linked-styles.png)
+
+The preview includes all differences in fill, colour, opacity, corner radius, font size, bold, alignment, text fitting and image fitting. Applying replaces any local overrides listed in the preview. Wording, images, meter values, destinations, layer IDs, layout and constraints stay local. New children are never added. Locked, hidden, removed or released layers in the copy are skipped.
+
+**Detach styles** keeps the current appearance and removes the update option. If the original is hidden, unmarked or deleted, the copy remains editable. Removing the entire source screen also removes the style link. Detaching styles keeps the link used to protect **Human only** content.
+
 ## 不同尺寸的遊戲介面
 
 [繁體中文指南](game-ui.zh-Hant.md#自己的遊戲)
@@ -37,3 +51,17 @@ In a saved project, open **Game UI → Layout**. **Preview** lets you test the d
 在「預覽」切換[超闊屏](evidence/screen-ultrawide.png)及[手機](evidence/screen-portrait.png)，並按已連結的按鈕切換畫面。裝置及安全區設定會沿用，每邊可設為 240–1920 邏輯像素。「檢查」可找出文字裁切、控制項超出安全區、尺寸空間不足，或已連結的按鈕完全透明、任一邊小於 32 像素或被其他按鈕完全遮擋。按問題可返回原設計編輯對應圖層。PNG 及「比較草稿」使用當前預覽尺寸，不含輔助線和編輯手柄。
 
 將圖層或面板標為「可重用元件」，在另一畫面選「元件庫 → 插入副本」。兩份設計可獨立修改，子圖層關係保留，指向目的畫面本身的連結會移除。元件庫只列出可見及可共用的元件。若日後將來源畫面設為「僅供人員參考」，使用其副本的畫面也不會進入代理上下文。每個畫面最多 64 個圖層。
+
+### 多個畫面共用樣式
+
+例如碼頭閘口和回程售票處都需要同一款面板，但文字和按鈕目的地各有不同。
+
+1. 在閘口畫面將面板標為「可重用元件」。到回程畫面開啟「元件庫」，勾選「連結樣式，稍後手動更新」，再按「插入連結副本」。每次開啟時預設不勾選。一般副本、複製的圖層及舊有副本都維持獨立。
+2. 移動並重新命名副本，改寫文字和按鈕連結。此後修改來源元件的填色和字體大小，回程畫面都會保留原貌。
+3. 選取帶鏈結圖示的副本主圖層，按「核對樣式」。可查看來源、受影響圖層及沿用本地文字與圖片的前後預覽。「套用樣式」只更新這個副本，可一次復原。按「取消」或 **Esc** 可保留現況。
+
+![解鎖文字圖層後，只套用標題顏色。](evidence/screen-linked-styles-zh.png)
+
+預覽會列出填色、顏色、透明度、圓角、字體大小、粗體、對齊、文字自動縮小及圖片縮放的差異。套用會覆蓋列出的本地樣式，保留文字內容、圖片、量表數值、按鈕連結、圖層識別碼、佈局與約束。系統不會加入新圖層，亦會略過副本中鎖定、隱藏、移除或移出元件的圖層。
+
+「解除樣式連結」保留現有外觀及「僅供人員參考」的保護。來源元件被隱藏、取消共用或移除後，副本仍可編輯。移除整個來源畫面也會解除樣式連結。
