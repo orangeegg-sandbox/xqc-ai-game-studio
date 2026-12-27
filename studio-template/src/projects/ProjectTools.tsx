@@ -542,7 +542,7 @@ export function Overview({
               }}
             >
               <Link2 />
-              {w.engine.enabled ? 'Three.js' : ui('Connections')}
+              {w.engine.name ?? ui('Connections')}
             </button>
           </>
         )}

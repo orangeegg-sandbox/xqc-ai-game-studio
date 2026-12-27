@@ -129,6 +129,7 @@ export function useWorkspace(initial: Project) {
     },
     notify,
     () => deliveryPanel(true),
+    isGuest ? undefined : (section: string) => implement({section}),
   );
   // Several original tab actions (e.g. add card + wire it) dispatch multiple
   // updates in one event. Compose those changes against the newest plan.

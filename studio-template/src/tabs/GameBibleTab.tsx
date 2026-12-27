@@ -1298,7 +1298,7 @@ function BibleEditor({
 
   const editedSectionIds = editedSectionIdsByGame[activeGame] || [];
   const hasBibleEdits = editedSectionIds.length > 0;
-  const activeProject = local ? {name:local.plan.name, engine:local.engine.enabled?'Three.js':'Planning'} : dataset.projects.find((p) => p.id === activeGame);
+  const activeProject = local ? {name:local.plan.name, engine:local.engine.name ?? 'Planning'} : dataset.projects.find((p) => p.id === activeGame);
 
   const handleOpenDoc = book.select;
   const docHistory = pane.history;

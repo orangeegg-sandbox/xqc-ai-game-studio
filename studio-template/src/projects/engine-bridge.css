@@ -1,0 +1,287 @@
+.sf-dialog.wide:has(.eb-root) {
+  width: min(780px, 95vw);
+  max-height: calc(100dvh - 32px);
+}
+.eb-root {
+  gap: 12px;
+  min-width: 0;
+}
+.eb-root .sf-field,
+.eb-main,
+.eb-pair > * {
+  min-width: 0;
+}
+.eb-connection {
+  flex-wrap: wrap;
+}
+.eb-connection > span,
+.eb-recovery span,
+.eb-tree button span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eb-connection > span {
+  max-width: 45%;
+  font-weight: 550;
+}
+.eb-connection > small {
+  font-variant-numeric: tabular-nums;
+}
+.eb-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.eb-pair > :only-child {
+  grid-column: 1/-1;
+}
+.eb-context {
+  margin-top: -5px;
+}
+.eb-context summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--sub);
+  font-weight: 500;
+}
+.eb-context[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.eb-context > div {
+  margin-top: 6px;
+  padding: 9px 12px;
+  max-height: 110px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-left: 2px solid var(--accent);
+  background: var(--wash);
+  border-radius: 0 6px 6px 0;
+}
+.eb-tabs {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  gap: 3px;
+}
+.eb-tabs button[aria-pressed] {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--sub);
+  padding: 8px 10px;
+}
+.eb-tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+.eb-tabs .push {
+  margin-bottom: 5px;
+}
+.eb-inspect {
+  display: grid;
+  min-height: 218px;
+  grid-template-columns: minmax(190px, 37%) minmax(0, 1fr);
+  gap: 16px;
+}
+.eb-tree {
+  border: 1px solid var(--line);
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--wash);
+  display: flex;
+  flex-direction: column;
+  height: clamp(218px, 34dvh, 348px);
+}
+.eb-tree > label {
+  background: var(--paper);
+  padding-left: 9px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.eb-tree input[type='search'] {
+  border: 0;
+  padding-left: 0;
+}
+.eb-tree > label:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.eb-tree .sf-scroll {
+  position: relative;
+  padding: 4px;
+}
+.eb-tree button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 5px;
+}
+.eb-tree button:hover {
+  background: var(--surface-3);
+}
+.eb-tree button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--pale);
+  font-weight: 550;
+}
+.eb-tree button small {
+  margin-left: auto;
+  max-width: 44%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eb-tree button[aria-pressed='true'] small {
+  color: inherit;
+}
+.eb-tree p {
+  padding: 10px;
+  text-align: center;
+}
+.eb-properties {
+  min-width: 0;
+  gap: 10px;
+}
+.eb-properties h3 {
+  overflow-wrap: anywhere;
+}
+.eb-properties .sf-path {
+  display: block;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+.eb-properties code {
+  display: block;
+  min-width: 0;
+  background: var(--wash);
+  padding: 8px 10px;
+  border-radius: 7px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font-family: var(--font-mono);
+}
+.eb-actions {
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+.eb-actions small,
+.eb-actions p {
+  flex: 1 1 165px;
+}
+.eb-actions small {
+  color: var(--sub);
+}
+.eb-recovery {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.eb-recovery span {
+  color: var(--sub);
+  font-family: var(--font-mono);
+}
+.eb-diff {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.eb-diff small {
+  overflow-wrap: anywhere;
+}
+.eb-diff :is(ins, del) {
+  padding: 7px 9px;
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: 4px;
+}
+.eb-diff ins {
+  color: var(--green);
+}
+.eb-diff del {
+  color: var(--danger);
+}
+.eb-run .eb-pair {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.eb-run .eb-pair > label {
+  grid-column: span 2;
+}
+.eb-run .eb-pair > label:first-child,
+.eb-run .eb-pair > label:nth-child(2):nth-last-child(4) {
+  grid-column: span 3;
+}
+.eb-run .eb-pair > label:first-child:nth-last-child(4) {
+  grid-column: 1/-1;
+}
+.eb-trust {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  background: var(--wash);
+  border-radius: 8px;
+  padding: 12px;
+  cursor: pointer;
+}
+.eb-trust input {
+  margin-top: 3px;
+}
+.eb-trust small {
+  display: block;
+  color: var(--sub);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+@media (max-height: 700px) {
+  .sf-dialog:has(.eb-root) > .sf-dialog-body {
+    padding: 12px 15px;
+  }
+  .eb-root,
+  .eb-main {
+    gap: 9px;
+  }
+  .eb-inspect {
+    min-height: 202px;
+  }
+  .eb-tree {
+    height: 208px;
+  }
+  .eb-properties {
+    gap: 7px;
+  }
+}
+@media (max-width: 600px) {
+  .eb-inspect,
+  .eb-pair,
+  .eb-run .eb-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eb-run .eb-pair > label:nth-child(n) {
+    grid-column: 1/-1;
+  }
+  .eb-tree {
+    height: 154px;
+  }
+  .eb-connection span {
+    max-width: 32%;
+  }
+  .eb-connection > small {
+    display: none;
+  }
+  .eb-recovery > .sf-line {
+    flex-wrap: wrap;
+  }
+}

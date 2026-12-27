@@ -246,7 +246,7 @@ export default function GameCode({ w, initial, close }: Props) {
               className="sf-btn primary"
               onClick={() => {
                 close();
-                w.engine.connect();
+                w.engine.openExisting(section);
               }}
             >
               {ui('Connect game folder')}
@@ -287,6 +287,16 @@ export default function GameCode({ w, initial, close }: Props) {
               >
                 <ListChecks />
                 {ui('Create verification task')}
+              </button>
+              <button
+                className="sf-btn"
+                disabled={!!busy}
+                onClick={() => {
+                  close();
+                  w.engine.openExisting(section);
+                }}
+              >
+                {ui('Inspect scenes')}
               </button>
               <button className="sf-btn primary push" disabled={!!busy} onClick={dismiss}>
                 {ui('Done')}

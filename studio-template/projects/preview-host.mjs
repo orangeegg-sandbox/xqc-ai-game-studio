@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 // This second loopback origin has no Studio session, API, proxy or file browser.
 // It serves an immutable allowlist of files. A game may stage a single
 // image here for collection by the originating Studio tab.
-export async function serveBundle(assets, receiveFrame, editorPort) {
+export async function serveBundle(assets, receiveFrame, editorPort, webPolicy) {
   // Only the frozen UI workbench is embeddable, by this Studio instance.
   // Play, captures and the ferry keep their original no-framing policy.
   const editor =
@@ -48,7 +48,7 @@ export async function serveBundle(assets, receiveFrame, editorPort) {
         });
       return;
     }
-    sendPreviewFile(res, assets, req.method === 'GET' ? name : null, parent);
+    sendPreviewFile(res, assets, req.method === 'GET' ? name : null, parent, false, webPolicy);
   });
   await new Promise((ok, fail) => {
     server.once('error', fail);
@@ -64,7 +64,7 @@ export async function serveBundle(assets, receiveFrame, editorPort) {
 
 // A guest preview runs in an opaque origin, even on the same HTTPS hostname.
 // Only these short-lived, immutable files can be loaded by its module graph.
-export function sendPreviewFile(res, assets, name, parent, sandbox = false) {
+export function sendPreviewFile(res, assets, name, parent, sandbox = false, webPolicy) {
   const body = assets.get(name);
   if (!body) {
     res.writeHead(404);
@@ -86,13 +86,13 @@ export function sendPreviewFile(res, assets, name, parent, sandbox = false) {
                 : 'text/javascript';
   res.writeHead(200, {
     ...(sandbox ? { 'Access-Control-Allow-Origin': 'null' } : {}),
-    'Content-Type': type + '; charset=utf-8',
+    'Content-Type': (webPolicy?.types.get(name) ?? type) + '; charset=utf-8',
     'Cache-Control': 'no-store',
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), clipboard-read=()',
-    'Content-Security-Policy':
+    'Content-Security-Policy': webPolicy?.csp ??
       (sandbox ? 'sandbox allow-scripts allow-downloads; ' : '') +
       `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'${assets.has('studio-game.json') ? " blob:; media-src 'self'; connect-src 'self' blob:" : "; connect-src 'self'"}; base-uri 'none'; frame-ancestors ${parent}; form-action 'none'`,
   });

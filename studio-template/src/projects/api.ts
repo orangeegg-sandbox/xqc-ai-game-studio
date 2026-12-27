@@ -57,11 +57,16 @@ export type Proof = {
   build: string;
   engineRevision: string;
   view: 'arrival' | 'return';
-  time: number;
   scene: string;
-  seed: number;
   size: number[];
   captured: number;
+} & (
+  | { mode: 'native'; platform: EngineProfile['kind']; frame: number; viewpoint: string }
+  | SampleProof
+);
+type SampleProof = {
+  time: number;
+  seed: number;
   camera: { width: number; pitch: number; yaw: number; height: number };
 } & (
   | { mode: 'play' | 'fixed'; stage: number; player: { x: number; z: number; dir: string } }

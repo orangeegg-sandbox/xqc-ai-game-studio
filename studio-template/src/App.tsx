@@ -249,7 +249,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         ...activeProject,
         name: local.plan.name,
         tagline: local.plan.pitch,
-        engine: local.engine.enabled ? 'Three.js' : 'Planning',
+        engine: local.engine.name ?? 'Planning',
         status: 'Local',
         aiSummary: '',
       }

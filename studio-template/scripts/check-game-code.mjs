@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { fixture } from './studio-browser.mjs';
 import { createStore } from '../projects/store.mjs';
 import { emptyPlan } from '../projects/model.mjs';
-import { gameDirectory } from '../projects/engine-files.mjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'studio-code-game-'));
 const path = join(folder, 'guard.js');
@@ -14,7 +13,6 @@ const original = 'export const guardCost = 10;\nexport const cooldown = 20;\n';
 writeFileSync(join(folder, 'index.html'), '<title>Lantern Harbour</title>');
 writeFileSync(path, original);
 const calls = [];
-let game;
 try {
   await fixture(
     async ({ root, page, url, click, shot }) => {
@@ -29,7 +27,6 @@ try {
       plan.sections = [section, hidden];
       plan.humanOnly = [hidden.id];
       const item = store.make(plan);
-      game = { ...gameDirectory(folder, store, item.id), kind: 'three', token: uid() };
       await page.goto(url + '?project=' + item.id + '&tab=bible&view=bible&section=' + section.id);
       const panel = page.locator('.gc-work');
       const button = (name) => click(name, panel);
@@ -40,7 +37,16 @@ try {
         await panel.getByRole('checkbox', { name: 'guard.js' }).check();
         await button('Review files');
       };
-      await open();
+      await click('Implement in game');
+      await button('Connect game folder');
+      const bridge = page.locator('.eb-root');
+      await bridge.getByRole('combobox', { name: 'Engine', exact: true }).selectOption('three');
+      await bridge.getByRole('textbox', { name: 'Game folder', exact: true }).fill(folder);
+      await click('Connect game', bridge);
+      await bridge.getByRole('combobox', { name: 'Game Bible requirement' }).selectOption(section.id);
+      await click('Implement with Codex', bridge);
+      await panel.getByRole('checkbox', { name: 'guard.js' }).check();
+      await button('Review files');
       assert.equal(calls.length, 0);
       await button('Draft with Codex');
       await panel.getByText('Suggested checks').waitFor();
@@ -77,8 +83,9 @@ try {
       assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
       await click('Close', page.getByRole('dialog').last());
       await click('Toggle light or dark mode');
-      await page.evaluate(() => localStorage.setItem('studio:language', 'zh-Hant'));
-      await page.reload();
+      await click('Settings', page.locator('header.studio-top'));
+      await page.getByRole('dialog').getByLabel('Interface language').selectOption('zh-Hant');
+      await click('完成', page.getByRole('dialog'));
       await click('在遊戲中實作');
       await panel.getByRole('checkbox', { name: 'guard.js' }).check();
       await button('檢閱檔案');
@@ -90,7 +97,6 @@ try {
       );
     },
     {
-      engine: { binding: () => game, busy: () => false },
       agent: {
         id: 'codex',
         available: () => true,
