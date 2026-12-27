@@ -81,6 +81,7 @@ internal sealed class StudioWindow : Form
             await browser.EnsureCoreWebView2Async(environment);
             var core = browser.CoreWebView2;
             Configure(core, this);
+            if (Program.Smoke) Smoke.Watch(core, environment);
             core.WebMessageReceived += Message;
             updates.Changed += () => {
                 if (!stopping && !IsDisposed && IsStudio(core.Source))
@@ -100,7 +101,7 @@ internal sealed class StudioWindow : Form
                 if (Program.Smoke && !smokeRunning)
                 {
                     smokeRunning = true;
-                    try { await Smoke.RunAsync(core, service); Close(); }
+                    try { await Smoke.RunAsync(core, service, environment, Handle); Close(); }
                     catch (Exception ex) { Fail(ex); }
                 }
             };

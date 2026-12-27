@@ -42,9 +42,83 @@ internal sealed class SmokeTransport(string mode = "ok") : HttpMessageHandler
 
 internal static class Smoke
 {
+    private static readonly HashSet<string> denied = new();
+    private static readonly HashSet<string> failures = new();
+    private static readonly HashSet<string> loaded = new();
+
+    // Track application requests in both real WebViews. Synthetic update
+    // responses never use the network. Fail closed for any external resource.
+    internal static void Watch(CoreWebView2 core, CoreWebView2Environment environment)
+    {
+        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All,
+            CoreWebView2WebResourceRequestSourceKinds.All);
+        core.WebResourceRequested += (_, e) => {
+            if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri) ||
+                uri.Scheme is not ("http" or "https" or "ws" or "wss") || uri.Host == "127.0.0.1") return;
+            denied.Add(uri.Host);
+            e.Response = environment.CreateWebResourceResponse(Stream.Null, 403, "Offline test", "");
+        };
+        core.WebResourceResponseReceived += (_, e) => {
+            if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri) || uri.Host != "127.0.0.1") return;
+            var key = uri.AbsolutePath;
+            if (e.Response.StatusCode >= 400 && (key.StartsWith("/assets/") || e.Response.StatusCode >= 500))
+                failures.Add(key.StartsWith("/assets/") ? Path.GetFileName(key) : "Studio request");
+            if (key.StartsWith("/assets/") && key.EndsWith(".js")) loaded.Add(key);
+        };
+    }
+
+    private static async Task InstallChecksAsync(CoreWebView2 core)
+    {
+        using var resource = typeof(Smoke).Assembly.GetManifestResourceStream("GameStudio.SmokeChecks.js")!;
+        using var reader = new StreamReader(resource);
+        await core.ExecuteScriptAsync(await reader.ReadToEndAsync());
+    }
+
+    private static async Task<JsonElement> CheckAsync(CoreWebView2 core, string name, string? argument = null)
+    {
+        string call = "window.__runSmoke(" + JsonSerializer.Serialize(name) + "," + JsonSerializer.Serialize(argument) + ")";
+        if (await core.ExecuteScriptAsync(call) != "true") throw new Exception("Could not start desktop check " + name);
+        await WaitAsync(core, "window.__proof");
+        var data = JsonSerializer.Deserialize<JsonElement>(await core.ExecuteScriptAsync("window.__proof"));
+        if (!data.GetProperty("ok").GetBoolean())
+            throw new Exception("Desktop " + name + " failed. " + data.GetProperty("error").GetString());
+        return data.TryGetProperty("result", out var result) ? result : default;
+    }
+
+    private static async Task CheckRoomAsync(CoreWebView2 core, CoreWebView2Environment environment,
+        IntPtr parent, Guid id)
+    {
+        var room = await CheckAsync(core, "host", id.ToString());
+        var link = new Uri(room.GetProperty("link").GetString()!);
+        if (link.Scheme != "http" || link.Host != "127.0.0.1" || link.UserInfo != "" ||
+            link.AbsolutePath != "/join/" + room.GetProperty("id").GetString()) throw new Exception("Invalid local room");
+        // A separate browser controller gets no private desktop header, native
+        // folder callback, update commands or privileged host object.
+        var controller = await environment.CreateCoreWebView2ControllerAsync(parent);
+        try
+        {
+            controller.Bounds = new Rectangle(0, 0, 1240, 800);
+            var guest = controller.CoreWebView2;
+            guest.Settings.IsWebMessageEnabled = false;
+            guest.Settings.AreHostObjectsAllowed = false;
+            Watch(guest, environment);
+            guest.Navigate(link.AbsoluteUri);
+            await WaitAsync(guest, "document.querySelector('.co-entrance form')");
+            await InstallChecksAsync(guest);
+            await CheckAsync(guest, "join", room.GetProperty("code").GetString());
+            await CheckAsync(core, "promote", room.GetProperty("id").GetString());
+            await CheckAsync(guest, "edit");
+        }
+        finally
+        {
+            controller.Close();
+            await CheckAsync(core, "end", room.GetProperty("id").GetString());
+        }
+    }
+
     private static async Task WaitAsync(CoreWebView2 core, string condition)
     {
-        for (int i = 0; i < 220; i++)
+        for (int i = 0; i < 400; i++)
         {
             if (await core.ExecuteScriptAsync("!!(" + condition + ")") == "true") return;
             await Task.Delay(90);
@@ -53,12 +127,13 @@ internal static class Smoke
         throw new InvalidOperationException("Timed out waiting for " + condition + " " + context);
     }
 
-    internal static async Task RunAsync(CoreWebView2 core, LocalService service)
+    internal static async Task RunAsync(CoreWebView2 core, LocalService service, CoreWebView2Environment environment,
+        IntPtr parent)
     {
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var probe = new HttpClient(new HttpClientHandler { UseProxy = false });
-        using var denied = await probe.GetAsync(service.Origin + "/", cancel.Token);
-        if (denied.StatusCode != HttpStatusCode.Forbidden) throw new Exception("Untrusted local browser was accepted.");
+        using var untrusted = await probe.GetAsync(service.Origin + "/", cancel.Token);
+        if (untrusted.StatusCode != HttpStatusCode.Forbidden) throw new Exception("Untrusted local browser was accepted.");
         foreach (var mode in new[] { "foreign", "redirect", "tampered" })
         {
             using var bad = new Updates(new SmokeTransport(mode));
@@ -115,8 +190,13 @@ internal static class Smoke
         await WaitAsync(core, "window.__desktopItem");
         var value = JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("window.__desktopItem"));
         if (!Guid.TryParse(value, out var id)) throw new InvalidOperationException("Storage check " + value);
+        await InstallChecksAsync(core);
+        var assets = await CheckAsync(core, "prepare", id.ToString());
         core.Navigate(service.Origin + "/?project=" + id + "&tab=bible&notour=1");
         await WaitAsync(core, "document.querySelector('article[data-bible] section[data-section-id]')");
+        await InstallChecksAsync(core);
+        await CheckAsync(core, "workspace");
+        await CheckRoomAsync(core, environment, parent, id);
         await core.ExecuteScriptAsync("document.querySelector('header.studio-top [aria-label=\"Settings\"]').click()");
         await WaitAsync(core, "document.querySelector('[data-desktop-update] button')");
         await core.ExecuteScriptAsync("document.querySelector('[data-desktop-update] button').click()");
@@ -132,6 +212,12 @@ internal static class Smoke
             Array.from(document.querySelectorAll('[data-bible-pane] button')).find(b=>b.textContent.trim()==='Markdown').click();
             """);
         await WaitAsync(core, "document.querySelector('textarea[data-markdown-source=\"section\"]')");
+        if (denied.Count != 0) throw new Exception("External requests blocked: " + string.Join(", ",denied));
+        if (failures.Count != 0) throw new Exception("Packaged resources failed: " + string.Join(", ",failures));
+        if (loaded.Count == 0) throw new Exception("No packaged scripts observed");
+        File.WriteAllText(Path.Combine(Program.Data,"runtime-check.json"), JsonSerializer.Serialize(new {
+            assets, guest = true, externalRequests = denied.Count, scripts = loaded.Count
+        }));
         await core.ExecuteScriptAsync("""
             {
               const field=document.querySelector('textarea[data-markdown-source="section"]');
