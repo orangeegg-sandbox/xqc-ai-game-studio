@@ -62,9 +62,11 @@ await fixture(async ({ page, click, button, root, save, shot }) => {
   await save();
   const before = state();
   assert.equal(before.plan.boards[0].cards[0].title, 'Local-only compass');
-  for (const [tab, heading] of [['Tasks','Studio task board'],['Assets','Asset library'],['Game UI','Design your first screen'],['Animations','Sprite animation'],['Sounds','No sounds yet']]) {
+  for (const [tab, heading] of [['Tasks','Studio task board'],['Assets','Asset library'],['Game UI','Design your first screen'],['Animations','Make a sprite clip'],['Sounds','No sounds yet']]) {
     await go(tab);
     await page.getByRole('heading',{name:heading,exact:true}).waitFor();
+    if (tab === 'Animations') await button('New clip').waitFor();
+    if (tab === 'Sounds') await button('Event mixer').waitFor();
     await page.locator('[data-loading-workspace]').waitFor({ state: 'hidden' });
     assert.equal(new URL(page.url()).searchParams.get('project'), id);
     assert.equal(await page.locator('.studio-demo-notice').count(),0);

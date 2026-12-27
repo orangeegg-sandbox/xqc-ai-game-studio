@@ -31,7 +31,13 @@ export function useBiblePanes(project: string | undefined, docs: BibleDoc[], tar
         /* Browser preferences are optional. */
       }
     }
-    return { root: page(0, docs[0].id, project ? 'edit' : 'preview'), active: 0 };
+    // Mount the requested document directly. Creating every Overview
+    // editor only to destroy it again was expensive on each tab change.
+    const key = target?.id.replace(/^sb-/, 'sec-');
+    const initial = key && docs.find((d) => d.id === key || d.sections.some((s) => s.id === key));
+    const root = page(0, initial ? initial.id : docs[0].id, project ? 'edit' : 'preview');
+    if (initial && initial !== docs[0]) root.history.push(docs[0].id);
+    return { root, active: 0 };
   });
   const [maximized, maximize] = useState(false);
   const panes = leaves(layout.root);

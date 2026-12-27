@@ -54,6 +54,7 @@ import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
 import {objectInfo} from '../../projects/objects.mjs';
 import { ActivityBadge, CardPictures, CreationChoices, type CreationChoice } from '../projects/CardActivity';
 import { boardChain } from '../../projects/board-data.mjs';
+import { boardWindow, inWindow, largeBoard, dragPositions, placeCards } from '../../projects/canvas-window.mjs';
 import {ObjectCard} from '../projects/ObjectCard';
 import { message, uid, upload, type Board } from '../projects/api';
 import { useImageUrls } from '../projects/ui';
@@ -131,7 +132,7 @@ interface CanvasBoard {
 
 // Map only trusted, durable fields between the project's format and the
 // existing interactive board. Media URLs live only as long as this tab.
-function openBoard(board: Board, urls: Record<string, string>): CanvasBoard {
+function openBoard(board: Board): CanvasBoard {
   return {
     localBoard: board,
     id: board.id,
@@ -161,7 +162,6 @@ function openBoard(board: Board, urls: Record<string, string>): CanvasBoard {
         userCreated: true,
         blob: c.image ?? undefined,
         mediaKind: c.image ? 'image' : undefined,
-        image: c.image ? urls[c.image] : undefined,
         selectedByBoss: c.picked,
         crossedOut: c.crossed,
       };
@@ -923,12 +923,11 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     'last-lantern': 'll-world',
     'space-hoops': 'sh-court',
   });
-  const previews=useSceneArt(local?.id,local?.plan,undefined,'cards');
   const localBoards = local?.plan.boards;
-  const urls = useImageUrls(local?.id, localBoards?.flatMap((b) => b.cards.map((c) => c.image)) ?? []);
+  const previews = useSceneArt(local?.id, local?.plan, undefined, 'cards');
   const gameBoards = useMemo(
     () => localBoards?.map(b=>{
-      const board=openBoard(b,urls);
+      const board=openBoard(b);
       if(local)for(const node of board.nodes)if(node.reference){
         const source=objectInfo(local.plan,node.reference);
         node.referenceName=source?.title;
@@ -936,7 +935,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       }
       return board;
     }) ?? demoBoards![gameId],
-    [localBoards,local?.plan.sections,local?.plan.assets,local?.plan.scenes,local?.plan.rules, urls, demoBoards, gameId]
+    [localBoards,local?.plan.sections,local?.plan.assets,local?.plan.scenes,local?.plan.rules, demoBoards, gameId]
   );
   const edit = local?.edit;
   const selectBoard = local?.selectBoard;
@@ -972,30 +971,13 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   // Measure content in board coordinates, before the viewport zoom. The
   // heights affect arrows and hit testing only, never the saved card data.
   const [heights, measure] = useState<Record<string,number>>({});
-  const measureKey = currentBoard.nodes.map(n=>n.id).join('|');
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    if (!viewport) return;
-    const observer = new ResizeObserver(entries => {
-      measure(previous => {
-        const next = {...previous};
-        let changed=false;
-        for (const {target} of entries) {
-          const el = target as HTMLElement;
-          const key = el.dataset.cardBox;
-          if (key && el.offsetHeight && previous[key] !== el.offsetHeight) {
-            next[key] = el.offsetHeight;
-            changed=true;
-          }
-        }
-        return changed ? next : previous;
-      });
-    });
-    viewport.querySelectorAll<HTMLElement>('[data-card-box]').forEach(el=>observer.observe(el));
-    return () => observer.disconnect();
-  },[measureKey,activeBoardId]);
-  const nodes = useMemo(() => currentBoard.nodes.map(n => heights[n.id] ?
-    {...n,measuredHeight:heights[n.id]} : n), [currentBoard.nodes,heights]);
+  type Positions = Map<string, { x: number; y: number }>;
+  const [moving, movePreview] = useState<Positions>();
+  const nodes = useMemo(() => currentBoard.nodes.map((n) => {
+    const pos = moving?.get(n.id);
+    return heights[n.id] || pos ? {...n, ...pos, measuredHeight:heights[n.id]} : n;
+  }), [currentBoard.nodes, heights, moving]);
+  const windowed = !!local && nodes.length >= largeBoard;
   const edges = currentBoard.edges;
   const strokes = currentBoard.strokes;
 
@@ -1006,7 +988,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           (p) => ({
             ...p,
             boards: p.boards.map((b) =>
-              b.id === activeBoardId ? saveBoard(updater(openBoard(b, urls))) : b
+              b.id === activeBoardId ? saveBoard(updater(openBoard(b))) : b
             ),
           }),
           batch
@@ -1021,7 +1003,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         );
       }
     },
-    [gameId, activeBoardId, edit, urls]
+    [gameId, activeBoardId, edit]
   );
 
   const setNodes = useCallback(
@@ -1090,6 +1072,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
 
   // Dragging cards freely
   const nodeDragRef = useRef<{
+    board: string;
+    end?: Positions;
     ids: string[];
     startClientX: number;
     startClientY: number;
@@ -1251,13 +1235,13 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     const observer = new ResizeObserver(() => {
       setViewportSize({ w: vp.clientWidth, h: vp.clientHeight });
       setDockHeight(dockRef.current?.offsetHeight ?? 0);
-      if (Math.abs(vp.clientWidth - previous) > 150 && !highlightNodeIdRef.current) fitAll();
+      if (!windowed && Math.abs(vp.clientWidth - previous) > 150 && !highlightNodeIdRef.current) fitAll();
       previous = vp.clientWidth;
     });
     observer.observe(vp);
     if (dockRef.current) observer.observe(dockRef.current);
     return () => observer.disconnect();
-  }, [fitAll]);
+  }, [fitAll,windowed]);
 
   // Initial Fit All on game/board change ONLY when highlightNodeId is NOT set and not suppressed
   useEffect(() => {
@@ -2005,8 +1989,24 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     [connectingFromId, editingNoteId,deleteCards]
   );
 
-  const handleUpdateNodeField = (nodeId: string, patch: Partial<BoardNode>) => {
-    setNodes((prev) => prev.map((n) => (n.id === nodeId ? { ...n, ...patch } : n)),nodeId+Object.keys(patch).join());
+  const handleUpdateNodeField = (nodeId: string, patch: Partial<Pick<BoardNode,'title'|'caption'|'body'>>) => {
+    const batch = nodeId + Object.keys(patch).join();
+    if (!edit) {
+      setNodes((prev) => prev.map((n) => (n.id === nodeId ? { ...n, ...patch } : n)), batch);
+      return;
+    }
+    // Keep the other records intact. Editing one title should not clone the
+    // board's entire card and edge set or normalise a teammate's fields.
+    edit((plan) => {
+      const board = plan.boards.find(b => b.id === activeBoardId);
+      const item = board?.cards.find(c => c.id === nodeId);
+      if (!board || !item) return plan;
+      const title = (patch.caption ?? patch.title ?? item.title).slice(0,160);
+      const text = patch.body ?? item.text;
+      if (text === item.text && title === item.title) return plan;
+      const cards = board.cards.map(c => c === item ? {...item, title, text} : c);
+      return {...plan, boards: plan.boards.map(b => b === board ? {...board, cards} : b)};
+    }, batch);
   };
 
   const handleCreateConnection = useCallback(
@@ -2151,7 +2151,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   // Start dragging a card (or clicking to connect / select)
   const handleNodeMouseDown = (e: React.MouseEvent, node: BoardNode) => {
     if (isDrawingToolActive) return;
-    if (spacePressed || activeTool === 'pan') return;
+    if (spacePressed || activeTool === 'pan' || e.button !== 0) return;
     e.stopPropagation();
 
     if (activeTool === 'connect' || connectingFromId) {
@@ -2174,6 +2174,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       if (n) origins[id] = { x: n.x, y: n.y };
     }
     nodeDragRef.current = {
+      board: activeBoardId,
       ids: dragIds,
       startClientX: e.clientX,
       startClientY: e.clientY,
@@ -2336,7 +2337,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       return;
     }
 
-    if (nodeDragRef.current) {
+    if (nodeDragRef.current && (e.buttons & 1)) {
       const drag = nodeDragRef.current;
       const dxScreen = e.clientX - drag.startClientX;
       const dyScreen = e.clientY - drag.startClientY;
@@ -2344,6 +2345,11 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
       drag.moved = true;
       const dxWorld = dxScreen / scale;
       const dyWorld = dyScreen / scale;
+      if (edit) {
+        drag.end = dragPositions(drag.origins, dxWorld, dyWorld);
+        movePreview(drag.end);
+        return;
+      }
       const idSet = new Set(drag.ids);
       setNodes((prev) =>
         prev.map((n) => {
@@ -2394,9 +2400,20 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     const bgClick = bgClickStartRef.current;
     bgClickStartRef.current = null;
     if (nodeDragRef.current) {
-      const wasMoved = nodeDragRef.current.moved;
+      const drag = nodeDragRef.current;
+      const wasMoved = drag.moved;
+      if (edit && drag.end) {
+        const end = drag.end;
+        drag.end = undefined;
+        movePreview(undefined);
+        edit((p) => {
+          const next = placeCards(p,drag.board,drag.origins,end);
+          if (!next) local?.notify(ui('A card moved or was removed. Drag again.'));
+          return next ?? p;
+        });
+      }
       window.setTimeout(() => {
-        if (nodeDragRef.current && nodeDragRef.current.moved === wasMoved) {
+        if (nodeDragRef.current === drag) {
           nodeDragRef.current = null;
         }
       }, 0);
@@ -2480,6 +2497,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
             d: `M ${x1} ${y1} C ${x1} ${cy1}, ${x2} ${cy2}, ${x2} ${y2}`,
             mx: (x1 + x2) / 2,
             my: (y1 + y2) / 2,
+            width: Math.abs(x2-x1),
+            height: Math.abs(y2-y1)+72,
           };
         }
 
@@ -2496,10 +2515,51 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           d: `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`,
           mx: (x1 + x2) / 2,
           my: (y1 + y2) / 2,
+          width: Math.abs(x2-x1)+68,
+          height: Math.abs(y2-y1),
         };
       })
-      .filter(Boolean) as (BoardEdge & { d: string; mx: number; my: number })[];
+      .filter((edge) => edge !== null);
   }, [nodes, edges]);
+
+  const area = windowed ? boardWindow(pan, scale, viewportSize) : undefined;
+  // A route can cross the viewport even if neither end is visible. Include
+  // its Bézier control points when testing the bounding rectangle.
+  const visibleEdges = !area ? edgePaths : edgePaths.filter((edge) =>
+    inWindow(area,edge.mx-edge.width/2,edge.my-edge.height/2,edge.width,edge.height)
+  );
+  // Keep a focused editor mounted while panning and during IME composition.
+  // The margin allows for ports and cards still awaiting a first measurement.
+  const visibleNodes = !area ? nodes : nodes.filter((node) =>
+    node.id === editingNoteId || node.id === autoFocusNodeId || node.id === branchMenu?.nodeId ||
+    (selectedNodeIds.length === 1 && node.id === selectedNodeIds[0]) ||
+    inWindow(area, node.x, node.y, node.w, node.measuredHeight ?? Math.max(estimateNodeHeight(node), 640))
+  );
+  const measureKey = visibleNodes.map(n => n.id).join('|');
+  // Resolve direct image references only after windowing. Keep object URLs
+  // out of the board records and release them when their cards leave view.
+  const urls = useImageUrls(local?.id, visibleNodes.map((node) => node.blob));
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const observer = new ResizeObserver(entries => {
+      measure(previous => {
+        let next=previous;
+        for (const {target} of entries) {
+          const el = target as HTMLElement;
+          const key = el.dataset.cardBox;
+          const height = el.offsetHeight;
+          if (key && height && previous[key] !== height) {
+            if(next===previous)next={...previous};
+            next[key] = height;
+          }
+        }
+        return next;
+      });
+    });
+    viewport.querySelectorAll<HTMLElement>('[data-card-box]').forEach(el=>observer.observe(el));
+    return () => observer.disconnect();
+  },[measureKey,activeBoardId]);
 
   const connectingPreviewLine = useMemo(() => {
     if (!connectingFromId || !connectCursorWorld) return null;
@@ -3390,7 +3450,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
               </marker>
             </defs>
 
-            {edgePaths.map((edge) => (
+            {visibleEdges.map((edge) => (
               <path
                 key={edge.id}
                 d={edge.d}
@@ -3416,7 +3476,8 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           </svg>
 
           {/* Canvas Cards */}
-          {nodes.map((node) => {
+          {visibleNodes.map((record) => {
+            const node = record.blob ? {...record, image: urls[record.blob]} : record;
             const isSelected = selectedNodeIds.includes(node.id);
             const isConnectingSource = connectingFromId === node.id;
 
@@ -3929,6 +3990,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 onMouseDown={(e) => handleNodeMouseDown(e, node)}
                 onClick={(e) => handleNodeClick(e, node)}
                 style={{ left: node.x, top: node.y, width: node.w }}
+                data-card-box={node.id}
                 className="group absolute cursor-grab active:cursor-grabbing"
               >
                 {renderConnectionPorts(node)}{badge}
@@ -4222,6 +4284,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
           {edgePaths.map((edge) => {
             if (!edge.userCreated) return null;
             const isEditing = editingEdgeId === edge.id;
+            if (!isEditing && area && !inWindow(area, edge.mx-160,edge.my-32,320,64)) return null;
             const hasLabel = Boolean(edge.label && edge.label.trim().length > 0);
             if (!isEditing && !hasLabel) return null;
 

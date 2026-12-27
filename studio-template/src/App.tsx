@@ -305,7 +305,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   // the work surface. Keep them usable beside Chat on laptop-sized windows.
   const compactEditor = local && ((uiOpen && !liveLayout) || (spritesOpen && local.assetLibrary) ||
     (soundsOpen && !local.usesSoundMix) || (motionOpen && local.usesClips));
-  const focusDrawer =
+  const focusDrawer = !!(local?.chat && mainWidth && mainWidth <= 690) ||
     docked &&
     !reviewing &&
     mainWidth - dockSize < (compactEditor ? 520 : uiOpen || motionOpen || soundsOpen || planning ? 740 : 1050) &&

@@ -99,6 +99,22 @@
 }
 .ct-heading .chat-location[data-layer='true'] small { max-width: 100%; }
 .ct-heading .chat-location[data-layer='true'] small::after { content: none; }
+@container thread (width < 345px) {
+  .ct-chat .ct-heading:has(.chat-location) {
+    height: auto;
+  }
+  .ct-heading .chat-location {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .ct-heading .chat-location small {
+    max-width: 100%;
+  }
+  .ct-heading .chat-location small::after {
+    content: none;
+  }
+}
 .ct-heading .chat-scope .ic {
   width: 19px;
   height: 19px;

@@ -181,6 +181,7 @@ export const traditional = {
   'Layer limit reached': '已達圖層上限',
   'Arrow keys move · Shift moves 10 px': '方向鍵移動 · 按住 Shift 移動 10 像素',
   'Drag to move · Use the corner to resize': '拖曳移動 · 拉動角落調整大小',
+  'A card moved or was removed. Drag again.': '有卡片已被移動或移除，請重新拖曳。',
   'Click a linked button to open another screen.': '按下已連結的按鈕前往另一個畫面。',
   'Choose an image': '選擇圖片',
   'Hide layer': '隱藏圖層',

@@ -1,4 +1,6 @@
 import {
+  memo,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -207,6 +209,98 @@ function Filters({ book }: { book: Book }) {
 
 const dragType = 'application/x-studio-bible-document';
 
+type TreeEvents = {
+  select: Book['select'];
+  split: Book['actions']['split'];
+  toggle: (id: string) => void;
+  start: (id: string) => void;
+  keys: (e: KeyboardEvent<HTMLButtonElement>, id: string, expanded: boolean, children: boolean) => void;
+};
+
+// A keystroke updates the document body, rarely the tree labels. Keep
+// untouched rows out of reconciliation while commands follow the active pane.
+const PageButtons = memo(function PageButtons({
+  id,
+  title,
+  label,
+  active,
+  childPages,
+  expanded,
+  filtering,
+  color,
+  tag,
+  hidden,
+  events,
+  context,
+  more,
+}: {
+  id: string;
+  title: string;
+  label: string;
+  active: boolean;
+  childPages: boolean;
+  expanded: boolean;
+  filtering: boolean;
+  color?: string;
+  tag?: string;
+  hidden?: boolean;
+  events: RefObject<TreeEvents>;
+  context: Book['actions']['context'];
+  more: Book['actions']['more'];
+}) {
+  const ui = useText();
+  return (
+    <>
+      {childPages ? (
+        <button
+          type="button"
+          className="bn-fold"
+          aria-expanded={expanded}
+          disabled={filtering}
+          aria-label={ui(expanded ? 'Collapse' : 'Expand') + ' · ' + label}
+          onClick={() => events.current.toggle(id)}
+        >
+          <ChevronRight />
+        </button>
+      ) : (
+        <span className="bn-spacer" />
+      )}
+      <button
+        type="button"
+        className="bn-page"
+        data-page={id}
+        aria-current={active ? 'page' : undefined}
+        aria-label={label}
+        title={label}
+        {...context(id)}
+        onClick={(event) => {
+          const { split, select } = events.current;
+          if (event.altKey && split) split(event.shiftKey ? 'down' : 'right', id);
+          else select(id);
+        }}
+        onKeyDown={(e) => {
+          context(id).onKeyDown?.(e);
+          if (!e.defaultPrevented) events.current.keys(e, id, expanded, childPages);
+        }}
+      >
+        <i style={{ background: color }} title={tag} />
+        <span>{label}</span>
+        {hidden && <EyeOff />}
+      </button>
+      <span className="bn-actions">
+        <button
+          aria-label={ui('Add child document') + ' · ' + label}
+          title={ui('Add child document')}
+          onClick={() => events.current.start(id)}
+        >
+          <Plus />
+        </button>
+        {more({ id, title })}
+      </span>
+    </>
+  );
+});
+
 export function DocumentTree({
   book,
   storage,
@@ -286,6 +380,11 @@ export function DocumentTree({
     } else return;
     e.preventDefault();
   }
+  const commands = { select: book.select, split: actions.split, start, keys, toggle };
+  const events = useRef<TreeEvents>(commands);
+  useLayoutEffect(() => {
+    events.current = commands;
+  });
   const canDrop = (id: string) =>
     drag && drag !== id && graph.parent.get(drag) !== id && !ancestors(graph, id).includes(drag);
   function branch(id: string, depth: number): React.ReactNode {
@@ -333,51 +432,21 @@ export function DocumentTree({
             dragOver('');
           }}
         >
-          {children.length > 0 ? (
-            <button
-              type="button"
-              className="bn-fold"
-              aria-expanded={expanded}
-              disabled={filter.active}
-              aria-label={ui(expanded ? 'Collapse' : 'Expand') + ' · ' + label}
-              onClick={() => toggle(id)}
-            >
-              <ChevronRight />
-            </button>
-          ) : (
-            <span className="bn-spacer" />
-          )}
-          <button
-            type="button"
-            className="bn-page"
-            data-page={id}
-            aria-current={active.id === id ? 'page' : undefined}
-            aria-label={label}
-            title={label}
-            {...actions.context(id)}
-            onClick={(event) => {
-              if (event.altKey && actions.split) actions.split(event.shiftKey ? 'down' : 'right', id);
-              else book.select(id);
-            }}
-            onKeyDown={(e) => {
-              actions.context(id).onKeyDown?.(e);
-              if (!e.defaultPrevented) keys(e, id, expanded, !!children.length);
-            }}
-          >
-            <i style={{ background: tag?.color }} title={tag?.name} />
-            <span>{label}</span>
-            {local?.policy.hidden.has(id) && <EyeOff />}
-          </button>
-          <span className="bn-actions">
-            <button
-              aria-label={ui('Add child document') + ' · ' + label}
-              title={ui('Add child document')}
-              onClick={() => start(id)}
-            >
-              <Plus />
-            </button>
-            {actions.more(doc)}
-          </span>
+          <PageButtons
+            id={id}
+            title={doc.title}
+            label={label}
+            active={active.id === id}
+            childPages={!!children.length}
+            expanded={expanded}
+            filtering={filter.active}
+            color={tag?.color}
+            tag={tag?.name}
+            hidden={local?.policy.hidden.has(id)}
+            events={events}
+            context={actions.context}
+            more={actions.more}
+          />
         </div>
         {expanded && <ul>{children.map((child) => branch(child, depth + 1))}</ul>}
       </li>

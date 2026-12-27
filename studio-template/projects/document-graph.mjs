@@ -3,6 +3,25 @@ import { marked } from 'marked';
 // Documents created by earlier versions only have links. A manual position
 // takes precedence, null means a top-level page, and absence means automatic.
 const key = (value) => value.trim().toLowerCase();
+// Parsed Markdown is immutable in the editor. Cache names, never resolved
+// document IDs, so a rename or a new page still updates every backlink.
+const linkNames = new WeakMap();
+function wikiNames(text, found) {
+  for (const match of text.matchAll(/\[\[\s*([^|\]\n]+?)(?:\|[^\]\n]*)?\]\]/g))
+    found.add(key(match[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')));
+}
+function markdownNames(markdown) {
+  if (!markdown.source.includes('[[')) return [];
+  let found = linkNames.get(markdown.tokens);
+  if (!found) {
+    found = new Set();
+    marked.walkTokens(markdown.tokens, (t) => {
+      if (t.type === 'text' && !t.tokens) wikiNames(t.text, found);
+    });
+    linkNames.set(markdown.tokens, found);
+  }
+  return found;
+}
 export function documentGraph(docs) {
   const ids = /** @type {string[]} */ (docs.map((d) => d.id));
   const names = new Map();
@@ -16,32 +35,21 @@ export function documentGraph(docs) {
     children = lists();
   for (const doc of docs) {
     const links = new Set();
-    function read(text) {
-      for (const match of text.matchAll(/\[\[\s*([^|\]\n]+?)(?:\|[^\]\n]*)?\]\]/g)) {
-        const target = names.get(
-          key(match[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')),
-        );
-        if (target && target !== doc.id) links.add(target);
-      }
-    }
+    const wanted = new Set();
     for (const section of doc.sections) {
-      if (section.markdown) {
-        if (section.markdown.source.includes('[[')) {
-          marked.walkTokens(section.markdown.tokens, (t) => {
-            if (t.type === 'text' && !t.tokens) read(t.text);
-          });
-        }
-      } else read(section.summary ?? '');
-      for (const b of section.bullets ?? []) read((b.lead ?? '') + ' ' + b.text);
+      if (section.markdown) for (const name of markdownNames(section.markdown)) wanted.add(name);
+      else wikiNames(section.summary ?? '', wanted);
+      for (const b of section.bullets ?? []) wikiNames((b.lead ?? '') + ' ' + b.text, wanted);
+    }
+    for (const name of wanted) {
+      const target = names.get(name);
+      if (target && target !== doc.id) links.add(target);
     }
     // Use stable document order for equal-distance paths, independent of
     // headings, formatting, filter state and the order of repeated links.
-    for (const id of ids)
-      if (links.has(id)) {
-        outgoing.get(doc.id).push(id);
-        incoming.get(id).push(doc.id);
-      }
+    for (const id of links) incoming.get(id).push(doc.id);
   }
+  for (const id of ids) for (const from of incoming.get(id)) outgoing.get(from).push(id);
 
   const home = ids[0];
   const parent = /** @type {Map<string, string | null>} */ (new Map([[home, null]]));
