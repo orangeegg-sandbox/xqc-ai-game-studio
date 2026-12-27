@@ -96,6 +96,8 @@ For a shorter exercise, open **My projects** to create a local copy of one of th
 
 ## Agents and engine support
 
+**Working on pixel art?** Attach a `SKILL.md` in Chat and type `Add this project skill`. Save a rule with `/rule Character height = 64 px`. Try asking for a 96 px hero. Studio pauses for a decision, even in Auto. [Project Intelligence, native skill previews and resumable plans](docs/project-intelligence.md)
+
 **Working on your game?** Open **My projects → ⋯ → Open in File Explorer**. In that folder, start with `AGENTS.md` or `CLAUDE.md`, then open `.gamestudio/README.md` for the design index and Canvas references. Edit [Game Bible Markdown](docs/project-files.md) in `.gamestudio/game-bible/`. Studio imports compatible edits automatically and shows conflicts for review.
 
 **Working on Studio itself?** The [repository's AGENTS.md](AGENTS.md) maps features to implementation files and checks. Keep private game folders separate from the application source.
@@ -115,7 +117,7 @@ New Claude Code conversations normally keep a separate native transcript. Use th
 | Goal | In Studio |
 | --- | --- |
 | Check an existing scene | [Project connections → Open existing game](docs/engine-bridge.md) inspects a local folder. Run and capture Godot scenes or a static Three.js build. Compare two sizes, edit a supported Godot property and restore it. |
-| Implement a requirement | [Game Bible → Implement in game](docs/game-code.md) opens the file picker. Review a Codex proposal or edit locally, apply the displayed changes and verify them in the game. |
+| Implement a requirement | [Game Bible → Implement in game](docs/game-code.md) opens the file picker. Check local impact, choose a configured code provider or edit locally, then review the proposed changes and test them in the game. |
 | Bring a screenshot and values back | [Capture kits](docs/engine-bridge.md) include helpers for Unity, Unreal and custom engines. Import the returned PNG and report alongside the design. |
 | Deliver selected assets | [Engine files](docs/guide.md#plan-a-scene-and-hand-it-to-another-agent) exports the chosen candidates, data and optional starter projects. |
 

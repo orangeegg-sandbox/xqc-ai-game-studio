@@ -4,6 +4,10 @@
 
 ## What changed after the walkthrough
 
+The [project intelligence walkthrough](project-intelligence.md) uses two isolated games to check a skill, native installation, an externally edited design rule and one-time exceptions. The [browser test](../studio-template/scripts/check-project-skills.mjs) also follows the next unchecked task step after a reload. Skill and code-provider tests use simulated replies. The native test writes a real project-local Markdown file, checks it and removes it. Discovery inside a particular coding tool depends on that tool's version and trust settings.
+
+With disposable profiles, Codex CLI 0.180.0 listed the installed sample as an enabled repository skill and Claude Code 2.1.358 listed its project command. Both omitted it in a second project and after removal. These checks read local metadata without a model turn.
+
 The test started with a blank project and no connected engine. Two people designed a menu, discussed a specific layer, and checked which changes another editor could see. The separate Hotaru game served as a regression check for live editing.
 
 | Finding | Change | How to check |

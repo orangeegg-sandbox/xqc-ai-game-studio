@@ -228,6 +228,10 @@ Click the diagonal arrows beside **×** to give the conversation the entire Stud
 - Chat fills the current Studio window. **Dock** returns to the previous width and workspace. Closing Chat keeps the draft in this tab. Save any unsent text separately before refreshing the page or quitting Studio.
 - An invited editor can expand the shared chat. The host’s private conversations stay out of the guest window.
 
+## Keep a workflow and its rules with one game
+
+Open **Settings → Skills & rules** or type `/skills` in Chat. Attach a Markdown reading and type `Add this project skill`. Try `/rule Character height = 64 px` to save a confirmed value in Game Bible. The [project intelligence walkthrough](project-intelligence.md) covers automatic matches, one-time exceptions, native installation for Codex and Claude Code, and resuming an implementation plan from Tasks.
+
 ## Write a formatted chat message
 
 In a saved project, open **Chat**. Type `##` and a space for a heading or `-` and a space for a bullet. **Shift+Enter** continues a list or starts a new line. Press **Tab** on the new item to nest it and **Shift+Tab** to move it back. **Enter** sends the message.
@@ -500,6 +504,8 @@ npm run check:workspace
 npm run check:usage
 npm run check:chat-panel
 npm run check:chat-panel -- --dev
+npm run check:project-skills
+npm run check:project-skills -- --dev
 npm run check:chat-access
 npm run check:collaboration
 npm run check:shared-roles
