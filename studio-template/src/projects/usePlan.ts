@@ -2,6 +2,7 @@ import { retainLinks } from '../../projects/design.mjs';
 import { mergePlans } from '../../projects/shared-plan.mjs';
 import { textNow } from '../language';
 import { useSharing } from './Sharing';
+import { saveOnClose } from './desktopBridge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   api,
@@ -298,6 +299,11 @@ export function usePlan(initial: Project) {
       document.removeEventListener('visibilitychange', hide);
     };
   }, [dirty, project.plan, error, flush]);
+  useEffect(() => saveOnClose(async () => {
+    if (conflict.current || error) return false;
+    await flush();
+    return saved.current === latest.current.plan && !conflict.current;
+  }), [flush, error]);
   const exportDraft = () => backup(latest.current);
   return {
     project,

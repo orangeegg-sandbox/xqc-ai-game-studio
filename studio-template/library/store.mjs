@@ -14,12 +14,13 @@ function verified(id, pack) {
 
 function stateFile(id, root) {
   source(id);
+  if (typeof root === 'object') return join(root.storage, 'library', id + '.json');
   // The cache lives outside Vite's served root and outside all active skill directories.
   return resolve(root, '../.studio/library', id + '.json');
 }
 
 function bundled(id, root) {
-  const file = join(root, 'library/snapshots', id + '.json');
+  const file = join(typeof root === 'object' ? root.source : root, 'library/snapshots', id + '.json');
   return verified(id, JSON.parse(readFileSync(file, 'utf8')));
 }
 
