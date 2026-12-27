@@ -7,6 +7,7 @@ import { screenSummary, paintedLayers } from './screen-layout.mjs';
 import { tagsOf } from './tags.mjs';
 import { boardPath, canvasSummary } from './board-data.mjs';
 import { soundInfo } from './sounds.mjs';
+import { creativeRows } from './creative.mjs';
 import { objectInfo, resolvedFeature, sectionText, checksFor } from './objects.mjs';
 import { checkDesign } from './intelligence.mjs';
 import { findings, traditionalFindings } from './findings.mjs';
@@ -63,6 +64,10 @@ export function selectionContext(plan, target, connection) {
     };
   }
   const { kind, id } = target;
+  if (kind === 'clip' || kind === 'cue') {
+    const row = creativeRows(plan).find((r) => r.id === id && r.kind === kind);
+    if (row) return { kind, title: row.title, detail: row.detail, text: row.body.slice(0, 2400) };
+  }
   if (kind === 'feature') {
     const s = plan.scenes.find((s) => s.room?.features.some((f) => f.id === id));
     const raw = s?.room.features.find((f) => f.id === id);

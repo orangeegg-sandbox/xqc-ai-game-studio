@@ -53,6 +53,7 @@ import type { AttachedMedia } from './components/FloatingPromptBox';
 
 const Sounds = lazy(()=>import('./projects/Sounds'));
 const Animations = lazy(()=>import('./projects/Animations'));
+const Creative = lazy(()=>import('./projects/Creative'));
 const WorldEditor = lazy(() => import('./projects/WorldEditor'));
 const IntelligenceView = lazy(() => import('./projects/IntelligenceView'));
 const AssetLibrary=lazy(()=>import('./projects/AssetLibrary'));
@@ -292,7 +293,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   // The project library and screen editor can reflow their inspectors below
   // the work surface. Keep them usable beside Chat on laptop-sized windows.
   const compactEditor = local && ((uiOpen && !liveLayout) || (spritesOpen && local.assetLibrary) ||
-    (soundsOpen && !local.usesSoundMix));
+    (soundsOpen && !local.usesSoundMix) || (motionOpen && local.usesClips));
   const focusDrawer =
     docked &&
     !reviewing &&
@@ -348,7 +349,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       if(target) {closeDocks();local?.selectTask(target);}
     }
     if (tab === 'sounds') {
-      if(local&&!local.usesSoundMix&&target)local.selectAudio(target);
+      if(local&&!local.usesSoundMix&&target){
+        const event=local.plan.creative?.events.find(e=>e.id===target);
+        local.showMixer(!!event);
+        if(event)local.selectCue(target);else local.selectAudio(target);
+      }
       else {const id=soundEvents.find(key=>key===target);if(id)local?.selectSound(id);}
     }
     if(local&&target&&tab==='gallery'&&local.plan.assets?.some(a=>a.id===target)){
@@ -356,7 +361,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     }
     if(local&&target&&(tab==='gallery'||tab==='anim-mocap')){
       const actor=local.plan.sprites?.characters.find(c=>c.id===target);
-      if(actor){local.showAssetLibrary(false);local.setActorView({character:actor.id,version:''});local.setMotion({clip:0,from:0,to:0});}
+      if(actor){local.showClips(false);local.showAssetLibrary(false);local.setActorView({character:actor.id,version:''});local.setMotion({clip:0,from:0,to:0});}
+      if(tab==='anim-mocap'&&local.plan.creative?.clips.some(c=>c.id===target)){
+        local.showClips(true);local.selectClip(target);
+      }
     }
     if (tab === 'ui-hud') {
       if(local && !liveLayout && target) local.selectScreenDesign(target);
@@ -501,7 +509,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       url.searchParams.delete('game');
       if(spritesOpen&&!reviewing&&local.assetLibrary)url.searchParams.set('asset',local.asset||local.plan.assets?.[0]?.id||'library');
       else url.searchParams.delete('asset');
-      if(soundsOpen&&!reviewing&&!local.usesSoundMix&&local.audioAsset)url.searchParams.set('audio',local.audioAsset.id);
+      if(soundsOpen&&!reviewing&&!local.usesMixer&&!local.usesSoundMix&&local.audioAsset)url.searchParams.set('audio',local.audioAsset.id);
       else url.searchParams.delete('audio');
       if(tasksOpen&&!reviewing&&local.plan.tasks?.some(t=>t.id===local.task))url.searchParams.set('task',local.task);
       else url.searchParams.delete('task');
@@ -527,6 +535,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       attr('point', view === 'world' && local.roomMode === 'room' && local.point);
       attr('report', view === 'intelligence' && local.insight);
       attr('subject', view === 'intelligence' && local.subject);
+      attr('clip', view === 'anim-mocap' && local.usesClips && (local.clip?.id || 'clips'));
+      attr('event', view === 'sounds' && local.usesMixer && (local.cue?.id || 'mixer'));
       if (reviewing && local.reviewId) url.searchParams.set('review', local.reviewId);
       else url.searchParams.delete('review');
     } else {
@@ -549,6 +559,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     reviewing, projectsOpen, uiOpen,liveLayout,local?.screenDesign?.id,local?.screenLayer,local?.audioAsset?.id,local?.hudScreen, local?.hudLayer, tasksOpen, local?.task,
     spritesOpen, local?.asset, local?.assetLibrary, local?.storyMode, local?.scene, local?.roomMode,
     local?.point, local?.insight, local?.subject,
+    local?.clip?.id, local?.cue?.id, local?.usesClips, local?.usesMixer,
   ]);
 
   // Apply Light/Dark class & persist to localStorage
@@ -1180,7 +1191,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {motionOpen && local&&<Animations local={local} darkMode={darkMode} assets={()=>{local.showAssetLibrary(false);navigate('gallery')}}/>}
+              {motionOpen && local && (local.usesClips
+                ? <Creative w={local} mode="clip" go={navigate}/>
+                : <Animations local={local} darkMode={darkMode} assets={()=>{local.showAssetLibrary(false);navigate('gallery')}}/>
+              )}
               {!local && activeTab === 'anim-mocap' && (
                 <AnimationMocapTab
                   activeGame={activeGame}
@@ -1207,7 +1221,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 />
               )}
 
-              {soundsOpen && local && (local.usesSoundMix
+              {soundsOpen && local && (local.usesMixer
+                ? <Creative w={local} mode="cue" go={navigate}/>
+                : local.usesSoundMix
                 ? <Sounds local={local} darkMode={darkMode}/>
                 : <AssetLibrary w={local} darkMode={darkMode} audioOnly />
               )}
@@ -1277,7 +1293,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   if(change.kind==='asset') local.reviewAssetPrompt(change.action==='prompt'?change.id:undefined);
                   if(change.kind==='animation'){
                     const c=local.plan.sprites?.characters.find(c=>c.versions.some(v=>v.id===change.id));
-                    if(c){local.setActorView({character:c.id,version:change.id});}
+                    if(c){local.showClips(false);local.setActorView({character:c.id,version:change.id});}
                   }
                   navigate(change.tab,change.id);
                 }}

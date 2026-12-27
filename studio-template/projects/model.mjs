@@ -9,6 +9,7 @@ import { roomSchema } from './world.mjs';
 import { intelligenceSchema, assetSchema, storyboardSchema, engineSchema, assetBlobs } from './design.mjs';
 import { taskSchema } from './targets.mjs';
 import { soundsSchema } from './sounds.mjs';
+import { creativeSchema, validateCreative } from './creative.mjs';
 import { z } from 'zod';
 import { hudScreen, hudWidth, hudWorkspace } from './hud.mjs';
 import { layerLimit, screenLayout, screenImages } from './screen-layout.mjs';
@@ -221,6 +222,7 @@ export const planSchema = z
     reviews: z.array(review).max(500),
     sprites: sprites.optional(),
     sounds: soundsSchema.optional(),
+    creative: creativeSchema.optional(),
     assets: z.array(assetSchema).max(300).optional(),
     storyboard: z.array(storyboardSchema).max(500).optional(),
     delivery: engineSchema.optional(),
@@ -258,6 +260,7 @@ export const planSchema = z
         check(e.from !== e.to && nodes.has(e.from) && nodes.has(e.to), 'Invalid connection');
     };
     ids(p.tasks ?? []);
+    validateCreative(p, ids, check);
     ids(p.sounds?.takes ?? []);
     const timed = new Set();
     for (const draft of p.timings ?? []) {

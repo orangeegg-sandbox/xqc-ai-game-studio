@@ -94,6 +94,7 @@ function allowed(room, path, method) {
       'sounds/clip',
       'sounds/import',
       'sounds/export',
+      'creative/export',
       'backup',
       'characters/timing',
       'assets/generate',

@@ -11,6 +11,7 @@ export { sectionText } from './objects.mjs';
 import { tagNames } from './sprite-sheet.mjs';
 import { events } from './hotaru-audio.mjs';
 import { soundInfo } from './sounds.mjs';
+import { creativeRows } from './creative.mjs';
 import { screenInfo, screens, contentKeys } from './hud-screens.mjs';
 
 const clean = (value) => String(value ?? '').trim();
@@ -37,6 +38,8 @@ export const areas = /** @type {const} */ ({
   character: 'Character sprites',
   hud: 'Game UI',
   animation: 'Animations',
+  clip: 'Sprite clips',
+  cue: 'Event mixer',
   sound: 'Sounds',
   task: 'Tasks',
   review: 'Compare',
@@ -185,6 +188,7 @@ export function sources(plan, hud) {
       type: a.kind,
       media: a.reference ? 1 : 0,
     });
+  for (const {kind, id, title, body, related} of creativeRows(plan)) add(kind, id, title, body, related);
   for (const a of plan.sprites?.characters ?? []) {
     add('character', a.id, a.name, a.slot + ' · ' + a.versions.length + ' versions');
     for (const [index, v] of a.versions.entries()) {
@@ -421,6 +425,8 @@ export function projectContext(plan, prompt, target, review, access) {
           rule: 6,
           task: 6,
           animation: 2,
+          clip: 3,
+          cue: 3,
           sound: 7,
           hud: 9,
         }[r.kind] ?? 1)
@@ -441,6 +447,8 @@ export function projectContext(plan, prompt, target, review, access) {
             ? shorten(body, score >= 30 ? 680 : 240)
             : '';
     const asset = kind === 'asset' ? assets.get(id) : undefined;
+    const clip = kind === 'clip' && score >= 30 ? plan.creative?.clips.find((c) => c.id === id) : undefined;
+    const cue = kind === 'cue' && score >= 30 ? plan.creative?.events.find((e) => e.id === id) : undefined;
     const screen =
       kind === 'section' && type === 'interface' && score >= 30
         ? plan.sections.find((s) => s.id === id)
@@ -458,6 +466,13 @@ export function projectContext(plan, prompt, target, review, access) {
       ...(kind === 'board' ? { cardCount: r.cardCount } : {}),
       ...(summary.length < body.length ? { excerpt: true } : {}),
       ...(versions?.length ? { versions } : {}),
+      ...(clip ? { frameCount: clip.times.length } : {}),
+      ...(cue ? {
+        master: cue.master,
+        tracks: cue.tracks.map(({id, gain, pitch, delay, muted}, i) => ({
+          id, number: i + 1, gain, pitch, delay, muted,
+        })),
+      } : {}),
       ...(screen ? { layout: layoutContext(screen, target?.id === id ? target.layer : undefined) } : {}),
       ...(kind === 'section' ? { document: owner.get(id), position: positions.get(id) } : {}),
       ...(plan.tagged?.[id]?.length ? { tags: tagsOf(plan, id).map((t) => t.name) } : {}),
@@ -593,7 +608,7 @@ export function defaultProjectScope(target, reference, prompt) {
   )
     return true;
   if (
-    ['animation', 'sound', 'character'].includes(target?.kind) &&
+    ['animation', 'sound', 'character', 'clip', 'cue'].includes(target?.kind) &&
     /\b(change|adjust|set|retime|slow|speed|louder|quieter|volume|pitch|delay|frames?|clip)\b|修改|音量|聲音|動畫|毫秒|調整|放慢/i.test(
       prompt,
     )

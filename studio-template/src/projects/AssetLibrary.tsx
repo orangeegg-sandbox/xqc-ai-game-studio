@@ -229,6 +229,7 @@ export default function AssetLibrary({ w, darkMode, audioOnly = false }: Props) 
       <header className="sf-line">
         <Icon />
         <h2>{ui(audioOnly ? 'Sounds' : 'Asset library')}</h2>
+        {audioOnly && <button className="sf-btn" onClick={() => w.showMixer(true)}>{ui('Event mixer')}</button>}
         {!audioOnly && (
           <button className="chat-link" onClick={() => w.showAssetLibrary(false)}>
             {ui('Character sprites')}
@@ -544,7 +545,7 @@ function AssetEditor({
         const data = await request(path + '/models', new Blob([file], { type: 'model/gltf-binary' }), signal);
         blob = (await data.json()).blob;
       } else if (audio) blob = (await importAudio(w.id, file)).sample;
-      else blob = (await upload(w.id, file)).blob;
+      else blob = (await upload(w.id, file, a.kind === 'sprite')).blob;
       signal.throwIfAborted();
       candidate(
         { blob },

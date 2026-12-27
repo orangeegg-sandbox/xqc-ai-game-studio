@@ -45,6 +45,8 @@ const sourceNames = {
   decision: 'Design decisions',
   sound: 'Sounds',
   animation: 'Animations',
+  clip: 'Sprite clips',
+  cue: 'Event mixer',
   hud: 'Game UI',
   review: 'Compare',
 } as const;
@@ -103,6 +105,10 @@ function taskName(link: TaskTarget, w: Workspace, ui: ReturnType<typeof useText>
       return ui(screenInfo[link.screen].name);
     case 'sound':
       return ui(soundInfo[link.id].title);
+    case 'clip':
+      return plan.creative?.clips.find((c) => c.id === link.id)?.name;
+    case 'cue':
+      return plan.creative?.events.find((e) => e.id === link.id)?.name;
     case 'board':
       return plan.boards.find((b) => b.id === link.id)?.title;
     case 'scene':
@@ -153,6 +159,8 @@ function LinkField({
     for (const screen of screens) targets.push({ kind: 'hud', screen, layer: screenInfo[screen].layers[0] });
   for (const c of w.plan.sprites?.characters ?? []) targets.push({ kind: 'character', id: c.id });
   for (const asset of w.plan.assets ?? []) targets.push({ kind: 'asset', id: asset.id });
+  for (const c of w.plan.creative?.clips ?? []) targets.push({ kind:'clip', id:c.id });
+  for (const e of w.plan.creative?.events ?? []) targets.push({ kind:'cue', id:e.id });
   if (w.usesSoundMix) for (const id of events) targets.push({ kind: 'sound', id });
   return (
     <label className="sf-field">
@@ -276,11 +284,17 @@ function Linked({ link, w, go }: { link: TaskTarget; w: Workspace; go: Nav }) {
       case 'animation': {
         const actor = findVersion(w.plan, link.id)?.character;
         if (actor) {
+          w.showClips(false);
           w.setActorView({ character: actor.id, version: link.id });
           w.setMotion({ clip: link.clip, from: link.from, to: link.to });
           go('anim-mocap');
         }
+        break;
       }
+      case 'clip':
+        return go('anim-mocap', link.id);
+      case 'cue':
+        return go('sounds', link.id);
     }
   }
   return (

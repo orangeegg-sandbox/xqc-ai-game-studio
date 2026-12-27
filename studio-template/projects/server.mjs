@@ -17,6 +17,7 @@ import { lanternPaths } from './lantern-paths.mjs';
 import { serveBundle } from './preview-host.mjs';
 import { guardBundle } from './guard-bundle.mjs';
 import { packageProject } from './delivery.mjs';
+import { creativePack } from './creative-pack.mjs';
 import { assetService } from './asset-service.mjs';
 import { loadModel, saveModel, modelLimit } from './models.mjs';
 import { soundView } from './sounds.mjs';
@@ -549,6 +550,10 @@ export function studioHandler(storageRoot, options = {}) {
             );
             if (room && assetOperation[1] === 'generate') collaboration.note(room, 'generated');
             return assetOperation[1] === 'handoff' ? download('studio-handoff.zip', result) : send(result);
+          }
+          if (action === 'creative/export') {
+            const pack = creativePack(store, id, await readBody(req, 512));
+            return download(pack.name, pack.bytes);
           }
           if (action === 'sounds/clip') {
             const data = z.strictObject({ wav: z.string() }).parse(await readBody(req, 1400000));
