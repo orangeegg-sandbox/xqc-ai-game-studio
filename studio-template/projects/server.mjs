@@ -24,6 +24,7 @@ import { loadSample, saveSample, decodeSample, encodeMix, importMix, soundLimit 
 import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
 import { syncMarkdown } from './markdown-files.mjs';
+import { projectVersions } from './versions.mjs';
 import { createGames } from './games.mjs';
 import { characterService } from './characters.mjs';
 import { createJobs } from './jobs.mjs';
@@ -404,6 +405,15 @@ export function studioHandler(storageRoot, options = {}) {
             }
             const result = syncMarkdown(store, id, data);
             return send({ ...result, item: result.item ? games.describe(result.item) : undefined });
+          }
+          if (!guest && action === 'versions') {
+            const data = await readBody(req, 512 * 1024);
+            if (data.action === 'restore')
+              requireThat(!jobs.active.has(id) && !preparing.has(id) && !games.busy(id) && !assets.busy(id) && !characters.busy(id),
+                'A project operation is in progress.',409);
+            const result=projectVersions(store,id,data,games);
+            if(result.item) result.item=games.describe(result.item);
+            return send(result);
           }
           if (action === 'visibility') {
             const { removed } = z.strictObject({ removed: z.boolean() }).parse(await readBody(req, 128));

@@ -156,6 +156,11 @@ const english = new Map<string, string>(
 );
 const chinese = new Map<string, string>(
   Object.entries({
+    "This version changed. Open version history again.": "版本已變更，請重新開啟版本紀錄。",
+    "These records depend on other changes. Select related records or restore the entire version.": "這些項目需配合其他修改。請一併選擇相關記錄，或還原整個版本。",
+    "Select existing changes to restore.": "選擇要還原的改動。",
+    "Review external Markdown changes before continuing.": "請先核對外部 Markdown 修改。",
+    "Remove a saved version to make room for another.": "請先移除一個已儲存版本。",
     'This collaboration session has ended.': '此次協作已結束。',
     'Only the host can do this.': '僅限主持人操作。',
     'The host has disabled guest AI access.': '主持人已關閉訪客的 AI 使用權。',

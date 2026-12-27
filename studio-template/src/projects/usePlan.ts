@@ -123,6 +123,16 @@ export function usePlan(initial: Project) {
     setError('');
     show({ ...incoming, plan });
   }
+  // Host-side actions commit against the displayed revision. Keep them in
+  // normal Undo history without pushing an already-saved plan a second time.
+  const acceptSaved = useCallback((before: Project, item: Project & {markdownWarning?: string}) => {
+    if (before !== latest.current || item.id !== before.id || conflict.current) return false;
+    past.current = [...past.current.slice(-59), { before: before.plan, after: item.plan }];
+    future.current = [];
+    receive(item, item.plan);
+    setFileError(item.markdownWarning ?? '');
+    return true;
+  }, []);
   function resolveReview(choices: string[], discard = false) {
     const state = conflict.current;
     if (!state) return;
@@ -240,15 +250,7 @@ export function usePlan(initial: Project) {
         { revision: before.revision, resolve, automatic },
       );
       if (deferred || before !== latest.current) return;
-      if (item) {
-        // Bring a safe file import into the same Undo history as a manual edit.
-        past.current = [...past.current.slice(-59), { before: before.plan, after: item.plan }];
-        future.current = [];
-        group.current.key = '';
-        saved.current = item.plan;
-        setAck(item.plan);
-        show(item);
-      }
+      if (item) acceptSaved(before, item);
       setFiles((prior) => {
         if (automatic && !status.imported.length && prior?.imported.length) status.imported = prior.imported;
         return JSON.stringify(prior) === JSON.stringify(status) ? prior : status;
@@ -312,6 +314,7 @@ export function usePlan(initial: Project) {
     error,
     flush,
     change,
+    acceptSaved,
     replace,
     step,
     exportDraft,

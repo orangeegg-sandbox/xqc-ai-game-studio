@@ -314,6 +314,10 @@ function inspect(root, item) {
 const ticketFor = (revision, path, disk, old) =>
   digest(JSON.stringify([revision, path, disk?.hash, old?.hash]));
 
+export function verifyMarkdownClean(root, item) {
+  requireThat(!inspect(root,item).length,'Review external Markdown changes before continuing.',409);
+}
+
 export function syncMarkdown(store, id, payload) {
   const { revision, resolve, automatic } = syncRequest.parse(payload);
   const root = store.folder(id);

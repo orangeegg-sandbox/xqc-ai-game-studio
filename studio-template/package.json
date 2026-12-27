@@ -13,6 +13,7 @@
     "check:screen-layout": "node scripts/check-screen-layout.mjs",
     "check:project-menu": "node scripts/check-project-menu.mjs",
     "check:history": "node scripts/check-history.mjs",
+    "check:versions": "node scripts/check-versions.mjs",
     "check:chat": "node scripts/check-chat.mjs",
     "check:collaboration": "node scripts/check-collaboration.mjs",
     "check:providers": "node scripts/check-providers.mjs",
