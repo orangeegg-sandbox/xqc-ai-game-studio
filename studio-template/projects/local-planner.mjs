@@ -2,6 +2,7 @@
 // Unrecognised requests are clarification prompts, not guesses at a target.
 import { inputWithUnit } from './values.mjs';
 import { memoryQuery } from './recall.mjs';
+import { guidanceAnswer } from './project-skills.mjs';
 import { progressNames } from './board-data.mjs';
 import { parseOutline } from './outline.mjs';
 const isZh = (s) => /[\p{Script=Han}]/u.test(s);
@@ -41,6 +42,21 @@ export function localPlan({ prompt, context, placement }) {
     return { decision: 'answer', reply: project.assessment, checks: [], operations: null };
   if (!project) return ask('Choose Project to plan across tabs.', '選擇「企劃」即可跨分頁規劃。');
   if (!placement) {
+    if (context.selection?.kind === 'task' && context.selection.progress &&
+        /^(?:Continue this implementation plan|繼續此實作計劃)/iu.test(prompt.trim())) {
+      const p = context.selection.progress;
+      return { decision: 'answer', reply: [
+        '**' + context.selection.title + '** · ' + p.completed + '/' + p.total,
+        p.next ? say('Next step', '下一步') + ' · ' + p.next : say('All steps checked.', '所有步驟已勾選。'),
+        context.selection.criteria,
+        guidanceAnswer(context.guidance, zh),
+      ].filter(Boolean).join('\n\n').slice(0,5900), checks: [], operations: null };
+    }
+    const guidance = guidanceAnswer(context.guidance, zh);
+    if (guidance && (memoryQuery(prompt) || /^(?:show (?:project )?(?:skills|rules)|\$[a-z0-9-]+|what (?:is|are) (?:our|the) (?:project )?rules?|顯示(?:企劃|專案)?(?:規則|技能))[.?!。？！]?$/iu.test(prompt.trim()))) {
+      const notes = memoryQuery(prompt) ? context.memory?.map((v) => '- ' + v.title + ' · ' + v.note).join('\n') : '';
+      return { decision: 'answer', reply: [guidance, notes].filter(Boolean).join('\n\n').slice(0, 5900), checks: [], operations: null };
+    }
     // Even a direct question can only use memories included in this reviewed message.
     if (memoryQuery(prompt)) {
       const reply = context.memory?.length
@@ -881,6 +897,9 @@ export function localPlan({ prompt, context, placement }) {
       if (op) return { decision: 'project', reply: label, checks: [], operations: [op] };
     }
   }
+  const reference = guidanceAnswer(context.guidance, zh);
+  if (reference) return { decision: 'answer', operations: null, checks: [], reply:
+    say('Relevant project guidance. No edits were made.', '相關的專案指引。未有修改。') + '\n\n' + reference };
   return ask(
     'This offline planner can add scenes or named cards, tasks, assets and Bible sections. Try “Add a scene after the temple” or choose Codex for other requests.',
     '離線規劃可新增場景，或加上指定名稱的卡片、任務、素材和設計段落。可試「在神殿後加一幕」，其他要求可選用 Codex。',

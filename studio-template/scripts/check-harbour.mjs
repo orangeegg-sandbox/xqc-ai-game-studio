@@ -81,7 +81,7 @@ try {
       const code = page.locator('.gc-work');
       const implement = async () => {
         await panel.getByRole('combobox', { name: 'Game Bible requirement' }).selectOption(caption.id);
-        await click('Implement with Codex', panel);
+        await click('Implement in game', panel);
         await code.getByRole('checkbox', { name: 'index.html' }).waitFor();
       };
       await implement();

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { studioHandler } from '../projects/server.mjs';
 import { selectedText } from '../projects/selection.mjs';
+import { saveStandard } from '../projects/standards.mjs';
 
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -135,6 +136,8 @@ test('host keeps the invitation secret separate from the URL, guests, status and
     project + '/connect',
     project + '/recover',
     project + '/markdown',
+    project + '/skills',
+    project + '/code',
     project + '/agent/usage/codex',
     project + '/assets/edit',
     project + '/play',
@@ -152,6 +155,13 @@ test('host keeps the invitation secret separate from the URL, guests, status and
     403,
   );
   assert.equal((await host.call(project + '/delete-preview', { revision: item.revision })).status, 409);
+  const withRule=saveStandard(item.plan,{standard:{ key:'Character height', value:'64 px', aliases:'' },
+    newDocument:'Art direction', reason:'Match the scene.'});
+  assert.equal((await a.call(project, {revision:item.revision,plan:withRule})).status,403);
+  const withSkill={...item.plan,intelligence:{ ...withRule.intelligence, decisions:[], skills:[
+    {id:randomUUID(),name:'rig-hero',mode:'auto',description:'Rig a hero',triggers:'hero',source:'',body:'Set pivots'},
+  ]}};
+  assert.equal((await a.call(project, {revision:item.revision,plan:withSkill})).status,403);
   const backup = await a.json(project + '/backup', { plan: item.plan });
   assert.equal(JSON.stringify(backup).includes(code), false);
   await admin('rotate');

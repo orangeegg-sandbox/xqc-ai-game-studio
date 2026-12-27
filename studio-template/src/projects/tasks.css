@@ -310,3 +310,7 @@
   color: var(--accent);
   font-size: 11px;
 }
+.tk-steps { display: grid; gap: 8px; }
+.tk-steps label.sf-line { cursor: pointer; align-items: start; overflow-wrap: anywhere; }
+.tk-steps input { flex: none; margin-top: 3px; }
+.tk-steps input:checked + span { text-decoration: line-through; color: var(--sub); }

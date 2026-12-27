@@ -60,6 +60,7 @@ const IdeasCanvasTab = editorView(() => import('./tabs/IdeasCanvasTab').then(m =
 const GameBibleTab = editorView(() => import('./tabs/GameBibleTab').then(m => m.GameBibleTab));
 const SystemsStoryTab = lazy(() => import('./tabs/SystemsStoryTab').then(m => ({default:m.SystemsStoryTab})));
 const Chat = editorView(() => import('./projects/Chat').then(m => m.Chat));
+const ProjectGuidance = lazy(() => import('./projects/ProjectGuidance'));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({default:m.CommandPalette})));
 const ReviewQueueDrawer = lazy(() => import('./components/ReviewQueueDrawer').then(m => ({default:m.ReviewQueueDrawer})));
 const ResourceLibrary = lazy(() => import('./components/ResourceLibrary').then(m => ({default:m.ResourceLibrary})));
@@ -1041,7 +1042,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
 
       {providers.open && <Providers w={local} back={()=>{providers.show(false);setSettingsOpen(true)}}/>}
       {settingsOpen && (
-        <Settings plugins={local ? () => local.showPlugins(true) : undefined} dark={darkMode} toggle={() => setDarkMode(v => !v)} close={() => setSettingsOpen(false)} />
+        <Settings guidance={local && !isGuest ? () => local.showGuidance({}) : undefined}
+          plugins={local ? () => local.showPlugins(true) : undefined} dark={darkMode} toggle={() => setDarkMode(v => !v)} close={() => setSettingsOpen(false)} />
       )}
       {sharing.open && <Collaboration w={local} />}
       {local && sharing.room?.project === local.id &&
@@ -1053,6 +1055,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       {local && (
         <>
           <SaveIssue local={local} />
+          {local.guidance && !isGuest && <Suspense fallback={null}>
+            <ProjectGuidance w={local} intent={local.guidance} go={(id) => navigate('bible', id)} />
+          </Suspense>}
           {local.artSetup && <DirectionDialog w={local} navigate={navigate} />}
           {local.boardPanelState && (
             <CardActivity key={JSON.stringify(local.boardPanelState)} w={local} navigate={navigate} />
@@ -1333,6 +1338,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
             <div id="studio-chat" className="workbench project-chat" hidden={!local.chat} style={{ width: chatWidth }}>
               <OnFirstOpen open={local.chat}>
               <Chat
+                guidanceDialog={local.showGuidance}
+                resumeTask={local.resumeTask}
+                clearStep={local.requestStep}
                 workspace={reviewing ? 'review' : activeTab}
                 canvasRequest={local.canvasRequest}
                 clearCanvasRequest={() => local.requestCanvasChat(undefined)}

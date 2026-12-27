@@ -6,6 +6,7 @@ import { checkDesign } from './intelligence.mjs';
 import { proposeProject } from './project-tools.mjs';
 import { overviewFields } from './project-context.mjs';
 import { localMedia } from './local-media.mjs';
+import { confirmedRules, designConflicts, ruleConflicts } from './standards.mjs';
 
 const fingerprint = (p) => digest(JSON.stringify(p));
 const fields = [
@@ -93,6 +94,25 @@ export function prepareProject(store, games, record, ops) {
   }
   r.proposal.next = fingerprint(result.plan);
   r.proposal.changes = result.changes;
+  const rules = confirmedRules(item.plan);
+  if (rules.length) {
+    const changed = new Set(result.changes.map((c) => c.id));
+    requireThat(!rules.some((rule) => changed.has(rule.section)),
+      'Use Skills & rules to revise a confirmed project rule.', 409);
+    const key = (c) => JSON.stringify([c.subject, c.id, c.requested]);
+    const before = new Set(designConflicts(item.plan, rules, changed).map(key));
+    const conflicts = designConflicts(result.plan, rules, changed).filter((c) => !before.has(key(c)));
+    for (const op of ops) {
+      if (op.tool !== 'editMedia' || !['resize', 'crop'].includes(op.change.kind)) continue;
+      const asset = result.plan.assets?.find((a) => a.id === op.asset);
+      if (!asset) continue;
+      for (const { rule, requested } of ruleConflicts(rules, op.change.height + ' px', asset.kind + ' ' + asset.name))
+        conflicts.push({ subject: asset.id, id: rule.id, key: rule.key, expected: rule.value, requested });
+    }
+    const unapproved = conflicts.filter((c) => !r.context.guidance?.rules.some((v) =>
+      v.id === c.id && v.exception?.some((n) => n.toLowerCase().replaceAll(' ','') === c.requested.toLowerCase().replaceAll(' ',''))));
+    if (unapproved.length) r.proposal.conflicts = unapproved.slice(0, 16);
+  }
   const placement = result.changes.find((c) => c.kind === 'feature');
   const changedRoom =
     placement && result.plan.scenes.find((s) => s.room?.features.some((f) => f.id === placement.id));
@@ -112,7 +132,8 @@ export function prepareProject(store, games, record, ops) {
   if (affected.size) r.proposal.shared = [...affected].slice(0, 18);
   const key = (i) => JSON.stringify([i.code, i.subject, i.other, i.detail]);
   const previous = new Set(before.issues.map(key));
-  const added = after.issues.filter((i) => !previous.has(key(i)) && i.level !== 'note');
+  const added = after.issues.filter((i) => !previous.has(key(i)) && i.level !== 'note' &&
+    !(i.code === 'projectRule' && r.proposal.conflicts?.some((c) => c.id === i.other && c.subject === i.subject)));
   if (added.length) {
     r.proposal.alerts = added.slice(0, 8).map((i) => ({
       code: i.code,

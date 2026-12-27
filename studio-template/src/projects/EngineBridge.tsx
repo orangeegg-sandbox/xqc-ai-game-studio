@@ -589,7 +589,7 @@ function EngineBridge({
                     }}
                   >
                     <Code2 />
-                    {ui('Implement with Codex')}
+                    {ui('Implement in game')}
                   </button>
                 )}
               </div>

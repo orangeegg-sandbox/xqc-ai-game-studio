@@ -14,6 +14,7 @@ import {
 import { useText } from '../language';
 import { message, projectPath, request, uid, type DesignAsset } from './api';
 import { useProviders } from './ProviderState';
+import { useRuleChoice } from './RuleChoice';
 import { normaliseImage } from './ImageProvider';
 import { registerCandidate, type CandidateResult } from './assetCandidates';
 import {
@@ -41,12 +42,14 @@ type Result = CandidateResult & {
 const label = { codex: 'Codex Image', gemini: 'Gemini API', meshy: 'Meshy CLI' };
 
 function Controls({
+  ruleChoice,
   w,
   settings,
   row,
   asset,
   update,
 }: {
+  ruleChoice: ReturnType<typeof useRuleChoice>;
   w: Workspace;
   settings: Setup;
   row: BatchRow;
@@ -233,7 +236,8 @@ function Controls({
                   rows={4}
                 />
               </label>
-              {art && (
+              {ruleChoice.control(setPrompt)}
+              {(art || prompt !== text) && !ruleChoice.blocked && (
                 <details>
                   <summary>{ui('Full prompt')}</summary>
                   <pre>{prompt}</pre>
@@ -463,11 +467,13 @@ export default function AssetBatch({ w, active, close }: Props) {
               throw Error(ui('Review the generator, prompt and source image.'));
             const args = {
               ...d.visual,
+              exception: ruleChoice.exception,
               provider: r.provider,
               prompt: d.text,
               requestId: uid(),
               consent: true,
             };
+            ruleChoice.reset();
             if (r.provider === 'meshy') {
               let ticket = r.ticket;
               if (!ticket) {
@@ -521,6 +527,8 @@ export default function AssetBatch({ w, active, close }: Props) {
   }
   const subset = assets.filter((a) => a.name.toLowerCase().includes(query.trim().toLowerCase()));
   const action = !!row && !!asset ? setup.details(asset, row) : undefined;
+  const ruleChoice = useRuleChoice(action?.constraints?.conflicts ?? [], action?.text ?? '',
+    [w.id, w.project.revision, row?.id, row?.source, row?.provider].join('/'));
   return (
     <Dialog
       title={ui('Asset batch')}
@@ -685,7 +693,7 @@ export default function AssetBatch({ w, active, close }: Props) {
                 ) : (
                   <>
                     <fieldset className="ab-controls" disabled={!!running}>
-                      <Controls w={w} asset={asset} row={row} update={update} settings={setup} />
+                      <Controls w={w} asset={asset} row={row} update={update} settings={setup} ruleChoice={ruleChoice} />
                       {row.ticket && (
                         <button
                           className="chat-link"
@@ -708,7 +716,7 @@ export default function AssetBatch({ w, active, close }: Props) {
                         )}
                         <button
                           className={'sf-btn ' + (action?.local ? '' : 'primary')}
-                          disabled={!action?.valid || !setup.available[row.provider] || clear === row.id}
+                          disabled={!action?.valid || !setup.available[row.provider] || clear === row.id || ruleChoice.blocked}
                           onClick={() => run('single', [row])}
                         >
                           <Sparkles />

@@ -14,6 +14,18 @@
 .gc-work small {
   font-weight: 400;
 }
+.gc-work .gc-hit {
+  display: block;
+  width: 100%;
+  padding: 6px 9px;
+  margin-block: 5px;
+  border-radius: 6px;
+  text-align: left;
+  background: var(--wash);
+}
+.gc-hit b { color: var(--accent); }
+.gc-hit code { display: block; color: var(--sub); white-space: pre-wrap; }
+.gc-work .gc-hit:hover { background: var(--pale); }
 .gc-work .gc-context {
   font-size: 14px;
   align-items: center;

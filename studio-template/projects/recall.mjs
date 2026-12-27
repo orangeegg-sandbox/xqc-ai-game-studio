@@ -113,7 +113,8 @@ export function recall(plan, prompt, target, review) {
   const rows = [];
   for (const d of plan.intelligence.decisions) {
     const v = d.revisions.at(-1);
-    if (memoryState(plan, v) !== 'current') continue;
+    // Project-wide rules travel separately, without crowding the six recalled decisions.
+    if (v.standard || memoryState(plan, v) !== 'current') continue;
     const refs = [v.section, v.scene, v.rule, ...(v.sources ?? [])].filter(Boolean);
     const priority = refs.some((id) => keys.has(id))
       ? 4

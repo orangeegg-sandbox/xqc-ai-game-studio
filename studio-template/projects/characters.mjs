@@ -7,7 +7,7 @@ import { aseprite, extension } from './aseprite.mjs';
 import { findVersion, sheetMeta } from './sprite-sheet.mjs';
 import { retimeSource, checkAtlas, nativeBytes, putSource, sourceLimit } from './sprite-files.mjs';
 import { digest, directory, pngInfo, readFile, requireThat, writeAtomic } from './files.mjs';
-import { artGuide, artPrompt } from './art-direction.mjs';
+import { artGuide, artPrompt, artRules } from './art-direction.mjs';
 import { visibility } from './audience.mjs';
 import { imageProvider, assetService } from './asset-service.mjs';
 import { hash, id, slotSchema } from './model.mjs';
@@ -38,6 +38,7 @@ const author = z.strictObject({
   reference: hash.optional(),
   prompt: z.string().trim().min(1).max(1800),
   direction: id.optional(),
+  exception: z.boolean().optional(),
 });
 const versionAction = z.strictObject({ revision: id, version: id });
 const equip = z.strictObject({ revision: id, slot: slotSchema, version: id.nullable(), reviewId: id });
@@ -109,10 +110,12 @@ export function characterService(
       403,
     );
     const images = req.reference ? [{ bytes: store.image(project, req.reference) }] : [];
+    const constraints = artRules(plan, req.prompt, 'Character');
+    requireThat(req.ticket || !!constraints.conflicts.length === !!req.exception, 'Review the project rule for this request.', 409);
     const result = await assets.image(
       project,
       req,
-      { slot: req.slot, prompt: artPrompt(req.prompt, guide), images },
+      { slot: req.slot, prompt: artPrompt(req.prompt, guide, constraints), images },
       'character:' + req.slot,
       signal,
     );

@@ -54,6 +54,7 @@
     "check:bible-images": "node scripts/check-bible-images.mjs",
     "check:bible": "node scripts/check-bible.mjs",
     "check:documents": "node scripts/check-documents.mjs",
+    "check:project-skills": "node scripts/check-project-skills.mjs",
     "check:document-graph": "node scripts/check-document-graph.mjs",
     "check:bible-panes": "node scripts/check-bible-panes.mjs",
     "check:design-workspace": "node scripts/check-design-workspace.mjs",

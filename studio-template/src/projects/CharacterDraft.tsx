@@ -41,6 +41,7 @@ type Props = {
     source: ImageRequest,
     reference?: string,
     direction?: string,
+    exception?: boolean,
   ) => Promise<ImageResult | undefined>;
 };
 
@@ -140,7 +141,9 @@ export function CharacterDraft({
   const resultUrl = useImage(id, result);
   const source = useImageSource(id, plan, slot, generated);
   const [prompt, describe] = useState(base?.prompt ?? draftHint(initial, ref));
-  const direction = useArtPrompt(plan, prompt);
+  const direction = useArtPrompt(plan, prompt, true, {
+    label: 'Character', scope: [id, slot, source.request.provider, photo].join('/'), change: describe,
+  });
   const blocked = !!photo && policy.media.has(photo);
   const [accent, dye] = useState<string | null>(base?.accent ?? null);
   const [cloth, paint] = useState<string | null>(base?.cloth ?? null);
@@ -361,10 +364,11 @@ export function CharacterDraft({
               <button
                 type="button"
                 className="sf-btn primary"
-                disabled={blocked || source.disabled || !prompt.trim()}
-                onClick={async () =>
-                  source.receive(await generate(slot, prompt, source.request, photo, direction.active?.id))
-                }
+                disabled={blocked || source.disabled || !prompt.trim() || (!source.request.ticket && direction.choice.blocked)}
+                onClick={async () => {
+                  direction.choice.reset();
+                  source.receive(await generate(slot, prompt, source.request, photo, direction.active?.id, direction.choice.exception));
+                }}
               >
                 <Sparkles />
                 {source.action}

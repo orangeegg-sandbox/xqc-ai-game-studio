@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import { zipSync } from 'fflate';
-import { artGuide, artPrompt, artColors } from './art-direction.mjs';
+import { artGuide, artPrompt, artColors, artRules } from './art-direction.mjs';
 import { createMeshy, meshyResource, meshyTask } from './meshy.mjs';
 import { pixelWork } from './pixel-worker.mjs';
 import { visibility } from './audience.mjs';
@@ -24,7 +24,7 @@ const visual = base.extend({
   direction: id.optional(),
   directionImage: z.boolean().optional(),
 });
-const brief = visual.extend({ prompt: z.string().trim().min(1).max(8192) });
+const brief = visual.extend({ prompt: z.string().trim().min(1).max(8192), exception: z.boolean().optional() });
 const ticketSchema = z.strictObject({
   asset: id,
   project: id,
@@ -265,7 +265,9 @@ export function assetService(
         409,
       );
       const reference = reviewedImage(plan, asset, req, guide, policy);
-      const prompt = artPrompt(req.prompt ?? '', guide);
+      const constraints = req.prompt && asset.kind !== 'audio' ? artRules(plan, req.prompt, asset.kind + ' ' + asset.name) : undefined;
+      requireThat(!!constraints?.conflicts.length === !!req.exception, 'Review the project rule for this request.', 409);
+      const prompt = artPrompt(req.prompt ?? '', guide, constraints);
       requireThat(prompt.length <= 8192, 'Shorten the prompt or disable the art direction.', 413);
       const pictureBytes = reference ? store.image(project, reference) : undefined;
       if (['inspect', 'pixels', 'meshy', 'result'].includes(action)) {

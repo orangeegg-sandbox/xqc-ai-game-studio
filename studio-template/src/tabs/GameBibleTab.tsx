@@ -2872,9 +2872,21 @@ function BibleEditor({
                         </button>
                       ))}
                     {!local.plan.sections.find(s=>s.id===section.id)?.object&&<button className="studio-text-link" onClick={()=>local.editObject({mode:'edit',id:section.id})}>{ui('Make object')}</button>}
-                    <button className="studio-mini" onClick={() => local.decide({section:section.id})}>
-                      {ui('Record decision')}
-                    </button>
+                    {(() => {
+                      const rule = local.plan.intelligence?.decisions.find((d) => {
+                        const last = d.revisions.at(-1);
+                        return last?.standard && last.section === section.id;
+                      });
+                      if (!rule) return <button className="studio-mini" onClick={() => local.decide({section:section.id})}>
+                        {ui('Record decision')}
+                      </button>;
+                      return <button className="studio-mini" disabled={isGuest}
+                        title={ui('Skills & rules')}
+                        onClick={() => local.showGuidance({view: 'rule', id: rule.id})}>
+                        {ui(!rule.revisions.at(-1)?.active ? 'Retired' :
+                          rule.pending === rule.revisions.length ? 'Review project rule' : 'Project rule')}
+                      </button>;
+                    })()}
                     <button className="studio-mini" onClick={() => local.compare('section', section.id)}>
                       {ui('Compare')}
                     </button>

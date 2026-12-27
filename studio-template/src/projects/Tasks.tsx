@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { resolvedFeature } from '../../projects/objects.mjs';
+import { taskSteps, checklist, toggleStep, taskProgress } from '../../projects/task-steps.mjs';
 import {
   ArrowUpRight,
   Check,
@@ -34,6 +35,15 @@ const columns = {
   done: 'Done',
 } as const;
 const order = Object.keys(columns) as Task['status'][];
+function TaskSummary({ note }: { note: string }) {
+  const ui = useText();
+  const progress = note.includes('[') && taskProgress(note);
+  if (!progress) return note ? <span>{note}</span> : null;
+  return <>
+    <span>{progress.next ? ui('Next step') + ' · ' + progress.next : ui('All steps checked')}</span>
+    <small><Check />{ui('Steps')} · {progress.completed}/{progress.total}</small>
+  </>;
+}
 const sourceNames = {
   board: 'Canvas',
   scene: 'Canvas · Flow',
@@ -199,6 +209,9 @@ export function NewTask({
   const [target, link] = useState(intent.target);
   const close = () => w.startTask(undefined);
   const full = (w.plan.tasks?.length ?? 0) >= 500;
+  const converted = checklist(note);
+  const suggestion = converted !== note ? converted : intent.checks?.length ?
+    note + '\n\n' + intent.checks.map((s) => '- [ ] ' + s).join('\n') : '';
   function create() {
     if (!title.trim() || full) return;
     const task: Task = {
@@ -225,6 +238,11 @@ export function NewTask({
       >
         <Field label={ui('Task title')} value={title} update={rename} max={160} focus />
         <Field label={ui('Task notes')} value={note} update={write} rows={4} max={12000} />
+        {suggestion && suggestion.length <= 12000 && !taskSteps(note).length &&
+          <button className="pl-link sf-line" type="button" onClick={() => write(suggestion)}>
+            <ListPlus />{ui('Use steps as a checklist')}
+          </button>}
+        {taskSteps(note).length > 0 && <small>{ui('Check off steps in Tasks and resume the next step in Chat.')}</small>}
         <LinkField w={w} value={target} change={link} />
         {full && <p role="alert">{ui('This project already has 500 tasks.')}</p>}
         <div className="sf-line">
@@ -331,6 +349,8 @@ export default function Tasks({ w, darkMode, dock, closeDocks, navigate, discuss
     [remove, confirm] = useState(false);
   const tasks = w.plan.tasks ?? [];
   const current = tasks.find((t) => t.id === w.task);
+  const steps = current ? taskSteps(current.note) : [];
+  const progress = current ? taskProgress(current.note) : undefined;
   const visible = current && !dock;
   function patch(t: Task, props: Partial<Task>, batch = '') {
     w.edit(
@@ -422,7 +442,7 @@ export default function Tasks({ w, darkMode, dock, closeDocks, navigate, discuss
                     onDragEnd={() => drop('')}
                   >
                     <b>{t.title || ui('Untitled task')}</b>
-                    {t.note && <span>{t.note}</span>}
+                    <TaskSummary note={t.note} />
                     {t.target && (
                       <small>
                         <Link2 />
@@ -565,6 +585,23 @@ export default function Tasks({ w, darkMode, dock, closeDocks, navigate, discuss
                 update={(note) => patch(current, { note }, 'note')}
                 max={12000}
               />
+              {progress ? (
+                <div className="tk-steps">
+                  <b>{ui('Implementation plan')} · {progress.completed}/{progress.total}</b>
+                  {steps.map((step) => (
+                    <label key={step.line} className="sf-line">
+                      <input type="checkbox" checked={step.done}
+                        onChange={() => patch(current,{ note: toggleStep(current.note,step) })} />
+                      <span>{step.text}</span>
+                    </label>
+                  ))}
+                  {progress.next && !w.policy.hidden.has(current.id) &&
+                    <button className="sf-btn" onClick={() => { w.requestStep(current.id); discuss(); }}>
+                      <MessageSquare />{ui('Resume in Chat')}
+                    </button>}
+                </div>
+              ) : checklist(current.note) !== current.note && checklist(current.note).length <= 12000 ?
+                <button className="pl-link" onClick={() => patch(current,{note:checklist(current.note)})}>{ui('Use steps as a checklist')}</button> : null}
               <Field
                 label={ui('Acceptance criteria')}
                 rows={3}

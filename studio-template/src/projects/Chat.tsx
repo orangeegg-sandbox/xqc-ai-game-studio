@@ -8,6 +8,9 @@ import {
   visibility,
 } from '../../projects/audience.mjs';
 import { recall } from '../../projects/recall.mjs';
+import { focusName, guidanceFor, projectCommand } from '../../projects/project-skills.mjs';
+import { confirmedRules, followRules, ruleConflicts } from '../../projects/standards.mjs';
+import type { GuidanceIntent } from './ProjectGuidance';
 import { artGuide, visualRequest } from '../../projects/art-direction.mjs';
 import { defaultProjectScope, projectPolicy } from '../../projects/project-context.mjs';
 import { playerWindow, verifiedPlayer } from './Engine';
@@ -33,6 +36,7 @@ import {
   ArrowDown,
   ListPlus,
   BookmarkPlus,
+  Library,
   History,
   Maximize2,
   Minimize2,
@@ -101,6 +105,7 @@ export type Job = {
   follow?: string;
   reference?: AttachmentSelection;
   context: {
+    guidance?: ReturnType<typeof guidanceFor>;
     files?: FileMeta[];
     project?: object;
     selection?: Scope;
@@ -126,6 +131,9 @@ export type Job = {
 type Visual = { card: string; media: string; blob: string; title: string; sketch: boolean };
 const visualKey = (v: Visual) => [v.card, v.media, v.blob].join('/');
 type Props = {
+  resumeTask: string;
+  clearStep: (id: string) => void;
+  guidanceDialog: (initial: GuidanceIntent) => void;
   workspace: import('../components/TopBar').StudioTab | 'review';
   canvasRequest?: CanvasRequest;
   clearCanvasRequest: () => void;
@@ -288,6 +296,9 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
 }
 
 export function Chat({
+  resumeTask,
+  clearStep,
+  guidanceDialog,
   workspace,
   canvasRequest,
   clearCanvasRequest,
@@ -440,6 +451,15 @@ export function Chat({
     ), []);
   const [showRequest, inspect] = useState<Job>();
   const [expanded, expand] = useState(false);
+  useEffect(() => {
+    if (!open || !resumeTask || history.loading) return;
+    clearStep('');
+    if (target?.kind !== 'task' || resumeTask !== target.id || isolated || blocked) return;
+    if (!draft.trim()) compose(ui('Continue this implementation plan. Work on the next unchecked step and explain how to verify it.'));
+    else fail(ui('Your existing draft was kept. Finish it before resuming this task.'));
+    expand(true);
+    focusComposer();
+  }, [open, resumeTask, history.loading]);
   const [designEnabled, setDesign] = useState(false);
   const includeDesign = !isolated && designEnabled;
   const [showContext, previewContext] = useState(false);
@@ -497,8 +517,9 @@ export function Chat({
     photos.length +
     chosen.length +
     (!textConnection ? Number(!!selection?.left) + Number(!!selection?.right) : 0);
+  const setup = !isolated && !blocked && projectCommand(draft, !!uploads.files.length);
   const fileError =
-    local && uploads.files.length
+    local && uploads.files.length && setup !== 'skill'
       ? ui('Choose a chat model for attachments.')
       : photos.length && textConnection
         ? ui('This model is text-only. Remove the images or switch models.')
@@ -531,6 +552,15 @@ export function Chat({
             (!candidate || !!scope) &&
             defaultProjectScope(target, selection, intent)))));
   const projectAccess = projectScope && (access === 'read' || access === 'edit') ? access : undefined;
+  const withGuidance = open && !blocked && !edit && (projectScope || (!isolated && scopeMode === 'smart'));
+  const knowledge = useMemo(() => withGuidance ? guidanceFor(project.plan, intent, target) : undefined,
+    [withGuidance, project.plan, intent, targetKey, detached]);
+  const [resolveRule, askRule] = useState(false);
+  useEffect(() => { askRule(false); }, [fileKey, grantKey, intent, stored.revision, mode, access, open]);
+  const conflicts = useMemo(() => knowledge?.rules.length ?
+    ruleConflicts(confirmedRules(project.plan), intent, focusName(project.plan, target)) : [],
+    [knowledge, project.plan, intent, targetKey, detached]);
+  const correction = conflicts.length ? followRules(intent, conflicts) : undefined;
   const readOnly = projectPolicy(mode, projectAccess) === 'read';
   const reviewSource = implement && !isolated && !selection && !privateFocus && !readOnly &&
     target?.kind==='section' && !posting && !running
@@ -821,6 +851,14 @@ export function Chat({
       place(undefined);
     });
   }
+  function openSkills() {
+    guidanceDialog({ insert: (name) => {
+      const next = '$' + name + ' ' + draft;
+      if (next.length > 5000) return fail(ui('Shorten the draft before inserting a skill.'));
+      compose(next);
+      expand(true); focusComposer();
+    } });
+  }
   function send() {
     if (draft.trim() === '/resume') {
       if (shared) return fail(ui('Native transcripts are unavailable in shared chat.'));
@@ -828,7 +866,34 @@ export function Chat({
       compose('');
       return;
     }
+    if (setup) {
+      if (isGuest) return fail(ui('Only the host can manage project skills and rules.'));
+      if (posting || uploads.loading || running) return;
+      if (setup === 'list') {
+        compose('');
+        guidanceDialog({ view: draft.trim() === '/rules' ? 'rules' : 'list', insert: (name) => {
+          compose('$' + name + ' '); focusComposer();
+        } });
+        return;
+      }
+      if (uploads.files.length && (setup !== 'skill' || uploads.files.length !== 1 ||
+        !/\.(?:md|markdown|txt)$/iu.test(uploads.files[0].name)))
+        return fail(ui('Attach a single Markdown or text file to import a project skill.'));
+      const file = uploads.files[0];
+      const reading = file && new TextDecoder().decode(Uint8Array.from(atob(file.data), (s) => s.charCodeAt(0)));
+      fail('');
+      guidanceDialog({ view: setup, prompt: draft, reading, saved: () => {
+        compose(''); uploads.clear(); setLastSent(uid());
+      }, insert: (name) => { compose('$' + name + ' '); focusComposer(); } });
+      return;
+    }
     if (!canSend) return;
+    if (conflicts.length) return askRule(true);
+    submit(intent, false);
+  }
+  function submit(prompt: string, exception: boolean) {
+    if (!canSend || !prompt.trim()) return;
+    askRule(false);
     void operate(async () => {
       const saved = await flush();
       if (saved.plan !== stored.plan) throw Error(ui('Reopen the saved project before applying changes.'));
@@ -852,7 +917,9 @@ export function Chat({
         projectScope,
         projectAccess,
         mode,
-        prompt: intent,
+        prompt,
+        ...(withGuidance && !projectScope ? { guidance: true } : {}),
+        ...(exception ? { exception: true } : {}),
         // The explicit send control authorises this one reviewed snapshot.
         consent: true,
         design: includeDesign,
@@ -867,11 +934,12 @@ export function Chat({
             includeDesign,
             previous,
             scope,
-            projectScope ? { prompt: intent, target, access: projectAccess } : undefined,
+            projectScope ? { prompt, target, access: projectAccess } : undefined,
             chosen,
             guidance?.id,
-            recallNow ? { prompt: intent, target } : undefined,
+            recallNow ? { prompt, target } : undefined,
             uploads.files,
+            withGuidance ? { prompt, target, exception } : undefined,
           ),
         ),
         files: uploads.files.map(({ name, data, kind }) => ({ name, data, kind })),
@@ -981,7 +1049,11 @@ export function Chat({
       });
       if (revise && reusable(job)) {
         chooseMode('Plan');
-        compose(job.prompt);
+        const conflicts = job.proposal?.conflicts;
+        const rules = Array.isArray(conflicts) ? conflicts.flatMap((c) =>
+          typeof c?.key === 'string' && typeof c.expected === 'string' ? [c.key + ' · ' + c.expected] : []) : [];
+        const request = [job.prompt, ui('Follow the confirmed project rules.'), ...new Set(rules)].join('\n');
+        compose(rules.length && request.length <= 5000 ? request : job.prompt);
         setSelection(job.reference);
         link(job);
       }
@@ -1173,6 +1245,12 @@ export function Chat({
               {ui('Use current selection')}
             </button>
           )}
+          {!isGuest && !isolated && !blocked && (
+            <button type="button" className={'ic ct-library' + (knowledge ? ' active' : '')}
+              title={ui('Skills & rules') + ' · /skills'} aria-label={ui('Skills & rules')} onClick={openSkills}>
+              <Library />
+            </button>
+          )}
           <ProjectAccess
             access={access}
             mode={mode}
@@ -1301,6 +1379,8 @@ export function Chat({
                   <b className="ct-review-name">{job.context.review.title}</b>
                 ) : null}
                 <ChatMarkdown text={job.prompt} />
+                {Array.isArray(job.context.guidance?.rules) && job.context.guidance.rules.some((r) => r?.exception) &&
+                  <small>{ui('One-time exception')}</small>}
                 <button
                   type="button"
                   className="ic ct-inspect"
@@ -1425,14 +1505,14 @@ export function Chat({
                   }
                   onClick={() => command(job, 'approve')}
                 >
-                  {ui('Approve plan')}
+                  {ui(proposal?.conflicts?.length ? 'Approve one-time exception' : 'Approve plan')}
                 </button>
                 <button
                   className="sf-btn"
                   disabled={posting || !!running || !reusable(job)}
                   onClick={() => command(job, 'decline', true)}
                 >
-                  {ui('Revise plan')}
+                  {ui(proposal?.conflicts?.length ? 'Revise to follow rules' : 'Revise plan')}
                 </button>
                 <button
                   className="sf-btn"
@@ -1472,6 +1552,11 @@ export function Chat({
                   </button>
                 )}
                 {job.reply && <CopyText text={job.reply} label={ui('Copy reply')} />}
+                {!isGuest && !isolated && job.reply && reusable(job) && (
+                  <button type="button" className="ic" title={ui('Save reply as project skill')}
+                    aria-label={ui('Save reply as project skill')}
+                    onClick={() => guidanceDialog({ view: 'skill', reading: job.reply })}><Library /></button>
+                )}
                 {reusable(job) && (
                   <button
                     type="button"
@@ -1486,6 +1571,7 @@ export function Chat({
                             job.context.review?.title ||
                             job.prompt.slice(0, 100),
                           note: [job.prompt, job.reply].filter(Boolean).join('\n\n'),
+                          checks: job.checks,
                           target: job.reference
                             ? {
                                 kind: 'review',
@@ -1614,6 +1700,15 @@ export function Chat({
               }}
             >
               {uploads.loading && <small role="status">{ui('Preparing attachments…')}</small>}
+              {setup ? (
+                <small className="ct-knowledge" role="status">{ui('Local preview · No model request')}</small>
+              ) : knowledge && intent && (
+                <button type="button" className="ct-knowledge" onClick={() => previewContext(true)} title={ui('Review message')}>
+                  <Library />
+                  <span>{[...knowledge.skills.map((s) => '$' + s.name),
+                    ...knowledge.rules.map((r) => r.key + ' · ' + r.value)].join('  ·  ')}</span>
+                </button>
+              )}
               {uploads.files.length > 0 && (
                 <ChatFiles
                   items={uploads.files}
@@ -1753,6 +1848,7 @@ export function Chat({
                 />
               )}
               {provider !== 'local' &&
+                !setup &&
                 providers.catalog &&
                 (restricted || !installed || !model) &&
                 !providers.fetching.includes(provider) && (
@@ -1821,8 +1917,8 @@ export function Chat({
                     type="button"
                     className="ct-send"
                     aria-label={ui(readOnly ? 'Send question' : mode === 'Auto' ? 'Run Auto' : 'Send plan')}
-                    title={ui('Send') + ' · ' + agentName + ' (Enter)'}
-                    disabled={!canSend && draft.trim() !== '/resume'}
+                    title={setup ? ui('Local preview · No model request') : ui('Send') + ' · ' + agentName + ' (Enter)'}
+                    disabled={setup ? !!running || posting || uploads.loading || !!uploads.error : !canSend && draft.trim() !== '/resume'}
                     onClick={send}
                   >
                     <ArrowUp />
@@ -1845,6 +1941,25 @@ export function Chat({
           />
         )}
       </div>
+      {resolveRule && conflicts.length > 0 && (
+        <Dialog title={ui('Check project rule')} close={() => askRule(false)}>
+          <div className="sf-stack">
+            {conflicts.map((c) => <div key={c.rule.id + c.start} className="ct-rule-item">
+              <b>{c.rule.key}</b>
+              <span>{ui('Confirmed value')} <strong>{c.rule.value}</strong></span>
+              <span>{ui('Requested')} <strong>{c.requested}</strong></span>
+            </div>)}
+            <small>{ui('An exception applies to this change only. The saved rule stays the same.')}</small>
+            {correction && <p className="ct-correction">{correction}</p>}
+            <div className="sf-line wrap">
+              <button className="sf-btn" onClick={() => askRule(false)}>{ui('Cancel')}</button>
+              <button className="sf-btn push" disabled={!canSend} onClick={() => submit(intent, true)}>{ui('Send as exception')}</button>
+              <button className="sf-btn primary" disabled={!canSend || !correction || correction.length > 5000}
+                onClick={() => correction && submit(correction, false)}>{ui('Follow rule and send')}</button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       {resume !== undefined && (
         <Dialog title={ui('Resume in Claude Code')} close={() => showResume(undefined)}>
           <div className="sf-stack">
@@ -1969,6 +2084,18 @@ export function Chat({
               </div>
             )}
             {policy.hidden.size > 0 && !isolated && <small>{ui('Human-only items excluded')}</small>}
+            {knowledge && (
+              <div className="vl-box">
+                <b>{ui('Skills & rules')}</b>
+                {knowledge.rules.map((r) => <p key={r.id}>{r.key} · {r.value}</p>)}
+                {knowledge.skills.map((s) => <details key={s.id} className="chat-context">
+                  <summary>{'$' + s.name} · {ui(s.explicit ? 'By name' : 'Automatic')}</summary>
+                  <p>{s.description}</p><pre>{s.body}</pre>
+                  {s.truncated && <small>{ui('Excerpt only')}</small>}
+                </details>)}
+                {!!knowledge.omitted && <small>{ui('Additional matches omitted')} · {knowledge.omitted}</small>}
+              </div>
+            )}
             {scope && (
               <details className="chat-context">
                 <summary>
@@ -2064,6 +2191,10 @@ export function Chat({
                             : row.kind}
                       </small>{' '}
                       <b>{row.title}</b>
+                      {'via' in row && Array.isArray(row.via) && (
+                        <small> · {ui('Linked through')} {row.via.map((id: string) =>
+                          index.rows.find((r) => r.id === id)?.title).join(' → ')}</small>
+                      )}
                       {row.tags?.length ? (
                         <small> · {row.tags.map((t: string) => '#' + t).join(' ')}</small>
                       ) : null}

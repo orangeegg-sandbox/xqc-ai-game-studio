@@ -389,12 +389,13 @@ export default function Characters({ local: w, reference, clearReference }: Prop
     source: ImageRequest,
     reference?: string,
     direction?: string,
+    exception?: boolean,
   ) {
     return perform(source.ticket ? ui('Collect PNG') : ui('Preparing artwork…'), async (signal) => {
       const result = await (
         await op(
           'art',
-          { ...source, slot, prompt, reference, direction, requestId: uid(), consent: true },
+          { ...source, slot, prompt, reference, direction, exception, requestId: uid(), consent: true },
           signal,
         )
       ).json();

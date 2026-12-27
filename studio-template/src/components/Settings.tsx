@@ -3,6 +3,7 @@ import {
   Moon,
   Sun,
   Plug,
+  Library,
   SlidersHorizontal,
   ChevronRight,
   BookOpen,
@@ -22,11 +23,13 @@ export function Settings({
   dark,
   toggle,
   plugins,
+  guidance,
 }: {
   close: () => void;
   dark: boolean;
   toggle: () => void;
   plugins?: () => void;
+  guidance?: () => void;
 }) {
   const { language, setLanguage, saved, ui } = useLanguage();
   const providers = useProviders();
@@ -94,6 +97,11 @@ export function Settings({
             <SlidersHorizontal />
             {ui('Providers')}
             <ChevronRight className="push" />
+          </button>
+        )}
+        {guidance && (
+          <button className="sf-btn" onClick={() => { close(); guidance(); }}>
+            <Library />{ui('Skills & rules')}<ChevronRight className="push" />
           </button>
         )}
         {(plugins || sharing.room) && (

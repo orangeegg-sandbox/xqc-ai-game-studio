@@ -25,6 +25,7 @@ import { loadSample, saveSample, decodeSample, encodeMix, importMix, soundLimit 
 import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
 import { syncMarkdown } from './markdown-files.mjs';
+import { nativeSkills } from './native-skills.mjs';
 import { projectVersions } from './versions.mjs';
 import { createGameCode } from './game-code.mjs';
 import { createGames } from './games.mjs';
@@ -76,7 +77,6 @@ export function studioHandler(storageRoot, options = {}) {
   const jobs = createJobs(store, games, { ...options, onTurn: collaboration.turn });
   const assets = assetService(store, jobs, options);
   const characters = characterService(store, games, jobs, { ...options, assets });
-  const code = createGameCode(store, engine, jobs.agent);
   // A secret belongs to the expiring browser session, never to a project,
   // a job, the provider catalog or an exported backup.
   const installed = { codex: jobs.agent, claude, agy: antigravity(), ...options.agents };
@@ -87,6 +87,7 @@ export function studioHandler(storageRoot, options = {}) {
           options.deepSeekRequest,
         )
       : installed[id];
+  const code = createGameCode(store, engine, jobs.agent, providerFor);
   const sessions = new Map();
   const stories = new Map(),
     preparing = new Set();
@@ -483,6 +484,13 @@ export function studioHandler(storageRoot, options = {}) {
             const result = syncMarkdown(store, id, data);
             return send({ ...result, item: result.item ? games.describe(result.item) : undefined });
           }
+          if (!guest && action === 'skills') {
+            const data = await readBody(req, 4096);
+            if (data?.action === 'apply')
+              requireThat(!jobs.active.has(id) && !preparing.has(id) && !code.busy(id),
+                'A project operation is in progress.', 409);
+            return send(await nativeSkills(store, session, id, data, options.skillFetch));
+          }
           if (!guest && action === 'code') {
             const controller = new AbortController();
             res.once('close', () => controller.abort());
@@ -833,12 +841,20 @@ export function studioHandler(storageRoot, options = {}) {
             if (collaboration.sharing(id) && revision !== current.revision)
               return send({ error: 'The shared project changed.', conflict: true }, 409);
             const previous = current.plan;
-            if (guest)
+            if (guest) {
+              // Editors may change the linked design, which pauses a rule.
+              // Only the host can confirm the new rule or activate a skill.
+              const standards = (plan) => (plan.intelligence?.decisions ?? [])
+                .filter((d) => d.revisions.some((v) => v.standard))
+                .map(({id,revisions}) => ({id,revisions}));
               requireThat(
-                isDeepStrictEqual(valid.disabledTools, previous.disabledTools),
+                isDeepStrictEqual(valid.disabledTools, previous.disabledTools) &&
+                  isDeepStrictEqual(standards(valid), standards(previous)) &&
+                  isDeepStrictEqual(valid.intelligence?.skills, previous.intelligence?.skills),
                 'Only the host can do this.',
                 403,
               );
+            }
             requireThat(
               isDeepStrictEqual(valid.hud?.applied, previous.hud?.applied) &&
                 isDeepStrictEqual(valid.hud?.previous, previous.hud?.previous),

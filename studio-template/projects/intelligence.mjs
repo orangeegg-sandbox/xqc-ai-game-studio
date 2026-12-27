@@ -1,4 +1,5 @@
 import { connectorChecks } from './connectors.mjs';
+import { designConflicts } from './standards.mjs';
 import { valueIssues } from './values.mjs';
 import { checksFor } from './objects.mjs';
 import { layoutOf, floorOf } from './world.mjs';
@@ -259,6 +260,8 @@ export function checkDesign(plan, hud) {
   const issues = [];
   const report = (code, level, subject, other = null, detail = null) =>
     issues.push({ code, level, subject, other, detail });
+  for (const c of designConflicts(plan))
+    report('projectRule', 'warning', c.subject, c.id, c.requested + ' → ' + c.expected);
   if (flow && !plan.start) report('start', 'error', 'overview');
   const hasEnding = plan.scenes.some((s) => s.kind === 'ending');
   if (linear && !hasEnding) report('ending', 'warning', 'overview');

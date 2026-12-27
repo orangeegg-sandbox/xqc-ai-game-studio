@@ -158,6 +158,7 @@ export function restoredPlan(current, snapshot, selected) {
       if (row.id && row.id !== 'order') restored.add(row.id);
       if (row.group === 'boards') for (const card of row.after?.cards ?? []) restored.add(card.id);
       if (row.group === 'intelligence') for (const d of row.after?.decisions ?? []) restored.add(d.id);
+      if (row.group === 'intelligence') for (const s of row.after?.skills ?? []) restored.add(s.id);
     }
   const live = new Set(audienceItems(next).map((item) => item.id));
   const hidden = new Set((current.humanOnly ?? []).filter((id) => live.has(id)));

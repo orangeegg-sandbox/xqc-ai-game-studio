@@ -381,6 +381,7 @@ export const planSchema = z
     }
     const assets = ids(p.assets ?? []);
     ids(p.intelligence?.decisions ?? []);
+    ids(p.intelligence?.skills ?? []);
     const ruleIds = new Set(p.rules.map((r) => r.id));
     const objects = new Set(p.sections.filter((s) => s.object).map((s) => s.id));
     const available = new Set([...scenes, ...sections, ...ruleIds, ...assets]);

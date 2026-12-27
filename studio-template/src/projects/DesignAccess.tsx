@@ -3,7 +3,8 @@ import { EyeOff, Palette, ArrowUpRight, Pin, Check, Plus, X } from 'lucide-react
 import { useText } from '../language';
 import { createObject, placeReference, promoteCard } from '../../projects/objects.mjs';
 import { setHumanOnly } from '../../projects/audience.mjs';
-import { artGuide, artPrompt } from '../../projects/art-direction.mjs';
+import { artGuide, artPrompt, artRules } from '../../projects/art-direction.mjs';
+import { useRuleChoice } from './RuleChoice';
 import type { Workspace } from './workspace';
 import type { DesignProps } from './Planning';
 import { uid, message, type Plan } from './api';
@@ -297,12 +298,16 @@ export function DirectionDialog({ w, navigate }: Pick<DesignProps, 'w' | 'naviga
   );
 }
 
-export function useArtPrompt(plan: Plan, prompt: string, visual = true) {
+export function useArtPrompt(plan: Plan, prompt: string, visual = true,
+  subject?: { label: string; scope: string; change: (s: string) => void }) {
   const ui = useText();
   const guide = useMemo(() => (visual ? artGuide(plan) : undefined), [plan, visual]);
   const [enabled, toggle] = useState(true);
   const active = enabled ? guide : undefined;
-  const control = guide ? (
+  const constraints = visual && subject ? artRules(plan, prompt, subject.label) : undefined;
+  const choice = useRuleChoice(constraints?.conflicts ?? [], prompt, subject?.scope ?? '');
+  const control = <>
+  {guide ? (
     <div className="da-use">
       <label className="sf-line">
         <input
@@ -324,6 +329,14 @@ export function useArtPrompt(plan: Plan, prompt: string, visual = true) {
         </details>
       )}
     </div>
-  ) : null;
-  return { control, active, reset: () => toggle(true), text: artPrompt(prompt, active) as string };
+  ) : null}
+  {!!constraints?.rules.length && <div className="da-use">
+    <b>{ui('Project rules')}</b>
+    {constraints.rules.filter((r) => !constraints.conflicts.some((c) => c.rule.id === r.id))
+      .map((r) => <div key={r.id}>{r.key} · {r.value}</div>)}
+    {subject && choice.control(subject.change)}
+  </div>}
+  </>;
+  return { control, active, choice, hasRules: !!constraints?.rules.length,
+    reset: () => { toggle(true); choice.reset(); }, text: artPrompt(prompt, active, constraints) as string };
 }

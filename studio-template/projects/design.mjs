@@ -120,6 +120,31 @@ export function assetBlobs(plan, format) {
   );
 }
 
+// Body and attribution only. Native destinations and installation receipts
+// belong to the local service and cannot be supplied by a design or backup.
+const singleLine = (limit) => z.string().trim().max(limit).regex(/^[^\r\n\0]*$/u);
+export const skillName = z.string().max(63).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .refine((s) => !/^(?:con|aux|prn|nul|com[1-9]|lpt[1-9])$/.test(s));
+export const projectSkill = z.strictObject({
+  id,
+  name: skillName,
+  description: singleLine(500).min(1),
+  triggers: singleLine(240),
+  body: z.string().trim().min(1).max(24000).regex(/^[^\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]*$/u),
+  source: singleLine(1024).refine((s) => {
+    if (!s) return true;
+    try {
+      const u = new URL(s);
+      return u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash;
+    } catch { return false; }
+  }),
+  mode: z.enum(['auto', 'manual', 'off']),
+});
+export const projectStandard = z.strictObject({
+  key: singleLine(74).min(1),
+  value: singleLine(80).min(1),
+  aliases: singleLine(240),
+});
 // A decision keeps its previous wording, scope and rationale even when a
 // design changes. Historical references never grant edit access.
 const subject = z.union([
@@ -137,16 +162,19 @@ export const decisionRevision = z
     rule: id.nullable(),
     active: z.boolean(),
     remember: z.boolean().optional(),
+    standard: projectStandard.optional(),
     sources: z.array(id).max(14).optional(),
     basis: z.string().max(1200).optional(),
     date: z.int().nonnegative().max(8640000000000000),
   })
   .refine(
-    (d) => d.policy === 'note' || d.rule || d.terms.split(/[,，、]/).some((t) => t.trim()),
+    (d) => d.standard ? d.remember && d.section && d.policy === 'note' && !d.rule && !d.scene :
+      d.policy === 'note' || d.rule || d.terms.split(/[,，、]/).some((t) => t.trim()),
     'Choose a rule or a keyword.',
   );
 export const intelligenceSchema = z
   .strictObject({
+    skills: z.array(projectSkill).max(40).optional(),
     decisions: z
       .array(
         z.strictObject({
@@ -164,6 +192,8 @@ export const intelligenceSchema = z
   })
   .refine(
     (d) =>
+      new Set(d.skills?.map((s) => s.name)).size === (d.skills?.length ?? 0) &&
+      d.decisions.filter((r) => r.revisions.at(-1)?.standard).length <= 32 &&
       d.dependencies.every((r) => r.subject !== r.depends) &&
       new Set(d.dependencies.map((r) => r.subject + '/' + r.depends)).size === d.dependencies.length &&
       new Set(d.estimates.map((e) => e.subject)).size === d.estimates.length,

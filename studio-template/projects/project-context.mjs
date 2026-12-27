@@ -1,6 +1,7 @@
 import { artGuide, visualRequest } from './art-direction.mjs';
 import { memoryQuery, memoryState, valueQuestion, valueSummary } from './recall.mjs';
 import { valueLinks } from './values.mjs';
+import { referenceNames } from './document-graph.mjs';
 import { agentPlan } from './audience.mjs';
 import { sectionImages } from './markdown-images.mjs';
 import { screenSummary, layoutContext, paintedLayers } from './screen-layout.mjs';
@@ -285,6 +286,31 @@ export function sources(plan, hud) {
   }
   for (const edge of plan.intelligence?.dependencies ?? []) use(edge.subject, edge.depends);
   for (const link of valueLinks(plan)) use(link.target, link.source);
+  // A page reference helps retrieval. It is not an explicit dependency.
+  // Start at the linked page's first sections, with authored parents as a
+  // navigation hint. Never join inaccessible page names to visible rows.
+  const pages = new Map([['overview', 'overview'], ['overview & core loop', 'overview']]);
+  const sections = new Map();
+  for (const d of plan.documents ?? []) for (const name of [d.title, d.slug]) {
+    const key = clean(name).toLowerCase();
+    if (key && !pages.has(key)) pages.set(key, d.id);
+  }
+  for (const s of plan.sections) {
+    const id = s.document ?? 'overview';
+    if (!sections.has(id)) sections.set(id, []);
+    sections.get(id).push(s.id);
+  }
+  for (const s of plan.sections) {
+    for (const name of referenceNames(s)) {
+      const page = pages.get(name);
+      if (page && page !== (s.document ?? 'overview'))
+        byId.get(s.id).related.push(...(sections.get(page)?.slice(0, 6) ?? []));
+    }
+  }
+  for (const d of plan.documents ?? []) if (d.parentId) {
+    for (const id of sections.get(d.id) ?? [])
+      byId.get(id).related.push(...(sections.get(d.parentId)?.slice(0, 3) ?? []));
+  }
   const nearby = new Map(rows.map((row) => [row.id, new Set(row.related)]));
   for (const row of rows) for (const k of row.related) nearby.get(k)?.add(row.id);
   for (const row of rows) {
@@ -310,7 +336,31 @@ const aliases = [
   ['bridge', '橋'],
   ['fight', 'battle', 'combat', '戰鬥', '战斗'],
 ];
-// Prioritise the focus, named subjects and immediate neighbours. Long projects
+// Start with the selection and exact names, then follow real links. Board
+// membership is useful for one hop but must not pull in an entire sibling board.
+// Traverse only rows already allowed by visibility, tags and decision state.
+function traceContext(eligible, roots) {
+  const index = new Map(eligible.map((r) => [r.id, r]));
+  const paths = new Map();
+  const queue = [];
+  for (const id of roots) if (index.has(id) && !paths.has(id)) {
+    paths.set(id, [id]);
+    queue.push(id);
+  }
+  for (const id of queue) {
+    const path = paths.get(id);
+    const source = index.get(id);
+    if (path.length > 3 || (path.length > 1 && source.kind === 'board')) continue;
+    for (const key of [...source.depends, ...source.related]) {
+      if (!index.has(key) || paths.has(key)) continue;
+      paths.set(key, [...path, key]);
+      queue.push(key);
+    }
+  }
+  return paths;
+}
+
+// Prioritise the focus, named subjects and linked dependencies. Long projects
 // remain bounded. The exact data is shared by the preview and server check.
 export function projectContext(plan, prompt, target, review, access) {
   plan = agentPlan(plan);
@@ -390,15 +440,18 @@ export function projectContext(plan, prompt, target, review, access) {
       ({ scene: 16, board: 13, section: 9, rule: 5, asset: 4, card: 2, task: 1 }[row.kind] ?? 0)
     );
   };
-  const ranked = all
+  const eligible = all
     .filter((r) => r.kind !== 'overview' && r.kind !== 'review')
     .filter((r) => matches(r.id) || (owner.has(r.id) && matches(owner.get(r.id))))
     .filter(
       (r) => r.kind !== 'decision' || focus.includes(r.id) || (!r.remembered && r.memoryState === 'normal'),
-    )
-    .map((r) => ({
+    );
+  const seeds = [...focus, ...eligible.filter((r) => r.title.length >= 3 && q.includes(r.title.toLowerCase())).map((r) => r.id)];
+  const paths = traceContext(eligible, seeds);
+  const ranked = eligible.map((r) => ({
       r,
-      score: score(r) + (outlines && r.kind === 'section' ? 35 : 0) + (filter.tags.length ? 60 : 0),
+      score: score(r) + ([0, 0, 69, 48, 32][paths.get(r.id)?.length ?? 0]) +
+        (outlines && r.kind === 'section' ? 35 : 0) + (filter.tags.length ? 60 : 0),
     }))
     .sort((a, b) => b.score - a.score);
   const rows = [],
@@ -509,6 +562,8 @@ export function projectContext(plan, prompt, target, review, access) {
   }
   for (const r of rows) {
     r.related = [...new Set(r.related.filter((k) => included.has(k)))].slice(0, 8);
+    const trace = paths.get(r.id);
+    if (trace?.length > 1 && trace.every((id) => included.has(id))) r.via = trace.slice(0, -1);
     const src = all.find((s) => s.id === r.id);
     r.depends = src.depends.filter((key) => included.has(key)).slice(0, 8);
     if (!included.has(r.scene)) delete r.scene;

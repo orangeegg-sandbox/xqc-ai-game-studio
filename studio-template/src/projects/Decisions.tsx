@@ -7,7 +7,7 @@ import { sectionText } from '../../projects/project-context.mjs';
 import { decisionRevision } from '../../projects/design.mjs';
 import { Dialog, Field } from './ui';
 import type { Workspace } from './workspace';
-import { uid, type Decision, type Revision } from './api';
+import { isGuest, uid, type Decision, type Revision } from './api';
 import { editMeta, goTo, type IntelligenceProps } from './intelligence';
 import { openInsights } from './Planning';
 import { suggestExclusion } from '../../projects/intelligence.mjs';
@@ -222,7 +222,8 @@ function DecisionView(props: IntelligenceProps & { entry: Decision }) {
           v{versions.length} · {when(current)}
         </small>
         <AudienceToggle w={w} id={entry.id} compact />
-        <button className="sf-btn push" disabled={full} onClick={() => w.decide({ id: entry.id })}>
+        <button className="sf-btn push" disabled={full || (!!current.standard && isGuest)}
+          onClick={() => current.standard ? w.showGuidance({ view: 'rule', id: entry.id }) : w.decide({ id: entry.id })}>
           <Pencil />
           {ui('Revise')}
         </button>
@@ -285,10 +286,10 @@ function DecisionView(props: IntelligenceProps & { entry: Decision }) {
         </button>
         <button
           className="pl-link push"
-          disabled={full}
+          disabled={full || (!!current.standard && isGuest)}
           onClick={() => save(w, { ...current, date: Date.now(), active: !current.active }, entry.id)}
         >
-          {ui(current.active ? 'Retire decision' : 'Reactivate')}
+            {ui(current.active ? 'Retire decision' : 'Reactivate')}
         </button>
       </div>
       <div className="pl-rule">
@@ -317,7 +318,7 @@ function DecisionView(props: IntelligenceProps & { entry: Decision }) {
                 <p>{v.reason}</p>
                 {v.basis && <p className="pi-excerpt">{v.basis}</p>}
                 {i > 0 && (
-                  <button className="pl-link" disabled={full} onClick={() => confirm(v)}>
+                  <button className="pl-link" disabled={full || (!!current.standard && isGuest)} onClick={() => confirm(v)}>
                     <Undo2 />
                     {ui('Restore as new revision')}
                   </button>

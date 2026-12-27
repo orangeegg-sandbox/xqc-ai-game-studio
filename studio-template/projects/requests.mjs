@@ -17,6 +17,8 @@ import { id } from './model.mjs';
 import { engineRevision } from './ferry-render.mjs';
 import { selectionSchema } from './targets.mjs';
 import { selectionContext, selectedText } from './selection.mjs';
+import { confirmedRules, ruleConflicts } from './standards.mjs';
+import { focusName } from './project-skills.mjs';
 
 const imageRequest = z.strictObject({
   version: id,
@@ -47,6 +49,8 @@ const requestSchema = z.strictObject({
   design: z.boolean().default(false),
   direction: id.optional(),
   recall: z.boolean().default(false),
+  guidance: z.boolean().default(false),
+  exception: z.boolean().default(false),
   target: selectionSchema.optional(),
   reviewed: z.string().max(220000),
   reference: z
@@ -263,6 +267,10 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
     'Choose a context for memory.',
     409,
   );
+  const guidance = req.projectScope || req.guidance;
+  requireThat(!req.guidance || !req.edit, 'Choose project guidance or a direct scene edit.');
+  const conflicts = guidance ? ruleConflicts(confirmedRules(visible), req.prompt, focusName(visible, req.target)) : [];
+  requireThat(req.exception === !!conflicts.length, 'Review the project rule for this request.', 409);
   const selection = selectedText(
     visible,
     review,
@@ -275,6 +283,7 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
     req.direction,
     req.recall ? { prompt: req.prompt, target: req.target } : undefined,
     files,
+    guidance ? { prompt: req.prompt, target: req.target, exception: req.exception } : undefined,
   );
   requireThat(
     Buffer.byteLength(JSON.stringify(selection)) <= 150000,

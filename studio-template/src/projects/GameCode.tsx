@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -12,11 +12,15 @@ import {
   X,
 } from 'lucide-react';
 import { enabled } from '../../projects/connectors.mjs';
-import { forModel } from '../../projects/chat-models.mjs';
+import { forModel, agentNames } from '../../projects/chat-models.mjs';
+import { guidanceFor } from '../../projects/project-skills.mjs';
+import { confirmedRules, ruleConflicts } from '../../projects/standards.mjs';
+import { useRuleChoice } from './RuleChoice';
+import { implementationImpact } from '../../projects/implementation-impact.mjs';
 import { useText } from '../language';
 import { Dialog, Field } from './ui';
 import { message, projectPath, request, uid } from './api';
-import { useProviders, type Selection } from './ProviderState';
+import { useProviders, type Selection, type Remote } from './ProviderState';
 import { effortNames } from './ModelPicker';
 import type { Workspace } from './workspace';
 import './game-code.css';
@@ -113,7 +117,17 @@ export default function GameCode({ w, initial, close }: Props) {
   const [prompt, describe] = useState(
     (initial.prompt?.trim() || ui('Implement this requirement in the selected files.')).slice(0, 4000),
   );
-  const [choice, selectModel] = useState<Selection>(() => providers.selection('codex'));
+  const [provider, chooseProvider] = useState<Remote>(() =>
+    providers.prefs.agent === 'local' ? 'codex' : providers.prefs.agent);
+  const [choice, selectModel] = useState<Selection>(() => providers.selection(provider));
+  const available = (id: Remote) => enabled(w.plan, id) && !!providers.catalog?.agents[id].available;
+  useEffect(() => {
+    if (scope && available(provider)) void providers.discover(w.id, provider);
+  }, [provider, scope?.id, providers.catalog?.agents[provider].available]);
+  const conflicts = useMemo(() => ruleConflicts(confirmedRules(w.plan), prompt, heading ?? ''), [w.plan, heading, prompt]);
+  const rules = useRuleChoice(conflicts, prompt, [provider, choice.model, scope?.id].join('/'));
+  const guidance = useMemo(() => scope ? guidanceFor(w.plan, prompt.trim(), {kind:'section',id:section}, rules.exception) : undefined,
+    [scope, w.plan, prompt, section, rules.exception]);
   const [receipt, saved] = useState<Receipt>(),
     [confirm, ask] = useState<Edit[]>();
   const [didRestore, restored] = useState(false);
@@ -123,9 +137,9 @@ export default function GameCode({ w, initial, close }: Props) {
   const endpoint = projectPath(w.id) + '/code';
   const token = list?.connected ? list.token : undefined;
   const model = providers
-    .rows('codex')
+    .rows(provider)
     .find((row) => row.id === choice.model && row.efforts.includes(choice.effort));
-  const codex = enabled(w.plan, 'codex') && providers.catalog?.agents.codex.available;
+  const ready = available(provider);
   const cancel = () => {
     active.current?.abort();
     active.current = null;
@@ -250,6 +264,8 @@ export default function GameCode({ w, initial, close }: Props) {
     ? list.files.filter((path) => path.toLowerCase().includes(query.toLowerCase().trim()))
     : [];
   const source = scope?.files[file];
+  const impact = useMemo(() => scope && implementationImpact(w.plan, section, scope.files),
+    [scope, section, w.plan]);
   const stale =
     scope && (w.project.revision !== scope.revision || w.editor.dirty || w.policy.hidden.has(section));
   const [limit, more] = useState(100);
@@ -485,6 +501,18 @@ export default function GameCode({ w, initial, close }: Props) {
               <summary>{ui('Game Bible excerpt')}</summary>
               <pre>{scope.design.text}</pre>
             </details>
+            {impact && (impact.count > 0 || impact.matches.length > 0) &&
+              <details className="gc-checks gc-impact">
+                <summary>{ui('Local impact')} · {ui('Linked items')} {impact.count} · {ui('Source matches')} {impact.matches.length}</summary>
+                <small>{ui('These matches come from the selected files. Check them in the running game.')}</small>
+                {impact.related.map((r, i) => <p key={i}>{r.title} ← {r.via}</p>)}
+                {impact.count > impact.related.length && <small>{ui('Additional matches omitted')}</small>}
+                {impact.matches.map((m, i) => <button type="button" key={i} className="gc-hit"
+                  disabled={manual !== undefined} onClick={() => select(m.file)}>
+                  <b>{m.path} · {ui('Line')} {m.line}</b> · {m.name}{m.expected && ' · ' + m.expected}
+                  <code>{m.excerpt}</code>
+                </button>)}
+              </details>}
             <div className="sf-line gc-edit">
               <select
                 aria-label={ui('Selected source')}
@@ -526,11 +554,24 @@ export default function GameCode({ w, initial, close }: Props) {
                 {source.text || ui('Empty file')}
               </pre>
             )}
+            {manual === undefined && <label className="sf-field">
+              {ui('Code provider')}
+              <select value={provider} disabled={!!busy} aria-label={ui('Code provider')}
+                onChange={(e) => {
+                  const id = e.target.value as Remote;
+                  chooseProvider(id); selectModel(providers.selection(id)); report('');
+                }}>
+                {(['codex','claude','agy','deepseek'] as const).map((id) =>
+                  <option key={id} value={id} disabled={!available(id)}>
+                    {agentNames[id]}{!available(id) && ' · ' + ui('Unavailable')}
+                  </option>)}
+              </select>
+            </label>}
             {manual === undefined &&
-              (codex ? (
+              (ready ? (
                 <>
                   <Field
-                    label={ui('Request to Codex')}
+                    label={ui('Request to Codex').replace('Codex', agentNames[provider])}
                     value={prompt}
                     update={(value) => {
                       if (!busy) describe(value);
@@ -538,6 +579,12 @@ export default function GameCode({ w, initial, close }: Props) {
                     rows={2}
                     max={4000}
                   />
+                  {guidance && <details className="gc-checks">
+                    <summary>{ui('Skills & rules')} · {guidance.skills.length + guidance.rules.length}</summary>
+                    {guidance.rules.map((r) => <p key={r.id}>{r.key} · {r.value}</p>)}
+                    {guidance.skills.map((s) => <pre key={s.id}>{'$' + s.name + '\n' + s.description + '\n' + s.body}</pre>)}
+                  </details>}
+                  {rules.control(describe)}
                   <div className="sf-line gc-options">
                     <select
                       aria-label={ui('Chat model')}
@@ -546,7 +593,7 @@ export default function GameCode({ w, initial, close }: Props) {
                       onChange={(e) =>
                         selectModel(
                           forModel(
-                            providers.rows('codex').find((row) => row.id === e.target.value)!,
+                            providers.rows(provider).find((row) => row.id === e.target.value)!,
                             choice.effort,
                           ),
                         )
@@ -557,7 +604,7 @@ export default function GameCode({ w, initial, close }: Props) {
                           {ui('Unavailable')} · {choice.model}
                         </option>
                       )}
-                      {providers.rows('codex').map((row) => (
+                      {providers.rows(provider).map((row) => (
                         <option key={row.id} value={row.id}>
                           {row.id === 'default'
                             ? ui('Default') + (row.resolved ? ' · ' + row.resolved : '')
@@ -584,7 +631,7 @@ export default function GameCode({ w, initial, close }: Props) {
                   </div>
                 </>
               ) : (
-                <small>{ui('Enable Codex in Providers or edit a file locally.')}</small>
+                <small>{ui('Choose an available provider or edit a file locally.')}</small>
               ))}
             <div className="sf-line gc-bar">
               <button className="sf-btn" disabled={!!busy} onClick={reset}>
@@ -601,21 +648,23 @@ export default function GameCode({ w, initial, close }: Props) {
                 </button>
               ) : busy === 'propose' ? (
                 <>
-                  <span role="status">{ui('Codex is drafting changes…')}</span>
+                  <span role="status">{agentNames[provider]} · {ui('Drafting changes…')}</span>
                   <button className="sf-btn push" onClick={cancel}>
                     {ui('Cancel')}
                   </button>
                 </>
               ) : (
-                codex && (
+                ready && (
                   <>
                     <small>
                       {ui('Sends the excerpt, request and selected files')} · {scope.files.length}
+                      {guidance && ' · ' + ui('Skills & rules')}
                     </small>
                     <button
                       className="sf-btn primary push"
-                      disabled={!!busy || !model || !prompt.trim() || stale}
-                      onClick={() =>
+                      disabled={!!busy || !model || !prompt.trim() || stale || rules.blocked || providers.fetching.includes(provider)}
+                      onClick={() => {
+                        rules.reset();
                         run(
                           'propose',
                           {
@@ -623,14 +672,17 @@ export default function GameCode({ w, initial, close }: Props) {
                             requestId: uid(),
                             consent: true,
                             prompt,
+                            provider,
+                            reviewedGuidance: JSON.stringify(guidance),
+                            exception: rules.exception,
                             generation: choice,
                           },
                           show,
-                        )
-                      }
+                        );
+                      }}
                     >
                       <Sparkles />
-                      {ui('Draft with Codex')}
+                      {ui('Draft with Codex').replace('Codex', agentNames[provider])}
                     </button>
                   </>
                 )

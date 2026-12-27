@@ -15,6 +15,7 @@ export type ProjectChange = {
 export type Proposal = {
   changes: ProjectChange[];
   shared?: string[];
+  conflicts?: { key: string; expected: string; requested: string }[];
   playable?: boolean;
   world?: string;
   alertCount?: number;
@@ -88,6 +89,16 @@ export function ProjectPreview({
         <b>{ui('Project changes')}</b>
         <small className="push">{proposal.changes.length}</small>
       </div>
+      {Array.isArray(proposal.conflicts) && proposal.conflicts.length > 0 && (
+        <div className="cp-row" role="alert">
+          <b>{ui('Possible project rule conflict')}</b>
+          {proposal.conflicts.map((c, i) => c && typeof c.key === 'string' &&
+            typeof c.expected === 'string' && typeof c.requested === 'string' && (
+              <p key={i}>{c.key} · {c.expected} → {c.requested}</p>
+            ))}
+          <small>{ui('An exception applies to this change only. The saved rule stays the same.')}</small>
+        </div>
+      )}
       {Array.isArray(proposal.shared) && proposal.shared.length ? (
         <details open>
           <summary>

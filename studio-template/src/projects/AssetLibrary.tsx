@@ -427,14 +427,16 @@ function AssetEditor({
       : provider === 'manual';
   const [prompt, write] = useState(''),
     [include, attach] = useState(false);
-  const direction = useArtPrompt(w.plan, prompt, !audio);
+  const direction = useArtPrompt(w.plan, prompt, !audio, {
+    label: a.kind + ' ' + a.name, scope: [w.id, w.project.revision, a.id, provider].join('/'), change: write,
+  });
   const [useGuidePhoto, chooseGuidePhoto] = useState(false);
   const hidden = w.policy.hidden.has(a.id);
   const hasReference = !!a.reference && !w.policy.media.has(a.reference);
   const guidePhoto = useGuidePhoto ? direction.active?.blob : undefined;
   const picture = guidePhoto ?? (include && hasReference ? a.reference : undefined);
   const tooLong = direction.text.length > 8192;
-  const canShare = !busy && !hidden && !tooLong && !!prompt.trim();
+  const canShare = !busy && !hidden && !tooLong && !!prompt.trim() && !direction.choice.blocked;
   const key = 'studio-asset-session:' + w.id + ':' + a.id;
   const [ticket, session] = useState<Ticket | undefined>(() => {
     try {
@@ -541,6 +543,7 @@ function AssetEditor({
     void perform(async (signal) => {
       const brief = {
         prompt,
+        exception: direction.choice.exception,
         includeImage: !!picture && !guidePhoto,
         direction: direction.active?.id,
         directionImage: !!guidePhoto,
@@ -552,6 +555,7 @@ function AssetEditor({
         edit: { version: version?.id },
         collect: { ticket: ticket?.ticket },
       }[action];
+      if (action === 'generate' || action === 'handoff') direction.choice.reset();
       const response = await service(action, payload, signal);
       if (action === 'handoff') {
         download(a.name + '-brief.zip', await response.blob());
@@ -1071,7 +1075,7 @@ function AssetEditor({
               )
             )}
             {a.reference && !hasReference && <small>{ui('Human-only image excluded')}</small>}
-            {direction.active && (
+            {(direction.active || direction.hasRules) && !direction.choice.blocked && (
               <details className="da-exact" open={!!a.generationPrompt}>
                 <summary>{ui('Prompt preview')}</summary>
                 <pre>{direction.text}</pre>
@@ -1096,6 +1100,7 @@ function AssetEditor({
                 onClick={() =>
                   void perform(async () => {
                     await navigator.clipboard.writeText(direction.text);
+                    direction.choice.reset();
                     tell(ui('Copied'));
                   })
                 }

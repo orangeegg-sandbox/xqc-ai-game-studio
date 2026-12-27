@@ -332,7 +332,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
         control.emit('plan', 'Checking linked project changes');
         prepareProject(store, ferry, r, reply.operations);
         const destructive = reply.operations.some((op) => op.tool === 'remove');
-        if (policy === 'apply' && !destructive) return execute(r, control);
+        if (policy === 'apply' && !destructive && !r.proposal.conflicts) return execute(r, control);
         r.status = 'waiting';
         r.planHash = planDigest(r);
         return control.emit(
@@ -447,7 +447,8 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
         );
         requireThat(
           (policy === 'review' ||
-            (policy === 'apply' && record.proposal?.ops.some((op) => op.tool === 'remove'))) &&
+            (policy === 'apply' && (record.proposal?.conflicts?.length ||
+              record.proposal?.ops.some((op) => op.tool === 'remove')))) &&
             record.status === 'waiting' &&
             body.planHash === record.planHash &&
             planDigest(record) === body.planHash,

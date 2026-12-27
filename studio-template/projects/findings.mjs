@@ -1,5 +1,6 @@
 // The same findings are used for the inspector, exported review and local chat.
 export const findings = /** @type {const} */ ({
+  projectRule: ['Possible project rule conflict', 'Compare this value with the confirmed rule before using it.'],
   memoryChanged:['Project memory paused','Review the linked design and save a revision before recalling this decision.'],
   fileValue:['Game value needs review','A checked file or runtime report differs from the design. Check a fresh file to update the result.'],
   oldValue:['Review an older value','A linked note still mentions the previous value. Update the text or confirm the wording.'],
@@ -65,6 +66,8 @@ export const findings = /** @type {const} */ ({
 });
 
 export const traditionalFindings = /** @type {const} */ ({
+  'Possible project rule conflict': '可能與專案規則衝突',
+  'Compare this value with the confirmed rule before using it.': '使用前請與已確認的規則核對數值。',
   'Project memory paused':'專案記憶已暫停',
   'Game value needs review':'遊戲數值需要核對',
   'Review an older value':'核對舊數值','Outside the expected range':'超出預期範圍',

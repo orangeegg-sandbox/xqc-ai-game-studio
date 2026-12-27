@@ -22,6 +22,19 @@ function markdownNames(markdown) {
   }
   return found;
 }
+// Chat follows real wiki references with the same Markdown rules as Map.
+// Cache only the unresolved names so renames and privacy changes take effect.
+const sectionLinks = new WeakMap();
+export function referenceNames(section) {
+  const source = section.text ?? '';
+  if (!source.includes('[[')) return [];
+  let prior = sectionLinks.get(section);
+  if (prior?.source !== source) {
+    prior = { source, names: markdownNames({ source, tokens: marked.lexer(source) }) };
+    sectionLinks.set(section, prior);
+  }
+  return prior.names;
+}
 export function documentGraph(docs) {
   const ids = /** @type {string[]} */ (docs.map((d) => d.id));
   const names = new Map();

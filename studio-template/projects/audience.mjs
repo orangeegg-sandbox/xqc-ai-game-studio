@@ -19,6 +19,7 @@ export function audienceItems(p) {
     ...(p.creative?.events ?? []),
     ...(p.tasks ?? []),
     ...(p.intelligence?.decisions ?? []),
+    ...(p.intelligence?.skills ?? []),
   ];
 }
 
@@ -53,6 +54,15 @@ export function visibility(p) {
     uses.get(source).push(target);
   }
   for (const link of valueLinks(p)) derived(link.source, link.target);
+  // A confirmed project rule has its own Game Bible section. Neither
+  // representation can publish the other after the author hides it.
+  for (const d of p.intelligence?.decisions ?? []) {
+    const v = d.revisions.at(-1);
+    if (v.standard && v.section) {
+      derived(d.id, v.section);
+      derived(v.section, d.id);
+    }
+  }
   for (const s of p.sections)
     for (const l of s.layout?.layers ?? [])
       if (l.originScreen) derived(l.originScreen, s.id);
@@ -228,6 +238,7 @@ export function agentPlan(p, policy = visibility(p)) {
     intelligence: p.intelligence && {
       ...p.intelligence,
       decisions: p.intelligence.decisions.filter(keep),
+      ...(p.intelligence.skills ? { skills: p.intelligence.skills.filter(keep) } : {}),
       dependencies: p.intelligence.dependencies.filter((e) => visible(e.subject) && visible(e.depends)),
       estimates: p.intelligence.estimates.filter((e) => visible(e.subject)),
     },
@@ -302,6 +313,14 @@ export function retainAudience(p, previous) {
 // a previous, broader set of permissions into a new model request.
 export function reusableExchange(job, plan, policy = visibility(plan)) {
   if (!job || job.status === 'archived') return false;
+  const guide = job.context?.guidance;
+  if (guide?.skills?.some((s) => policy.hidden.has(s.id) ||
+    !plan.intelligence?.skills?.some((k) => k.id === s.id && k.mode !== 'off' &&
+      k.name === s.name && k.description === s.description &&
+      (s.truncated ? k.body.startsWith(s.body) : k.body === s.body)))) return false;
+  if (guide?.rules?.some((r) => policy.hidden.has(r.id) ||
+    !plan.intelligence?.decisions.some((d) => d.id === r.id && d.revisions.length === r.revision &&
+      d.pending !== d.revisions.length && d.revisions.at(-1).active))) return false;
   if (!policy.hidden.size) return true;
   if (
     !job.audience ||

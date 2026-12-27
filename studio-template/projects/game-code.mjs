@@ -7,6 +7,8 @@ import { agentPlan } from './audience.mjs';
 import { enabled } from './connectors.mjs';
 import { choice, builtInModels, findModel } from './chat-models.mjs';
 import { codeProposal } from './code-proposal.mjs';
+import { guidanceFor, focusName } from './project-skills.mjs';
+import { confirmedRules, ruleConflicts } from './standards.mjs';
 import { sectionText } from './objects.mjs';
 import { screenSummary } from './screen-layout.mjs';
 import { checkPart, localDirectory, within } from './locations.mjs';
@@ -35,6 +37,9 @@ const request = z.discriminatedUnion('action', [
     consent: z.literal(true),
     prompt: z.string().trim().min(1).max(4000),
     generation: choice,
+    provider: z.enum(['codex','claude','agy','deepseek']).default('codex'),
+    exception: z.boolean().default(false),
+    reviewedGuidance: z.string().max(120000).optional(),
   }),
   z.strictObject({
     ...base,
@@ -339,7 +344,7 @@ function journal(store, project, game) {
   return { current, read, write, restore };
 }
 
-export function createGameCode(store, engine, agent) {
+export function createGameCode(store, engine, agent, resolveProvider = (id) => id === 'codex' ? agent : undefined) {
   const running = new Set();
   function state(session, project, game) {
     session.code ??= new Map();
@@ -459,7 +464,7 @@ export function createGameCode(store, engine, agent) {
     if (req.action === 'apply') {
       const pending = data.pending;
       requireThat(pending && pending.id === req.proposal && pending.scope === scope.id, stale, 409);
-      if (pending.codex) requireThat(enabled(plan, 'codex'), 'Codex is disabled in this project.', 403);
+      if (pending.provider) requireThat(enabled(plan, pending.provider), 'This agent is disabled in this project.', 403);
       const receipt = {
         id: pending.id,
         files: pending.changes.map((f) => f.path),
@@ -485,12 +490,20 @@ export function createGameCode(store, engine, agent) {
         req.text,
       );
     } else {
-      requireThat(enabled(plan, 'codex') && agent.available(), 'Codex is disabled in this project.', 403);
+      const accountKey = session.key;
+      const provider = resolveProvider(req.provider, session);
+      requireThat(enabled(plan, req.provider) && provider?.available() && (!provider.id || provider.id === req.provider),
+        req.provider === 'codex' ? 'Codex is disabled in this project.' : 'This agent is disabled in this project.', 403);
       requireThat(
-        findModel(agent.models?.() ?? builtInModels.codex, req.generation),
+        findModel(provider.models?.() ?? builtInModels[req.provider], req.generation),
         'Select an available model and reasoning effort.',
         409,
       );
+      const target = {kind:'section', id:section.id};
+      const conflicts = ruleConflicts(confirmedRules(plan), req.prompt, focusName(plan, target));
+      requireThat(!!conflicts.length === req.exception, 'Review the project rule for this request.', 409);
+      const guidance = guidanceFor(plan, req.prompt, target, req.exception);
+      requireThat(JSON.stringify(guidance) === req.reviewedGuidance, 'Review the skills and rules for this request.', 409);
       running.add(project);
       try {
         const dir = directory(join(privateWork(store, project), 'code-requests'));
@@ -503,7 +516,15 @@ export function createGameCode(store, engine, agent) {
           if (e.code === 'EEXIST') throw new StudioError('This request was already sent.', 409);
           throw e;
         }
-        const response = await agent.run(
+        if (req.provider !== 'codex') {
+          await provider.check?.();
+          signal.throwIfAborted();
+          requireThat(req.provider !== 'deepseek' || session.key === accountKey,
+            'This provider is unavailable.', 409);
+          live();
+          checkFiles(game, scope.files);
+        }
+        const response = await provider.run(
           {
             ...req.generation,
             mode: 'Plan',
@@ -514,6 +535,7 @@ export function createGameCode(store, engine, agent) {
               implementation: {
                 engine: game.kind,
                 design: scope.design,
+                ...(guidance ? { guidance } : {}),
                 files: scope.files.map(({ path, text, hash }, i) => ({
                   file: i + 1,
                   path,
@@ -526,6 +548,8 @@ export function createGameCode(store, engine, agent) {
           { signal, emit: () => {} },
         );
         signal.throwIfAborted();
+        requireThat(req.provider !== 'deepseek' || session.key === accountKey,
+          'This provider is unavailable.', 409);
         live();
         checkFiles(game, scope.files);
         requireThat(data.scope === scope, stale, 409);
@@ -536,7 +560,7 @@ export function createGameCode(store, engine, agent) {
     }
     const { changes, summary, checks } = proposal;
     const key = changes.length ? randomUUID() : null;
-    if (key) data.pending = { id: key, changes, scope: scope.id, codex: req.action === 'propose' };
+    if (key) data.pending = { id: key, changes, scope: scope.id, provider: req.provider };
     return {
       id: key,
       summary,

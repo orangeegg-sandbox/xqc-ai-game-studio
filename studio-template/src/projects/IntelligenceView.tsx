@@ -14,7 +14,9 @@ import {
   CheckCircle2,
   ListFilter,
   Link2,
+  Library,
 } from 'lucide-react';
+import { isGuest } from './api';
 import { checksFor } from '../../projects/objects.mjs';
 import { checkDesign } from '../../projects/intelligence.mjs';
 
@@ -326,6 +328,9 @@ export default function IntelligenceView(props: DesignProps & { back: () => void
           <ArrowLeft />
           {ui('Back to workspace')}
         </button>
+        {!isGuest && <button className="sf-btn" onClick={() => w.showGuidance({})}>
+          <Library />{ui('Skills & rules')}
+        </button>}
         {selected !== 'decisions' && (
           <button className="sf-btn" onClick={() => w.decide({})}>
             <Plus />

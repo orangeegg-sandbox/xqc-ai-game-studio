@@ -1,4 +1,6 @@
 import { fileMeta } from './chat-files.mjs';
+import { guidanceFor } from './project-skills.mjs';
+import { taskProgress } from './task-steps.mjs';
 import { enabled, tools, implementationSummary } from './connectors.mjs';
 import { recall, valueQuestion, valueAnswer } from './recall.mjs';
 import { artGuide } from './art-direction.mjs';
@@ -105,11 +107,13 @@ export function selectionContext(plan, target, connection) {
   }
   if (kind === 'task') {
     const t = plan.tasks?.find((t) => t.id === id);
+    const progress = t && taskProgress(t.note);
     if (t)
       return {
         kind,
         title: t.title,
         detail: t.status,
+        ...(progress ? { progress } : {}),
         note: t.note.slice(0, 2400),
         criteria: t.criteria.slice(0, 1200),
       };
@@ -464,8 +468,13 @@ export function selectedText(
   direction,
   remember,
   files = [],
+  guidance = project,
 ) {
   const context = {};
+  if (guidance) {
+    const data = guidanceFor(plan, guidance.prompt, guidance.target, guidance.exception);
+    if (data) context.guidance = data;
+  }
   if (files.length) context.files = files.map(fileMeta);
   if (remember) {
     const entries = recall(plan, remember.prompt, remember.target, review);

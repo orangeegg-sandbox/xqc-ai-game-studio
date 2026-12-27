@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Label } from '../language';
 import { enabled } from '../../projects/connectors.mjs';
-import { artColors, artGuide, artPrompt } from '../../projects/art-direction.mjs';
+import { artColors, artGuide, artPrompt, artRules } from '../../projects/art-direction.mjs';
 import { type DesignAsset } from './api';
 import { imageChoice, type Catalog, type ImageProvider } from './ProviderState';
 import type { Workspace } from './workspace';
@@ -72,7 +72,8 @@ export function setupBatch(w: Workspace, tools: Catalog['tools'] | undefined, pr
     const source = r.source === 'reference' ? a.reference : r.source === 'art' ? art?.blob : chosen?.blob;
     const reference = source && !media.has(source) ? source : undefined;
     const text = a.generationPrompt ?? a.brief;
-    const prompt = artPrompt(text, art);
+    const constraints = !local && !r.ticket ? artRules(w.plan, text, a.kind + ' ' + a.name) : undefined;
+    const prompt = artPrompt(text, art, constraints);
     const limit = r.provider === 'meshy' ? 800 : 8192;
     const valid =
       !!r.ticket ||
@@ -90,7 +91,7 @@ export function setupBatch(w: Workspace, tools: Catalog['tools'] | undefined, pr
       directionImage: r.source === 'art',
       source: chosen ? { asset: chosen.asset, version: chosen.id } : undefined,
     };
-    return { local, model, reference, art, text, prompt, limit, valid, visual, credit: chosen?.credit ?? '' };
+    return { local, model, reference, art, text, prompt, constraints, limit, valid, visual, credit: chosen?.credit ?? '' };
   }
   return { assets, guide, palette, photos, available, prepare, details };
 }

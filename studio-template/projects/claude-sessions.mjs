@@ -43,6 +43,8 @@ export function claudeSession(store, job, enabled) {
       cwd,
       [...visibility(plan).hidden].sort(),
       job.context.project?.filter ?? [],
+      // Keep native continuation from carrying an old skill, rule or one-turn override forward.
+      ...(job.context.guidance ? [job.context.guidance, ...(job.context.guidance.rules.some((r) => r.exception) ? [job.id] : [])] : []),
       // Keep older Smart session IDs stable and isolate expanded project data.
       ...(job.context.project?.access ? ['shared-project'] : []),
     ]),

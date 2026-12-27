@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { fixture, pickMode } from './studio-browser.mjs';
 import { createStore } from '../projects/store.mjs';
 import { emptyPlan } from '../projects/model.mjs';
+import { saveStandard } from '../projects/standards.mjs';
 import { codex } from '../projects/codex.mjs';
 
 // Optional one-turn test. Only the disposable requirement and guard.js below
@@ -35,7 +36,10 @@ try {
       const hidden = { id: uid(), title: 'Private ideas', text: 'Draft mechanic' };
       plan.sections = [section, hidden];
       plan.humanOnly = [hidden.id];
-      const item = store.make(plan);
+      const item = store.make(live ? plan : saveStandard(plan, {
+        standard: {key:'Guard cost',value:'15',aliases:'guardCost'}, newDocument:'Balance',
+        reason:'Leave enough stamina to counter.',
+      }));
       await page.goto(url + '?project=' + item.id + '&tab=bible&view=bible&section=' + section.id);
       const panel = page.locator('.gc-work');
       const button = (name) => click(name, panel);
@@ -67,12 +71,27 @@ try {
         await bridge.getByRole('textbox', { name: 'Game folder', exact: true }).fill(folder);
         await click('Connect game', bridge);
         await bridge.getByRole('combobox', { name: 'Game Bible requirement' }).selectOption(section.id);
-        await click('Implement with Codex', bridge);
+        await click('Implement in game', bridge);
       };
       await connect();
       await panel.getByRole('checkbox', { name: 'guard.js' }).check();
       await button('Review files');
       assert.equal(calls.length, 0);
+      if (!live) {
+        await panel.locator('.gc-impact summary').click();
+        await panel.locator('.gc-hit').filter({hasText:'guard.js · Line 1'}).waitFor();
+        assert.doesNotMatch(await panel.locator('.gc-impact').innerText(),/Private ideas|Draft mechanic/);
+        await panel.getByRole('textbox', { name:'Request to Codex' }).fill('Set guard cost to 22');
+        assert.equal(await panel.getByRole('button',{name:'Draft with Codex'}).isDisabled(),true);
+        await button('Follow rule');
+        assert.equal(await panel.getByRole('textbox', {name:'Request to Codex'}).inputValue(),'Set guard cost to 15');
+        await field('Code provider').selectOption('claude');
+        await panel.getByRole('textbox', { name: 'Request to Claude Code' }).waitFor();
+        assert.equal(await field('Selected source').inputValue(),'0');
+        await shot('project-code-impact');
+        assert.equal(calls.length,0);
+        await field('Code provider').selectOption('codex');
+      }
       if (live)
         await panel
           .getByRole('textbox', { name: 'Request to Codex' })
@@ -83,6 +102,7 @@ try {
       await panel.getByText('Suggested checks').waitFor({ timeout: live ? 180000 : 15000 });
       assert.equal(calls.length, 1);
       assert.equal(calls[0].context.implementation.design.title, section.title);
+      if (!live) assert.equal(calls[0].context.implementation.guidance.rules[0].value,'15');
       assert.ok(!JSON.stringify(calls).includes(hidden.text));
       assert.equal(readFileSync(path, 'utf8'), original);
       assert.equal(await panel.locator('.gc-file details pre').textContent(), original.replace('10', '15'));
@@ -183,6 +203,10 @@ try {
       );
     },
     {
+      agents: { claude: {
+        id: 'claude', available: () => !live,
+        async run() { throw Error('No model should run on a provider switch'); },
+      }},
       agent: {
         id: 'codex',
         available: () => true,

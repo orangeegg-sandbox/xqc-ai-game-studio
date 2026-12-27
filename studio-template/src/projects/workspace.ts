@@ -16,6 +16,7 @@ import { useEngine } from './Engine';
 import { layerIds, hudReview } from '../../projects/hud-screens.mjs';
 import { screens } from './hud-layout';
 import type { AttachmentSelection, Origin } from './Review';
+import type { GuidanceIntent } from './ProjectGuidance';
 
 export function useWorkspace(initial: Project) {
   const editor = usePlan(initial);
@@ -79,6 +80,7 @@ export function useWorkspace(initial: Project) {
   const audioAsset = audio?.find((item) => item.id === audioId) ?? audio?.[0];
   const [task, selectTask] = useState(() => new URLSearchParams(location.search).get('task') ?? '');
   const [taskIntent, startTask] = useState<TaskIntent>();
+  const [resumeTask, requestStep] = useState('');
   const [sound, selectSound] = useState<SoundEvent>('talk');
   const [motion, setMotion] = useState({ clip: 0, from: 0, to: 0 });
   const [actorView, setActorView] = useState({ character: '', version: '' });
@@ -105,6 +107,7 @@ export function useWorkspace(initial: Project) {
     return tab === 'impact' || tab === 'decisions' || tab === 'scope' ? tab : 'checks';
   });
   const [subject, selectSubject] = useState(() => view.get('subject') ?? '');
+  const [guidance, showGuidance] = useState<GuidanceIntent>();
   const [deciding, decide] = useState<{
     section?: string;
     scene?: string;
@@ -186,6 +189,8 @@ export function useWorkspace(initial: Project) {
   }, [plan.humanOnly?.join('/')]);
   return {
     policy,
+    guidance,
+    showGuidance,
     editor,
     engine,
     project,
@@ -255,6 +260,8 @@ export function useWorkspace(initial: Project) {
     selectTask,
     taskIntent,
     startTask,
+    resumeTask,
+    requestStep,
     sound,
     selectSound,
     motion,

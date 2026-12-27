@@ -138,7 +138,7 @@ export function describe(issue: Problem, report: Report, plan: Plan, ui: ReturnT
   const names = [where(row), where(source)].filter((s, i, list) => !!s && list.indexOf(s) === i);
   const edge = plan.links.find((e) => e.id === detail);
   if (edge && edge.requires.trim()) names.push(ui('Requires') + ' · ' + edge.requires.trim());
-  if (code === 'fileValue' && typeof detail === 'string') names.push(detail);
+  if ((code === 'fileValue' || code === 'projectRule') && typeof detail === 'string') names.push(detail);
   if ((code === 'oldValue' || code === 'valueLimit') && typeof detail === 'string') {
     const spec = issueValue(plan, detail, subject);
     const prior = names.at(-1);

@@ -1,6 +1,7 @@
 import { sectionText } from './objects.mjs';
 import { agentPlan } from './audience.mjs';
 import { linkedImage } from './board-data.mjs';
+import { confirmedRules, relevantRule, ruleConflicts } from './standards.mjs';
 
 // Pinning is presentation. Only this explicit Game Bible selection can add
 // art guidance to an outgoing request. Do not traverse the surrounding board.
@@ -25,9 +26,20 @@ export function artGuide(plan) {
     blob: linkedImage(visible, source.id) ?? undefined,
   };
 }
-export function artPrompt(text, guide) {
-  if (!guide) return text;
-  return [text.trim(), '## Art direction · ' + guide.title, guide.body].filter(Boolean).join('\n\n');
+export function artRules(plan, text, subject = '') {
+  const rules = confirmedRules(plan).filter((r) => relevantRule(r, subject + ' ' + text));
+  return { rules, conflicts: ruleConflicts(rules, text, subject) };
+}
+/** @param {ReturnType<typeof artRules>} [constraints] */
+export function artPrompt(text, guide, constraints) {
+  const lines = constraints?.rules.map((r) => {
+    const exceptions = constraints.conflicts.filter((c) => c.rule.id === r.id).map((c) => c.requested);
+    return '- ' + r.key + ' — ' + (exceptions.length ? [...new Set(exceptions)].join(', ') + ' (this request only)' : r.value);
+  });
+  if (!guide && !lines?.length) return text;
+  const omit = constraints?.conflicts.some((c) => c.rule.section === guide?.id);
+  return [text.trim(), ...(guide && !omit ? ['## Art direction · ' + guide.title, guide.body] : []),
+    ...(lines?.length ? ['## Project rules\n' + lines.join('\n')] : [])].filter(Boolean).join('\n\n');
 }
 // Only explicit, complete hex colours are binding. Prose is a visual brief,
 // and does not define a numeric palette test by itself.

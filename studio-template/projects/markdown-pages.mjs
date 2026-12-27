@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 import { agentPlan } from './audience.mjs';
+import { confirmedRules } from './standards.mjs';
 import { screenSummary } from './screen-layout.mjs';
 import { objectInfo, plainText } from './objects.mjs';
 import { assignTag, setTag, tagKey, tagName, tagsOf } from './tags.mjs';
@@ -135,6 +136,17 @@ export function markdownPages(input, allocate) {
     ['Scope', p.scope],
   ]) {
     if (value?.trim()) index.push('**' + label + '**  ', value, '');
+  }
+  const rules = confirmedRules(p);
+  if (rules.length) {
+    index.push('## Confirmed project rules', '',
+      'Check these values before proposing changes. Ask about conflicts. An exception for one task does not change a saved rule.', '');
+    for (const r of rules) {
+      const source = p.sections.find((s) => s.id === r.section);
+      const page = paths.get(source.document ?? 'overview');
+      index.push('- ' + line(r.key) + ' — ' + line(r.value) + ' · ' + mdLink(page.title, page.path));
+    }
+    index.push('');
   }
   index.push('## Game Bible', '');
   for (const doc of docs) {
