@@ -192,7 +192,8 @@ export function retainLinks(plan, previous) {
   if (previous) {
     // A removed or reclassified interface leaves a usable, unlinked button.
     const screens = new Set(plan.sections.filter((s) => s.object?.kind === 'interface').map((s) => s.id));
-    const detached = (l) => l.target && !screens.has(l.target);
+    const detached = (l) =>
+      (l.target && !screens.has(l.target)) || (l.originScreen && !screens.has(l.originScreen));
     if (plan.sections.some((s) => s.layout?.layers.some(detached))) {
       plan = {
         ...plan,
@@ -203,7 +204,13 @@ export function retainLinks(plan, previous) {
                 ...s,
                 layout: {
                   ...s.layout,
-                  layers: s.layout.layers.map((l) => (detached(l) ? { ...l, target: null } : l)),
+                  layers: s.layout.layers.map((l) => {
+                    if (!detached(l)) return l;
+                    const copy = { ...l };
+                    if (l.target && !screens.has(l.target)) copy.target = null;
+                    if (l.originScreen && !screens.has(l.originScreen)) delete copy.originScreen;
+                    return copy;
+                  }),
                 },
               },
         ),

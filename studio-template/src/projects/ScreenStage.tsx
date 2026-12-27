@@ -7,14 +7,23 @@ import {
   type PointerEvent,
   type RefObject,
 } from 'react';
-import { clamp, fitLayer, minLayer, screenImages } from '../../projects/screen-layout.mjs';
+import {
+  clamp,
+  fitLayer,
+  minLayer,
+  screenImages,
+  paintedLayers,
+  boundsFor,
+  changeLayer,
+  safeBounds,
+} from '../../projects/screen-layout.mjs';
 import { useText } from '../language';
 import type { ScreenLayout, ScreenLayer } from './api';
 import { drawScreen, layerNames } from './screenDrawing';
 import { useImageUrls } from './ui';
 
 export function useScreenArt(project: string, frame: ScreenLayout) {
-  const keys = screenImages({ layers: frame.layers.filter((l) => !l.hidden) }) as string[];
+  const keys = screenImages({ layers: paintedLayers(frame) }) as string[];
   const urls = useImageUrls(project, keys);
   const [decoded, set] = useState(new Map<string, HTMLImageElement>());
   const cache = useRef(new Map<string, Promise<HTMLImageElement>>());
@@ -66,6 +75,7 @@ export default function ScreenStage({
   select,
   move,
   preview,
+  guides,
   jump,
   remove,
   duplicate,
@@ -77,6 +87,7 @@ export default function ScreenStage({
   select: (id: string) => void;
   move: (before: ScreenLayer, next: ScreenLayer, batch?: string) => void;
   preview: boolean;
+  guides: boolean;
   jump: (target: string) => void;
   remove: () => void;
   duplicate: () => void;
@@ -84,10 +95,10 @@ export default function ScreenStage({
   const ui = useText();
   const drag = useRef<Drag | null>(null);
   const [ghost, show] = useState<ScreenLayer>();
-  const view = !ghost
-    ? frame
-    : { ...frame, layers: frame.layers.map((l) => (l.id === ghost.id ? ghost : l)) };
-  const active = view.layers.find((l) => l.id === selected && !l.hidden && !l.locked);
+  const view: ScreenLayout = !ghost || preview ? frame : changeLayer(frame, ghost, {});
+  const rendered = paintedLayers(view) as ScreenLayer[];
+  const active = rendered.find((l) => l.id === selected && !l.locked);
+  const safe = safeBounds(frame);
   useLayoutEffect(() => {
     if (canvas.current) drawScreen(canvas.current, view, art.decoded);
   }, [canvas, view, art.decoded]);
@@ -96,9 +107,8 @@ export default function ScreenStage({
     show(undefined);
   }
   useEffect(() => {
-    if (drag.current && !frame.layers.some((l) => l.id === drag.current?.layer.id && !l.locked && !l.hidden))
-      stop();
-  }, [frame]);
+    if (drag.current) stop();
+  }, [frame, preview]);
 
   function begin(e: PointerEvent<HTMLButtonElement>, layer: ScreenLayer, resize = false) {
     if (e.button !== 0 || !e.isPrimary || drag.current || !canvas.current) return;
@@ -114,11 +124,12 @@ export default function ScreenStage({
     const dx = Math.round((e.clientX - d.dx) * d.scale);
     const dy = Math.round((e.clientY - d.dy) * d.scale);
     const l = d.layer;
+    const area = boundsFor(frame, l);
     const next = d.resize
       ? {
           ...l,
-          width: clamp(l.width + dx, minLayer, frame.width - l.x),
-          height: clamp(l.height + dy, minLayer, frame.height - l.y),
+          width: clamp(l.width + dx, minLayer, area.x + area.width - l.x),
+          height: clamp(l.height + dy, minLayer, area.y + area.height - l.y),
         }
       : fitLayer(frame, { ...l, x: l.x + dx, y: l.y + dy });
     if (!done) return show(next);
@@ -147,11 +158,12 @@ export default function ScreenStage({
     const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
     if (!dx && !dy) return;
     e.preventDefault();
+    const area = boundsFor(frame, layer);
     const next = resize
       ? {
           ...layer,
-          width: clamp(layer.width + dx, minLayer, frame.width - layer.x),
-          height: clamp(layer.height + dy, minLayer, frame.height - layer.y),
+          width: clamp(layer.width + dx, minLayer, area.x + area.width - layer.x),
+          height: clamp(layer.height + dy, minLayer, area.y + area.height - layer.y),
         }
       : fitLayer(frame, { ...layer, x: layer.x + dx, y: layer.y + dy });
     move(layer, next, layer.id + (resize ? ':size' : ':move'));
@@ -181,7 +193,18 @@ export default function ScreenStage({
           aria-label={ui('Layout preview')}
           onPointerDown={() => select('')}
         />
-        {view.layers.map((l) => {
+        {guides && (safe.width < frame.width || safe.height < frame.height) && (
+          <div
+            className="sl-safe"
+            aria-hidden="true"
+            style={{
+              ...pos(safe.x, safe.y),
+              width: (safe.width / frame.width) * 100 + '%',
+              height: (safe.height / frame.height) * 100 + '%',
+            }}
+          />
+        )}
+        {rendered.map((l) => {
           const target = l.kind === 'button' && l.target;
           if (l.hidden || (preview && !target)) return null;
           const name = l.name || ui(layerNames[l.kind]);

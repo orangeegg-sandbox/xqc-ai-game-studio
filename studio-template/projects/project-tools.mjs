@@ -25,7 +25,10 @@ import { hudScreen } from './hud.mjs';
 import { screenInfo } from './hud-screens.mjs';
 import { overviewFields, sectionText } from './project-context.mjs';
 import { assetMedia, chooseAssetVersion, mediaEdit, editMedia, reviewedVersion } from './asset-edits.mjs';
-import { emptyScreen, layerLimit, makeLayer, maxFrame, minLayer } from './screen-layout.mjs';
+import {
+  emptyScreen, layerLimit, makeLayer, maxFrame, minLayer,
+  paintedLayers, changeLayer, branchOf, inside as insidePanel, boundsFor,
+} from './screen-layout.mjs';
 
 const name = z.string().trim().min(1).max(150);
 const text = z.string().trim().max(2200);
@@ -1431,18 +1434,27 @@ export function proposeProject(
             .join(' · ');
         } else {
           layer = frame.layers.find((l) => l.id === op.layer);
+          const offered = paintedLayers(frame).find((l) => l.id === op.layer);
           requireEdit(
-            layer &&
-              !layer.locked &&
-              !layer.hidden &&
+            offered &&
+              !offered.locked &&
               reviewed?.layers.some((l) => l.id === op.layer) &&
               !policy.media.has(layer.blob),
             'Choose an unlocked layer in the reviewed screen.',
           );
           const [key, value] = Object.entries(op.change)[0];
           if (key === 'bounds') {
+            requireEdit(insidePanel(value, boundsFor(frame, layer)), 'Keep every layer inside the screen.');
+            requireEdit(
+              branchOf(frame, layer.id).every(
+                (child) => !child.hidden && !child.locked && !policy.media.has(child.blob) &&
+                  reviewed.layers.some((l) => l.id === child.id),
+              ),
+              'Choose an unlocked layer in the reviewed screen.',
+            );
             detail = layer.x + ', ' + layer.y + ' · ' + layer.width + '×' + layer.height + ' →';
-            Object.assign(layer, position(value));
+            screen.layout = changeLayer(frame, layer, position(value));
+            layer = screen.layout.layers.find((l) => l.id === op.layer);
           } else {
             requireEdit(Object.hasOwn(layer, key), 'Choose a property supported by this layer.');
             let next = value;

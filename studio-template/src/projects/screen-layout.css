@@ -167,6 +167,115 @@
   height: 100%;
   display: block;
 }
+.sl-safe {
+  position: absolute;
+  pointer-events: none;
+  outline: 1px dashed #6ae5cf;
+  border: 1px solid #00150fb5;
+  background: transparent;
+}
+.sl-tools .sl-device,
+.sl-tools .sl-custom-size,
+.sl-type-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sl-tools .sl-custom-size label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11px;
+}
+.sl-tools .sl-custom-size input {
+  width: 68px;
+}
+.sl-tools select.sl-safe-selection,
+.sl-tools .sl-device select {
+  width: auto;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 6px;
+}
+.sl-tools .sl-device {
+  color: var(--accent);
+}
+.sl-tools .sl-device select {
+  color: var(--ink);
+}
+.sl-guide-switch[aria-pressed='true'] {
+  background: var(--pale);
+  color: var(--accent);
+}
+.sl-layers [data-child='true'] {
+  border-left: 1px solid var(--line);
+}
+.sl-layers [data-hidden='true'] {
+  opacity: 0.6;
+}
+.sl-master,
+.sl-components svg {
+  color: var(--accent);
+}
+.sl-advanced {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+  font-size: 11.5px;
+}
+.sl-advanced > summary {
+  cursor: pointer;
+  color: var(--sub);
+  font-weight: 550;
+}
+.sl-advanced > summary:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.sl-advanced[open] > :not(summary) {
+  margin-top: 10px;
+}
+.sl-advanced[open] > small {
+  display: block;
+  line-height: 1.5;
+}
+.sl-advanced[open] > .sf-btn {
+  width: 100%;
+  white-space: normal;
+}
+.sl-type-tools {
+  flex-wrap: wrap;
+}
+.sl-components .sf-line {
+  text-align: left;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+}
+.sl-components .sf-line span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.sl-components .sf-line small.push {
+  flex: none;
+}
+.sl-components .sf-line:hover {
+  background: var(--wash);
+}
+.sl-checks {
+  font-size: 11.5px;
+  gap: 4px;
+  min-height: 22px;
+}
+.sl-checks:hover {
+  text-decoration: underline;
+}
+.sl-checks[data-warning='true'],
+.sl-inspector .sl-overflow {
+  color: var(--danger);
+}
 .sl-hit,
 .sl-handle {
   position: absolute;
@@ -331,6 +440,12 @@
   }
 }
 @container asset-workspace (max-width: 890px) {
+  .sl-checks span {
+    display: none;
+  }
+  .sl-tools .sf-btn {
+    padding-inline: 6px;
+  }
   .sl-space .as-browser,
   .sl-title h2,
   .sl-title > svg {
@@ -342,7 +457,7 @@
   }
   .sl-foot select {
     width: auto;
-    max-width: 54%;
+    max-width: 42%;
     padding: 4px;
   }
   .sl-foot small {

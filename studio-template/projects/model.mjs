@@ -321,9 +321,12 @@ export const planSchema = z
       if (section.layout) {
         check(screens.has(section.id), 'A layout requires an interface.');
         ids(section.layout.layers);
-        for (const l of section.layout.layers)
+        for (const l of section.layout.layers) {
+          if (l.originScreen)
+            check(l.originScreen !== section.id && screens.has(l.originScreen), 'Missing component source screen.');
           if (l.target)
             check(l.target !== section.id && screens.has(l.target), 'Missing destination screen.');
+        }
       }
       ids(section.media ?? []);
       ids(section.object?.properties.filter((f) => f.id) ?? []);

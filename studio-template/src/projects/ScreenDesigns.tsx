@@ -16,6 +16,7 @@ import {
 import { emptyScreen, layerLimit } from '../../projects/screen-layout.mjs';
 import { makeLayer } from './screenDrawing';
 import ScreenEditor from './ScreenEditor';
+import type { PreviewOptions } from './ScreenResponsive';
 import { sectionText } from '../../projects/objects.mjs';
 import { linkedImage } from '../../projects/board-data.mjs';
 import { sectionImages } from '../../projects/markdown-images.mjs';
@@ -35,6 +36,9 @@ export default function ScreenDesigns({ w, openBible }: { w: Workspace; openBibl
   const [mode, setMode] = useState<{ screen: string; tab: 'Reference' | 'Layout' | 'Preview' }>();
   const view = (tab: 'Reference' | 'Layout' | 'Preview') => item && setMode({ screen: item.id, tab });
   const [previous, trail] = useState<string[]>([]);
+  // Device simulation belongs to this browser. Keep it when following
+  // linked buttons and never write it into the shared plan.
+  const [device, setDevice] = useState<PreviewOptions>({ guides: true });
   const tab = mode && mode.screen === item?.id ? mode.tab : item?.layout ? 'Layout' : 'Reference';
   const [selected, select] = useState<string>();
   function choose(id: string) {
@@ -189,6 +193,8 @@ export default function ScreenDesigns({ w, openBible }: { w: Workspace; openBibl
               images={images}
               reference={image}
               preview={tab === 'Preview'}
+              device={device}
+              setDevice={setDevice}
               jump={jump}
               design={() => view('Layout')}
             />

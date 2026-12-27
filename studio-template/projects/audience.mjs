@@ -50,6 +50,9 @@ export function visibility(p) {
     uses.get(source).push(target);
   }
   for (const link of valueLinks(p)) derived(link.source, link.target);
+  for (const s of p.sections)
+    for (const l of s.layout?.layers ?? [])
+      if (l.originScreen) derived(l.originScreen, s.id);
   for (const { card, section, scene } of p.storyboard ?? []) {
     derived(card, section);
     derived(section, card);
@@ -244,6 +247,12 @@ export function retainAudience(p, previous) {
       priorBoards = new Map(previous.boards.map((b) => [b.id, b]));
     const priorSections = new Set(previous.sections.map((s) => s.id));
     const created = new Set(p.sections.filter((s) => !priorSections.has(s.id)).map((s) => s.id));
+    const screens = new Set(p.sections.filter((s) => s.object?.kind === 'interface').map((s) => s.id));
+    for (const s of previous.sections)
+      if (
+        screens.has(s.id) &&
+        s.layout?.layers.some((l) => l.originScreen && old.hidden.has(l.originScreen) && !screens.has(l.originScreen))
+      ) next.add(s.id);
     for (const task of p.tasks ?? []) {
       const original = old.owners.get(task.id);
       if (original && !live.has(original) && previous.humanOnly.includes(original)) next.add(task.id);
