@@ -64,6 +64,7 @@ const Model3DInspectorTab = lazy(() =>
   import('./tabs/Model3DInspectorTab').then(({ Model3DInspectorTab }) => ({ default: Model3DInspectorTab }))
 );
 const ScreenDesigns = lazy(()=>import('./projects/ScreenDesigns'));
+const GameCode = lazy(()=>import('./projects/GameCode'));
 const GameUI = lazy(() => import('./projects/GameUI'));
 const UiHudPreviewTab = lazy(() =>
   import('./tabs/UiHudPreviewTab').then(({ UiHudPreviewTab }) => ({ default: UiHudPreviewTab }))
@@ -1001,6 +1002,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           )}
           {local.brief&&<Brief plan={local.contextPlan} hud={local.project.connection?.hud} initial={local.brief}
             close={()=>local.openBrief(undefined)} stage={text=>{local.openBrief(undefined);local.attach(undefined);local.stageBrief(text);openChat()}}/>}
+          {local.implementation && !isGuest && <Suspense fallback={null}>
+            <GameCode w={local} initial={local.implementation} close={()=>local.implement(undefined)}/>
+          </Suspense>}
           {local.taskIntent&&<NewTask w={local} intent={local.taskIntent} show={id=>navigate('kanban',id)}/>}
           {local.overview && (
             <Overview
@@ -1282,6 +1286,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   navigate(change.tab,change.id);
                 }}
                 openScreen={(screen,layer)=>{navigate('ui-hud');local.setHudScreen(screen);local.setHudLayer(layer);local.showInGame(false);}}
+                implement={isGuest ? undefined : (section,prompt)=>local.implement({section,prompt})}
                 setSelection={local.attach}
                 busy={local.setAgentBusy}
                 go={local.openReview}

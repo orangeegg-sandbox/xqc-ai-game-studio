@@ -49,7 +49,7 @@ import { openMediaLightbox } from '../components/MediaLightbox';
 import { pastePlainText } from '../utils/pastePlainText';
 
 import type { Workspace } from '../projects/workspace';
-import { uid, type Plan } from '../projects/api';
+import { isGuest, uid, type Plan } from '../projects/api';
 import { insertSourceImages } from '../projects/BibleImages';
 import { Trash2 as DeleteSectionIcon } from 'lucide-react';
 import { BibleMarkdown, BibleModes, type BibleMode } from '../projects/BibleMarkdown';
@@ -2833,6 +2833,9 @@ function BibleEditor({
                     <AudienceToggle w={local} id={section.id} scope="source" compact/>
                     <TagButton w={local} targets={[section.id]} label={ui('Section tags') + ' · ' + section.title} />
                     <DirectionButton w={local} section={section.id} compact/>
+                    {!isGuest && !local.policy.hidden.has(section.id) &&
+                      <button className="studio-mini" title={ui('Implement in game')} aria-label={ui('Implement in game')}
+                        onClick={()=>local.implement({section:section.id})}><CodeXml className="w-3.5 h-3.5"/></button>}
                     {local.plan.reviews
                       .filter((r) => r.sections.includes(section.id))
                       .map((r) => (

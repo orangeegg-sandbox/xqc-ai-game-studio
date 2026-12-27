@@ -25,6 +25,7 @@ import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
 import { syncMarkdown } from './markdown-files.mjs';
 import { projectVersions } from './versions.mjs';
+import { createGameCode } from './game-code.mjs';
 import { createGames } from './games.mjs';
 import { characterService } from './characters.mjs';
 import { createJobs } from './jobs.mjs';
@@ -71,6 +72,7 @@ export function studioHandler(storageRoot, options = {}) {
   const jobs = createJobs(store, games, { ...options, onTurn: collaboration.turn });
   const assets = assetService(store, jobs, options);
   const characters = characterService(store, games, jobs, { ...options, assets });
+  const code = createGameCode(store, options.engine ?? {binding:()=>undefined}, jobs.agent);
   // A secret belongs to the expiring browser session, never to a project,
   // a job, the provider catalog or an exported backup.
   const installed = { codex: jobs.agent, claude, agy: antigravity(), ...options.agents };
@@ -406,10 +408,21 @@ export function studioHandler(storageRoot, options = {}) {
             const result = syncMarkdown(store, id, data);
             return send({ ...result, item: result.item ? games.describe(result.item) : undefined });
           }
+          if (!guest && action === 'code') {
+            const controller = new AbortController();
+            res.once('close', () => controller.abort());
+            const data = await readBody(req, 420000);
+            requireThat(
+              !jobs.active.has(id) && !preparing.has(id) && !games.busy(id),
+              'A project operation is in progress.',
+              409,
+            );
+            return send(await code.run(session, id, data, controller.signal));
+          }
           if (!guest && action === 'versions') {
             const data = await readBody(req, 512 * 1024);
             if (data.action === 'restore')
-              requireThat(!jobs.active.has(id) && !preparing.has(id) && !games.busy(id) && !assets.busy(id) && !characters.busy(id),
+              requireThat(!jobs.active.has(id) && !code.busy(id) && !preparing.has(id) && !games.busy(id) && !assets.busy(id) && !characters.busy(id),
                 'A project operation is in progress.',409);
             const result=projectVersions(store,id,data,games);
             if(result.item) result.item=games.describe(result.item);
@@ -434,6 +447,7 @@ export function studioHandler(storageRoot, options = {}) {
             requireThat(!collaboration.sharing(id), 'End collaboration before deleting the project.', 409);
             requireThat(
               !jobs.active.has(id) &&
+                !code.busy(id) &&
                 !preparing.has(id) &&
                 !games.busy(id) &&
                 !assets.busy(id) &&
@@ -471,6 +485,7 @@ export function studioHandler(storageRoot, options = {}) {
             closeStory(id);
             jobs.closeProject(id);
             for (const client of sessions.values()) {
+              client.code?.delete(id);
               if (client.deletion?.review.project === id) delete client.deletion;
               for (const [agent, grant] of client.grants)
                 if (grant.project === id) client.grants.delete(agent);
@@ -659,6 +674,7 @@ export function studioHandler(storageRoot, options = {}) {
           }
           if (action === 'agent/tasks') {
             const data = await readBody(req, 36 * 1024 * 1024);
+            requireThat(!code.busy(id), 'A project operation is in progress.', 409);
             if (room)
               requireThat(
                 data?.thread === room.thread &&
