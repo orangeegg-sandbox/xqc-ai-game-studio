@@ -47,11 +47,18 @@
 
 | 引擎 | 如何提供數值欄位 `price` |
 | --- | --- |
-| Unity 6 | 在可信任的專案將 `StudioCapture.cs` 複製至 `Assets/Editor` 的空置位置。開啟已儲存的場景，進入 Play 模式，選取含有 `price` 序列化欄位的 GameObject。按 **Studio → Capture for Studio…** 並選取工具包的 `request.json`。 |
+| Unity 6 | 在可信任的專案將 `StudioCapture.cs` 複製至 `Assets/Editor` 的空置位置。開啟已儲存的場景，進入 Play 模式，選取含有 `price` 序列化欄位的 GameObject。在 **Studio** 選單選擇擷取指令，再選取解壓後的 `request.json`。 |
 | Unreal Engine 5 | 停止試玩，在地圖調整視角並選取具有 `price` 編輯器屬性的 Actor。啟用 Python Editor Script Plugin 後，在編輯器執行工具包的 `studio_capture.py`。報告記錄編輯器屬性和關卡視窗畫面。 |
 | 自訂引擎 | 將 `capture.png` 和 `observed.json` 儲存在 `request.json` 旁邊。下圖的遊戲輸出 `{"scene":"Harbor.level.json","values":{"price":47,"route":"Pier 3"}}`。在該資料夾執行 `node collect.mjs` 產生 `report.json`。請按實際工具包填入正確的場景路徑和欄位。 |
 
 ![票價實測為 47，設計值為 55。登船位置相符。](studio-plan/evidence/engine-capture-return.png)
+
+Unity 提供兩個擷取指令。兩者均會讀取目前選取的 GameObject，請保留數值所屬物件的選取狀態。
+
+- **Studio → Capture for Studio…** 擷取完整 Game 視窗。如需 Screen Space – Overlay 介面和其他攝影機，請保持 Game 視窗開啟並使用此指令。
+- **Studio → Capture Main Camera for Studio…** 以離屏方式擷取主攝影機。限用 Built-in Render Pipeline，目前場景須有且只有一部已啟用並標記為 `MainCamera` 的攝影機。截圖不包括 Screen Space – Overlay 介面和其他攝影機。Studio 會標記此類截圖為主攝影機畫面。
+
+兩個指令都會在 `request.json` 旁建立新的 `Return-…` 目錄。請一起匯入同一目錄內的 PNG 和報告。
 
 匯入的圖片會標記為手動匯入。外掛會保存這個引擎的最新檢查，遊戲企劃會保留原本的設計值。Unreal 編輯器的觀測值會以資料檔檢查記錄。差異可能成為待核對的設計問題。匯入 Studio 備份時會保留圖片和欄位對應，並清除舊專案的檢查記錄。
 
@@ -61,4 +68,17 @@ Studio 會核對報告、PNG、場景檔案、設計和外掛是否相符。這�
 
 在 `studio-template` 執行 `npm run build`，再執行 `npm run check:engine-bridge -- --require-godot`。測試會使用暫存的 Studio、Godot 和 Three.js 專案，檢查需求連結及兩種截圖尺寸，核對還原後的檔案內容，並測試英文和繁體中文介面。省略 `--require-godot` 時，如找不到 Godot，就會略過原生引擎的擷取步驟。整個流程不需要 AI 帳戶或個人遊戲檔案。
 
-`npm run check:capture-kit` 會測試瀏覽器中的實際遊戲畫面和下載後的自訂引擎工具，並核對 Unity 和 Unreal 工具包。`npm run check:capture-helpers` 以模擬編輯器 API 測試 Unreal Python 程式。如有需要，請將 `STUDIO_TEST_PYTHON` 設為 Python 3 執行檔路徑。將 `STUDIO_TEST_UNITY_DATA` 設為 Unity 6 的 `Editor/Data` 資料夾後，可透過 `dotnet` 使用該版本的組件編譯 C# 程式。這些測試不會啟動上述兩個編輯器。Unity Play 模式和 Unreal 的實際視窗仍待原生環境驗證。
+`npm run check:capture-kit` 會測試瀏覽器中的實際遊戲畫面和下載後的自訂引擎工具，並核對 Unity 的兩種視角標記和 Unity、Unreal 工具包。`npm run check:capture-helpers` 以模擬編輯器 API 測試 Unreal Python 程式。如有需要，請將 `STUDIO_TEST_PYTHON` 設為 Python 3 執行檔路徑。將 `STUDIO_TEST_UNITY_DATA` 設為 Unity 6 的 `Editor/Data` 資料夾後，可透過 `dotnet` 使用該版本的組件編譯 C# 程式。這些測試不會啟動上述兩個編輯器。Unreal 的實際視窗仍待驗證。
+
+### 選用的 Unity Play 模式測試
+
+請使用 Windows 上已啟用的 Unity 6 及可用的圖形裝置，在 `studio-template` 以 PowerShell 執行下列指令。按需要調整版本和安裝路徑。
+
+```powershell
+$env:STUDIO_TEST_UNITY_DATA = Join-Path $env:ProgramFiles 'Unity\Hub\Editor\6000.3.28f1\Editor\Data'
+npm run check:unity-capture
+```
+
+[測試程式](../studio-template/scripts/check-unity-capture.mjs) 會以 `-batchmode -noUpm` 在背景開啟編輯器，只使用內建模組，完成後會移除暫存專案。指令不接受遊戲路徑，只會在 `.studio/checks/` 保留範例截圖。
+
+Unity 6000.3.28f1 在 Direct3D 11 產生了[這張 640 × 480 主攝影機截圖](studio-plan/evidence/unity-camera-ticket.png)。測試從圖片和所選物件的序列化欄位分別讀出 **47**，登船位置是 **Pier 3**。Studio 成功匯入手動版本，企劃票價保持 **55**。一般 Game 視窗的擷取指令在批次模式下等候 20 秒後仍未產生 PNG。互動式檔案選擇器、完整 Game 視窗和疊加介面仍待驗證。
