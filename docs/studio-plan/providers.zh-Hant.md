@@ -101,6 +101,8 @@
 
 選擇「編輯企劃」後，可建立素材需求、改名、修改說明、連結場景或設計段落、重用現有候選版本及選擇匯出版本。附上的圖片也可作為候選或參考圖。若需要模型實際觀察圖片，請明確附上圖片。
 
+若要根據選中的設計修改遊戲程式，可從對話的訊息檢閱面板選[在遊戲中實作](../game-code.md#從遊戲聖經實作需求)。主機需要先確認遊戲資料夾及檔案，然後才可交給 Codex 草擬或自行編輯。
+
 | 素材 | 可在本機進行的修改 |
 | --- | --- |
 | PNG 圖片或精靈圖 | 裁切、以最鄰近取樣縮放、鏡像及染色，支援 8 位元非交錯式 PNG |
@@ -148,14 +150,15 @@
 
 ## 選擇素材工具
 
-![圖片類別可分別開關 Codex Image、Antigravity Image、Gemini API 及 Aseprite。](evidence/studio-provider-images.png)
+![圖片類別可分別開關 Codex Image、Antigravity Image、Gemini API、Meshy CLI 及 Aseprite。](evidence/studio-provider-images.png)
 
 | 項目 | 如何使用 |
 | --- | --- |
 | 圖片 | 在 **Asset library → Prompt & handoff**、**Character sprites → AI artwork** 或支援的 **Game UI → Generate** 可選擇單次供應商。Automatic 依序找可用的 Codex Image、Antigravity Image 和 Gemini API，再回到手動匯入。實際按鈕會顯示供應商名稱，須由你啟動 |
 | Antigravity Image | 按 **Open in AGY**。在獨立資料夾核對提示和參考圖，在 AGY 選合適的圖像模型。將成品存為 `candidate.png`，回到原來的視窗按 **Collect PNG**。收取只讀取本機成品 |
 | Gemini API | 在啟動 Studio 前設定主機環境變數 `STUDIO_GEMINI_API_KEY`。可再設定 `STUDIO_GEMINI_IMAGE_MODEL`。這條途徑直接使用 Google API，與 AGY 登入分開 |
-| 3D 模型 | 選 Blender 或手動匯入，素材庫會突出對應的操作。可用 **Build in Blender** 製作本機模型，或匯入 GLB |
+| 3D 模型 | 在設定選 Blender 或手動匯入作為素材庫的主要操作。要用透明 PNG 製作浮雕，請開啟[素材批次處理](../asset-batch.md#批次製作與檢查素材) |
+| Meshy CLI | 主機另行安裝及登入支援的 0.8 系列版本。批次面板可從文字或圖片生成圖像和模型，每次只提交一項。中斷後按「檢查結果」繼續原有工作 |
 | 音訊 | 在 **Sounds → New sound** 或 **Assets** 建立音訊素材。可手動匯入，或在 **Sounds Lab** 選本機音色，試聽後按 **Save audio candidate** 保存獨立的 WAV 版本。已有混音的企劃可從草稿選取音效 |
 | 影片 | 目前沒有可用的影片生成接駁 |
 

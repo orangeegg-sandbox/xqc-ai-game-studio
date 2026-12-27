@@ -5,17 +5,23 @@
 | I want to… | Start here |
 | --- | --- |
 | Make my first plan | [Start Studio](#start-studio) · [Saved projects](#start-a-saved-project) · [Write and format](#write-directly-in-game-bible-and-canvas) |
-| Work with a teammate | [Host and join](#work-with-a-teammate) · [Concurrent edits and shared AI](#edit-and-play-together) |
-| Design a menu | [Create and link screens](#prototype-a-menu-in-game-ui) · [Edit layers with Chat](#edit-a-layout-in-chat) |
+| Work with a teammate | [Host and join](#work-with-a-teammate) · [Roles and private feedback](shared-workspace.md) · [Concurrent edits and shared AI](#edit-and-play-together) |
+| Design a menu | [Create and link screens](#prototype-a-menu-in-game-ui) · [Edit layers with Chat](#edit-a-layout-in-chat) · [Anchors, components and device previews](studio-plan/responsive.md) |
 | Organise my work | [Document tree and map](#organize-game-bible-documents) · [Split the editor](#split-the-editor) · [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
 | Work outside Studio | [Markdown files](project-files.md) · [Split a page](project-files.md#split-a-long-overview) · [Tags](project-files.md#organise-with-tags) · [Claude Code sessions](project-files.md#resume-in-claude-code) |
 | Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
 | Test an idea | [Combat and art direction](#test-one-game-mechanic-and-its-art-direction) · [Linked workshop](#take-one-design-change-into-a-playable-test) · [Ferry comparison](#try-an-authorised-scene-edit) |
+| Prepare artwork and feedback | [Asset batch and consistency checks](asset-batch.md) · [Animation and event mixing](studio-plan/clips-and-cues.md) |
+| Test your own game | [Connect an engine](engine-bridge.md) · [Implement a requirement](game-code.md) · [Compare and restore design versions](design-versions.md) |
 | Work with an agent | [Project access](#give-chat-project-access) · [Edit assets](#edit-assets-and-review-generation) · [Models](#choose-a-model-and-asset-providers) · [Remaining usage](#check-remaining-usage) · [Engine files](#plan-a-scene-and-hand-it-to-another-agent) · [Offline guides](#offline-reference-library) |
 | Try the separate Hotaru game | [Setup and play](#play-the-external-rpg) · [Links](#connect-a-design-decision-to-its-visual-reference) · [UI](#design-the-game-interface) · [Teahouse, animation and sound](#try-the-teahouse-study) · [Characters](#make-and-try-a-character) |
 | Work on Studio | [Contributor guide](../AGENTS.md) · [Development and checks](#development-and-checks) · [Original demo gallery](upstream-gallery.md) · [Test history](studio-plan/progress.md) |
 
 ## Start Studio
+
+**Windows desktop.** The [Windows app](windows-desktop.md) runs from a per-user installer or an extracted portable ZIP. It uses its own local profile and includes the runtime. Close the host application when you finish. Use **Settings → Check for updates** to check a trusted published release when available. Downloads and installation require separate choices.
+
+**From source**
 
 For a first install, follow [Run Studio](../README.md#run-studio). A normal clone opens the default branch, `main`. Use Node.js 22.12 or newer and npm. Review the [package manifest](../studio-template/package.json), [lockfile](../studio-template/package-lock.json) and [Vite configuration](../studio-template/vite.config.ts) before installing. `npm ci` replaces the local `node_modules` folder and can download packages from npm. The flags in the setup command disable lifecycle scripts, audits and funding prompts.
 
@@ -53,7 +59,11 @@ If Git reports a missing tracking branch or divergent history, review your local
 
 The home page opens a temporary demo. To keep your work, choose **Studio ▾ → My projects → New project** or open [My projects](http://127.0.0.1:5173/?projects=1) directly. Give your project a name. You can [choose a parent folder](#find-a-conversation-or-a-project-folder) or use the default.
 
+For a project saved to a custom folder, close the previous editor and choose [My projects → Open Studio folder](project-files.md#open-an-existing-studio-folder). Select the folder containing `project.json`, then **Review folder → Link and open → Review files → Sync now**. Changes are saved in place. For an independent copy or a project inside another profile’s private storage, use **Export backup** in the original profile and **Import backup** in this one.
+
 Try one small design decision first. In Game Bible, write “The player can see the bridge before choosing a path.” Link that section to a Canvas board, sketch two routes and add a task to check the sightline from the spawn point. You can now change the sketch, discuss the rule and record a test without choosing an engine.
+
+For a prepared exercise, [Lantern Harbour](../examples/lantern-harbour/README.md) includes a design and a separate game folder. Run `npm run pack:harbour` in `studio-template/` to create the ZIP. Extract it outside Studio, import `Lantern Harbour.studio.json` and preview **Game UI → Departure gate**.
 
 ### The seven workspaces
 
@@ -61,8 +71,8 @@ Try one small design decision first. In Game Bible, write “The player can see 
 - **Canvas** shows the visual references for your design. Use **New Board** for a top-level board or **+** beside an existing board for a child. Click empty space to add a card. **Link to Game Bible** connects a board to one or more sections. A section can also open or create its own board.
 - **Assets → Asset library** links design briefs, image, sprite, static GLB and audio candidates to scenes and Bible sections. **Character sprites** edits and exports PNG sheets, JSON timings and layered Aseprite documents. Start at **Character sprites → New character** to trace or import your own artwork.
 - **Game UI → [New screen](studio-plan/evidence/project-ui-empty.png)** creates an **Interface** in Game Bible. [Compose layers and preview navigation](#prototype-a-menu-in-game-ui), pin the design to Canvas or compare the draft with its reference. Connected Hotaru projects have a [dedicated in-game editor](#design-the-game-interface).
-- **Animations** edits the timing of saved sprites and exports new layered Aseprite versions. In Hotaru, preview the chosen frame on the actual stage.
-- **Sounds → [New sound](studio-plan/evidence/project-audio-empty.png)** creates an audio asset shared with **Assets**. Import a clip or preview a local preset in **Sounds Lab** and save a WAV. The seven-event mixer opens for compatible Hotaru projects and existing saved mixes.
+- **Animations** creates [sprite clips](studio-plan/clips-and-cues.md) from PNG sheets. Set a frame range, adjust timing and bind feedback to a frame. Existing character timelines and layered Aseprite exports remain available.
+- **Sounds** provides a sound library and an [event mixer](studio-plan/clips-and-cues.md#mix-an-event). Import audio or save a local preset. Mix up to eight tracks and trigger a UI pulse, flash or shake. The seven-event Hotaru mix remains available to compatible projects.
 - **Tasks** saves a four-column board with links to reviews, UI layers, designs, scenes, clips and sounds. **Queue → Copy notes to Tasks** keeps the text in the project. Attachment previews and the manual queue stay in the browser session.
 
 ### Tools shared across workspaces
@@ -70,6 +80,8 @@ Try one small design decision first. In Game Bible, write “The player can see 
 - **Canvas → Project tools** opens Flow, World Editor and Rules when you need routes, room layouts or gameplay rules. **Compare** still connects the design and gameplay with the same versioned image review.
 - **Chat** shows the selection and project excerpts for each message. Use **Local planner** offline or choose **Codex**, **Claude Code**, **Antigravity (AGY)** or **DeepSeek API** for a model response. Review linked changes across tabs, rehearse a route before approval, or use Auto for supported edits. Chat can also propose Hotaru UI drafts and a specific change to the ferry crate.
 - **Last Lantern** and **Space Hoops** are the original temporary demos. Opening a tab in a saved project never adds those games’ screens, tracks or artwork. See the [original gallery](upstream-gallery.md) for the prototype designs.
+
+[Editing a large project](studio-plan/large-workspace.md) covers searching offscreen cards, the collapsible document tree, Chat at laptop widths and how to measure interaction speed.
 
 ## Prototype a menu in Game UI
 
@@ -84,6 +96,10 @@ In a saved project, create **Ticket counter** and **Ferry gate** using **Game UI
 
 The editor supports 64 layers per screen and frame dimensions from 240 to 1,920 pixels. Select the frame size below the canvas to edit the background or resize all layers. In a narrow workspace, use the screen selector above the canvas and the layer selector below. The same layout is saved in project backups. Keep the backup if you need to edit the layers again.
 
+Use [responsive layouts](studio-plan/responsive.md) to keep a timer inside the safe area, group its parts into a panel and reuse it on another screen. Try a long label in portrait and ultrawide Preview. **Checks** takes you back to clipping, size and button issues without resizing the saved design.
+
+To [share a style across screens](studio-plan/responsive.md#share-a-style-across-screens), mark a panel as a **Reusable component**. On the second screen choose **Components → Link styles for manual updates → Insert linked copy**. After changing the source, select the copy and choose **Review styles → Apply styles**. The copy keeps its wording, layout and button destinations. Use **Detach styles** to keep its current look independently.
+
 Use **Open in Game UI** on an Interface in Game Bible to return to the design. To follow up on a control, select it and choose **Create task** in the inspector. **Tasks → Open linked item** returns to the same layer, even after a rename. A deleted layer makes that link unavailable.
 
 ### Edit a layout in Chat
@@ -96,13 +112,13 @@ With project access, a connected model can also propose placement, colours, type
 
 Sharing starts off. A host can share one saved project with up to 12 guests for up to 12 hours. Keep the host's Node service running. You can reload the host tab or move to another workspace while someone else writes.
 
-**Before inviting someone**, check the project and consider exporting a backup. Every participant can read, edit, remove and export design records, including **Human only** pages. That setting excludes material from Studio's AI context. Teammates can still see it.
+**Choose the invitation role before hosting.** Viewer and Reviewer get a filtered reading view. Reviewers can also comment and pin feedback to images. The default Editor role permits editing and exporting the entire design, including **Human only** content. Reserve Editor for people you trust. See the [role table and review workflow](shared-workspace.md).
 
-**Guest AI access** starts off for each session. Guests can edit, upload files, run Local planner and approve shared proposals. Only the host can enable access when starting a session or later in **Participants**. This lets everyone in that session use enabled chat and image providers against the host's allowance. Generating an image still takes an explicit click. Turning the switch off cancels pending guest provider requests and clears their connections. The host's own connections stay active. Work already processed may still count towards usage.
+**Guest AI access** starts off for every session. Editors can still use the offline planner. The host can enable account use for eligible editors and choose **Local only** for an individual. A participant promoted to Editor starts with local tools. Revocation cancels pending requests where possible. Requests already processed may count towards usage. Viewers and Reviewers cannot use the host account.
 
 1. Open a saved project and choose [**Settings → Collaboration**](studio-plan/evidence/settings.png).
 2. Pick [**This computer only** or **Internet**](studio-plan/evidence/collaboration-start.png). The first option works in another browser on the host. For **Internet**, install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) on the host and make sure `cloudflared --version` works. Restart Studio after installing it. No router changes are needed.
-3. Click **Host session**. The first start builds the guest interface. Copy the invite link and send the access code separately. Use **Copy access code** to keep it masked while screen sharing. **Show code** reveals it in the host panel. The host terminal also prints the link and code, so keep that window off your stream.
+3. Check **Invitation role** and click **Host session**. Allow time for the guest interface to start. Copy the invite link and send the access code separately. Use **Copy access code** to keep it masked while screen sharing. **Show code** reveals it in the host panel. The host terminal also prints the link and code, so keep that window off your stream.
 4. Your teammate opens the link, enters a display name and code, and chooses **Join Studio**. Refreshing the same browser keeps the session. The name identifies activity and is not a verified identity.
 
 ![Guest entry screen with a display name and a separate masked access code](studio-plan/evidence/collaboration-join.png)
@@ -111,14 +127,18 @@ Internet sessions use a [Cloudflare Quick Tunnel](https://developers.cloudflare.
 
 ### Edit and play together
 
+The following editing features are for the host and trusted Editors. On the same Game Bible section or Canvas board, **Participants → Share my cursor** controls live pointer sharing. Positions expire when idle and stay out of the project history.
+
 - **Game Bible, Canvas, Game UI and Tasks** save to the host. Each browser keeps its own selection and workspace layout. Studio merges independent edits by record ID. Content appears after saving. Overlapping edits open a [side-by-side review](studio-plan/evidence/collaboration-conflict.png). Pick a version for each conflict and choose **Apply choices**. If linked records cannot be merged safely, **Export draft** before reopening. Undo skips edits that would overwrite a teammate's changes.
 - **Assets** accepts images, audio and static GLB files. The same project size limits apply. The guest service also limits uploads and chat request bodies to 128 MB per joined session. The host handles native tool windows, engine connections, external Markdown conflict review and project deletion.
-- **Shared chat** starts a fresh conversation. Guests see it by default. The host can switch to it from the Chat header. Messages and attachments in this conversation are visible to all participants and remain in the host's project history. Other host conversations, native transcripts, folder paths, account settings and usage stay private. Provider and model selection, [project access](#give-chat-project-access), approvals and one-click generation still apply. A temporary DeepSeek key stays with its original browser session.
+- **Shared chat** starts a fresh conversation. Editors see it by default. The host can switch to it from the Chat header. Messages and attachments in this conversation are visible to the host and Editors and remain in the host's project history. Other host conversations, native transcripts, folder paths, account settings and usage stay private. Provider and model selection, [project access](#give-chat-project-access), approvals and one-click generation still apply. A temporary DeepSeek key stays with its original browser session.
 - **Preview → Play story preview** runs a Three.js snapshot in the guest browser if the project has a start scene. Launch it again for later edits. [Engine files](#plan-a-scene-and-hand-it-to-another-agent) also provides downloads. A hosted session does not synchronise native engine folders or stream the host's game.
 
 Open the [**Participants** panel](studio-plan/evidence/collaboration-host.png) from the top bar to see who joined, the current workspaces and recent activity. **New code** keeps existing participants connected. **Disconnect** removes one participant and rotates the code. Guests can **Leave session**. **End session** closes the invite for everyone. Wait for **Saved** before ending. Closing the host browser alone leaves the session running. Ending access cannot recall a copy already downloaded or reverse provider charges.
 
 ## Organize Game Bible documents
+
+Save a [named version](design-versions.md) under **Overview → Version history** before a large reorganisation. Compare two milestones or restore selected records while keeping later work elsewhere. A restore creates its own recovery point.
 
 In **Game Bible**, the left panel shows a collapsible document tree. **Overview & Core Loop** is the home page. Direct links to `[[Battle System]]` and `[[Character System]]` from Overview put both pages on the same level. A link from Battle to Character appears as a dashed arrow. This example uses sample text and tags.
 
@@ -202,6 +222,7 @@ Use **Project overview → Markdown files** to open the design index and check s
 - Reopening a chat loads local history without replaying messages. The [usage indicator](#check-remaining-usage) can check account limits separately. Use **Quote this exchange** to include one earlier question and reply in a new request. The selection under the title shows the current workspace context. Each past message retains its own original context.
 - **Claude Code** also retains a native conversation by default for new chats. The terminal icon shows its name, project folder and resume command. Turn this off in **Chat → … → Keep this chat in Claude Code**. See [what the CLI remembers](project-files.md#resume-in-claude-code).
 - In [New project](studio-plan/evidence/locations-preview.png), leave **Save in** empty for the default folder, or paste an existing local parent path. **Browse** opens the Windows picker. Adjust **Folder name** and check the destination before creating. Studio creates a fresh folder and refuses to overwrite an existing one.
+- To continue with an existing Studio project in another profile, close the previous service first and use the [existing project folder workflow](windows-desktop.md). Its past chats are reference material. Reconnect external games and providers explicitly. Detaching keeps the original folder intact.
 - Click the project name to see **Project overview → Project folder**. Copy the path or choose **Open in File Explorer**. The **⋯** menu beside a saved project in **My projects** also opens the folder. This folder holds the Studio plan, assets, private communications and attachments. Choose an engine output folder separately under **Engine files**.
 
 ## Remove or rename a project
@@ -221,6 +242,7 @@ In a saved project open **Chat**. Use the [bottom-right picker](studio-plan/evid
 - Use the [shield menu](studio-plan/evidence/chat-live-mode.png) to choose **Ask**, **Plan** or **Auto**. [Project access](#give-chat-project-access) controls whether Chat can propose edits. Open the [activity timeline](studio-plan/evidence/chat-v2-progress.png) to follow work. [Formatted answers](studio-plan/evidence/chat-v2-reply.png) use Markdown parsed locally with the MIT-licensed Marked lexer. React renders a limited set of elements and treats raw HTML as text.
 - **DeepSeek** accepts a temporary key through the key icon. It is held in the local server's browser session. Reloading starts a new session. **Forget key** removes the current session key. For a persistent setup define `STUDIO_DEEPSEEK_API_KEY` in the host environment before starting Studio. Never put a key in a Vite client variable, the project or a chat message.
 - **Images** can start with Codex Image, Antigravity Image, Gemini API or manual import. Override the starting choice inside the asset, sprite or UI reference editor. **3D model** and **Audio** choose the primary library action. Save a local WAV candidate from a Sounds Lab cue or import a clip. No video generation adapter is installed.
+- **Assets → Asset batch** provides [local pixel conversions, 3D reliefs and individually approved provider requests](asset-batch.md). Meshy uses an optional host installation. Check the active generator, model, reference and final prompt on each item.
 
 [Traditional Chinese provider guide](studio-plan/providers.zh-Hant.md) · [Image providers](studio-plan/evidence/studio-provider-images.png)
 
@@ -261,7 +283,7 @@ Local changes produce additional candidates. The original and export selection s
 
 For the **Local planner**, try `Update asset brief "Gate lamp": A warm beacon`, `Resize asset "Gate lamp" v1 to 64x36` or `Prepare image for "Gate lamp": A copper light`. Use the exact asset name and an existing version. Connected models can also interpret natural-language requests.
 
-For an image or sprite, ask the agent to prepare a prompt. Open **Review generation** on the applied proposal, or **Assets → Prompt & handoff**. Verify the [asset, provider and editable prompt](studio-plan/evidence/access-generation.png). **Generate once with Codex** or **Generate once with Gemini** submits one request. Cancelling or approving a plan makes no generation request. AGY opens a separate session for manual handoff. You can also copy the prompt and import a result. The examples use simulated providers.
+For an image or sprite, ask the agent to prepare a prompt. Open **Review generation** on the applied proposal, or **Assets → Prompt & handoff**. Verify the [asset, provider and editable prompt](studio-plan/evidence/access-generation.png). **Generate once with Codex** or **Generate once with Gemini** submits one request. Cancelling or approving a plan makes no generation request. AGY opens a separate session for manual handoff. You can also copy the prompt and import a result. The [batch example](asset-batch.md) shows how to use a local PNG to create a textured model and check its triangle count.
 
 ### Check remaining usage
 
@@ -328,6 +350,15 @@ In **My projects**, choose **Hotaru · Linked workshop**. Select **Perfect guard
 - **Plugins → Install from JSON** accepts project-specific field mappings. Games on Unity, Unreal and custom engines need a compatible reader. In **Built-in tools** you can control each project's access to Codex, Claude Code, AGY, DeepSeek, Gemini, Blender and Aseprite.
 
 [Traditional Chinese walkthrough](studio-plan/linked-workshop.zh-Hant.md) · [Plugin contract and Godot setup](../studio-template/engines/guard/plugins.md) · [Merchant example](../studio-template/engines/guard/merchant.studio-plugin.json)
+
+## Connect and test an existing game
+
+1. Save a [design milestone](design-versions.md). Under **Project connections → Open existing game**, select the engine and its game folder. The folder must be separate from both Studio and the design project. When connected, choose [**Inspect scenes**](studio-plan/evidence/harbour-connection.png) in the same menu to return to the game or disconnect.
+2. [Inspect a scene](engine-bridge.md), choose a Game Bible requirement and run a trusted Godot scene or static web build. **Capture & compare** can add frames at two resolutions. Capture kits let Unity, Unreal and custom projects return a screenshot with observed values.
+3. For a supported Godot property, review the old and new values and apply the scene edit. For source files, use [**Implement in game**](game-code.md) on the requirement, choose up to six files and inspect the draft before applying. Ordinary Chat approval modes do not grant automatic game-file access.
+4. Re-run the scene and inspect the result. Use **Restore previous value** in the engine inspector for the last Godot property edit. Use **Restore original files** in the source workflow for the last code change. Both require unchanged game files. Design history is separate.
+
+![Checked code proposal before writing to the disposable game](studio-plan/evidence/game-code-review.png)
 
 ## Plan a scene and hand it to another agent
 
@@ -414,18 +445,19 @@ From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` 
 - Keep keys, recordings, unreviewed files and other projects outside the template directory. The local host interface trusts this computer. For [collaboration](#work-with-a-teammate), use the guest invite link and a separate code. Never expose the local Studio interface directly.
 - Project text, assets and feedback are untrusted content. A card cannot authorise a task. The Review Queue can copy text into Tasks for manual review. Nothing monitors the clipboard or injects text into a running chat.
 - Model requests are explicit. Studio uses isolated Codex turns, Claude Code in restricted safe mode, AGY text turns with file, command, web and MCP operations denied, or the fixed DeepSeek API endpoint. Each provider has its own account and retention policy. Studio validates structured replies before any supported operation. Click the selection chip or the message menu to inspect its excerpt, image pair and any quoted exchange before sending. Game UI generation uses a fresh capture of the selected screen with the applied layout. Codex uses a cloud model. The local service records submitted context, attachment identifiers, replies and results in the project. Disconnecting or closing a tab does not recall submitted data.
-- AGY image handoff opens a separate interactive session in a temporary working directory. Gemini API uses the host's `STUDIO_GEMINI_API_KEY` and optional `STUDIO_GEMINI_IMAGE_MODEL`. Keep credentials out of prompts and project files. Cloud requests can use account allowance. The current verification used local substitutes for AGY and Gemini. Unreal's helper passed an offline source check only.
+- AGY image handoff opens a separate interactive session in a temporary working directory. Gemini API uses the host's `STUDIO_GEMINI_API_KEY` and optional `STUDIO_GEMINI_IMAGE_MODEL`. Keep credentials out of prompts and project files. Cloud requests can use account allowance. The optional Meshy connector uses a separate host CLI. [Verification notes](workspace-review.md) distinguish real local renders, simulated provider calls and manual editor steps.
 
 ### What to back up
 
 | Data | How to keep it |
 | --- | --- |
 | Design, shared objects, board links, timings, world data, decisions, assets and task links | Sync your edits and use **Export backup**. Importing a `.studio.json` creates a new copy. |
+| Named versions and source recoveries | Keep the complete project folder and the host profile. [Design version history](design-versions.md) and [source recovery](game-code.md) are separate from the portable archive. |
 | Character sources, audio clips, saved drafts and selected UI layouts and mixes | These are part of the portable backup. Save working copies and sync external edits first. |
 | Chat, attachments, execution history, connections and unsynced working files | Preserve the private project folder. These stay outside the portable backup. |
 | External Markdown and tags | Resolve pending file conflicts before backing up. Studio recreates pages from the saved design when you import a backup. Save unimported edits separately. |
 | Native Claude Code sessions | Claude Code manages its own transcripts. They remain outside Studio backups and project deletion. |
-| Ferry Gate and other game files | Use **Export scene settings** in Connections for the ferry and back up your game folder separately. |
+| Ferry Gate and other game files | Use **Export scene settings** in Project connections for Ferry Gate. In a project without a game connection, expand **Import Ferry Gate scene** to bring back `dock.scene.json`. Back up other game folders separately. |
 
 For a complete backup, stop the service and copy the private `.studio/` directory and any custom project folders. The default location is `.studio/projects/<id>/`. A custom location is registered in `.studio/projects/<id>.location.json`. Preserve the original locations. Studio refuses to write through a missing or replaced directory. Keep these folders outside published builds and shared repositories. Studio does not encrypt them or manage access per user.
 
@@ -446,6 +478,14 @@ npm run check:workspace
 npm run check:usage
 npm run check:chat-access
 npm run check:collaboration
+npm run check:shared-roles
+npm run check:versions
+npm run check:asset-batch
+npm run check:creative
+npm run check:responsive
+npm run check:game-code
+npm run check:engine-bridge
+npm run check:capture-kit
 npm run check:screen-layout
 ```
 

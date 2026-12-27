@@ -98,6 +98,8 @@ Game Bible 的企劃範圍會附上可見的文件、段落所屬文件及次序
 
 ### 已有遊戲專案
 
+若目的是[檢查現有遊戲](../engine-bridge.zh-Hant.md)、拍攝實機、對比數值或[從 Game Bible 修改程式](../game-code.md#從遊戲聖經實作需求)，請在專案連接選單開啟現有遊戲。下面的 **Engine files** 用於交付素材和資料。
+
 1. 在 [Engine files](evidence/temple-zh-engine.png) 選引擎。可修改每類檔案的相對目錄，例如 `Assets/Art/Props`。選取故事、素材和需要的角色版本。可另選 Game UI 草稿和混音。按 **Prepare files** 查看每個檔名及大小。
 2. **Download ZIP** 適合先在副本檢查。支援資料夾選取的瀏覽器也可按 **Choose game folder**，選含有 `ProjectSettings`、`project.godot` 或 `.uproject` 等標記的遊戲根目錄。[查看 Unity 的寫入預覽](evidence/engine-preview.png)
 3. **New** 是新增，**Update** 是更新由同一企劃交付並且未被另改的檔案，**Up to date** 會略過。出現 **Conflict** 時先保留遊戲內的修改，再按 **Check files**。核對清單後按 **Install files → Confirm install**。

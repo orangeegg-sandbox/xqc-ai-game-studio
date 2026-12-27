@@ -1,8 +1,8 @@
 # xQc AI Game Studio
 
-A local workspace for designing and testing a game plan. Write the rules in **Game Bible**, arrange them on **Canvas**, then compare the design with gameplay and turn feedback into tasks.
+Design a game in **Game Bible** and **Canvas**, test it in your own game folder and compare the result with your references. Studio saves the project locally. The offline planner, editor and asset tools work without an AI account.
 
-[User guide](docs/guide.md) · [繁體中文指南](docs/studio-plan/guide.zh-Hant.md) · [Examples](#try-an-example) · [Contributor guide](AGENTS.md) · [Credits and licences](CREDITS.md)
+[Windows app](docs/windows-desktop.md) · [User guide](docs/guide.md) · [繁體中文指南](docs/studio-plan/guide.zh-Hant.md) · [Examples](#try-an-example) · [Contributor guide](AGENTS.md) · [Credits and licences](CREDITS.md)
 
 ![Game Bible in dark mode. Mira’s character page is open on the left. Her parent document in Markdown and the game overview in Preview are stacked on the right.](docs/studio-plan/evidence/bible-splits.png)
 
@@ -10,7 +10,9 @@ A local workspace for designing and testing a game plan. Write the rules in **Ga
 
 ## Run Studio
 
-Install [Node.js](https://nodejs.org/) **22.12 or newer** with npm. Windows is the primary tested platform. Chrome with WebGL is needed for automated captures and browser checks. You can plan a game without an AI account, API key or game engine.
+**Windows app.** With a trusted local build, run the per-user installer or extract the whole portable ZIP and open `GameStudio.exe`. The [Windows guide](docs/windows-desktop.md) covers WebView2, build instructions, the local profile and optional update checks. Both packages include their own Node runtime.
+
+**From source.** Install [Node.js](https://nodejs.org/) **22.12 or newer** with npm. Windows is the primary tested platform. Chrome with WebGL is needed for automated browser captures and checks.
 
 Clone the repository and start Studio. A normal clone checks out `main`. If you are reading a development branch on GitHub, [check which version you want](docs/guide.md#update-an-existing-checkout) before opening a project saved with newer features.
 
@@ -27,25 +29,28 @@ Open [My projects](http://127.0.0.1:5173/?projects=1) and choose **New project**
 
 On Windows, [Studio.cmd](Studio.cmd) starts or reopens Studio after the dependencies are installed. Keep the server running while you work. The local Node service handles project storage, chat and engine connections.
 
+Already have a game design in a custom folder? Close its previous editor and choose [My projects → Open Studio folder](docs/project-files.md#open-an-existing-studio-folder). Choose **Review folder → Link and open**, then **Review files → Sync now**. Edits go back to the same folder. Use an exported backup to copy a project from another profile’s internal storage.
+
 ## Work with a teammate
 
-Open a saved project and choose **Settings → Collaboration**. Try **This computer only** in a second browser, or select **Internet** to create a temporary HTTPS link with [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/). Click **Host session** and send the link and access code separately. Your teammate needs only a browser.
+Open a saved project and choose **Settings → Collaboration**. Choose the invitation role before hosting. Try **This computer only** in a second browser or use **Internet** for a temporary HTTPS link with [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/). Share the link and access code separately.
 
-Your teammate can edit the Game Bible, Canvas and Game UI, upload assets, use **Shared chat** and play a supported Three.js preview on their own device. **Only invite people you trust.** Everyone who joins can edit and export the entire design, including Human only pages.
+A **Viewer** reads the shared design. A **Reviewer** can also leave comments and [pin feedback](docs/studio-plan/evidence/reviewer-pin.png). The default **Editor** role can read, change and export the entire design, including Human only pages. Reserve it for trusted co-designers. Editors can share cursors on Canvas and in Game Bible.
 
-**Guest AI access is off by default for every new session.** Guests can still use the offline Local planner. Only the host can share their provider allowance, at setup or later under **Participants**. [Hosting, permissions and disconnecting](docs/guide.md#work-with-a-teammate)
+**Guest AI access starts off.** Editors can use the offline planner. The host can enable provider use for the session and keep individual editors on **Local only**. [Roles, permissions and revocation](docs/shared-workspace.md)
 
 ## Make your first game plan
 
 1. **Game Bible** — Write one player goal and one way to test it in **Overview & Core Loop**. [Paste a screenshot](docs/guide.md#paste-images-in-game-bible) beside the goal. Edit formatted text directly, switch to [Markdown](docs/studio-plan/evidence/bible-md-source.png) or use Preview to read and cite it.
 2. **Canvas** — Create a board for a location or mechanic. Add an Idea Card, a sketch or a reference image. Link it to the relevant Game Bible section. A story is optional.
 3. **Chat** — Select a card, choose **Local planner → Plan** and try `Develop this idea`. Inspect the proposed changes before approving. Use [chat history](docs/guide.md#find-a-conversation-or-a-project-folder) to organise separate conversations.
-4. **Assets and Game UI** — [Build a menu](docs/guide.md#prototype-a-menu-in-game-ui) with your own artwork, add buttons and try the links in Preview. Use Animations and Sounds to prepare clips and audio for the game.
+4. **Assets and Game UI** — [Prepare images and models](docs/asset-batch.md), then [build a responsive menu](docs/studio-plan/responsive.md). [Bind a sprite frame to sound and UI feedback](docs/studio-plan/clips-and-cues.md) and try it in a browser or Godot.
 5. **Compare and Tasks** — Place a concept beside a screenshot, mark the differences and create a task with a clear acceptance check.
+6. **Test in the game** — Save a [named version](docs/design-versions.md), pick a requirement and [review a code change](docs/game-code.md). Connect a trusted game to compare an actual frame with the brief.
 
-![Game UI in a saved project. The selected ticket button opens a second screen in Preview.](docs/studio-plan/evidence/screen-layout-dark.png)
+![Lantern Harbour in Game UI Preview with a Board ferry button anchored inside the safe area.](docs/studio-plan/evidence/harbour-menu.png)
 
-*This example uses the existing harbour artwork. Create two screens, select a button in **Layout** and choose its destination under **Open screen**. You can test the flow without an engine or AI account.*
+*In [Lantern Harbour](examples/lantern-harbour/README.md), click **Board ferry**, then try the portrait and ultrawide previews. The menu works offline.*
 
 ## Organize the Game Bible
 
@@ -59,7 +64,9 @@ Use the sun or moon button in the top bar to switch between charcoal and light m
 
 ## Try an example
 
-Open **My projects** to create a local copy of an example. The first six work with this checkout.
+For a complete practice project, run `npm run pack:harbour` from `studio-template/`. Extract `.studio/Lantern-Harbour.zip` outside the repository. Use **My projects → Import backup** to open `Lantern Harbour.studio.json`. The [walkthrough](examples/lantern-harbour/README.md) connects the separate `Game` folder, checks a timed cue and restores a change. No account is required.
+
+For a shorter exercise, open **My projects** to create a local copy of one of the first six examples below.
 
 | Example | What to try |
 | --- | --- |
@@ -91,15 +98,24 @@ Open [Remaining](docs/guide.md#check-remaining-usage) below the Chat composer to
 
 New Claude Code conversations normally keep a separate native transcript. Use the terminal icon in Chat for the [resume command and opt-out](docs/project-files.md#resume-in-claude-code).
 
-Use **Engine files** to export selected assets and data. [Three.js, Godot and Unity](docs/guide.md#plan-a-scene-and-hand-it-to-another-agent) have starter projects. Unreal has an optional importer. Custom engines can read the exported files. Direct changes to game scene files currently cover the ferry example's crate. [Original demo screens](docs/upstream-gallery.md) illustrate additional concepts.
+### Test your design in an existing game
 
-The [workspace review](docs/workspace-review.md) lists the tested workflows, remaining gaps and suggested next checks for a real game.
+| Goal | In Studio |
+| --- | --- |
+| Check an existing scene | [Project connections → Open existing game](docs/engine-bridge.md) inspects a local folder. Run and capture Godot scenes or a static Three.js build. Compare two sizes, edit a supported Godot property and restore it. |
+| Implement a requirement | [Game Bible → Implement in game](docs/game-code.md) opens the file picker. Review a Codex proposal or edit locally, apply the displayed changes and verify them in the game. |
+| Bring a screenshot and values back | [Capture kits](docs/engine-bridge.md) include helpers for Unity, Unreal and custom engines. Import the returned PNG and report alongside the design. |
+| Deliver selected assets | [Engine files](docs/guide.md#plan-a-scene-and-hand-it-to-another-agent) exports the chosen candidates, data and optional starter projects. |
+
+![A real Godot capture compared with the Game Bible reference after editing a harbour sign.](docs/studio-plan/evidence/engine-bridge-compare.png)
+
+The [workspace review](docs/workspace-review.md) covers verification and limits. The [original demo gallery](docs/upstream-gallery.md) shows the upstream concept screens.
 
 ## Your data
 
-- The default location is `.studio/projects/<id>/`. Choose another parent folder with **Save in**, or find an existing folder through **My projects → ⋯ → Open in File Explorer**.
-- **Remove from list** is reversible. **Delete project and files** permanently deletes the entire confirmed folder, including chat history, attachments and manually added files.
-- **Export backup** saves a portable design and its referenced assets. Keep the project folder for chat records and working copies. Use Studio on a trusted computer and keep private projects outside public repositories. [Storage and recovery](docs/guide.md#privacy-and-rollback)
+- The source checkout uses `.studio/projects/<id>/` by default. The Windows app keeps a separate [desktop profile](docs/windows-desktop.md). Choose another parent with **Save in**, or find a saved folder through **My projects → ⋯ → Open in File Explorer**.
+- **Remove from list** is reversible. **Delete project and files** permanently deletes the entire confirmed managed folder, including chat history, attachments and manually added files. An existing folder linked into another profile can only be detached there.
+- [Version history](docs/design-versions.md) compares milestones and restores selected records. **Export backup** saves a portable copy of the current design and required media. Keep the full project folder for version history, chat and working files. [Storage and recovery](docs/guide.md#privacy-and-rollback)
 
 ## Documentation and credits
 

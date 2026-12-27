@@ -15,21 +15,33 @@ The test started with a blank project and no connected engine. Two people design
 | A change in screen orientation shrank the text on every round trip. | Scale type and corner radius with the shorter edge of the frame. | Change 1280×720 to 720×1280 and back. The original font size survives. |
 | Highlighted-text handoff could be hard to verify while the page loaded. | Mount the active section immediately and give the brief preview and acceptance criteria more space. | [Export a sentence](studio-plan/evidence/implementation-brief.png) and check that nearby notes stay out. |
 
-## What remains
+## Production workflows
 
-These are recommended priorities for the next game. Their order reflects the risk of discovering a design mismatch late in development.
+The follow-up used separate Studio and game folders. A successful project save, a game-file change and a verified game frame are distinct outcomes. Studio keeps their approvals and recovery paths separate.
 
-| Priority | Current boundary | Next useful acceptance test |
+| Workflow | Verified behaviour | Reproduce it |
 | --- | --- | --- |
-| 1. Verify the design in a real project | The new editor previews screen navigation inside Studio. The ferry scene edit and Hotaru's live HUD rely on their own adapters. [Engine files](guide.md#plan-a-scene-and-hand-it-to-another-agent) supports selected files, data and starter projects. | Open an existing Godot scene on a disposable branch. Capture a named camera at two resolutions, bind one control, change it, compare the result, and restore it without touching unrelated scene data. |
-| 2. Make shared review suitable for more people | Every invited human can read and edit the full design. Changes merge on save. The host's AI switch is session-wide. | Invite a reviewer who can annotate but cannot edit, export private pages or use an account. Show where another editor is working and test overlapping changes. |
-| 3. Test responsive HUD behaviour | The layout stores a single pixel frame. Changing frame size scales the design. It has no per-device anchors, safe areas or automatic text fitting. | Preview one screen in 16:9, ultrawide and portrait with long English and Traditional Chinese labels. Flag clipping and unreachable buttons without changing the saved frame. |
-| 4. Broaden creative tools outside the sample | Sprite timing, local audio, Blender and Aseprite handoffs work. The seven-event sound mixer and in-scene animation preview use compatible game data. | Link a user-defined gameplay event to a clip, animation and UI cue in a second game. Verify the same timing in Studio and in the engine. |
+| [Design history](design-versions.md) | Compared milestones, restored one rule while keeping a later pitch, recovered an entire design and undid the restore. A private animation stays private after selective recovery. | `check:versions` and the [service tests](../studio-template/tests/versions.test.mjs) |
+| [Game code](game-code.md) | A live Codex proposal changed a sample guard cost from 10 to 15. The running browser game retained its 20-frame cooldown. A separate offline run verified reconnect, reverse diff and byte-exact restore. External edits blocked stale proposals. | `check:game-code` runs offline. The optional `--with-codex-code` flag uses the signed-in account. |
+| [Existing games](engine-bridge.md) | A real Godot project rendered a named camera at two sizes. An approved sign edit changed the frame. Recovery restored the original scene bytes. A separate Three.js folder supported Play and Capture. | `check:engine-bridge` with `--require-godot` |
+| [Capture kits](engine-bridge.md) | A custom player and [Unity 6 Main Camera](studio-plan/evidence/unity-camera-ticket.png) returned 47 coins against a design of 55. The Unity test read the price from both the PNG and the game object. Studio retained the design price and rejected a mismatched pair. | `check:capture-kit`, `check:capture-helpers` and the [Windows Unity check](engine-bridge.md#optional-unity-play-mode-check) |
+| [Collaboration](shared-workspace.md) | A reviewer pinned a comment without access to private material. Editors shared cursors, merged independent edits, resolved conflicts and kept editing with hosted AI switched off. | `check:shared-roles` and `check:collaboration` |
+| [Responsive Game UI](studio-plan/responsive.md) | The same screen ran at multiple sizes. A linked component preview changed visual styling while preserving local text, button targets, placement and locked children. | `check:responsive` and `check:screen-layout` |
+| [Asset batches](asset-batch.md) | One original Codex image became a 96-pixel icon and a textured 1,084-triangle GLB. The browser checked pause, resume and recovery without a duplicate provider submission. | `check:asset-batch` uses generated test pixels and simulated providers. |
+| [Animation and sound](studio-plan/clips-and-cues.md) | The selected frame triggered a UI effect and mixed WAV at 200 ms. Both Godot 4.7.2 and 4.8 ran the player from the original project and an exported PCK. | `check:creative` and `check:godot-cues` |
+| [Desktop](windows-desktop.md) | Isolated native launches exercised the packaged WebView, local service, final save, offline library, linked folder, worker, local participants, update safeguards and shutdown. | `pack:windows`, then `check:windows` |
+| [Large workspaces](studio-plan/large-workspace.md) | In the 900-card test, the active board rendered 16 of 180 cards. The separate benchmark records typing, dragging, panning, switching and small-window behaviour. | `check:large-workspace` |
 
-Start with one scene and one control. Reuse the existing revision, permission, preview and rollback checks. The value of the first adapter is whether an actual design decision can be verified in the game.
+## Try it together
+
+Build the [Lantern Harbour kit](../examples/lantern-harbour/README.md) with `npm run pack:harbour` in `studio-template/`. Extract it outside Studio, import the design and connect the supplied **Game** folder. `npm run check:harbour` tests the import, linked menu, clip and mixed cue. It edits the browser player, triggers the renamed button and restores the original file. With Godot available, it also changes the caption, [compares two captures with the original frame](studio-plan/evidence/harbour-verified.png) and restores the scene.
+
+![Boarding bell on frame 3, with the linked ferry button and two audio tracks](studio-plan/evidence/harbour-event.png)
 
 ## Evidence and limits
 
-The [screen walkthrough](../studio-template/scripts/check-screen-layout.mjs) checks editing, linked navigation, PNG output, versioned reviews, task links, Chat scope and backup import. The [collaboration check](../studio-template/scripts/check-collaboration.mjs) uses separate host and guest pages. [Service tests](../studio-template/tests/collaboration.test.mjs) cover revocation during a model turn and an image request. [Layout tests](../studio-template/tests/screen-layout.test.mjs) cover validation, privacy, external prose edits and simultaneous additions.
-
-The browser checks used disposable projects and simulated AI providers. They do not measure provider response quality, public tunnel latency or native integration in a personal game.
+- Standard automated checks use disposable projects and simulated provider responses. Live Codex code and artwork checks used original sample inputs only. Meshy submission, collection and interruption were exercised offline. No paid Meshy request was made.
+- A Godot dummy audio driver checks the mix and timing. Speaker latency and device-specific sound quality need separate listening tests.
+- A screenshot and a plugin value can prove one recorded observation. They cannot certify the rest of a level or gameplay system. Unity camera renders and a simulated Unreal editor do not establish full interactive viewport parity.
+- Windows packages are unsigned local builds. Automated checks use controlled update metadata and simulated folder selection. Live release downloads, the public relay and the interactive Start menu shortcut were outside those checks.
+- The performance report is a local comparison. Large board switches can still take more than one frame. Keep a copy of a representative game to measure slower machines and unusually large designs.
