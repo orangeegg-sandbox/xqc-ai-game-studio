@@ -10,6 +10,8 @@
     "check:design-objects": "node scripts/check-design-objects.mjs",
     "check:guard-godot": "node scripts/check-guard-godot.mjs",
     "check:engine-bridge": "node scripts/check-engine-bridge.mjs",
+    "check:capture-kit": "node scripts/check-capture-kit.mjs",
+    "check:capture-helpers": "node scripts/check-capture-helpers.mjs",
     "check:blank-project": "node scripts/check-blank-project.mjs",
     "check:screen-layout": "node scripts/check-screen-layout.mjs",
     "check:responsive": "node scripts/check-responsive.mjs",

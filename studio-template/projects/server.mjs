@@ -355,8 +355,13 @@ export function studioHandler(storageRoot, options = {}) {
         if (!guest && action?.startsWith('engine/') && req.method === 'POST') {
           const controller = new AbortController();
           res.once('close', () => controller.abort());
-          const body = await readBody(req, 16384);
-          return send(await engine.request(session, id, action.slice(7), body, controller.signal));
+          const operation = action.slice(7);
+          // Only final approval can carry a base64 PNG. Before that, a
+          // report consists of typed readings and a browser-computed hash.
+          const limit = operation === 'import-return' ? 11_200_000 : operation === 'check-return' ? 131_072 : 16_384;
+          const body = await readBody(req, limit);
+          const result = await engine.request(session, id, operation, body, controller.signal);
+          return operation === 'kit' ? download('studio-capture-kit.zip', result) : send(result);
         }
         if (req.method === 'GET') {
           if (!action) return send(guest ? store.get(id) : games.describe(store.get(id)));

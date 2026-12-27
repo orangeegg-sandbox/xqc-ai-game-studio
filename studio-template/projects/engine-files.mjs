@@ -1,4 +1,5 @@
-import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { createReadStream, existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { opendir } from 'node:fs/promises';
 import { basename, dirname, join, parse, relative, sep } from 'node:path';
 import { appRoot, checkPart, localDirectory, within } from './locations.mjs';
@@ -74,7 +75,12 @@ function fileInfo(root, path, limit) {
       error,
       409,
     );
-    return { full, mode: meta.mode, size: meta.size };
+    return {
+      full,
+      mode: meta.mode,
+      size: meta.size,
+      stamp: [meta.dev, meta.ino, meta.size, meta.mtimeMs, meta.ctimeMs].join('/'),
+    };
   } catch {
     throw new StudioError(error, 409);
   }
@@ -95,6 +101,29 @@ export function gameText(bytes) {
     if (!text.includes('\0')) return text;
   } catch {}
   throw new StudioError('The selected scene is not UTF-8 text.', 422);
+}
+
+// A map can be much larger than a text outline. Bind its capture request to
+// the actual bytes without loading an entire Unreal map into server memory.
+export async function sceneDigest(game, path, signal) {
+  const limit = 256 * 1024 * 1024;
+  checkGameRoot(game);
+  const file = fileInfo(game.root, path, limit);
+  const sum = createHash('sha256');
+  try {
+    let total = 0;
+    for await (const bytes of createReadStream(file.full, { signal, highWaterMark: 256 * 1024 })) {
+      total += bytes.length;
+      if (total > file.size) break;
+      sum.update(bytes);
+    }
+    checkGameRoot(game);
+    if (total === file.size && fileInfo(game.root, path, limit).stamp === file.stamp)
+      return sum.digest('hex');
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+  throw new StudioError('The scene changed. Refresh the scene list.', 409);
 }
 
 const ignoredName = (name) => {
@@ -167,14 +196,24 @@ export async function gameIndex(game, signal) {
       lstatSync(join(root, 'Assets')).isDirectory() && !lstatSync(join(root, 'Assets')).isSymbolicLink(),
       unavailable,
     );
+  } else if (kind === 'three') {
+    marker = ['index.html', 'package.json'].find((name) => existsSync(join(root, name)));
+  } else if (kind === 'unreal') {
+    let inspected = 0;
+    for await (const item of await opendir(root)) {
+      signal?.throwIfAborted();
+      if (++inspected > 25000) break;
+      if (item.isFile() && !ignoredName(item.name) && /\.uproject$/i.test(item.name)) {
+        marker = item.name;
+        break;
+      }
+    }
   }
   const scenes = [];
   let count = 0;
   const limited = await walkGame(
     root,
     (path) => {
-      if (kind === 'three' && /^(?:index\.html|package\.json)$/i.test(path)) marker = path;
-      if (kind === 'unreal' && /^[^/]+\.uproject$/i.test(path)) marker = path;
       count++;
       if (!entries[kind].test(path)) return;
       scenes.push(path);
@@ -188,7 +227,13 @@ export async function gameIndex(game, signal) {
   if (kind === 'custom') requireThat(count, 'Choose a game folder with project files.');
   if (marker) gameFile(root, marker);
   const score = (p) =>
-    p === main || p === 'index.html' ? 0 : p.endsWith('/index.html') ? 1 : /\.uproject$/i.test(p) ? 3 : 2;
+    p === main || p === 'index.html' || (kind === 'unity' && /\.unity$/i.test(p))
+      ? 0
+      : p.endsWith('/index.html')
+        ? 1
+        : /\.uproject$/i.test(p)
+          ? 3
+          : 2;
   scenes.sort((a, b) => score(a) - score(b) || a.localeCompare(b, 'en'));
   checkGameRoot(game);
   return { scenes, limited };
@@ -213,7 +258,14 @@ export function inspectOther(game, path) {
         properties: [],
       });
   };
-  const text = gameText(bytes);
+  let text;
+  try {
+    text = gameText(bytes);
+  } catch (error) {
+    // Unity binary scenes and custom binary formats can still use a capture kit.
+    if (game.kind === 'unity' || game.kind === 'custom') return info;
+    throw error;
+  }
   if (/\.(?:unity|prefab)$/i.test(path)) {
     for (const block of text.split(/^--- !u!/m))
       if (/^1\s/.test(block)) node('GameObject', block.match(/^\s*m_Name:\s*([^\r\n]+)/m)?.[1]);

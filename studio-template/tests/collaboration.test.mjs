@@ -135,6 +135,9 @@ test('host keeps the invitation secret separate from the URL, guests, status and
     project + '/agent/usage/codex',
     project + '/assets/edit',
     project + '/play',
+    project + '/engine/kit',
+    project + '/engine/check-return',
+    project + '/engine/import-return',
     ...['connect','disconnect','inspect','refresh','propose','apply','restore','play','stop','capture'].map(
       (action) => project + '/engine/' + action,
     ),
