@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { useText } from '../language';
 import { gameAssetPath } from '../../projects/design.mjs';
+import {registerCandidate,type CandidateResult as Result} from './assetCandidates';
+import {isGuest} from './api';
 import { enabled } from '../../projects/connectors.mjs';
 import { AudienceToggle, DirectionButton, useArtPrompt } from './DesignAccess';
 import { briefText } from '../../projects/brief.mjs';
@@ -44,6 +46,7 @@ import { Dialog, Field, ImageInput, Picture } from './ui';
 import { projectImages } from './HudReference';
 import type { Workspace } from './workspace';
 import './assets.css';
+const AssetBatch=lazy(()=>import('./AssetBatch'));
 const Model = lazy(() =>
   import('../components/InteractiveGlbStage').then((m) => ({ default: m.InteractiveGlbStage })),
 );
@@ -51,13 +54,7 @@ const kinds = { image: 'Image', model: '3D model', sprite: 'Sprite', audio: 'Aud
 const icons = { image: ImageIcon, model: Box, sprite: Layers, audio: Music };
 type Kind = DesignAsset['kind'];
 type Tools = { agy: boolean; codex: boolean; blender: boolean; gemini: string | null };
-type Result = {
-  blob: string;
-  triangles?: number;
-  source?: AssetVersion['source'];
-  prompt?: string;
-  reference?: string;
-};
+
 type Ticket = { ticket: string; folder: string };
 type Props = { w: Workspace; darkMode: boolean; audioOnly?: boolean };
 const soundPresets = {
@@ -207,6 +204,7 @@ export default function AssetLibrary({ w, darkMode, audioOnly = false }: Props) 
   const [adding, add] = useState(false),
     [query, filter] = useState('');
   const settings = useProviders();
+  const [batch,openBatch]=useState(false);
   const capabilities = settings.catalog?.tools;
   const tools = capabilities && {
     codex: capabilities.codex && enabled(w.plan, 'codex', 'image'),
@@ -239,6 +237,8 @@ export default function AssetLibrary({ w, darkMode, audioOnly = false }: Props) 
           <PackageOpen />
           {ui('Engine files')}
         </button>
+        {!audioOnly && !isGuest && list.some(a=>a.kind!=='audio'&&!w.policy.hidden.has(a.id)) &&
+          <button className="sf-btn" onClick={()=>openBatch(true)}><Layers/>{ui('Asset batch')}</button>}
         {newItem}
       </header>
       <div className="as-content">
@@ -306,6 +306,7 @@ export default function AssetLibrary({ w, darkMode, audioOnly = false }: Props) 
           </div>
         )}
       </div>
+      {batch && <Suspense fallback={null}><AssetBatch w={w} active={current?.id} close={()=>openBatch(false)}/></Suspense>}
       {adding && (
         <NewAsset
           w={w}
@@ -489,30 +490,10 @@ function AssetEditor({
     instructions = '',
     reference?: string,
   ) {
-    const current = w.editor.latest.current.plan.assets?.find((row) => row.id === a.id);
-    if (!current || current.versions.length >= 48) throw Error(ui('Choose an available asset.'));
-    const duplicate = current.versions.find((v) => v.blob === result.blob);
-    if (duplicate) {
-      select(duplicate.id);
-      tell(ui('Existing version selected.'));
-      open(undefined);
-      return;
-    }
-    const v: AssetVersion = {
-      id: uid(),
-      blob: result.blob,
-      created: Date.now(),
-      source: result.source ?? origin,
-      format,
-      name: name.slice(0, 160),
-      prompt: result.prompt ?? instructions,
-      reference: result.reference ?? reference,
-      credit: '',
-    };
-    edit({ versions: [...current.versions, v] });
-    select(v.id);
+    const {version,added}=registerCandidate(w,a,result,origin,name,instructions,reference);
+    select(version.id);
     open(undefined);
-    tell(ui('Candidate saved.'));
+    tell(ui(added?'Candidate saved.':'Existing version selected.'));
   }
   async function perform(fn: (signal: AbortSignal) => Promise<void>) {
     if (work.current) return;

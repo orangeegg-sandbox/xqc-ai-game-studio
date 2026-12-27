@@ -10,6 +10,7 @@ import { gameDirectory, gameIndex, checkGameRoot, gameFile, inspectOther } from 
 import { describeGodot, proposeGodot } from './godot-scene.mjs';
 import { godotBinary, runGodot } from './godot-run.mjs';
 import { webBuild, captureWeb } from './engine-web.mjs';
+import { captureKit, kitRoutes } from './capture-kit.mjs';
 
 const id = z.uuid(),
   path = z.string().min(1).max(4096);
@@ -44,6 +45,7 @@ const entry = z.strictObject({
   }),
 });
 const routes = {
+  ...kitRoutes,
   connect: z.strictObject({ kind: engineKind, root: path, revision: id }),
   disconnect: bound,
   refresh: bound,
@@ -121,7 +123,7 @@ function targetReview(plan, data) {
     plan.reviews.push(review);
   }
   requireThat(
-    review.versions.length + data.sizes.length <= 300,
+    review.versions.length + (data.sizes?.length ?? 1) <= 300,
     'Create a new review before taking another capture.',
     409,
   );
@@ -156,7 +158,7 @@ function sceneFile(game, path, expected) {
 // path, a whole project copy, or a command in a portable design.
 function journal(store, project, game) {
   const key = digest(JSON.stringify([project, game.kind, game.root, game.identity]));
-  const file = join(store.folder(project), 'scene-recovery-' + key + '.json');
+  const file = join(store.controls(project), 'scene-recovery-' + key + '.json');
   function read() {
     if (!existsSync(file)) return;
     return entry.parse(JSON.parse(readFile(file, 32000).toString('utf8')));
@@ -311,10 +313,29 @@ export function createEngineBridge(store, options = {}) {
     if (action === 'stop') return status(session, project);
     if (action === 'refresh') {
       game.proposal = undefined;
+      game.returned = undefined;
       game.index = await gameIndex(game, signal);
       return status(session, project);
     }
     if (action === 'inspect') return inspect(game, data.path);
+    if (Object.hasOwn(kitRoutes, action)) {
+      return captureKit({
+        item,
+        game,
+        action,
+        data,
+        store,
+        games: options.games,
+        requireSection,
+        targetReview,
+        signal,
+        recheck: () => {
+          signal.throwIfAborted();
+          requireThat(binding(session, project)?.token === game.token, denied, 409);
+          projectAt(project, data.revision);
+        },
+      });
+    }
     if (action === 'propose') {
       requireSection(item.plan, data.section);
       const original = sceneFile(game, data.path, data.hash);

@@ -16,7 +16,7 @@ const entry = z.strictObject({
   digest: hash,
   automatic: z.boolean(),
 });
-const catalogue = z.strictObject({ project: id, versions: z.array(entry).max(500) });
+export const versionCatalogue = z.strictObject({ project: id, versions: z.array(entry).max(500) });
 const action = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('list') }),
   z.strictObject({ action: z.literal('save'), label, revision: id }),
@@ -37,15 +37,18 @@ const stale = 'This version changed. Open version history again.';
 export function projectVersions(store, project, input, games) {
   const req = action.parse(input);
   const root = store.folder(project);
+  if (req.action === 'list' && !existsSync(join(root, 'work', 'versions', 'index.json')))
+    return { versions: [] };
   const dir = directory(join(directory(join(root, 'work')), 'versions'));
   const index = join(dir, 'index.json');
   function list() {
     if (!existsSync(index)) return [];
-    const record = catalogue.parse(JSON.parse(readFile(index, 768 * 1024).toString('utf8')));
+    const record = versionCatalogue.parse(JSON.parse(readFile(index, 768 * 1024).toString('utf8')));
     requireThat(record.project === project, stale, 409);
     return record.versions;
   }
-  const write = (versions) => writeAtomic(index, JSON.stringify(catalogue.parse({ project, versions })));
+  const write = (versions) =>
+    writeAtomic(index, JSON.stringify(versionCatalogue.parse({ project, versions })));
   const file = (key) => join(dir, id.parse(key) + '.json');
   function find() {
     const row = list().find((r) => r.id === req.id);
@@ -98,7 +101,7 @@ export function projectVersions(store, project, input, games) {
     throw new StudioError(e.message, 409);
   }
   // Fail before the commit if historical assets are missing or damaged.
-  games?.checkClaims(project, plan);
+  games?.checkClaims(project, plan, snapshot);
   store.backup(project, plan);
   const item = store.save(project, current.revision, plan, (commit) => {
     find();

@@ -98,7 +98,12 @@ test('an explicit design and file scope creates an isolated, checked Codex diff,
   assert.equal(readFileSync(join(s.folder, 'guard.json'), 'utf8'), '{"cost":15}');
   assert.ok(existsSync(join(s.store.folder(s.item.id), 'work', 'code-recovery', receipt.id + '.json')));
   await assert.rejects(s.run(s.apply(proposal.id)));
-  await s.run({ action: 'undo', token: s.game.token, receipt: receipt.id, confirmed: true });
+  const undo = { action: 'undo', token: s.game.token, receipt: receipt.id, confirmed: true };
+  await assert.rejects(s.run(undo));
+  const review = await s.run({ action: 'review-undo', token: s.game.token, receipt: receipt.id });
+  assert.equal(review.files[0].after, s.original);
+  assert.equal(review.files[1].remove, true);
+  await s.run(undo);
   assert.equal(readFileSync(s.file, 'utf8'), s.original);
   assert.ok(!existsSync(join(s.folder, 'guard.json')));
   assert.equal(s.store.get(s.item.id).revision, s.item.revision);
@@ -170,6 +175,7 @@ test('manual patch preserves line endings and rollback refuses an edited file', 
   });
   await s.run(s.apply(id));
   assert.equal(readFileSync(s.file, 'utf8'), '\uFEFFexport const cost = 18;\r\n');
+  await s.run({ action: 'review-undo', token: s.game.token, receipt: id });
   writeFileSync(s.file, 'updated by someone else');
   await assert.rejects(
     s.run({ action: 'undo', token: s.game.token, receipt: id, confirmed: true }),
@@ -177,4 +183,46 @@ test('manual patch preserves line endings and rollback refuses an edited file', 
   );
   assert.equal(readFileSync(s.file, 'utf8'), 'updated by someone else');
   assert.equal(s.calls.length, 0);
+});
+
+test('a reconnected game offers the last recovery as a new review, and rejects tampering, a different root or stale grant', async (t) => {
+  const s = sample(t);
+  const scope = await s.run(s.read);
+  const pending = await s.run(s.propose(scope.id));
+  await s.run(s.apply(pending.id));
+  const other = join(s.folder, 'other-game');
+  mkdirSync(other);
+  const connect = (dir) => {
+    const game = { ...gameDirectory(dir, s.store, s.item.id), kind: 'three', token: uid() };
+    const service = createGameCode(s.store, { binding: () => game, busy: () => false }, s.agent);
+    const session = {};
+    return (action) =>
+      service.run(
+        session,
+        s.item.id,
+        action === 'list'
+          ? { action }
+          : {
+              action,
+              token: game.token,
+              receipt: pending.id,
+              ...(action === 'undo' ? { confirmed: true } : {}),
+            },
+        new AbortController().signal,
+      );
+  };
+  const reopened = connect(s.folder);
+  assert.equal((await connect(other)('list')).receipt, undefined);
+  assert.equal((await reopened('list')).receipt.id, pending.id);
+  await assert.rejects(reopened('undo'));
+  await reopened('review-undo');
+  const recovery = join(s.store.folder(s.item.id), 'work', 'code-recovery', pending.id + '.json');
+  const original = readFileSync(recovery);
+  writeFileSync(recovery, '{}');
+  await assert.rejects(reopened('undo'), /changed/);
+  writeFileSync(recovery, original);
+  await assert.rejects(connect(s.folder)('undo'));
+  await reopened('undo');
+  assert.equal(readFileSync(s.file, 'utf8'), s.original);
+  assert.equal((await reopened('list')).receipt, undefined);
 });

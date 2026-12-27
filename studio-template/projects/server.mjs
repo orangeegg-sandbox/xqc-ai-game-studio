@@ -98,6 +98,19 @@ export function studioHandler(storageRoot, options = {}) {
       stories.delete(id);
     }
   }
+  function clearProject(id) {
+    games.closeProject(id);
+    closeStory(id);
+    jobs.closeProject(id);
+    for (const client of sessions.values()) {
+      client.code?.delete(id);
+      engine.disconnect(client,id);
+      if (client.deletion?.review.project === id) delete client.deletion;
+      if (client.opening?.review.summary.id === id) delete client.opening;
+      for (const [agent,grant] of client.grants)
+        if(grant.project === id)client.grants.delete(agent);
+    }
+  }
   async function handle(req, res, next, guest = null) {
     const url = req.url || '';
     if (!guest && !url.startsWith('/api/studio/')) return next();
@@ -107,6 +120,7 @@ export function studioHandler(storageRoot, options = {}) {
     // Capture permission before awaiting a request body. Re-enabling access
     // later must never revive an old upload, connection or pending model turn.
     const guestGrant = member?.providerGrant;
+    let binding;
     const roleSignal = member?.controller.signal;
     function guestProviderSignal() {
       if (!guest) return;
@@ -117,6 +131,8 @@ export function studioHandler(storageRoot, options = {}) {
     // writes that were still awaiting a request body.
     async function readBody(req, limit, raw) {
       const data = await readRequest(req, limit, raw);
+      if(binding)requireThat(store.linked(binding.id)===binding.link,
+        'This folder link changed. Reopen My projects.',409);
       if (member) {
         collaboration.check(room, member);
         requireThat(!roleSignal.aborted, 'Your access changed. Reopen the workspace.', 403);
@@ -227,7 +243,7 @@ export function studioHandler(storageRoot, options = {}) {
       const toolsFor = (id) => {
         if (guest && !guestGrant) return { codex: false, agy: false, gemini: null, blender: false };
         const tools = assets.status(id);
-        return guest ? { ...tools, agy: false, blender: false } : tools;
+        return guest ? { ...tools, agy: false, blender: false, meshy: false } : tools;
       };
       const download = (name, bytes) => {
         res.writeHead(200, {
@@ -294,7 +310,7 @@ export function studioHandler(storageRoot, options = {}) {
       if (path === 'locations' && req.method === 'GET')
         return send({ base: store.base, separator: sep, browse: !!desktop.choose });
       if (path === 'locations/browse' && req.method === 'POST') {
-        const { purpose } = z.strictObject({ purpose: z.literal('engine').optional() })
+        const { purpose } = z.strictObject({ purpose: z.enum(['engine','studio']).optional() })
           .parse(await readBody(req, 128));
         requireThat(desktop.choose && !picking, 'Use the open folder picker or paste a folder path.', 409);
         const controller = new AbortController();
@@ -305,6 +321,24 @@ export function studioHandler(storageRoot, options = {}) {
         } finally {
           picking = false;
         }
+      }
+      if(!guest && path==='locations/review' && req.method==='POST') {
+        const {path:chosen}=z.strictObject({path:z.string().trim().min(1).max(4096)})
+          .parse(await readBody(req,20000));
+        delete session.opening;
+        const review=store.reviewLink(chosen);
+        const ticket=randomBytes(24).toString('hex');
+        session.opening={review,ticket,expires:Date.now()+300000};
+        return send({...review.summary,ticket});
+      }
+      if(!guest && path==='locations/open' && req.method==='POST') {
+        const body=z.strictObject({ticket:z.string().length(48),confirm:z.literal(true)})
+          .parse(await readBody(req,512));
+        const pending=session.opening;
+        requireThat(pending && pending.ticket===body.ticket && Date.now()<pending.expires,
+          'The selected folder changed. Review it again.',409);
+        delete session.opening;
+        return send(store.attach(pending.review),201);
       }
       if (path === 'projects/all' && req.method === 'GET') return send(store.list({ includeRemoved: true }));
       if (path === 'projects' && req.method === 'GET') return send(store.list());
@@ -349,14 +383,20 @@ export function studioHandler(storageRoot, options = {}) {
       const project = /^projects\/([a-f0-9-]{36})(?:\/(.+))?$/.exec(path);
       if (project) {
         const [, id, action] = project;
+        if (!guest && req.method==='POST')binding={id,link:store.linked(id)};
         // Native folder capabilities belong to this host session only. They
         // cannot be imported via shared design data or guessed by a guest.
         if (!guest && action === 'engine' && req.method === 'GET') return send(engine.status(session, id));
         if (!guest && action?.startsWith('engine/') && req.method === 'POST') {
           const controller = new AbortController();
           res.once('close', () => controller.abort());
-          const body = await readBody(req, 16384);
-          return send(await engine.request(session, id, action.slice(7), body, controller.signal));
+          const operation = action.slice(7);
+          // Only final approval can carry a base64 PNG. Before that, a
+          // report consists of typed readings and a browser-computed hash.
+          const limit = operation === 'import-return' ? 11_200_000 : operation === 'check-return' ? 131_072 : 16_384;
+          const body = await readBody(req, limit);
+          const result = await engine.request(session, id, operation, body, controller.signal);
+          return operation === 'kit' ? download('studio-capture-kit.zip', result) : send(result);
         }
         if (req.method === 'GET') {
           if (!action) return send(guest ? store.get(id) : games.describe(store.get(id)));
@@ -477,9 +517,11 @@ export function studioHandler(storageRoot, options = {}) {
             const saved = store.rename(id, revision, name);
             return send({ revision: saved.revision, updated: saved.updated, name: saved.plan.name });
           }
-          if (action === 'delete-preview' || action === 'delete') {
+          if (action === 'delete-preview' || action === 'delete' || action === 'detach') {
             const body = await readBody(req, 2048);
-            requireThat(!collaboration.sharing(id), 'End collaboration before deleting the project.', 409);
+            const detach=action==='detach';
+            if(!detach)requireThat(!store.linked(id),'Linked folders can only be detached.',403);
+            requireThat(!collaboration.sharing(id), detach?'End collaboration before detaching this folder.':'End collaboration before deleting the project.', 409);
             requireThat(
               !jobs.active.has(id) &&
                 !code.busy(id) &&
@@ -488,9 +530,15 @@ export function studioHandler(storageRoot, options = {}) {
                 !engine.busy(id) &&
                 !assets.busy(id) &&
                 !characters.busy(id),
-              'A project operation is in progress. Wait for it to finish before deleting.',
+              detach?'A project operation is in progress.':'A project operation is in progress. Wait for it to finish before deleting.',
               409,
             );
+            if(detach){
+              const {link}=z.strictObject({link:z.uuid(),confirm:z.literal(true)}).parse(body);
+              const result=store.detach(id,link);
+              clearProject(id);
+              return send(result);
+            }
             if (action === 'delete-preview') {
               const { revision } = z.strictObject({ revision: z.uuid() }).parse(body);
               const review = store.reviewDelete(id, revision);
@@ -517,16 +565,7 @@ export function studioHandler(storageRoot, options = {}) {
             );
             delete session.deletion;
             const result = store.deleteProject(pending.review);
-            games.closeProject(id);
-            closeStory(id);
-            jobs.closeProject(id);
-            for (const client of sessions.values()) {
-              client.code?.delete(id);
-              engine.disconnect(client, id);
-              if (client.deletion?.review.project === id) delete client.deletion;
-              for (const [agent, grant] of client.grants)
-                if (grant.project === id) client.grants.delete(agent);
-            }
+            clearProject(id);
             return send(result);
           }
           if (action === 'agent/history/search')
@@ -595,9 +634,13 @@ export function studioHandler(storageRoot, options = {}) {
               saveModel(store.folder(id), await readBody(req, modelLimit, 'model/gltf-binary')),
               201,
             );
-          const assetOperation = /^assets\/(build|edit|generate|collect|handoff)$/.exec(action ?? '');
+          const assetOperation = /^assets\/(build|edit|generate|collect|handoff|meshy|result|pixels|inspect)$/.exec(action ?? '');
           if (assetOperation) {
             const data = await readBody(req, 64000);
+            if (['meshy','result','pixels','inspect'].includes(assetOperation[1]))
+              requireThat(!guest,'Only the host can do this.',403);
+            if(['generate','meshy'].includes(assetOperation[1]))
+              requireThat(!code.busy(id), 'A project operation is in progress.', 409);
             if (room && assetOperation[1] === 'generate')
               requireThat(['codex', 'gemini'].includes(data?.provider), 'Only the host can do this.', 403);
             const controller = new AbortController();

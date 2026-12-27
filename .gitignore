@@ -12,6 +12,8 @@ dist/
 credentials.json
 service-account*.json
 .studio/
+desktop/App/bin/
+desktop/App/obj/
 .codex/config.toml
 playwright-report/
 test-results/

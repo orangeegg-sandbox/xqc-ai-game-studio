@@ -37,6 +37,28 @@
 - **Three.js 和自訂網頁遊戲** 需要已建置的 `index.html` 和使用相對路徑的本機資源，擷取時需要 Chrome。Studio 不會執行套件腳本或開發伺服器，亦不支援遠端程式庫和 Worker。使用 Vite 時可用 `vite build --base ./` 建置，再選取建置後的入口。Studio 會在獨立的本機網址提供固定版本，最多 48 MiB 和 1,000 個支援的檔案。完成後可停止預覽。連結會在 30 分鐘後失效。
 - **執行權限**　Godot 會以目前帳戶的權限執行遊戲程式。雖然 Studio 會使用暫存設定和經過篩選的環境變數，但這並非安全沙箱。請只執行可信任的遊戲。如取消擷取前截圖剛好已經儲存，請先檢查比較頁面再重試。
 
+## 從 Unity、Unreal 或自訂引擎帶回截圖
+
+選擇 Unity `Assets` 內已儲存的場景、Unreal `Content` 內的地圖，或可辨認的自訂場景，例如 `Harbor.level.json`。選擇企劃需求並開啟「截圖工具包」。Unity 和 Unreal 會在各自的編輯器執行。Studio 不會修改遊戲資料夾。
+
+1. 保留「只傳回截圖」，或在「遊戲數值」選擇已啟用的[數值外掛](../studio-template/engines/guard/plugins.md)。每個欄位都須對應至可見的企劃屬性。選擇新審閱或已連結的審閱。
+2. 按「下載工具包」，解壓到遊戲以外的資料夾。先閱讀[內附說明](../studio-template/engines/capture/README.md)和程式。請求會連結已儲存的場景和需求。如有選擇外掛，`design-values.json` 會包含供對照的設計數值。
+3. 使用對應的工具擷取畫面和實際數值。請保留原始截圖，回到 Studio 一起選取或拖放 `capture.png` 和 `report.json`。核對畫面及各欄差異後，按「匯入比較頁面」。
+
+| 引擎 | 如何提供數值欄位 `price` |
+| --- | --- |
+| Unity 6 | 在可信任的專案將 `StudioCapture.cs` 複製至 `Assets/Editor` 的空置位置。開啟已儲存的場景，進入 Play 模式，選取含有 `price` 序列化欄位的 GameObject。按 **Studio → Capture for Studio…** 並選取工具包的 `request.json`。 |
+| Unreal Engine 5 | 停止試玩，在地圖調整視角並選取具有 `price` 編輯器屬性的 Actor。啟用 Python Editor Script Plugin 後，在編輯器執行工具包的 `studio_capture.py`。報告記錄編輯器屬性和關卡視窗畫面。 |
+| 自訂引擎 | 將 `capture.png` 和 `observed.json` 儲存在 `request.json` 旁邊。下圖的遊戲輸出 `{"scene":"Harbor.level.json","values":{"price":47,"route":"Pier 3"}}`。在該資料夾執行 `node collect.mjs` 產生 `report.json`。請按實際工具包填入正確的場景路徑和欄位。 |
+
+![票價實測為 47，設計值為 55。登船位置相符。](studio-plan/evidence/engine-capture-return.png)
+
+匯入的圖片會標記為手動匯入。外掛會保存這個引擎的最新檢查，遊戲企劃會保留原本的設計值。Unreal 編輯器的觀測值會以資料檔檢查記錄。差異可能成為待核對的設計問題。匯入 Studio 備份時會保留圖片和欄位對應，並清除舊專案的檢查記錄。
+
+Studio 會核對報告、PNG、場景檔案、設計和外掛是否相符。這可以避免用錯檔案或過時的報告，但無法驗證外部遊戲實際如何執行。重新連接後請選擇相同的場景、需求和外掛。如來源已有變更，請下載新的工具包。場景檔案上限為 256 MiB。靜態 PNG 上限為 8 MiB，每邊最多 4096 像素。
+
 ## 重現測試
 
 在 `studio-template` 執行 `npm run build`，再執行 `npm run check:engine-bridge -- --require-godot`。測試會使用暫存的 Studio、Godot 和 Three.js 專案，檢查需求連結及兩種截圖尺寸，核對還原後的檔案內容，並測試英文和繁體中文介面。省略 `--require-godot` 時，如找不到 Godot，就會略過原生引擎的擷取步驟。整個流程不需要 AI 帳戶或個人遊戲檔案。
+
+`npm run check:capture-kit` 會測試瀏覽器中的實際遊戲畫面和下載後的自訂引擎工具，並核對 Unity 和 Unreal 工具包。`npm run check:capture-helpers` 以模擬編輯器 API 測試 Unreal Python 程式。如有需要，請將 `STUDIO_TEST_PYTHON` 設為 Python 3 執行檔路徑。將 `STUDIO_TEST_UNITY_DATA` 設為 Unity 6 的 `Editor/Data` 資料夾後，可透過 `dotnet` 使用該版本的組件編譯 C# 程式。這些測試不會啟動上述兩個編輯器。Unity Play 模式和 Unreal 的實際視窗仍待原生環境驗證。

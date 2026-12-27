@@ -29,6 +29,11 @@ export function artPrompt(text, guide) {
   if (!guide) return text;
   return [text.trim(), '## Art direction · ' + guide.title, guide.body].filter(Boolean).join('\n\n');
 }
+// Only explicit, complete hex colours are binding. Prose is a visual brief,
+// and does not define a numeric palette test by itself.
+export function artColors(guide) {
+  return [...new Set(guide?.body?.toLowerCase().match(/#[0-9a-f]{6}\b/g) ?? [])].slice(0, 32);
+}
 export function visualRequest(plan, goal, target) {
   if (!plan.artDirection) return false;
   if (target?.kind === 'asset') return plan.assets?.some((a) => a.id === target.id && a.kind !== 'audio');

@@ -134,9 +134,9 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
   const previews = new Map();
   const runs = new Set();
   const gameDir = (project) => directory(join(store.folder(project), 'game'));
-  const evidenceDir = (project) => directory(join(store.folder(project), 'evidence'));
+  const evidenceDir = (project) => directory(join(store.controls(project), 'evidence'));
   const scenePath = (project) => join(gameDir(project), sceneFile);
-  const setting = (project) => join(store.folder(project), 'connection.json');
+  const setting = (project) => join(store.controls(project), 'connection.json');
   function binding(project) {
     const file = setting(project);
     return existsSync(file) ? JSON.parse(readFile(file, 1024).toString()) : {};
@@ -632,13 +632,20 @@ export function createGames(store, { render = renderGame, externalRoot = hotaruR
     requireThat(external(project, p).build !== build, 'The game already uses this mix.', 409);
     return describe(store.save(project, revision, p));
   }
-  function checkClaims(project, plan) {
+  function checkClaims(project, plan, snapshot) {
+    // Linked designs retain imported comparison pictures. Only new captures
+    // in this profile have local proof and can support executable proposals.
+    const existing = store.linked(project)
+      ? [store.get(project).plan, snapshot].filter(Boolean).flatMap(p=>p.reviews)
+      : [];
     for (const r of plan.reviews)
       for (const v of r.versions) {
         if (v.source !== 'capture') {
           requireThat(!v.captureId, 'Unknown image provenance.');
           continue;
         }
+        if(existing.some(row=>row.id===r.id && row.versions.some(old=>
+            old.id===v.id && old.source===v.source && old.blob===v.blob && old.captureId===v.captureId)))continue;
         const record = proof(project, v);
         requireThat(
           record?.reviewId === r.id && record.view === r.route && record.hudScreen === r.hudScreen,

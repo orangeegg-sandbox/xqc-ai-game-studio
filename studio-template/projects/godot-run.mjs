@@ -56,7 +56,7 @@ export function godotBinary(game) {
   return exe;
 }
 
-function runEnv(dir) {
+export function godotRunEnv(dir) {
   // No API keys or Studio configuration. Keep ordinary runtime dependencies
   // and give the game temporary user storage so a playtest cannot load a save.
   const env = {};
@@ -155,7 +155,7 @@ export async function runGodot(game, target, signal, interactive = false) {
     child = spawn(exe, flags, {
       cwd: root,
       windowsHide: !interactive,
-      env: runEnv(root),
+      env: godotRunEnv(root),
       shell: false,
       stdio: 'ignore',
     });

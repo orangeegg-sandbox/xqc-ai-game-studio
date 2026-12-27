@@ -36,6 +36,8 @@ await fixture(
     await click('Version history', panel);
     await panel.locator('.vh-choice').nth(1).waitFor();
     await named('Restore · Core loop').check();
+    await panel.locator('[data-side="before"] mark').filter({hasText:'keeper'}).waitFor();
+    await panel.locator('[data-side="after"] mark').filter({hasText:'Follow'}).waitFor();
     await shot('version-history');
     await click('Restore selected (1)', panel);
     await click('Confirm restore', panel);

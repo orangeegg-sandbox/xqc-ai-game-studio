@@ -266,8 +266,8 @@ export function useEngine(
     if (!r.hudScreen && game.linked)
       return (
         <button className="sf-btn primary" onClick={() => game.open(r.sections[0], r.id, true)}>
-          {game.canPlay ? <Camera /> : <FolderOpen />}
-          {game.canPlay ? ui('Run & compare') : ui('Inspect scenes')}
+          {game.canPlay || game.canKit ? <Camera /> : <FolderOpen />}
+          {ui(game.canPlay ? 'Run & compare' : game.canKit ? 'Capture kit' : 'Inspect scenes')}
         </button>
       );
     return enabled ? (
@@ -475,7 +475,7 @@ export function useEngine(
     connect: () => show('connection'),
     play: (r?: Review) =>
       game.linked && !r?.hudScreen
-        ? game.open(r?.sections[0], r?.id, true)
+        ? game.open(r?.sections[0], r?.id, game.canPlay)
         : enabled
           ? void run('play', r)
           : show('connection'),

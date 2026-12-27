@@ -27,7 +27,7 @@ import {
 import { api, isGuest, message, projectPath, type Project, type Recent } from './api';
 import { ConflictReview } from './Collaboration';
 import { Dialog, Field } from './ui';
-import { NewProjectForm, ProjectLocation } from './ProjectLocation';
+import { NewProjectForm, OpenProjectForm, ProjectLocation } from './ProjectLocation';
 import { MarkdownFiles } from './MarkdownFiles';
 import { VersionHistory } from './VersionHistory';
 import { ProjectMenu, ProjectActionForm, type DeletePreview, type ProjectAction } from './ProjectActions';
@@ -50,6 +50,7 @@ export function ProjectPicker({
   const [recent, list] = useState<Recent[]>([]);
   const [query, search] = useState('');
   const [creating, create] = useState(false);
+  const [opening, openFolder] = useState(false);
   const [removed, viewRemoved] = useState(false);
   const [action, selectAction] = useState<ProjectAction>();
   const [undo, offerUndo] = useState<Recent>();
@@ -118,7 +119,7 @@ export function ProjectPicker({
     void manage(async () => {
       const live = p.id === local?.id ? await local.editor.flush() : undefined;
       const project = live ? { ...p, name: live.plan.name, revision: live.revision } : p;
-      if (kind === 'rename') selectAction({ kind, project });
+      if (kind === 'rename' || kind === 'detach') selectAction({ kind, project });
       else {
         const preview = await api<DeletePreview>(projectPath(p.id) + '/delete-preview', {
           revision: project.revision,
@@ -139,6 +140,14 @@ export function ProjectPicker({
         } else await api(projectPath(p.id) + '/rename', { revision: p.revision, name });
         search('');
         notify(ui('Project renamed') + ' · ' + name);
+      } else if (action.kind === 'detach') {
+        if (local?.id === p.id) await local.editor.flush();
+        await api(projectPath(p.id)+'/detach',{link:p.linked,confirm:true});
+        if(local?.id===p.id) {
+          location.replace('/?projects=1');
+          return;
+        }
+        notify(ui('Folder detached. All files were kept.')+' · '+p.name);
       } else {
         if (local?.id === p.id) await local.editor.flush();
         await api(projectPath(p.id) + '/delete', { ticket: action.preview.ticket, name });
@@ -157,19 +166,20 @@ export function ProjectPicker({
   }
   const cancelCreation = () => {
     create(false);
+    openFolder(false);
     fail('');
   };
   return (
     <Dialog
       title={
         action
-          ? ui(action.kind === 'rename' ? 'Rename project' : 'Delete project and files')
-          : creating
+          ? ui(action.kind === 'rename' ? 'Rename project' : action.kind==='detach'?'Detach folder':'Delete project and files')
+          : opening ? ui('Open Studio folder') : creating
             ? ui('New project')
             : ui('Projects')
       }
       close={() => {
-        if (!busy) action ? selectAction(undefined) : creating ? cancelCreation() : close();
+        if (!busy) action ? selectAction(undefined) : creating || opening ? cancelCreation() : close();
       }}
     >
       <div ref={noticeRef}>
@@ -181,6 +191,9 @@ export function ProjectPicker({
       </div>
       {action ? (
         <ProjectActionForm action={action} busy={busy} apply={apply} cancel={() => selectAction(undefined)} />
+      ) : opening ? (
+        <OpenProjectForm busy={busy} cancel={cancelCreation} clear={clearMessages}
+          submit={ticket=>void run(async()=>projectUrl(await api<{id:string}>('locations/open',{ticket,confirm:true})))}/>
       ) : creating ? (
         <NewProjectForm
           busy={busy}
@@ -191,7 +204,7 @@ export function ProjectPicker({
         />
       ) : (
         <>
-          <div className="sf-line sf-picker-head">
+          <div className="sf-line sf-picker-head sp-file-actions">
             <label className="sf-search">
               <Search />
               <input
@@ -218,6 +231,13 @@ export function ProjectPicker({
                   });
               }}
             />
+            {!isGuest && <button className="sf-btn" disabled={busy} onClick={() => {
+              clearMessages();
+              openFolder(true);
+            }}>
+              <FolderOpen />
+              {ui('Open Studio folder')}
+            </button>}
             <button className="sf-btn" disabled={busy} onClick={() => input.current?.click()}>
               <FileUp />
               {ui('Import backup')}
@@ -310,6 +330,7 @@ export function ProjectPicker({
                   <span>
                     <strong>{p.name}</strong>
                     <small>
+                      {p.linked && <b className="sp-link-tag">{ui('Linked folder')} · </b>}
                       {p.unavailable
                         ? ui('Project folder unavailable')
                         : p.issue

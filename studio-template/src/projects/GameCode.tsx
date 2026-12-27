@@ -31,7 +31,14 @@ type Scope = {
   design: { title: string; text: string };
   files: { path: string; text: string; newFile: boolean }[];
 };
-type Edit = { path: string; before: string; after: string; checked: string | null; newFile: boolean };
+type Edit = {
+  path: string;
+  before: string;
+  after: string;
+  checked: string | null;
+  newFile: boolean;
+  remove?: boolean;
+};
 type Preview = { id: string | null; files: Edit[]; summary: string; checks: string[] };
 type Props = { w: Workspace; initial: { section: string; prompt?: string }; close: () => void };
 
@@ -60,7 +67,11 @@ function Change({ file }: { file: Edit }) {
         <b>{file.path}</b>
         <small>
           {file.newFile && ui('New file') + ' · '}
-          {file.checked ? file.checked + ' · ' + ui('Syntax checked') : ui('Verify in engine')}
+          {file.remove
+            ? ui('Remove file')
+            : file.checked
+              ? file.checked + ' · ' + ui('Syntax checked')
+              : ui('Verify in engine')}
         </small>
       </summary>
       <pre dir="ltr" tabIndex={0} aria-label={file.path}>
@@ -104,7 +115,7 @@ export default function GameCode({ w, initial, close }: Props) {
   );
   const [choice, selectModel] = useState<Selection>(() => providers.selection('codex'));
   const [receipt, saved] = useState<Receipt>(),
-    [confirm, ask] = useState(false);
+    [confirm, ask] = useState<Edit[]>();
   const [error, report] = useState(''),
     [busy, working] = useState('');
   const active = useRef<AbortController | null>(null);
@@ -128,7 +139,12 @@ export default function GameCode({ w, initial, close }: Props) {
     try {
       const revision = action === 'read' ? (await w.editor.flush()).revision : scope?.revision;
       if (task.signal.aborted) return;
-      const common = action === 'list' ? {} : action === 'undo' ? { token } : { token, revision, section };
+      const common =
+        action === 'list'
+          ? {}
+          : ['undo', 'review-undo'].includes(action)
+            ? { token }
+            : { token, revision, section };
       const result = await (await request(endpoint, { action, ...common, ...data }, task.signal)).json();
       if (!task.signal.aborted) finish(result);
     } catch (e) {
@@ -158,7 +174,7 @@ export default function GameCode({ w, initial, close }: Props) {
     show(undefined);
     select(0);
     report('');
-    ask(false);
+    ask(undefined);
     saved(undefined);
     setList(undefined);
     reload((v) => v + 1);
@@ -172,7 +188,7 @@ export default function GameCode({ w, initial, close }: Props) {
         </span>
         {confirm ? (
           <>
-            <button className="sf-btn push" onClick={() => ask(false)} disabled={!!busy}>
+            <button className="sf-btn push" onClick={() => ask(undefined)} disabled={!!busy}>
               {ui('Cancel')}
             </button>
             <button
@@ -191,16 +207,27 @@ export default function GameCode({ w, initial, close }: Props) {
             </button>
           </>
         ) : (
-          <button className="sf-btn push" disabled={!!busy} onClick={() => ask(true)}>
+          <button
+            className="sf-btn push"
+            disabled={!!busy}
+            onClick={() =>
+              run<{ files: Edit[] }>('review-undo', { receipt: last.id }, (result) => ask(result.files))
+            }
+          >
             <RotateCcw />
             {ui('Restore original files')}
           </button>
         )}
       </div>
       {confirm && (
-        <p>
-          {ui('Restore edited files and remove newly created files?')} {last.files.join(', ')}
-        </p>
+        <>
+          <p>{ui('Restore edited files and remove newly created files?')}</p>
+          <div className="gc-patches">
+            {confirm.map((file) => (
+              <Change key={file.path} file={file} />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
@@ -261,7 +288,7 @@ export default function GameCode({ w, initial, close }: Props) {
             <pre>{receipt.files.join('\n')}</pre>
             <p>
               {ui(
-                'Test the change in your game. Originals are saved in the Studio project under work/code-recovery.',
+                'Test the change in your game. Reconnect this folder to review and restore your last change.',
               )}
             </p>
             {!!preview?.checks.length && (
@@ -372,7 +399,7 @@ export default function GameCode({ w, initial, close }: Props) {
               <small>{ui('Choose up to six files. Review their contents before sending.')}</small>
               <button
                 className="sf-btn primary push"
-                disabled={!total || total > 6 || !!busy || confirm}
+                disabled={!total || total > 6 || !!busy || !!confirm}
                 onClick={() => run<Scope>('read', { files, create: create.trim() || undefined }, review)}
               >
                 {ui('Review files')}

@@ -37,6 +37,28 @@ The inspector edits one explicitly stored value at a time, including single-line
 - **Three.js and custom web builds** need a built `index.html`, relative local dependencies and Chrome for capture. Package scripts, development servers, remote libraries and worker scripts are unavailable. For Vite, build with a relative base such as `vite build --base ./`. Choose the built entry rather than a source page requiring a development server. Studio serves an immutable snapshot on a separate loopback origin, up to 48 MiB and 1,000 allowed files. Stop the preview when finished. The link expires after 30 minutes.
 - **Trust matters.** Godot executes local game code under your account. The temporary runtime profile and filtered environment are not a security sandbox. Run only games you trust. Drop a failed capture by cancelling it. If a capture completed just before cancellation, check Compare before retrying.
 
+## Bring a screenshot back from Unity, Unreal or a custom engine
+
+Select a saved Unity scene under `Assets`, an Unreal map under `Content`, or a recognized custom scene such as `Harbor.level.json`. Choose a Game Bible requirement and open **Capture kit**. Unity and Unreal run in their own editors. Studio leaves the game folder untouched.
+
+1. Keep **Screenshot only** or choose an enabled [value plugin](../studio-template/engines/guard/plugins.md) under **Game values**. All its fields need visible Game Bible properties. Choose a new review or an existing linked review.
+2. Click **Download kit** and extract it outside the game. Read the included [instructions](../studio-template/engines/capture/README.md) and helper. The request references the saved scene and requirement. The optional `design-values.json` contains the values to compare against.
+3. Use the helper for your engine to record a PNG and the actual game values. Leave the original image intact. In Studio, choose or drop `capture.png` and `report.json` together. Review the picture and field differences, then click **Import into Compare**.
+
+| Engine | How to supply a numeric `price` |
+| --- | --- |
+| Unity 6 | Copy `StudioCapture.cs` into an unused `Assets/Editor` location in a trusted project. Enter Play mode with the saved scene active. Select a GameObject with a serialized MonoBehaviour field named `price`. Use **Studio → Capture for Studio…** and select the kit's `request.json`. |
+| Unreal Engine 5 | Stop Play, frame the map and select an actor with a `price` editor property. With the Python Editor Script Plugin enabled, run `studio_capture.py` from the extracted kit. The report records the editor value and level viewport. |
+| Custom | Save `capture.png` and an `observed.json` file beside `request.json`. For the example below, the game emitted `{"scene":"Harbor.level.json","values":{"price":47,"route":"Pier 3"}}`. Run `node collect.mjs` there to create `report.json`. Use the exact scene path and field keys in your own kit. |
+
+![The returned ticket shows 47 coins, compared with a design price of 55. The boarding location matches.](studio-plan/evidence/engine-capture-return.png)
+
+Imported images appear as **Manual import**. Plugins keeps the latest check for that engine, and Game Bible keeps the design values. Unreal editor observations appear as a data check. A mismatch can flag a design issue for review. Importing a Studio backup keeps the image and field mappings but clears the previous project's checks.
+
+Studio verifies that the report matches the PNG, scene contents, design and selected plugin. This detects mixed files and stale returns. It does not authenticate external gameplay. Select the same scene, requirement and plugin again after reconnecting. If a source changed, download a fresh kit. Limits are 256 MiB for the scene and 8 MiB for a still PNG up to 4096 pixels per side.
+
 ## Reproduce the check
 
 From `studio-template`, run `npm run build` and `npm run check:engine-bridge -- --require-godot`. This opens disposable Studio, Godot and Three.js projects, checks the section link and two sizes, restores the original scene bytes and checks the interface in English and Traditional Chinese. Omitting `--require-godot` allows the native capture step to be skipped when Godot is unavailable. No AI account or personal game is needed.
+
+`npm run check:capture-kit` exercises a real browser canvas and the downloaded custom collector, then verifies the Unity and Unreal package contents. `npm run check:capture-helpers` exercises the Unreal Python helper with a simulated editor API. Set `STUDIO_TEST_PYTHON` to a Python 3 executable if needed. Set `STUDIO_TEST_UNITY_DATA` to a Unity 6 `Editor/Data` directory to compile the C# helper against its assemblies with `dotnet`. These checks do not launch either native editor. Unity Play mode and a live Unreal viewport still need native verification.

@@ -39,6 +39,8 @@ The [runtime notices](studio-template/public/third-party-licenses.txt) and [edit
 
 Development and verification use [Node.js](https://nodejs.org/), [npm](https://www.npmjs.com/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vite.dev/), the React and Tailwind Vite plugins, [Playwright](https://playwright.dev/) and an installed Chrome browser. Their packages and distributions carry their own terms.
 
+The [Windows desktop package](docs/windows-desktop.md) redistributes the [Node.js runtime](https://nodejs.org/), [Microsoft .NET and Windows Desktop runtimes](https://dotnet.microsoft.com/), [Microsoft WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) components and the [Playwright](https://playwright.dev/) libraries for local captures. Their licence and attribution files are included under `runtime/LICENSE`, `Notices/` and `studio-template/node_modules/` in the package. The Evergreen WebView2 Runtime is supplied separately by Microsoft.
+
 ## Artwork and examples
 
 - The nine [original Studio screenshots](docs/upstream-gallery.md) and the [three JPEG references](https://github.com/teovg/xqc-ai-game-studio/tree/d1836f835ca475ff0a197e51583a58497780656e/studio-template/public/assets) came from teovg's repository. The JPEGs show a studio office and two Canvas workflow references. The demo preview service also displays crops of the original screenshots where assets were missing.

@@ -1,0 +1,67 @@
+# Studio for Windows
+
+[繁體中文](#windows-桌面版) · [Studio guide](guide.md) · [Credits](../CREDITS.md)
+
+## Install or run side by side
+
+Use Windows 10 or 11 on x64 with the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Most current Windows computers already have it. The application includes Node.js, .NET and its web interface. Development tools, npm, a browser server and a GitHub login are unnecessary for normal use.
+
+1. Obtain the installer or portable ZIP and `SHA256SUMS.txt` from the same trusted [release](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/releases). Compare the SHA-256 digest before opening the package. For example, run `Get-FileHash -Algorithm SHA256 .\GameStudio-Setup-v1.0.0-windows-x64.exe` in PowerShell. Local builds are unsigned. Check the origin of any build before opening it.
+2. Run **GameStudio-Setup-vX.Y.Z-windows-x64.exe**, check the destination and choose **Install**. Setup defaults to a per-user, versioned folder under `%LOCALAPPDATA%\Programs\Orangeegg\GameStudio`. The optional Start menu shortcut points at the selected version. There is no administrator prompt or registry registration in this installer. Windows can still show a publisher warning for an unsigned build.
+3. Alternatively, extract the entire **GameStudio-vX.Y.Z-windows-x64.zip** into an empty folder and run **GameStudio.exe**. Keep the companion files beside it. The ZIP is a portable application folder. Data stays in the Windows account so different versions see the same projects.
+4. Close any earlier desktop version before opening the new one. Closing the main window asks Studio to save pending design changes, stops the private local service and ends hosted collaboration and game previews. Wait for an active generation or export to finish before closing. If Studio cannot verify a save, return to the editor to resolve it or explicitly discard unsaved changes.
+
+## Your files
+
+- The desktop profile is `%LOCALAPPDATA%\Orangeegg\xQc AI Game Studio`. Default projects, their chat history, the external-folder registry and reference updates live under its `.studio` folder. Browser preferences and session storage use the separate `WebView` folder. The private service reuses its last port when available. If that port is already occupied, Studio chooses a free one and window preferences can reset. Project records stay on disk.
+- In **My projects → New project**, use **Browse** to choose a folder outside Studio. Use **Open in File Explorer** on a project to find its files. Standard file inputs use the native WebView2 file picker.
+- If you created a project at a custom location in another Studio profile, choose **My projects → Open Studio folder**. Select the folder containing `project.json`, review the path, then choose **Link and open**. This keeps the same files, chat transcripts and saved versions. Use **Review files → Sync now** for the first Markdown sync. [Folder access and safeguards](project-files.md#open-an-existing-studio-folder) explains how to disconnect.
+- For a project kept in another profile’s private storage, export a design backup in that profile and use **Import backup** here. Backups exclude chat history, unsaved drafts and live game connections. Keep the original workspace for those records.
+- To uninstall, close Studio, remove the installed version folder and its Start menu shortcut. Retain the data folder and custom project folders. Back up project data before returning to an older app version, which may lack support for recently added fields.
+
+## Offline use and optional tools
+
+Writing and reviewing Game Bible pages, Canvas, local projects, shared review on this computer, bundled reference searches, the local planner, built-in design examples and the Studio interface run offline. The desktop server listens only on loopback, uses a fresh window credential every launch and shuts down when its parent pipe closes. Ordinary browser tabs cannot open its private address. External games use separate, short-lived preview addresses.
+
+- **Online or account features** depend on the chosen provider. Agent CLIs, API keys, image and model providers, companion tools, game editors, internet sharing through `cloudflared`, and installed browser capture are optional and supplied separately. Chrome with WebGL 2 is needed for automated Three.js captures. WebView2 displays Studio itself.
+- **Hotaru Crossing** remains an external reviewed game. The desktop application looks first for a complete, compatible `HotaruCrossing` directory in the profile’s `.studio` folder, then uses the standard external location next to the app folder. The installer never fetches, rewrites or moves the example. Built-in design projects work independently.
+- **Check for updates** in Settings requests public release metadata from GitHub only when selected. No project data or account token is included. **Download update** requests a second explicit click. Studio restricts the repository, stable tag, filename, redirect hosts, size and SHA-256 digest reported by GitHub. Missing or invalid metadata stops the download. A separate **Open setup** action asks for confirmation and rechecks the file. Downloads stay under `Updates` in the desktop profile. There is no background installation. GitHub’s digest verifies the downloaded bytes against the release. It cannot establish a publisher identity independent of GitHub.
+
+![Desktop settings after a simulated verified download](studio-plan/evidence/windows-desktop.png)
+
+## Build and check a local package
+
+On a Windows x64 build machine, use the [repository prerequisites](../AGENTS.md), Git, Windows PowerShell 5.1, .NET Framework 4.8 and the .NET 10 SDK. Run the following in `studio-template/`. Use a clean checkout for a release. The packaging script copies tracked service and engine files, including workers and helper scripts. Commit new runtime files before packaging. It deliberately excludes the developer’s profile and any external game.
+
+```powershell
+npm ci --ignore-scripts --no-audit --no-fund
+npm test
+npm run pack:windows -- -Version 1.0.0
+npm run check:windows -- -Version 1.0.0
+```
+
+The first package build restores the locked Microsoft WebView2 SDK, self-contained .NET 10.0.14 runtimes and the official [Node 26.15.0 ZIP](https://nodejs.org/dist/v26.15.0/SHASUMS256.txt) with a pinned digest. Artifacts remain under `.studio/windows/v1.0.0/`. The rebuild command `npm run pack:windows -- -Version 1.0.0 -Offline` reuses the local npm installation and the build cache under `.studio/desktop-cache/`. Use `-SkipWebBuild` only if the latest production web build already passed.
+
+The Windows check validates both digests, extracts the real installer into a marked throwaway directory, rejects a second extraction over it, strips development tools from the test process PATH, launches the installed WebView twice and verifies final edits, reopen, private service shutdown, the offline library and the desktop update UI. It uses a simulated folder selection and release feed. A damaged download, unexpected repository and invalid redirect must fail. No real account, provider request, public tunnel, user installation or shortcut is used. The native folder dialog, interactive setup choice and a real GitHub update remain manual release checks.
+
+## Publish a release with authorization
+
+1. Set the new **X.Y.Z** version explicitly. Build from the tested commit and run the checks above. Confirm the planned public assets, third-party notices and distribution permissions. Sign the binaries with the publisher's certificate if one is available. Any signing must happen before calculating the final published digests.
+2. Create a draft release on [orangeegg-sandbox/xqc-ai-game-studio](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/releases/new) with tag **vX.Y.Z** pointing at that commit. Attach the two generated artifacts and `SHA256SUMS.txt`. Do not attach the build cache, disposable profiles or source workspaces.
+3. Compare the uploaded installer digest and byte count with the local file. Add release notes, supported Windows versions, prerequisites and any migration limitations. Publish only after owner approval. The updater reads GitHub’s **latest** stable release and ignores drafts and prereleases.
+4. On a clean Windows account, confirm an older build offers the update, requires the separate download and setup actions, keeps the old installation available and reopens a disposable project. A release is never created by the build or check command.
+
+# Windows 桌面版
+
+使用 Windows 10 或 11 x64，並安裝 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。大部分新電腦已備有此元件。應用程式已附上 Node.js、.NET 和工作區介面，一般使用毋須開發工具或 GitHub 帳戶。
+
+1. 從可信的[版本頁面](https://github.com/orangeegg-sandbox/xqc-ai-game-studio/releases)下載同一版本的安裝程式或 ZIP 及 `SHA256SUMS.txt`，先用 PowerShell 的 `Get-FileHash` 比對檔案。自行建立的套件未經簽署，開啟前請核對來源。
+2. 執行 **GameStudio-Setup-vX.Y.Z-windows-x64.exe**，核對資料夾後按 **安裝**。預設安裝在目前帳戶的 `%LOCALAPPDATA%\Programs\Orangeegg\GameStudio`，每個版本各有資料夾。可選擇加入開始功能表捷徑。另一方法是將整份 ZIP 解壓到空白資料夾，再執行 **GameStudio.exe**。
+3. 同一帳戶的不同版本共用 `%LOCALAPPDATA%\Orangeegg\xQc AI Game Studio\.studio` 下的預設企劃、聊天記錄和外部企劃登記。介面偏好另存於 `WebView`，原有連接埠被佔用時可能重設。曾用自訂位置建立的外部企劃可從 **我的專案 → 開啟 Studio 企劃資料夾** [直接連結](studio-plan/project-files.zh-Hant.md#連結現有的-studio-企劃)，保留對話及版本。原本儲存在其他設定檔私人目錄的企劃需先匯出再匯入設計備份，備份不含聊天記錄、未儲存的草稿或實機連線。
+4. 關閉主視窗時會嘗試儲存設計，再結束私人本機服務、協作和預覽。若無法確認儲存成功，可返回編輯器處理問題。先等候生成及匯出完成。移除桌面版時只需移除應用程式版本資料夾及捷徑，並保留資料夾內的企劃備份和自訂企劃位置。
+
+**離線使用** 支援 Game Bible、畫布、企劃、內置參考資料、本機規劃器及同一電腦上的協作。AI 供應商、外部編輯器、網上協作的 `cloudflared` 和擷取實機畫面的 Chrome 及 WebGL 2 需要另外準備。外部遊戲《螢火橋》不隨安裝程式發佈。如已有相容版本，可把完整 `HotaruCrossing` 資料夾放在桌面版的 `.studio` 目錄下，或置於應用程式資料夾旁。
+
+**設定 → 檢查更新** 只在選取時向 GitHub 查詢穩定版本，毋須傳送企劃資料。按 **下載更新** 後會核對來源、大小及 GitHub 發佈的 SHA-256 雜湊值，再按 **開啟安裝程式** 並確認才會執行。安裝檔保存在桌面版帳戶資料夾的 `Updates`。核對雜湊值只能確認下載內容與 GitHub 一致，無法獨立驗證發佈者身份。新舊版本可並存，啟動新版本前請先關閉原有視窗。
+
+[建立及驗證 Windows 套件](#build-and-check-a-local-package) · [獲授權後發佈版本](#publish-a-release-with-authorization)

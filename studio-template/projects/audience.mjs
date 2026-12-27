@@ -301,7 +301,7 @@ export function retainAudience(p, previous) {
 // Prior exchanges stay readable to the author. A quote must not reintroduce
 // a previous, broader set of permissions into a new model request.
 export function reusableExchange(job, plan, policy = visibility(plan)) {
-  if (!job) return false;
+  if (!job || job.status === 'archived') return false;
   if (!policy.hidden.size) return true;
   if (
     !job.audience ||

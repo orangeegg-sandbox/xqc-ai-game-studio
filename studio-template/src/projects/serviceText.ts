@@ -156,6 +156,17 @@ const english = new Map<string, string>(
 );
 const chinese = new Map<string, string>(
   Object.entries({
+    "Choose an image, sprite or model.": "請選擇圖片、精靈圖或模型。",
+    "Meshy accepts up to 800 characters including art direction.": "Meshy 的提示詞（含美術指引）最多為 800 個字元。",
+    "No confirmed Meshy task. Check your account before creating another.": "未能確認 Meshy 工作。請先檢查帳戶再建立另一項工作。",
+    "Install Meshy CLI 0.8.6 or later in the 0.8 series and sign in on the host.": "請在主機上安裝 Meshy CLI 0.8.6 或以上的 0.8 系列版本並登入。",
+    "Meshy did not confirm submission. Check the Meshy account before creating another task.": "未能確認工作是否已提交給 Meshy，請先檢查帳戶再建立另一項工作。",
+    "The Meshy task may still be running. Use Check result to resume it.": "Meshy 工作可能仍在進行。請按「檢查結果」繼續。",
+    "Meshy could not produce a supported result. Check this task in Meshy.": "未能取得支援的格式，請在 Meshy 中檢查工作。",
+    "Sign in to Meshy on the host before generating.": "生成前請在主機上登入 Meshy。",
+    "Meshy reported insufficient credits.": "Meshy 點數不足。",
+    "Could not process this image. Try a smaller PNG.": "無法處理此圖片，請試用較小的 PNG。",
+    "No opaque pixels remain at this resolution.": "此解像度下沒有不透明的像素。",
     "Select game source files in the connected folder.": "請在已連接的遊戲資料夾中選擇原始碼檔案。",
     "Source or design changed. Review the latest files before continuing.": "原始碼或設計已變更，請先檢閱最新的檔案。",
     "Connect your game folder first.": "請先連接遊戲資料夾。",
@@ -347,6 +358,16 @@ const chinese = new Map<string, string>(
     'Studio could not complete this operation. Check local storage and try again.':
       '操作未完成。請核對本機儲存空間再重試。',
     'Choose an existing local folder without links.': '請選擇現有的本機資料夾，不可使用連結。',
+    'Choose a complete Studio project folder without links or nested projects.': '請選擇完整的 Studio 企劃資料夾，內部不可有連結或其他企劃。',
+    'Choose an external Studio project folder.': '請選擇 Studio 私人儲存區以外的企劃資料夾。',
+    'This project or folder is already registered. Open the existing entry in My projects.': '企劃或資料夾已登記，請在「我的企劃」開啟原有項目。',
+    'This folder link changed. Reopen My projects.': '資料夾連結已變更，請重新開啟「我的企劃」。',
+    'This folder is too large to verify safely.': '資料夾太大，未能安全核對。',
+    'The selected folder changed. Review it again.': '所選資料夾已更改，請重新核對。',
+    'A required project asset is missing or damaged.': '必需的企劃素材遺失或損壞。',
+    'Linked folders can only be detached.': '已連結的資料夾只能解除連結。',
+    'Earlier chat messages are read-only. Start a new request.': '過往對話只供閱讀。請再提交新請求。',
+    'End collaboration before detaching this folder.': '請先結束協作，再解除資料夾連結。',
     'The project folder is unavailable. Check its location or reconnect the drive.':
       '企劃資料夾無法存取。請核對位置或重新連接磁碟。',
     'Use a folder name without reserved characters or a trailing space or dot.':
@@ -452,6 +473,12 @@ const chinese = new Map<string, string>(
     'The engine did not finish in time.': '引擎在時限內未能完成操作。',
     'Malformed Godot scene.': 'Godot 場景格式有誤。',
     'Choose a Godot 4 text scene.': '請選擇 Godot 4 文字場景。',
+    'This report belongs to a different scene or design. Download a new capture kit.': '報告與目前的場景或設計不符，請下載新的截圖工具包。',
+    'Select the original PNG and its matching report.json.': '請選擇原始 PNG 和對應的 report.json。',
+    'Check the report fields and types against the capture kit.': '請對照截圖工具包，檢查報告欄位和類別。',
+    'Review the returned screenshot again.': '請重新核對傳回的截圖。',
+    'Choose a Unity scene, Unreal map or custom game file.': '請選擇 Unity 場景、Unreal 地圖或自訂遊戲檔案。',
+    'Choose an enabled plugin with visible, mapped values.': '請選擇已啟用的外掛，確認所有對應數值均可見。',
     'Choose a scene with unique nodes and at most 4,000 entries.': '請選擇節點路徑沒有重複且最多 4,000 個節點的場景。',
     'Duplicate scene property.': '場景屬性重複。',
     'Select an editable scene property.': '請選擇可編輯的場景屬性。',

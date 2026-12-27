@@ -60,7 +60,7 @@ export function characterService(
     return asset;
   }
   function workDir(project, key, create = true) {
-    const base = join(store.folder(project), 'aseprite');
+    const base = join(store.controls(project), 'aseprite');
     if (!create && !existsSync(base)) return;
     const dir = join(directory(base), id.parse(key));
     if (!create && !existsSync(dir)) return;
@@ -93,7 +93,7 @@ export function characterService(
     return { ...(await spriteTool.status()), ai: !!jobs.agent.artwork && jobs.agent.available() };
   }
   const artworkInfo = (project, key) =>
-    join(directory(join(store.folder(project), 'character-art')), hash.parse(key) + '.json');
+    join(directory(join(store.controls(project), 'character-art')), hash.parse(key) + '.json');
   async function generateArt(project, body, signal) {
     const req = author.parse(body);
     const { plan } = get(project, req.revision);

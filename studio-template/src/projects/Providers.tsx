@@ -29,6 +29,7 @@ export const toolNames = {
   deepseek: 'DeepSeek',
   gemini: 'Gemini API',
   blender: 'Blender',
+  meshy: 'Meshy CLI',
   aseprite: 'Aseprite',
 };
 type CatalogTool = Tool | 'codexImage' | 'agyImage';
@@ -76,13 +77,14 @@ const toolNotes: Record<CatalogTool, Label> = {
   deepseek: 'API chat · Flash accepts images, Pro uses text',
   gemini: 'Image generation with the configured Gemini model',
   blender: 'Local modelling and FBX export',
+  meshy: 'Image and 3D generation in Asset batch',
   aseprite: 'Layered sprites and animation editing',
 };
 const groups = {
-  All: ['codex', 'claude', 'agy', 'deepseek', 'codexImage', 'agyImage', 'gemini', 'blender', 'aseprite'],
+  All: ['codex', 'claude', 'agy', 'deepseek', 'codexImage', 'agyImage', 'gemini', 'blender', 'meshy', 'aseprite'],
   Chat: ['codex', 'claude', 'agy', 'deepseek'],
-  Image: ['codexImage', 'agyImage', 'gemini', 'aseprite'],
-  '3D': ['blender'],
+  Image: ['codexImage', 'agyImage', 'gemini', 'meshy', 'aseprite'],
+  '3D': ['blender','meshy'],
   Audio: [],
 } as const;
 const tabNames = Object.keys(groups) as (keyof typeof groups)[];
@@ -217,7 +219,7 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
     ('Sounds Lab ' + ui('Local audio')).toLowerCase().includes(query.trim().toLowerCase());
   const close = () => p.show(false);
   const supported = (k: Tool) =>
-    k === 'gemini' || k === 'blender' || k === 'aseprite'
+    k === 'gemini' || k === 'blender' || k === 'aseprite' || k === 'meshy'
       ? p.catalog?.tools[k]
       : p.catalog?.agents[k].available;
   return (
@@ -395,7 +397,7 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
             const tool =
               image || k === 'gemini' ? (
                 <ImageIcon />
-              ) : k === 'blender' ? (
+              ) : k === 'blender' || k === 'meshy' ? (
                 <Box />
               ) : k === 'aseprite' ? (
                 <Palette />

@@ -13,7 +13,7 @@ import { projectAnswer } from './project-tools.mjs';
 import { projectPolicy } from './project-context.mjs';
 import { localPlan } from './local-planner.mjs';
 import { agents, modelId } from './chat-models.mjs';
-import { maxChatFiles } from './chat-files.mjs';
+import { maxChatFiles, fileKind } from './chat-files.mjs';
 import { executeChange } from './changes.mjs';
 import { chatHistory } from './chat-history.mjs';
 import { claudeSession, forgetClaudeSessions } from './claude-sessions.mjs';
@@ -43,17 +43,25 @@ export const planDigest = (r) =>
   );
 export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
   const owner = randomUUID();
+  // A project folder can carry chat text and attachments, never proof that
+  // this service authorized an action. For an attached folder, only records
+  // written by this service and still byte-identical can be acted on.
+  const sessions = new Map();
   const active = new Map(),
     listeners = new Map();
-  const directoryFor = (project) => directory(join(store.folder(project), 'work'));
-  const jobDir = (project, key) => join(directoryFor(project), id.parse(key));
+  const directoryFor = (project) => {
+    const path = join(store.folder(project), 'work');
+    return existsSync(path) ? directory(path) : path;
+  };
+  const jobDir = (project, key) => join(directory(directoryFor(project)), id.parse(key));
   const file = (project, key, root = directoryFor(project)) => {
     const dir = join(root, id.parse(key));
     requireThat(existsSync(dir), 'Job not found.', 404);
     return join(directory(dir), 'record.json');
   };
   const read = (project, key, root) => {
-    const r = JSON.parse(readFile(file(project, key, root), 384000));
+    const bytes = readFile(file(project, key, root), 384000);
+    const r = JSON.parse(bytes);
     requireThat(
       r?.id === key &&
         r.project === project &&
@@ -62,6 +70,45 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
       'Job belongs to a different workspace.',
       409,
     );
+    const binding = store.linked(project);
+    if (binding && sessions.get(project)?.get(key) !== binding + digest(bytes)) {
+      const text = (value) => (typeof value === 'string' ? value : '');
+      const time =
+        Number.isSafeInteger(r.created) && r.created >= 0 && r.created <= 8640000000000000 ? r.created : 0;
+      const files = r.context?.files;
+      const valid =
+        Array.isArray(files) &&
+        files.length <= maxChatFiles &&
+        files.every(
+          (f) =>
+            f &&
+            ['text', 'image'].includes(f.kind) &&
+            fileKind(f.name) === f.kind &&
+            Number.isInteger(f.size) &&
+            f.size >= 0 &&
+            f.size <= 8 * 1024 * 1024 &&
+            typeof f.blob === 'string' &&
+            /^[a-f0-9]{64}$/.test(f.blob),
+        );
+      return {
+        id: key,
+        project,
+        thread: r.thread || undefined,
+        agent: r.agent,
+        created: time,
+        updated: time,
+        mode: 'Ask',
+        status: 'archived',
+        revision: key,
+        prompt: text(r.prompt),
+        reply: text(r.reply),
+        context: valid
+          ? { files: files.map(({ kind, name, size, blob }) => ({ kind, name, size, blob })) }
+          : {},
+        events: [],
+        images: [],
+      };
+    }
     return r;
   };
   function attachment(project, key, index, record = read(project, key)) {
@@ -85,7 +132,14 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
       r.workMs = (r.workMs ?? 0) + Math.max(0, r.updated - r.started);
       delete r.started;
     }
-    writeAtomic(file(r.project, r.id), JSON.stringify(r));
+    const bytes = JSON.stringify(r);
+    writeAtomic(file(r.project, r.id), bytes);
+    const binding = store.linked(r.project);
+    if (binding) {
+      const known = sessions.get(r.project) ?? new Map();
+      known.set(r.id, binding + digest(bytes));
+      sessions.set(r.project, known);
+    }
     onTurn?.(r);
     for (const cb of listeners.get(r.project) || []) cb(r);
   }
@@ -108,6 +162,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
   }
   function* records(project) {
     const root = directoryFor(project);
+    if (!existsSync(root)) return;
     for (const f of readdirSync(root, { withFileTypes: true })) {
       if (!f.isDirectory() || !id.safeParse(f.name).success) continue;
       try {
@@ -338,7 +393,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
     );
     // A transport retry, including one after the service restarts, cannot
     // spend allowance twice. A failed turn still consumes this request ID.
-    const dir = directory(join(store.folder(project), 'character-art'));
+    const dir = directory(join(store.controls(project), 'character-art'));
     try {
       writeFileSync(join(dir, id.parse(requestId) + '.request'), String(Date.now()), {
         flag: 'wx',
@@ -369,6 +424,11 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
     requireThat(!active.has(project), '請先等候進行中的操作完成。', 409);
     const r = locked(store.folder(project), () => {
       const record = read(project, key);
+      requireThat(
+        record.status !== 'archived',
+        'Earlier chat messages are read-only. Start a new request.',
+        403,
+      );
       if (action === 'restore') {
         requireThat(
           record.status === (record.proposal ? 'updated' : record.edits ? 'drafted' : 'applied') &&
@@ -457,6 +517,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
     control,
     watch,
     closeProject(project) {
+      sessions.delete(project);
       for (const push of listeners.get(project) ?? []) push.close();
       listeners.delete(project);
       // A locked or unavailable session cache must not make an already

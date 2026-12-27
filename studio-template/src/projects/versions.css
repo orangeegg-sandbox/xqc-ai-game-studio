@@ -90,15 +90,45 @@
   border-radius: 8px;
   min-height: 0;
 }
-.vh-side pre {
+.vh-values {
   flex: 1;
   overflow: auto;
-  font: 12px/1.65 var(--font-mono);
   padding: 10px 1px 0;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--ink);
   border-top: 1px solid var(--line);
+}
+.vh-values p,
+.vh-values pre {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  font-size: 13px;
+}
+.vh-values pre {
+  font: 12px/1.6 var(--font-mono);
+}
+.vh-values small,
+.vh-values summary {
+  color: var(--sub);
+}
+.vh-values summary {
+  cursor: pointer;
+}
+.vh-values > div,
+.vh-values > small {
+  display: block;
+  margin-bottom: 14px;
+}
+.vh-values mark {
+  color: inherit;
+  border-radius: 2px;
+  background: color-mix(in srgb, #d35b45 19%, transparent);
+}
+.vh-side [data-side='after'] mark {
+  background: color-mix(in srgb, #21b775 23%, transparent);
+}
+.vh-values details {
+  margin-top: 12px;
 }
 .vh-confirm {
   background: var(--wash);

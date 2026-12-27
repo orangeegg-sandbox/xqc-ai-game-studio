@@ -35,7 +35,7 @@ export function claudeSession(store, job, enabled) {
     return;
   }
   const { plan } = store.get(project);
-  const cwd = store.folder(project);
+  const cwd = store.controls(project);
   const scope = digest(
     JSON.stringify([
       project,

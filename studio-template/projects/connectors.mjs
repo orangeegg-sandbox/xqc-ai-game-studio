@@ -75,7 +75,7 @@ export const connectors = z
     (rows) => new Set(rows.map((c) => c.manifest.id)).size === rows.length,
     'Plugin already installed.',
   );
-export const tools = z.enum(['codex', 'claude', 'deepseek', 'gemini', 'agy', 'blender', 'aseprite']);
+export const tools = z.enum(['codex', 'claude', 'deepseek', 'gemini', 'agy', 'blender', 'aseprite', 'meshy']);
 export const externalTools = z.enum([...tools.options, 'codex:chat', 'codex:image', 'agy:chat', 'agy:image']);
 const split = (key) => key === 'agy' || key === 'codex';
 // Legacy permissions apply to both operations. A single-operation exception

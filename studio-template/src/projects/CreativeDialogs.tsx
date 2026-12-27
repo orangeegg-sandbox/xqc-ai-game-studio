@@ -389,7 +389,7 @@ export function ExportCreative({
             <b>{item?.name || ui('Untitled')}</b>
             <p>
               {ui(
-                'The ZIP contains a cue manifest, selected media and a browser player. UI cues use screen and layer IDs. The game folder stays untouched.',
+                'The ZIP includes selected media and examples for browsers and Godot 4. Extract it into an empty folder. UI cues use screen and layer IDs.',
               )}
             </p>
             {media.map(({ asset, version, number }) => (

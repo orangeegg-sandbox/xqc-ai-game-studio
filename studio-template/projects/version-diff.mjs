@@ -15,6 +15,8 @@ const records = [
   'rules',
   'tasks',
   'tags',
+  'clips',
+  'events',
 ];
 const equal = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const keyOf = (group, key) => (key ? group + '/' + key : group);
@@ -79,7 +81,11 @@ export function versionChanges(from, to) {
   to = designOnly(from, to);
   return [...new Set([...Object.keys(from), ...Object.keys(to)])]
     .filter((field) => !preserved.has(field))
-    .flatMap((field) => changes(field, from[field], to[field]));
+    .flatMap((field) =>
+      field === 'creative'
+        ? ['clips', 'events'].flatMap((group) => changes(group, from.creative?.[group], to.creative?.[group]))
+        : changes(field, from[field], to[field]),
+    );
 }
 
 function restoreList(current, source, chosen) {
@@ -127,6 +133,17 @@ export function restoredPlan(current, snapshot, selected) {
       else next[row.group] = row.after;
     }
     for (const [group, ids] of groups) {
+      if (group === 'clips' || group === 'events') {
+        next.creative = {
+          clips: [],
+          events: [],
+          ...next.creative,
+          [group]: restoreList(current.creative?.[group] ?? [], snapshot.creative?.[group] ?? [], ids),
+        };
+        if (!snapshot.creative && !next.creative.clips.length && !next.creative.events.length)
+          delete next.creative;
+        continue;
+      }
       next[group] = restoreList(current[group] ?? [], snapshot[group] ?? [], ids);
       if (!next[group].length && !snapshot[group]) delete next[group];
     }

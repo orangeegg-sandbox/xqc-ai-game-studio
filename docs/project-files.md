@@ -2,6 +2,22 @@
 
 [Studio guide](guide.md) · [繁體中文](studio-plan/project-files.zh-Hant.md)
 
+## Open an existing Studio folder
+
+If you saved a project at a custom location, you can open it from another browser-based Studio installation or the [Windows desktop app](windows-desktop.md).
+
+1. Wait for **Saved** and close the original editor. Only link a local folder you trust. Keep a separate backup.
+2. In the new profile select **My projects → Open Studio folder**. Paste the full project path or use **Browse** on Windows. Select the folder containing `project.json`, one level above `.gamestudio`.
+3. Choose **Review folder**. Check its path, project name and content counts. Only **Link and open** registers it. The profile remembers this folder by its identity. Studio never searches other drives for matches.
+4. Choose **Review files → Sync now** before editing. Existing Markdown stays untouched until this first sync. Studio imports safe edits and presents conflicts. Future automatic sync uses the existing workspace rules.
+5. To unlink, use **Project actions → Detach folder**. Only the list entry is removed. You can detach even if the drive is offline. A linked entry has no permanent folder deletion action. The original profile still controls its own project.
+
+**Edits are in place.** Both profiles see the same design, media, messages and saved versions. File locks and revision checks reject stale design writes. They cannot reconcile active work across two separate services. To edit simultaneously, host a [shared session](shared-workspace.md) in one Studio.
+
+Previous conversations appear as read-only transcripts. Old plans, approvals, native chat IDs, provider receipts, capture proofs and engine recovery permissions cannot be used as new authorization. Reconnect the game and choose a provider separately in the new profile. An active proposal in a linked workspace needs a fresh request after restarting the service. Detaching and linking again issues a new permission scope.
+
+Folders with symbolic links, junctions, hard-linked files, nested projects, duplicate IDs, missing current media, or a mismatched index are rejected. A pending save also blocks linking. Use **Import backup** for an exported design JSON. Importing a backup creates an independent copy without its original chat history or live permissions.
+
 ## Open a saved project
 
 Click the file icon beside **Documents** in Game Bible or choose **Project overview → Markdown files**. Use **Open in File Explorer** to reach the saved game's folder. Its `AGENTS.md` points a coding agent to the design index. You can read the Markdown in any editor with Studio closed. The [application contributor guide](../AGENTS.md) covers changes to Studio itself.

@@ -161,6 +161,8 @@ await fixture(
     assert.ok(read().assets.every((a) => a.selected === a.versions[0].id));
     const zip = unzipSync(await download('Download ZIP'));
     const meta = JSON.parse(Buffer.from(zip['cue.json']).toString('utf8'));
+    assert.ok(zip['project.godot'] && zip['godot/Example.tscn'] && zip['godot/StudioCue.gd']);
+    assert.ok(zip[meta.clip.sheet + '.import'] && zip['mix.wav.import']);
     assert.equal(meta.event.atMs, 200);
     assert.equal(meta.event.ui.effect, 'shake');
     assert.equal(meta.event.ui.layer, action.id);
@@ -221,6 +223,8 @@ await fixture(
     await click('Export engine pack', main);
     const clip = unzipSync(await download('Download ZIP'));
     assert.ok(clip['player.mjs']);
+    assert.ok(clip['godot/StudioCue.gd']);
+    assert.equal(clip['mix.wav.import'], undefined);
     assert.equal(clip['mix.wav'], undefined);
     await click('Delete clip', main);
     await click('Delete', dialog);

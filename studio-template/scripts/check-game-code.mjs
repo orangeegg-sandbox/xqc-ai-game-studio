@@ -6,16 +6,25 @@ import { tmpdir } from 'node:os';
 import { fixture } from './studio-browser.mjs';
 import { createStore } from '../projects/store.mjs';
 import { emptyPlan } from '../projects/model.mjs';
+import { codex } from '../projects/codex.mjs';
+
+// Optional one-turn test. Only the disposable requirement and guard.js below
+// are in scope. The default check remains entirely offline.
+const live = process.argv.includes('--with-codex-code');
 
 const folder = mkdtempSync(join(tmpdir(), 'studio-code-game-'));
 const path = join(folder, 'guard.js');
 const original = 'export const guardCost = 10;\nexport const cooldown = 20;\n';
-writeFileSync(join(folder, 'index.html'), '<title>Lantern Harbour</title>');
+writeFileSync(
+  join(folder, 'index.html'),
+  '<title>Lantern Harbour</title><output></output><script type="module">import {guardCost,cooldown} from "./guard.js";document.querySelector("output").textContent=guardCost+" stamina / "+cooldown+" frames";</script>',
+);
 writeFileSync(path, original);
 const calls = [];
 try {
   await fixture(
-    async ({ root, page, url, click, shot }) => {
+    async ({ root, page, context, url, click, shot }) => {
+      page.setDefaultTimeout(15000);
       const store = createStore(root),
         plan = emptyPlan('Lantern Harbour');
       const section = {
@@ -37,30 +46,52 @@ try {
         await panel.getByRole('checkbox', { name: 'guard.js' }).check();
         await button('Review files');
       };
-      await click('Implement in game');
-      await button('Connect game folder');
       const bridge = page.locator('.eb-root');
-      await bridge.getByRole('combobox', { name: 'Engine', exact: true }).selectOption('three');
-      await bridge.getByRole('textbox', { name: 'Game folder', exact: true }).fill(folder);
-      await click('Connect game', bridge);
-      await bridge.getByRole('combobox', { name: 'Game Bible requirement' }).selectOption(section.id);
-      await click('Implement with Codex', bridge);
+      const connect = async () => {
+        await click('Implement in game');
+        await button('Connect game folder');
+        await bridge.getByRole('combobox', { name: 'Engine', exact: true }).selectOption('three');
+        await bridge.getByRole('textbox', { name: 'Game folder', exact: true }).fill(folder);
+        await click('Connect game', bridge);
+        await bridge.getByRole('combobox', { name: 'Game Bible requirement' }).selectOption(section.id);
+        await click('Implement with Codex', bridge);
+      };
+      await connect();
       await panel.getByRole('checkbox', { name: 'guard.js' }).check();
       await button('Review files');
       assert.equal(calls.length, 0);
+      if (live)
+        await panel
+          .getByRole('textbox', { name: 'Request to Codex' })
+          .fill(
+            'Change only the guardCost constant from 10 to 15. Preserve every other character and suggest an in-game check.',
+          );
       await button('Draft with Codex');
-      await panel.getByText('Suggested checks').waitFor();
+      await panel.getByText('Suggested checks').waitFor({ timeout: live ? 180000 : 15000 });
       assert.equal(calls.length, 1);
       assert.equal(calls[0].context.implementation.design.title, section.title);
       assert.ok(!JSON.stringify(calls).includes(hidden.text));
       assert.equal(readFileSync(path, 'utf8'), original);
-      await shot('game-code-review');
+      assert.equal(await panel.locator('.gc-file details pre').textContent(), original.replace('10', '15'));
+      await shot(live ? 'game-code-live' : 'game-code-review');
       await button('Apply reviewed changes');
       await panel.getByText('Changes applied').waitFor();
       assert.equal(readFileSync(path, 'utf8'), original.replace('10', '15'));
-      await button('Done');
-      await click('Implement in game');
+      await button('Inspect scenes');
+      await click('Run & compare', bridge);
+      await bridge.getByRole('checkbox').check();
+      const popup = context.waitForEvent('page');
+      await click('Play scene', bridge);
+      const player = await popup;
+      await player.getByText('15 stamina / 20 frames', { exact: true }).waitFor();
+      await player.close();
+      await click('Stop preview', bridge);
+      await click('Close', page.getByRole('dialog').last());
+      await page.reload();
+      await connect();
       await button('Restore original files');
+      await panel.locator('.gc-undo .gc-file').waitFor();
+      await shot('game-code-recovery');
       await button('Confirm restore');
       await field('Find game files').waitFor();
       assert.equal(readFileSync(path, 'utf8'), original);
@@ -100,8 +131,18 @@ try {
       agent: {
         id: 'codex',
         available: () => true,
-        run: async (input) => {
+        run: async (input, control) => {
           calls.push(input);
+          if (live) {
+            assert.equal(calls.length, 1);
+            assert.deepEqual(
+              input.context.implementation.files.map((f) => f.path),
+              ['guard.js'],
+            );
+            assert.equal(input.context.implementation.files[0].text, original);
+            assert.ok(!JSON.stringify(input).includes('Draft mechanic'));
+            return codex.run(input, control);
+          }
           return {
             summary: 'Raise the guard cost to 15 stamina. The cooldown stays at 20 frames.',
             checks: [
