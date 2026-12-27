@@ -48,35 +48,7 @@ export async function serveBundle(assets, receiveFrame, editorPort) {
         });
       return;
     }
-    const body = req.method === 'GET' ? assets.get(name) : null;
-    if (!body) {
-      res.writeHead(404);
-      return res.end();
-    }
-    const type =
-      name === 'index.html'
-        ? 'text/html'
-        : name.endsWith('.png')
-          ? 'image/png'
-          : name.endsWith('.css')
-            ? 'text/css'
-            : name.endsWith('.glb')
-              ? 'model/gltf-binary'
-              : name.endsWith('.wav')
-                ? 'audio/wav'
-                : name.endsWith('.json')
-                  ? 'application/json'
-                  : 'text/javascript';
-    res.writeHead(200, {
-      'Content-Type': type + '; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Referrer-Policy': 'no-referrer',
-      'X-Content-Type-Options': 'nosniff',
-      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), clipboard-read=()',
-      'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'${assets.has('studio-game.json') ? " blob:; media-src 'self'; connect-src 'self' blob:" : "; connect-src 'self'"}; base-uri 'none'; frame-ancestors ${parent}; form-action 'none'`,
-    });
-    res.end(body);
+    sendPreviewFile(res, assets, req.method === 'GET' ? name : null, parent);
   });
   await new Promise((ok, fail) => {
     server.once('error', fail);
@@ -88,4 +60,41 @@ export async function serveBundle(assets, receiveFrame, editorPort) {
     server.closeAllConnections();
   };
   return { url, close };
+}
+
+// A guest preview runs in an opaque origin, even on the same HTTPS hostname.
+// Only these short-lived, immutable files can be loaded by its module graph.
+export function sendPreviewFile(res, assets, name, parent, sandbox = false) {
+  const body = assets.get(name);
+  if (!body) {
+    res.writeHead(404);
+    return res.end();
+  }
+  const type =
+    name === 'index.html'
+      ? 'text/html'
+      : name.endsWith('.png')
+        ? 'image/png'
+        : name.endsWith('.css')
+          ? 'text/css'
+          : name.endsWith('.glb')
+            ? 'model/gltf-binary'
+            : name.endsWith('.wav')
+              ? 'audio/wav'
+              : name.endsWith('.json')
+                ? 'application/json'
+                : 'text/javascript';
+  res.writeHead(200, {
+    ...(sandbox ? { 'Access-Control-Allow-Origin': 'null' } : {}),
+    'Content-Type': type + '; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), clipboard-read=()',
+    'Content-Security-Policy':
+      (sandbox ? 'sandbox allow-scripts allow-downloads; ' : '') +
+      `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'${assets.has('studio-game.json') ? " blob:; media-src 'self'; connect-src 'self' blob:" : "; connect-src 'self'"}; base-uri 'none'; frame-ancestors ${parent}; form-action 'none'`,
+  });
+  res.end(body);
 }

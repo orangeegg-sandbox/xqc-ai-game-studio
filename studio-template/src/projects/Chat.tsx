@@ -46,7 +46,7 @@ import {
 } from 'lucide-react';
 import type { AttachmentSelection } from './Review';
 import { Attachments, type Prepared } from './Attachments';
-import { api, projectPath, uid, message, request, type Project, type Mark, type Proof } from './api';
+import { api, isGuest, projectPath, uid, message, request, type Project, type Mark, type Proof } from './api';
 import { useLanguage, useText } from '../language';
 import { serviceText } from './serviceText';
 import { HelpChoice } from './HelpChoice';
@@ -70,6 +70,7 @@ import { maxChatImages } from '../../projects/chat-files.mjs';
 import './conversation.css';
 import { ChatHistory } from './ChatHistory';
 import { useChatHistory } from './useChatHistory';
+import { useSharing } from './Sharing';
 
 const WorldPreview = lazy(() => import('./WorldPreview'));
 export type Job = {
@@ -315,7 +316,10 @@ export function Chat({
   const model = providers.model(provider);
   const selectionSettings = providers.selection(provider);
   const setProvider = (agent: Agent) => providers.edit({ agent });
-  const history = useChatHistory(project.id);
+  const { room } = useSharing();
+  const team = room?.project === project.id ? room.thread : undefined;
+  const history = useChatHistory(project.id, team);
+  const shared = team && history.id === team;
   const [mode, setMode] = useState<Mode>('Plan');
   const isolated = staged !== undefined;
   const grantKey = JSON.stringify([project.id, history.id, provider, isolated]);
@@ -365,10 +369,7 @@ export function Chat({
   const compose = (value: string) =>
     isolated ? stage(value) : updateDrafts((old) => ({ ...old, [draftKey]: value }));
   const jobs = history.jobs;
-  const turns = useMemo(
-    () => jobs.map((job) => ({ job, proposal: projectPreview(job.proposal) })),
-    [jobs],
-  );
+  const turns = useMemo(() => jobs.map((job) => ({ job, proposal: projectPreview(job.proposal) })), [jobs]);
   const sessionKey = 'studio:claude-sessions:' + project.id;
   const [retainClaude, retainSession] = useState(() => {
     try {
@@ -377,7 +378,8 @@ export function Chat({
       return true;
     }
   });
-  const persistClaude = provider === 'claude' && retainClaude && !isolated && scopeMode !== 'selection';
+  const persistClaude =
+    !shared && provider === 'claude' && retainClaude && !isolated && scopeMode !== 'selection';
   const [resume, showResume] = useState<Job['claudeSession'] | null>();
   const latestClaude = [...jobs]
     .reverse()
@@ -391,7 +393,7 @@ export function Chat({
   const follow = quoted?.id;
   const capability = restricted ? undefined : providers.connection(project.id, provider);
   const installed = provider === 'local' || providers.catalog?.agents[provider].available;
-  const needKey = provider === 'deepseek' && installed === false;
+  const needKey = !isGuest && provider === 'deepseek' && installed === false;
   const [problem, fail] = useState('');
   const [offline, disconnected] = useState(false),
     [retries, reconnect] = useState(0);
@@ -449,6 +451,7 @@ export function Chat({
     prepare(null);
   }, [stored.plan.humanOnly?.join('/')]);
   const canEdit =
+    !shared &&
     mode !== 'Ask' &&
     scopeMode !== 'project' &&
     tied?.active &&
@@ -636,6 +639,7 @@ export function Chat({
       if (abort.signal.aborted || record.project !== project.id) return;
       history.observe([record]);
       setRunning((job) => (ongoing(record) ? record : job?.id === record.id ? undefined : job));
+      if (team) return; // Shared revisions are received through usePlan, preserving local undo.
       const rev = record.lastRevision;
       if (!rev || !record.saveFrom || seen.current.has(rev)) return;
       seen.current.add(rev);
@@ -662,6 +666,9 @@ export function Chat({
       history.connect(data.jobs);
       setRunning(data.jobs.find(ongoing));
       disconnected(false);
+      // The guest service publishes a version when a shared turn changes.
+      // Reload that thread only, even through a proxy that buffers streams.
+      if (isGuest) return;
       const res = await request(base + '/events', undefined, abort.signal);
       const stream = res.body!.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = '';
@@ -679,7 +686,15 @@ export function Chat({
       if (!abort.signal.aborted) disconnected(true);
     });
     return () => abort.abort();
-  }, [started, base, retries, project.id, stored.plan.disabledTools?.join('/')]);
+  }, [
+    started,
+    base,
+    retries,
+    project.id,
+    stored.plan.disabledTools?.join('/'),
+    team,
+    isGuest && room?.chatVersion,
+  ]);
 
   function scrollDown() {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -788,6 +803,7 @@ export function Chat({
   }
   function send() {
     if (draft.trim() === '/resume') {
+      if (shared) return fail(ui('Native transcripts are unavailable in shared chat.'));
       showResume(latestClaude ?? null);
       compose('');
       return;
@@ -999,28 +1015,46 @@ export function Chat({
       )}
       <div className="chat-head">
         <div className="sf-line ch-bar">
-          <button
-            type="button"
-            className="ch-title"
-            aria-label={ui('Chat history')}
-            title={ui('Chat history')}
-            aria-haspopup="dialog"
-            onClick={() => history.display(true)}
-          >
-            <History />
-            <span>{history.title || ui('Chat history')}</span>
-            <ChevronDown />
-          </button>
-          <button
-            type="button"
-            className="ic push"
-            aria-label={ui('New chat')}
-            title={ui('New chat')}
-            disabled={switchingDisabled || history.loading}
-            onClick={() => selectChat()}
-          >
-            <SquarePen />
-          </button>
+          {isGuest ? (
+            <strong className="ch-title">{ui('Shared chat')}</strong>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="ch-title"
+                aria-label={ui('Chat history')}
+                title={ui('Chat history')}
+                aria-haspopup="dialog"
+                onClick={() => history.display(true)}
+              >
+                <History />
+                <span>{history.title || ui('Chat history')}</span>
+                <ChevronDown />
+              </button>
+              <button
+                type="button"
+                className="ic push"
+                aria-label={ui('New chat')}
+                title={ui('New chat')}
+                disabled={switchingDisabled || history.loading}
+                onClick={() => selectChat()}
+              >
+                <SquarePen />
+              </button>
+            </>
+          )}
+          {!isGuest && team && (
+            <button
+              type="button"
+              className="ic"
+              disabled={switchingDisabled || history.loading || !!shared}
+              title={ui('Shared chat')}
+              aria-label={ui('Shared chat')}
+              onClick={() => void selectChat(team)}
+            >
+              <MessageSquarePlus />
+            </button>
+          )}
           <button
             type="button"
             className="ic"
@@ -1030,7 +1064,7 @@ export function Chat({
           >
             <Settings2 />
           </button>
-          {(provider === 'claude' || latestClaude) && (
+          {!shared && (provider === 'claude' || latestClaude) && (
             <button
               type="button"
               className="ic"
@@ -1051,6 +1085,11 @@ export function Chat({
             <X />
           </button>
         </div>
+        {shared && (
+          <small className="co-chat-note">
+            {ui('Everyone in this session can read this chat and its attachments.')}
+          </small>
+        )}
         <div className="sf-line ct-heading">
           {scope ? (
             <div className="chat-scope sf-line" data-chat-scope={scope.kind}>
@@ -1734,7 +1773,7 @@ export function Chat({
             </div>
           </>
         )}
-        {open && (
+        {open && !isGuest && (
           <ChatUsage
             key={project.id + ':' + providers.keyRevision}
             agent={provider}
@@ -1822,7 +1861,7 @@ export function Chat({
                 </button>
               )}
             </div>
-            {provider === 'claude' && !isolated && scopeMode !== 'selection' && (
+            {!shared && provider === 'claude' && !isolated && scopeMode !== 'selection' && (
               <div>
                 <label className="sf-line">
                   <input

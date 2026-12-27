@@ -3,6 +3,7 @@ import { ArrowUpRight, BookOpen, Compass } from 'lucide-react';
 import credits from '../../../CREDITS.md?raw';
 import licence from '../../../LICENSE?raw';
 import { useLanguage } from '../language';
+import { isGuest } from '../projects/api';
 import { markdownTokens, renderMarkdown } from '../projects/Markdown';
 import './credits.css';
 
@@ -13,7 +14,7 @@ const notices = ['third-party-licenses.txt', 'editor-licenses.txt'];
 // texts locally. A source link only contacts GitHub when the reader opens it.
 const content = credits.replace(/\]\(([^)]+)\)/g, (link, path: string) => {
   if (path.startsWith('https://')) return link;
-  if (path === 'LICENSE') return '](' + location.origin + '/?credits=1#mit)';
+  if (path === 'LICENSE') return '](' + location.origin + location.pathname + '?credits=1#mit)';
   const local = notices.find((name) => path === 'studio-template/public/' + name);
   return '](' + (local ? location.origin + '/' + local : repository + '/blob/main/' + path) + ')';
 });
@@ -40,7 +41,7 @@ export default function Credits() {
     <div className="workbench credits-page">
       <header>
         <div>
-          <a href="/?projects=1">
+          <a href={isGuest ? location.pathname : '/?projects=1'}>
             <Compass />
             Studio
           </a>

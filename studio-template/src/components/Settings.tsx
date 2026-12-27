@@ -1,7 +1,19 @@
-import { Globe2, Moon, Sun, Plug, SlidersHorizontal, ChevronRight, BookOpen, ArrowUpRight } from 'lucide-react';
+import {
+  Globe2,
+  Moon,
+  Sun,
+  Plug,
+  SlidersHorizontal,
+  ChevronRight,
+  BookOpen,
+  ArrowUpRight,
+  Users,
+} from 'lucide-react';
 import { useLanguage } from '../language';
 import { Dialog } from '../projects/ui';
 import { useProviders } from '../projects/ProviderState';
+import { useSharing } from '../projects/Sharing';
+import { isGuest } from '../projects/api';
 
 export function Settings({
   close,
@@ -16,6 +28,7 @@ export function Settings({
 }) {
   const { language, setLanguage, saved, ui } = useLanguage();
   const providers = useProviders();
+  const sharing = useSharing();
   return (
     <Dialog title={ui('Studio settings')} close={close}>
       <div className="sf-stack studio-settings">
@@ -78,6 +91,25 @@ export function Settings({
           {ui('Providers')}
           <ChevronRight className="push" />
         </button>
+        {(plugins || sharing.room) && (
+          <button
+            className="sf-btn"
+            aria-label={ui('Collaboration')}
+            onClick={() => {
+              close();
+              sharing.show(true);
+            }}
+          >
+            <Users />
+            {ui('Collaboration')}
+            {sharing.room && (
+              <small className="push good">
+                {ui('Connected')} · {sharing.room.members.length}
+              </small>
+            )}
+            <ChevronRight className={sharing.room ? '' : 'push'} />
+          </button>
+        )}
         {plugins && (
           <button
             className="sf-btn"
@@ -90,7 +122,12 @@ export function Settings({
             {ui('Project plugins')}
           </button>
         )}
-        <a className="sf-btn" href="/?credits=1" target="_blank" rel="noopener noreferrer">
+        <a
+          className="sf-btn"
+          href={(isGuest ? location.pathname : '/') + '?credits=1'}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           <BookOpen />
           {ui('Credits and licences')}
           <ArrowUpRight className="push" />

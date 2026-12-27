@@ -29,6 +29,7 @@ import {
   FolderOpen,
   Download,
   FileOutput,
+  Users,
 } from 'lucide-react';
 import type { GameId, GameProjectMeta } from '../types/studio';
 
@@ -44,7 +45,8 @@ export type StudioTab =
   | 'sounds';
 
 import type { Workspace } from '../projects/workspace';
-import { message } from '../projects/api';
+import { isGuest, message } from '../projects/api';
+import { useSharing } from '../projects/Sharing';
 import { useText } from '../language';
 import { launchHotaru } from '../projects/Engine';
 
@@ -123,6 +125,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   kanbanReviewCount,
 }) => {
   const ui = useText();
+  const sharing = useSharing();
   const [launching,setLaunching]=useState(false);
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -204,10 +207,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           className="flex items-center gap-1 shrink-0 cursor-pointer"
           type="button"
-          onClick={onProjects}
-          title={ui('Projects · Create, open or import a backup')}
-          aria-label={ui('My projects')}
-          disabled={local?.agentBusy}
+          onClick={isGuest ? () => sharing.show(true) : onProjects}
+          title={ui(isGuest ? 'Shared workspace' : 'Projects · Create, open or import a backup')}
+          aria-label={ui(isGuest ? 'Shared workspace' : 'My projects')}
+          disabled={!isGuest && local?.agentBusy}
         >
           <div
             className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${
@@ -220,7 +223,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           <ChevronDown className="w-3 h-3 text-slate-400" />
         </button>
 
-        <button
+        {sharing.room && (
+          <button type="button" className="co-top" aria-label={ui('Participants')} title={ui('Collaboration') + ' · ' + sharing.room.name}
+            onClick={() => sharing.show(true)}>
+            <Users />{sharing.room.members.length}
+          </button>
+        )}
+        {!isGuest && <button
           type="button"
           onClick={onOpenLibrary}
           title={ui('Offline resources & skill guides')}
@@ -229,7 +238,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           <Library className="h-3.5 w-3.5" />
           <span className="hidden min-[1740px]:inline">{ui('Library')}</span>
-        </button>
+        </button>}
 
         <div className={`h-4 w-px shrink-0 ${darkMode ? 'bg-slate-700' : 'bg-[#e5e7eb]'}`} />
 
@@ -439,7 +448,10 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Right: Play Latest Split Pill + Compact Utility Controls + Tour + Ask + Queue */}
       <div className="flex items-center gap-1 shrink-0">
-        {local ? (
+        {isGuest && local ? (
+          <button type="button" className={`rounded-lg border px-2 py-1 text-[10.5px] cursor-pointer ${utilBtnCls}`}
+            onClick={() => local.deliveryPanel(true)}>{ui(local.plan.start ? 'Preview' : 'Engine files')}</button>
+        ) : local ? (
           <div className={`flex items-stretch rounded-lg border text-[10.5px] font-medium ${utilBtnCls}`}>
             <button
               type="button"

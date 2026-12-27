@@ -27,6 +27,12 @@ Open [My projects](http://127.0.0.1:5173/?projects=1) and choose **New project**
 
 On Windows, [Studio.cmd](Studio.cmd) starts or reopens Studio after the dependencies are installed. Keep the server running while you work. The local Node service handles project storage, chat and engine connections.
 
+## Work with a teammate
+
+Open a saved project and choose **Settings → Collaboration**. Try **This computer only** in a second browser, or select **Internet** to create a temporary HTTPS link with [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/). Click **Host session** and send the link and access code separately. Your teammate needs only a browser.
+
+Keep Studio running while you share your screen on Discord. Your teammate can write in Game Bible, change Canvas cards, upload assets, use **Shared chat** and play a supported Three.js preview on their own device. **Only invite people you trust.** Everyone who joins can edit and export the entire design, read Human only pages and spend allowance through enabled providers. [Hosting, conflicts and disconnecting](docs/guide.md#work-with-a-teammate)
+
 ## Make your first game plan
 
 1. **Game Bible** — Write one player goal and one way to test it in **Overview & Core Loop**. [Paste a screenshot](docs/guide.md#paste-images-in-game-bible) beside the goal. Edit formatted text directly, switch to [Markdown](docs/studio-plan/evidence/bible-md-source.png) or use Preview to read and cite it.

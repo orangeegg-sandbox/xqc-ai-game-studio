@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, message, projectPath, uid } from './api';
+import { api, isGuest, message, projectPath, uid } from './api';
 import type { Job } from './Chat';
 import { chatLabel } from '../../projects/chat-label.mjs';
 
@@ -20,10 +20,11 @@ const merge = (old: Job[], updates: Job[]) => {
   return [...byId.values()].sort((a, b) => a.created - b.created || a.id.localeCompare(b.id));
 };
 
-export function useChatHistory(project: string) {
+export function useChatHistory(project: string, team?: string) {
   const base = projectPath(project) + '/agent/history';
   const key = 'studio:chat:' + project;
   const [saved] = useState(() => {
+    if (team && isGuest) return team;
     try {
       const value = localStorage.getItem(key);
       return value && /^[a-f0-9-]{36}$/.test(value) ? value : '';
@@ -46,7 +47,7 @@ export function useChatHistory(project: string) {
     [],
   );
   useEffect(() => {
-    if (!page.jobs.length) return;
+    if (!page.jobs.length || isGuest) return;
     if (draft.current === page.id) draft.current = '';
     try {
       localStorage.setItem(key, page.id);
@@ -91,7 +92,8 @@ export function useChatHistory(project: string) {
     observe(recent);
     if (!first.current) return;
     first.current = false;
-    const latest = recent.at(-1);
+    // A guest posting first must not switch a host's private draft to a shared thread.
+    const latest = team && !isGuest ? recent.filter((job) => job.thread !== team).at(-1) : recent.at(-1);
     if (latest || saved) void load(saved || latest?.thread || project);
   }
   function start() {

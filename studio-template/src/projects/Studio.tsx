@@ -1,7 +1,8 @@
 import { useText } from '../language';
 import { useEffect, useState } from 'react';
 import App from '../App';
-import { api, message, projectPath, type Project } from './api';
+import { api, isGuest, message, projectPath, type Project } from './api';
+import { useSharing } from './Sharing';
 import { useWorkspace } from './workspace';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono/wght.css';
@@ -15,7 +16,10 @@ function LocalStudio({ initial }: { initial: Project }) {
 
 export function Studio() {
   const ui = useText();
-  const [key] = useState(() => new URLSearchParams(location.search).get('project'));
+  const sharing = useSharing();
+  const [key] = useState(() =>
+    isGuest ? sharing.room?.project : new URLSearchParams(location.search).get('project'),
+  );
   const [project, load] = useState<Project>();
   const [error, fail] = useState('');
   useEffect(() => {
@@ -41,6 +45,15 @@ export function Studio() {
     return (
       <div className="h-full grid place-items-center text-xs" role="status">
         {ui('Opening Studio…')}
+      </div>
+    );
+  if (isGuest)
+    return (
+      <div role="alert" className="workbench co-entrance">
+        <p>{error}</p>
+        <button className="sf-btn" onClick={() => location.reload()}>
+          {ui('Retry')}
+        </button>
       </div>
     );
   return <App startupError={error} />;

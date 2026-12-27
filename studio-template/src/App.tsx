@@ -39,6 +39,9 @@ import { ModuleTour } from './components/ModuleTour';
 import { IdeasCanvasTab } from './tabs/IdeasCanvasTab';
 import Plugins from './projects/Plugins';
 import { Settings } from './components/Settings';
+import { isGuest } from './projects/api';
+import { useSharing } from './projects/Sharing';
+import { Collaboration } from './projects/Collaboration';
 import { Providers } from './projects/Providers';
 import { useProviders } from './projects/ProviderState';
 import { openHotaru } from './projects/Engine';
@@ -168,11 +171,12 @@ interface UndoToastState {
 
 export default function App({local,startupError}:{local?:Workspace; startupError?:string}) {
   const ui = useText();
+  const sharing = useSharing();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const providers = useProviders();
   const [bibleTarget, setBibleTarget] = useState(() => ({ id: local?.chapter || '' }));
   const [projectsOpen, setProjectsOpen] = useState(
-    () => !!startupError || new URLSearchParams(location.search).get('projects') === '1'
+    () => !isGuest && (!!startupError || new URLSearchParams(location.search).get('projects') === '1')
   );
   const dataset = useMemo(() => getNormalizedStudioData(), []);
   const initial = useMemo(() => parseUrlParams(), []);
@@ -206,7 +210,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const [helpOpen, setHelpOpen] = useState<boolean>(initial.openGuide);
   const [askCodexOpen, setAskCodexOpen] = useState<boolean>(false);
   const [queueDrawerOpen, setQueueDrawerOpen] = useState<boolean>(false);
-  const [libraryOpen, setLibraryOpen] = useState(() => new URLSearchParams(location.search).get('library') === '1');
+  const [libraryOpen, setLibraryOpen] = useState(() => !isGuest && new URLSearchParams(location.search).get('library') === '1');
+  useEffect(() => {
+    if (sharing.room && local?.id === sharing.room.project)
+      sharing.setView(local.chat ? 'chat' : local.reviewOpen ? 'review' : activeTab);
+  }, [sharing.room?.project, activeTab, local?.chat, local?.reviewOpen]);
   const [bibleDrawerOpen, setBibleDrawerOpen] = useState(() =>
     activeTab === 'canvas' && !!local?.chapter && !local.reviewOpen
   );
@@ -959,7 +967,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       {settingsOpen && (
         <Settings plugins={local ? () => local.showPlugins(true) : undefined} dark={darkMode} toggle={() => setDarkMode(v => !v)} close={() => setSettingsOpen(false)} />
       )}
-      {projectsOpen && (
+      {sharing.open && <Collaboration w={local} />}
+      {projectsOpen && !isGuest && (
         <ProjectPicker local={local} close={() => setProjectsOpen(false)} startupError={startupError} />
       )}
       {local && (

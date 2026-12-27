@@ -8,6 +8,7 @@ import {
   type ChatTarget,
   type SoundEvent,
   type TaskIntent,
+  isGuest,
 } from './api';
 import { usePlan } from './usePlan';
 import { useEngine } from './Engine';
@@ -213,7 +214,7 @@ export function useWorkspace(initial: Project) {
     screenDesign,
     selectScreenDesign,
     usesSoundMix,
-    usesHudEditor: !!(plan.hud || project.connection?.hud),
+    usesHudEditor: !isGuest && !!(plan.hud || project.connection?.hud),
     audioAsset,
     selectAudio,
     showAssetLibrary,

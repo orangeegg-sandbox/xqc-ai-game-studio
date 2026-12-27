@@ -23,7 +23,7 @@ import {
   Sparkles,
   WandSparkles,
 } from 'lucide-react';
-import { api, download, message, projectPath, request, uid, type Project } from './api';
+import { api, download, isGuest, message, projectPath, request, uid, type Project } from './api';
 import { useImage, Dialog, Picture } from './ui';
 import {
   CharacterDraft,
@@ -295,7 +295,7 @@ export default function Characters({ local: w, reference, clearReference }: Prop
   }, [root, w.plan.disabledTools?.join('/'), w.pluginsOpen]);
   useEffect(() => {
     mark(undefined);
-    if (!v) return;
+    if (!v || isGuest) return;
     let stopped = false;
     function check() {
       api<Work>(root + '/' + v!.id + '/status')
@@ -479,17 +479,19 @@ export default function Characters({ local: w, reference, clearReference }: Prop
             {p.assets?.length ? ' · ' + p.assets.length : ''}
           </button>
         </div>
-        <div className="sf-line">
-          <button className="sc-connector" onClick={() => dialog('tools')} title={ui('Aseprite plugin')}>
-            <i className={tools?.available ? 'ok' : ''} />
-            Aseprite {tools?.version ?? (tools ? ui('Not connected') : ui('Checking…'))}
-            <ChevronDown />
-          </button>
-          <button disabled={!!busy} className="sf-btn primary" onClick={() => add('traveler')}>
-            <Plus />
-            {ui('New character')}
-          </button>
-        </div>
+        {!isGuest && (
+          <div className="sf-line">
+            <button className="sc-connector" onClick={() => dialog('tools')} title={ui('Aseprite plugin')}>
+              <i className={tools?.available ? 'ok' : ''} />
+              Aseprite {tools?.version ?? (tools ? ui('Not connected') : ui('Checking…'))}
+              <ChevronDown />
+            </button>
+            <button disabled={!!busy} className="sf-btn primary" onClick={() => add('traveler')}>
+              <Plus />
+              {ui('New character')}
+            </button>
+          </div>
+        )}
       </header>
       <div className="sc-inner">
         <aside className="sc-rail">
@@ -572,10 +574,12 @@ export default function Characters({ local: w, reference, clearReference }: Prop
                   )}
                 </div>
                 <div className="sf-line">
-                  <button className="sf-btn" onClick={() => dialog('remix')} disabled={!!busy}>
-                    <WandSparkles />
-                    {ui('New version')}
-                  </button>
+                  {!isGuest && (
+                    <button className="sf-btn" onClick={() => dialog('remix')} disabled={!!busy}>
+                      <WandSparkles />
+                      {ui('New version')}
+                    </button>
+                  )}
                   <button className="sf-btn" onClick={() => dialog('pack')} disabled={!!busy}>
                     <Download />
                     {ui('Export')}
@@ -629,8 +633,14 @@ export default function Characters({ local: w, reference, clearReference }: Prop
           ) : !starterArt ? (
             <div className="sc-blank">
               <ImagePlus />
-              <h2>{ui('Create your first character')}</h2>
-              <p>{ui('Import artwork, trace a reference or generate an original character.')}</p>
+              <h2>{ui(isGuest ? 'No characters yet' : 'Create your first character')}</h2>
+              <p>
+                {ui(
+                  isGuest
+                    ? 'Upload artwork in the asset library. The host can create character sprites in Aseprite.'
+                    : 'Import artwork, trace a reference or generate an original character.',
+                )}
+              </p>
               <button type="button" className="sf-btn" onClick={() => w.showAssetLibrary(true)}>
                 {ui('Open asset library')}
               </button>

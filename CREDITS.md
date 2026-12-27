@@ -60,6 +60,8 @@ The original playbook acknowledges the following public work. These are design r
 
 ## Optional tools and services
 
+Internet collaboration uses a separately installed [cloudflared](https://github.com/cloudflare/cloudflared) client and [Cloudflare Quick Tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). Studio does not bundle the client. Cloudflare's terms apply to traffic routed through the service.
+
 Studio can connect to [OpenAI Codex](https://developers.openai.com/codex/), [Claude Code](https://code.claude.com/), [Google Antigravity](https://antigravity.google/), [Gemini](https://ai.google.dev/) and [DeepSeek](https://api-docs.deepseek.com/). Account access, usage limits, charges and output terms depend on the provider you choose.
 
 [Aseprite](https://www.aseprite.org/) and [Blender](https://www.blender.org/) support local asset workflows. The Studio Aseprite extension is included under MIT. Studio also provides examples and export helpers for [Godot](https://godotengine.org/), [Unity](https://unity.com/) and [Unreal Engine](https://www.unrealengine.com/). Each application or engine has its own licence.

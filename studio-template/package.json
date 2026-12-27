@@ -13,6 +13,7 @@
     "check:project-menu": "node scripts/check-project-menu.mjs",
     "check:history": "node scripts/check-history.mjs",
     "check:chat": "node scripts/check-chat.mjs",
+    "check:collaboration": "node scripts/check-collaboration.mjs",
     "check:providers": "node scripts/check-providers.mjs",
     "check:usage": "node scripts/check-usage.mjs",
     "check:chat-access": "node scripts/check-chat-access.mjs",

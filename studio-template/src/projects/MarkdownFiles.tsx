@@ -5,6 +5,7 @@ import { CopyText } from './Markdown';
 import { RevealProject } from './ProjectLocation';
 import { Dialog } from './ui';
 import { serviceText } from './serviceText';
+import { isGuest } from './api';
 import type { Workspace } from './workspace';
 
 export function MarkdownFiles({
@@ -22,7 +23,7 @@ export function MarkdownFiles({
   const conflicts = files?.conflicts ?? [];
   const problem = fileError || conflicts.length > 0;
   const disabled = dirty || checking || w.agentBusy;
-  if (alert && !open && !problem) return null;
+  if (isGuest || (alert && !open && !problem)) return null;
   return (
     <>
       {alert ? (

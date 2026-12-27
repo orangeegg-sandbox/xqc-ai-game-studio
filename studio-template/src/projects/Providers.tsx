@@ -15,7 +15,7 @@ import {
 import { useText, type Label } from '../language';
 import { agentNames, agents } from '../../projects/chat-models.mjs';
 import { enabled, permit } from '../../projects/connectors.mjs';
-import { message } from './api';
+import { isGuest, message } from './api';
 import { useProviders, type Agent, type Remote, type ImageProvider, imageChoice } from './ProviderState';
 import { ProviderIcon, EffortSelect } from './ModelPicker';
 import type { Workspace } from './workspace';
@@ -47,12 +47,14 @@ export function ToolSwitch({
     image = enabled(w.plan, id, 'image');
   const active = channel === 'all' ? chat && image : channel === 'image' ? image : chat;
   const p = useProviders();
+  const ui = useText();
   return (
     <input
       className="pc-switch"
       type="checkbox"
       aria-label={name ?? toolNames[id]}
-      disabled={w.agentBusy || !!p.connecting}
+      disabled={isGuest || w.agentBusy || !!p.connecting}
+      title={isGuest ? ui('Host') : undefined}
       checked={active}
       ref={(el) => {
         if (el) el.indeterminate = channel === 'all' && chat !== image;
@@ -411,7 +413,7 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
                       {k === 'gemini' && p.catalog?.tools.gemini ? ' · ' + p.catalog.tools.gemini : ''}
                     </small>
                   </div>
-                  {k === 'deepseek' && (
+                  {!isGuest && k === 'deepseek' && (
                     <button
                       className="ic"
                       title={ui('DeepSeek API key')}
@@ -468,7 +470,7 @@ export function Providers({ w, back }: { w?: Workspace; back: () => void }) {
                     />
                   )}
                 </div>
-                {k === 'deepseek' && keyOpen && <DeepSeekKey />}
+                {!isGuest && k === 'deepseek' && keyOpen && <DeepSeekKey />}
               </div>
             );
           })}

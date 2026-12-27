@@ -5,6 +5,7 @@
 | 想做的事 | 從這裏開始 |
 | --- | --- |
 | 開始第一份企劃 | [開啟和關閉](#開啟和關閉) · [指定資料夾](#選擇和開啟專案資料夾) · [空白企劃](#從空白企劃開始) · [編輯 Markdown](#直接編輯排版後的文字) |
+| 邀請隊友 | [開始協作和加入工作區](#與隊友共同編輯企劃) · [同步修改和使用共用對話](#同步修改和使用共用對話) |
 | 畫出遊戲全貌 | [文件樹與關係圖](#整理-game-bible-文件) · [分割編輯器](#分割編輯器) · [柳岸村草圖](willowbank.zh-Hant.md) · [共用物件和七種白板](canvas.zh-Hant.md) · [世界編輯器和企劃分析](world.zh-Hant.md) |
 | 討論及測試設計 | [模型及對話紀錄](providers.zh-Hant.md) · [剩餘用量及切換供應商](providers.zh-Hant.md#查看剩餘用量) · [美術方向和 AI 閱讀範圍](lantern-guard.zh-Hant.md) · [實測格擋時機](linked-workshop.zh-Hant.md) |
 | 將設計帶入遊戲 | [素材及引擎](project-agent.zh-Hant.md) · [角色與 Aseprite](characters.zh-Hant.md) · [遊戲介面](game-ui.zh-Hant.md) · [動畫、聲音和任務](creative.zh-Hant.md) |
@@ -48,6 +49,30 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 - 想由玩法開始，在專案選單選 **Harbour Sprint**，從船隻、操控和加速回饋設計一圈計時賽。見[共用物件及七種白板](canvas.zh-Hant.md)。
 - 想先畫出整個世界，在 **Canvas → Project tools → World Editor** 選 **Sketch routes**，或從專案選單建立 **Hotaru · Lantern paths**。用 **Play world** 走到兩個結局，再看 **Project Intelligence** 的機制、道具、路線及工時檢查。[完整操作和範例](world.zh-Hant.md)
 - 想先看一條完整流程，可匯入 **Hotaru · Temple study**，在 **Preview** 試走，再用 **Chat → Local planner → Plan** 加入場景。用 **Export brief** 選取一段設計，交給另一個 Agent。見[四幕範例與交接步驟](project-agent.zh-Hant.md)。
+
+## 與隊友共同編輯企劃
+
+協作預設關閉。每次可分享一個已儲存的企劃，最多邀請 12 位隊友，協作時間上限為 12 小時。主持人需保持 Node 服務運行。你可以在 Discord 分享試玩畫面，讓隊友在自己的瀏覽器記錄問題和上傳素材。
+
+**只邀請你信任的人。** 所有成員都可閱讀、編輯、刪除及匯出企劃內容，包括「僅供人員參考」的頁面。這項標記會限制 AI 讀取，隊友仍能看見內容。成員也可傳送提示詞、批准修改及使用你已啟用的供應商，可能消耗你的帳戶額度。邀請前請檢查企劃及供應商設定，需要還原點的話可先匯出備份。
+
+1. 開啟已儲存的企劃，選[設定 → 協作](evidence/settings.png)。
+2. 選[只限此電腦或網際網絡](evidence/collaboration-start.png)。前者可在同一部電腦用另一個瀏覽器試用。若要邀請遠方的隊友，請在主持人的電腦安裝 [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)，確認可執行 `cloudflared --version` 後重新啟動 Studio。毋須更改路由器設定。
+3. 按「開始協作」。首次啟動會編譯成員介面。分開傳送邀請連結及加入碼。分享畫面時可直接按「複製加入碼」，不用顯示內容。「顯示加入碼」只供主持人使用。啟動 Studio 的終端機也會顯示連結和加入碼，請避免分享該視窗。
+4. 隊友開啟連結，填寫顯示名稱和加入碼，按「加入 Studio」。重新整理同一個瀏覽器的頁面仍可繼續工作。名稱用於辨認活動，系統不會核實身分。
+
+![隊友輸入顯示名稱和加入碼的畫面](evidence/collaboration-join-zh.png)
+
+網上協作使用 [Cloudflare Quick Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)。這項臨時測試服務不保證持續可用。Cloudflare 會處理 HTTPS 流量，包括加入碼及企劃資料。請確認內容適合透過該服務分享。Studio 會另開成員服務，請勿直接公開 Studio 的本機連接埠或遊戲資料夾。
+
+### 同步修改和使用共用對話
+
+- **Game Bible、畫布和任務** 的修改會儲存在主持人的電腦。每人的選取範圍和版面各自獨立。Studio 會按記錄 ID 合併互不衝突的修改。若同一部分有衝突，請在[核對畫面](evidence/collaboration-conflict.png)逐項選擇保留版本，按「套用選擇」。若相連的記錄無法安全合併，請先「匯出草稿」再重開。復原操作會略過可能覆寫隊友修改的步驟。
+- **素材** 可上傳圖片、音訊和靜態 GLB 模型。原有企劃容量限制仍然適用。每位成員每次加入後，上傳及對話要求的資料合共以 128 MB 為限。桌面工具、引擎連線、外部 Markdown 衝突和永久刪除企劃由主持人管理。
+- **共用對話** 會另開全新對話。隊友預設進入共用對話。主持人可從對話頂欄切換過去。成員均可看見此處的訊息及附件，紀錄會保留在主持人的企劃。其他對話、本機終端記錄、主機資料夾位置、帳戶設定及用量不會分享。原有的[企劃權限及審批](providers.zh-Hant.md#跨分頁閱讀和編輯企劃)、模型選擇及逐次確認生成仍然適用。臨時 DeepSeek 金鑰只限原有的瀏覽器工作階段使用。
+- **預覽 → 試玩故事預覽** 可讓隊友在自己的瀏覽器執行 Three.js 版本，前提是企劃已有起始場景。修改後請再次開啟預覽。[引擎檔案](project-agent.zh-Hant.md)亦可供下載。協作期間不會自動同步原生引擎資料夾或串流主持人的遊戲。
+
+按頂欄的[協作成員](evidence/collaboration-host-zh.png)查看名單、目前工作區和近期活動。「更換加入碼」會保留已加入的成員。中斷個別成員的連線會自動換碼。隊友可以「離開協作」。請等候所有人完成儲存，主持人再按「結束協作」關閉邀請連結。只關閉主持人的瀏覽器，協作仍會繼續。結束協作不能收回已下載的內容或取消已產生的費用。
 
 ## 選擇和開啟專案資料夾
 

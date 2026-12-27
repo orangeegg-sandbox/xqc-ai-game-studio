@@ -1,0 +1,265 @@
+.co-entrance {
+  height: 100dvh;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.co-entrance form {
+  width: min(382px, 100%);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow:
+    0 16px 58px #11182710,
+    var(--lift);
+  padding: clamp(18px, 5vw, 30px);
+  gap: 16px;
+}
+.co-entrance .co-brand {
+  font-size: 15px;
+  font-weight: 650;
+  margin-bottom: 10px;
+}
+.co-entrance .co-brand > svg {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 6px;
+  border-radius: 8px;
+  height: 32px;
+  width: 32px;
+}
+.co-entrance .co-brand .sf-btn {
+  font-size: 11px;
+}
+.co-entrance h1 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 21px;
+  letter-spacing: -0.5px;
+  font-weight: 620;
+}
+.co-entrance h1 svg {
+  width: 21px;
+  height: 21px;
+  color: var(--accent);
+}
+.co-entrance h1 + p {
+  margin-top: -10px;
+  font-size: 13px;
+}
+.co-entrance .sf-field {
+  gap: 6px;
+}
+.co-entrance input,
+.co-entrance .sf-btn.primary {
+  padding: 10px 12px;
+  font-size: 14px;
+  min-height: 42px;
+}
+.co-entrance input[type='password'] {
+  letter-spacing: 0.14em;
+}
+.co-entrance .primary svg:last-child {
+  margin-left: auto;
+}
+.co-offline {
+  position: fixed;
+  inset: auto 10px 18px;
+  margin: auto;
+  width: fit-content;
+  max-width: calc(100vw - 20px);
+  z-index: 100;
+  background: var(--text-primary);
+  color: var(--surface-1);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 12px;
+}
+.co-panel {
+  gap: 16px;
+}
+.co-panel .sf-info p {
+  margin-top: 3px;
+}
+.co-panel .sf-info .sf-line {
+  flex-wrap: wrap;
+}
+.co-panel h3,
+.co-name {
+  font-size: 14px;
+}
+.co-name {
+  min-width: 0;
+}
+.co-name + span {
+  white-space: nowrap;
+}
+.co-modes,
+.co-compare {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.co-modes label,
+.co-compare label {
+  min-width: 0;
+  background: var(--paper);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.co-modes label {
+  align-items: flex-start;
+  gap: 10px;
+}
+.workbench .co-modes input[type='radio'],
+.workbench .co-compare input[type='radio'] {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+}
+.co-chat-note {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--pale);
+  color: var(--accent);
+}
+.co-modes input,
+.co-modes svg {
+  margin-top: 2px;
+}
+.co-modes label:has(:checked),
+.co-compare label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--pale);
+}
+.co-modes small {
+  display: block;
+  margin-top: 2px;
+  color: var(--sub);
+}
+.co-compare {
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  margin-top: 6px;
+}
+.co-compare pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 220px;
+  padding-top: 6px;
+  font-size: 11px;
+}
+.co-invite {
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px 12px;
+}
+.co-invite input {
+  margin: 3px 0 10px;
+  font: 11.5px/1.5 var(--font-mono);
+}
+.co-code,
+.co-footer {
+  flex-wrap: wrap;
+}
+.co-code {
+  gap: 5px;
+  margin-bottom: 5px;
+}
+.co-code code {
+  letter-spacing: 0.05em;
+  margin-left: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.co-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.co-member {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 0;
+}
+.co-member b {
+  overflow-wrap: anywhere;
+}
+.co-member small {
+  flex-shrink: 0;
+}
+.co-initial {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  background: var(--pale);
+  color: var(--accent);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.co-member:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.co-log {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.co-log summary {
+  font-weight: 550;
+}
+.co-log[open] summary svg {
+  transform: rotate(180deg);
+}
+.co-log ol {
+  margin-top: 8px;
+  max-height: 148px;
+  overflow: auto;
+  padding: 0;
+}
+.co-log li {
+  padding: 4px 0;
+  font-size: 11px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.co-log time {
+  color: var(--muted);
+  white-space: nowrap;
+  min-width: 64px;
+}
+.co-log b {
+  max-width: 36%;
+}
+.co-footer {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.co-top {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  border-radius: 6px;
+  padding: 4px 7px;
+  background: #e1f5ea;
+  color: #076346;
+  cursor: pointer;
+  font: 600 11px/1.3 var(--font-sans);
+}
+.studio-dark .co-top {
+  background: #203b32;
+  color: #8fe6bb;
+}
+.co-top svg {
+  width: 14px;
+  height: 14px;
+}

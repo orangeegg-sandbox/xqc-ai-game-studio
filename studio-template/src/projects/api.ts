@@ -95,8 +95,10 @@ export type Recent = {
 export type Change = (next: Plan, batch?: string) => void;
 export const uid = () => crypto.randomUUID();
 export const projectPath = (id: string) => 'projects/' + id;
-const root = '/api/studio/';
-const baseHeaders = { 'X-Studio-Client': 'local' };
+export const isGuest = document.documentElement.hasAttribute('data-studio-guest');
+const root = isGuest ? '/api/guest/' + location.pathname.split('/')[2] + '/' : '/api/studio/';
+const baseHeaders = { 'X-Studio-Client': isGuest ? 'guest' : 'local' };
+export class SharedConflict extends Error {}
 let session: Promise<string> | undefined;
 async function start() {
   const res = await fetch(root + 'session', { headers: baseHeaders });
@@ -114,20 +116,23 @@ export async function request(
   const binary = body instanceof Blob;
   const data = binary ? body : JSON.stringify(body);
   for (let i = 0; i < 2; i++) {
-    session ??= start().catch((e) => {
-      session = undefined;
-      throw e;
-    });
+    if (!isGuest) {
+      session ??= start().catch((e) => {
+        session = undefined;
+        throw e;
+      });
+    }
     const token = await session;
     let res: Response;
     try {
       res = await fetch(root + path, {
         method,
+        redirect: 'error',
         signal,
         keepalive,
         headers: {
           ...baseHeaders,
-          'X-Studio-Session': token,
+          ...(token ? { 'X-Studio-Session': token } : {}),
           ...(method === 'POST'
             ? {
                 'Content-Type': binary
@@ -144,12 +149,14 @@ export async function request(
       throw Error(textNow('Studio is offline. Check that the local server is running.'));
     }
     // Only the session guard returns 401, before a request can perform any work.
-    if (res.status === 401 && i === 0) {
+    if (res.status === 401 && isGuest) window.dispatchEvent(new Event('studio:revoked'));
+    if (!isGuest && res.status === 401 && i === 0) {
       session = undefined;
       continue;
     }
     if (!res.ok) {
       const problem = await res.json().catch(() => null);
+      if (res.status === 409 && problem?.conflict) throw new SharedConflict(serviceText(problem.error));
       throw Error(serviceText(problem?.error || 'Studio request failed.'));
     }
     return res;

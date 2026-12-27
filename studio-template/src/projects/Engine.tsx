@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Check, Play, Plug, AlertTriangle, LogOut, ArrowUpRight } from 'lucide-react';
 import {
   api,
+  isGuest,
   download,
   projectPath,
   message,
@@ -61,7 +62,10 @@ export function playerWindow() {
 }
 export function verifiedPlayer(address: string) {
   const url = new URL(address);
+  if (isGuest && url.origin === location.origin && !url.username && !url.password &&
+      /^\/preview\/[0-9a-f]{36}\/$/.test(url.pathname) && !url.search && !url.hash) return url;
   if (
+    isGuest ||
     url.protocol !== 'http:' ||
     url.hostname !== '127.0.0.1' ||
     !url.port ||
@@ -239,6 +243,7 @@ export function useEngine(
     }
   }
   function controls(r: Review) {
+    if (isGuest) return null;
     return enabled ? (
       <>
         <button className="sf-btn" disabled={working} onClick={() => run('play', r)}>

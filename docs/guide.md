@@ -5,6 +5,7 @@
 | I want to… | Start here |
 | --- | --- |
 | Make my first plan | [Start Studio](#start-studio) · [Saved projects](#start-a-saved-project) · [Write and format](#write-directly-in-game-bible-and-canvas) |
+| Work with a teammate | [Host and join](#work-with-a-teammate) · [Concurrent edits and shared AI](#edit-and-play-together) |
 | Organise my work | [Document tree and map](#organize-game-bible-documents) · [Split the editor](#split-the-editor) · [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
 | Work outside Studio | [Markdown files](project-files.md) · [Split a page](project-files.md#split-a-long-overview) · [Tags](project-files.md#organise-with-tags) · [Claude Code sessions](project-files.md#resume-in-claude-code) |
 | Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
@@ -68,6 +69,30 @@ Try one small design decision first. In Game Bible, write “The player can see 
 - **Canvas → Project tools** opens Flow, World Editor and Rules when you need routes, room layouts or gameplay rules. **Compare** still connects the design and gameplay with the same versioned image review.
 - **Chat** shows the selection and project excerpts for each message. Use **Local planner** offline or choose **Codex**, **Claude Code**, **Antigravity (AGY)** or **DeepSeek API** for a model response. Review linked changes across tabs, rehearse a route before approval, or use Auto for supported edits. Chat can also propose Hotaru UI drafts and a specific change to the ferry crate.
 - **Last Lantern** and **Space Hoops** are the original temporary demos. Opening a tab in a saved project never adds those games’ screens, tracks or artwork. See the [original gallery](upstream-gallery.md) for the prototype designs.
+
+## Work with a teammate
+
+Sharing starts off. A host can share one saved project with up to 12 guests for up to 12 hours. Keep the host's Node service running. You can reload the host tab or move to another workspace while someone else writes.
+
+**Before inviting someone**, check the project and its enabled providers. Every participant can read, edit, remove and export design records, including **Human only** pages. That setting excludes material from Studio's AI context. It does not hide it from people. Guests can send prompts, approve proposals and spend your provider allowance. Make a backup first if you want a recovery point.
+
+1. Open a saved project and choose [**Settings → Collaboration**](studio-plan/evidence/settings.png).
+2. Pick [**This computer only** or **Internet**](studio-plan/evidence/collaboration-start.png). The first option works in another browser on the host. For **Internet**, install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) on the host and make sure `cloudflared --version` works. Restart Studio after installing it. No router changes are needed.
+3. Click **Host session**. The first start builds the guest interface. Copy the invite link and send the access code separately. Use **Copy access code** to keep it masked while screen sharing. **Show code** reveals it in the host panel. The host terminal also prints the link and code, so keep that window off your stream.
+4. Your teammate opens the link, enters a display name and code, and chooses **Join Studio**. Refreshing the same browser keeps the session. The name identifies activity and is not a verified identity.
+
+![Guest entry screen with a display name and a separate masked access code](studio-plan/evidence/collaboration-join.png)
+
+Internet sessions use a [Cloudflare Quick Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). This temporary testing service has no uptime guarantee. Cloudflare handles HTTPS traffic, including the code and project data. Share only material suitable for this service. Studio creates a separate guest server. Keep the normal Studio ports and your game folders private.
+
+### Edit and play together
+
+- **Game Bible, Canvas and Tasks** save to the host. Each browser keeps its own selection and layout. Studio merges independent edits by record ID. Content appears after saving. Overlapping edits open a [side-by-side review](studio-plan/evidence/collaboration-conflict.png). Pick a version for each conflict and choose **Apply choices**. If linked records cannot be merged safely, **Export draft** before reopening. Undo skips edits that would overwrite a teammate's changes.
+- **Assets** accepts images, audio and static GLB files. The same project size limits apply. The guest service also limits uploads and chat request bodies to 128 MB per joined session. The host handles native tool windows, engine connections, external Markdown conflict review and project deletion.
+- **Shared chat** starts a fresh conversation. Guests see it by default. The host can switch to it from the Chat header. Messages and attachments in this conversation are visible to all participants and remain in the host's project history. Other host conversations, native transcripts, folder paths, account settings and usage stay private. Provider and model selection, [project access](#give-chat-project-access), approvals and one-click generation still apply. A temporary DeepSeek key stays with its original browser session.
+- **Preview → Play story preview** runs a Three.js snapshot in the guest browser if the project has a start scene. Launch it again for later edits. [Engine files](#plan-a-scene-and-hand-it-to-another-agent) also provides downloads. A hosted session does not synchronise native engine folders or stream the host's game.
+
+Open the [**Participants** panel](studio-plan/evidence/collaboration-host.png) from the top bar to see who joined, the current workspaces and recent activity. **New code** keeps existing participants connected. **Disconnect** removes one participant and rotates the code. Guests can **Leave session**. **End session** closes the invite for everyone. Wait for **Saved** before ending. Closing the host browser alone leaves the session running. Ending access cannot recall a copy already downloaded or reverse provider charges.
 
 ## Organize Game Bible documents
 
@@ -362,7 +387,7 @@ From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` 
 
 ## Privacy and rollback
 
-- Keep keys, recordings, unreviewed files and other projects outside the template directory. The local server does not provide per-user authentication. Use it only on a trusted machine.
+- Keep keys, recordings, unreviewed files and other projects outside the template directory. The local host interface trusts this computer. For [collaboration](#work-with-a-teammate), use the guest invite link and a separate code. Never expose the local Studio interface directly.
 - Project text, assets and feedback are untrusted content. A card cannot authorise a task. The Review Queue can copy text into Tasks for manual review. Nothing monitors the clipboard or injects text into a running chat.
 - Model requests are explicit. Studio uses isolated Codex turns, Claude Code in restricted safe mode, AGY text turns with file, command, web and MCP operations denied, or the fixed DeepSeek API endpoint. Each provider has its own account and retention policy. Studio validates structured replies before any supported operation. Click the selection chip or the message menu to inspect its excerpt, image pair and any quoted exchange before sending. Game UI generation uses a fresh capture of the selected screen with the applied layout. Codex uses a cloud model. The local service records submitted context, attachment identifiers, replies and results in the project. Disconnecting or closing a tab does not recall submitted data.
 - AGY image handoff opens a separate interactive session in a temporary working directory. Gemini API uses the host's `STUDIO_GEMINI_API_KEY` and optional `STUDIO_GEMINI_IMAGE_MODEL`. Keep credentials out of prompts and project files. Cloud requests can use account allowance. The current verification used local substitutes for AGY and Gemini. Unreal's helper passed an offline source check only.
@@ -396,6 +421,7 @@ npm run check:local
 npm run check:workspace
 npm run check:usage
 npm run check:chat-access
+npm run check:collaboration
 ```
 
 Use `npm run preview` to open [the built preview](http://127.0.0.1:4173/). Keep the security headers in the Vite config if you use a different local server. Run `npm run check:document-graph` for the tree, inspector and map, or `npm run check:chat-recovery` for conversations interrupted by project changes. The [contributor guide](../AGENTS.md#verify-and-hand-off), [scripts](../studio-template/package.json) and [test history](studio-plan/progress.md) describe other checks. Some checks require the external RPG, Aseprite, Blender or a game engine.

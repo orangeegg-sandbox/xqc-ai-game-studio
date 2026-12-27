@@ -28,8 +28,9 @@ import { createGames } from './games.mjs';
 import { characterService } from './characters.mjs';
 import { createJobs } from './jobs.mjs';
 import { imageLimit, requireThat, StudioError } from './files.mjs';
+import { createCollaboration } from './collaboration.mjs';
 
-async function readBody(req, limit, raw = false) {
+async function readRequest(req, limit, raw = false) {
   requireThat(
     req.headers['content-type']?.split(';')[0] ===
       (typeof raw === 'string' ? raw : raw ? 'image/png' : 'application/json'),
@@ -57,11 +58,16 @@ async function readBody(req, limit, raw = false) {
 }
 
 export function studioHandler(storageRoot, options = {}) {
-  const store = createStore(storageRoot);
+  const store = createStore(storageRoot, (next, prior) => collaboration.updated(next, prior));
+  const collaboration = createCollaboration({
+    store,
+    ...options.collaboration,
+    serveApi: (req, res, guest) => handle(req, res, null, guest),
+  });
   const desktop = options.desktop ?? localDesktop;
   let picking = false;
   const games = createGames(store, options);
-  const jobs = createJobs(store, games, options);
+  const jobs = createJobs(store, games, { ...options, onTurn: collaboration.turn });
   const assets = assetService(store, jobs, options);
   const characters = characterService(store, games, jobs, { ...options, assets });
   // A secret belongs to the expiring browser session, never to a project,
@@ -85,9 +91,31 @@ export function studioHandler(storageRoot, options = {}) {
       stories.delete(id);
     }
   }
-  async function handle(req, res, next) {
+  async function handle(req, res, next, guest = null) {
     const url = req.url || '';
-    if (!url.startsWith('/api/studio/')) return next();
+    if (!guest && !url.startsWith('/api/studio/')) return next();
+    const path = guest ? guest.path : url.slice('/api/studio/'.length);
+    const room = guest?.room;
+    const member = guest?.member;
+    // Check again after uploads finish. Removing a participant also revokes
+    // writes that were still awaiting a request body.
+    async function readBody(req, limit, raw) {
+      const data = await readRequest(req, limit, raw);
+      if (member) {
+        collaboration.check(room, member);
+        if (
+          raw ||
+          path.endsWith('/sounds/clip') ||
+          path.endsWith('/sounds/import') ||
+          path.endsWith('/agent/tasks')
+        ) {
+          const size = raw ? data.length : Buffer.byteLength(JSON.stringify(data));
+          requireThat(size <= member.remaining, 'Session upload limit reached.', 413);
+          member.remaining -= size;
+        }
+      }
+      return data;
+    }
     const send = (data, status = 200, media = false) => {
       if (res.destroyed || res.headersSent) return;
       res.writeHead(status, {
@@ -104,37 +132,66 @@ export function studioHandler(storageRoot, options = {}) {
       res.end(media ? data : JSON.stringify(data));
     };
     try {
-      const host = '127.0.0.1:' + req.socket.localPort;
-      const origin = 'http://' + host;
-      requireThat(
-        req.headers.host === host &&
-          req.headers['x-studio-client'] === 'local' &&
-          (!req.headers['sec-fetch-site'] || req.headers['sec-fetch-site'] === 'same-origin') &&
-          (req.headers.origin === origin || (!req.headers.origin && req.method === 'GET')),
-        'Open Studio on its local address.',
-        403,
-      );
-      if (url === '/api/studio/session' && req.method === 'GET') {
-        const token = randomBytes(32).toString('hex');
-        for (const [key, session] of sessions)
-          if (Date.now() - session.last >= 12 * 3600000) {
-            sessions.delete(key);
-          }
-        if (sessions.size >= 128) {
-          const old = sessions.keys().next().value;
-          sessions.delete(old);
+      let session, token;
+      if (guest) {
+        if (path === 'join' && req.method === 'POST')
+          return send(collaboration.enter(req, res, guest, await readRequest(req, 1024)));
+        if (path === 'session' && req.method === 'GET' && !member) return send({ active: false });
+        requireThat(member, 'This collaboration session has ended.', 401);
+        collaboration.check(room, member);
+        if (path === 'session' && req.method === 'GET') return send(collaboration.status(member));
+        requireThat(collaboration.allowed(room, path, req.method), 'Only the host can do this.', 403);
+        if (path === 'leave') return send(collaboration.leave(room, member));
+        if (path !== 'presence') {
+          const revoke = () => res.destroy();
+          member.controller.signal.addEventListener('abort', revoke, { once: true });
+          res.once('close', () => member.controller.signal.removeEventListener('abort', revoke));
         }
-        sessions.set(token, { last: Date.now(), grants: new Map() });
-        return send({ token });
-      }
-      const token = req.headers['x-studio-session'];
-      const session = sessions.get(token);
-      if (!session || Date.now() - session.last >= 12 * 3600000) {
-        sessions.delete(token);
-        throw new StudioError('Reopen the local Studio session.', 401);
+        session = member;
+      } else {
+        const host = '127.0.0.1:' + req.socket.localPort;
+        const origin = 'http://' + host;
+        requireThat(
+          req.headers.host === host &&
+            req.headers['x-studio-client'] === 'local' &&
+            (!req.headers['sec-fetch-site'] || req.headers['sec-fetch-site'] === 'same-origin') &&
+            (req.headers.origin === origin || (!req.headers.origin && req.method === 'GET')),
+          'Open Studio on its local address.',
+          403,
+        );
+        if (url === '/api/studio/session' && req.method === 'GET') {
+          const token = randomBytes(32).toString('hex');
+          for (const [key, session] of sessions)
+            if (Date.now() - session.last >= 12 * 3600000) {
+              sessions.delete(key);
+            }
+          if (sessions.size >= 128) {
+            const old = sessions.keys().next().value;
+            sessions.delete(old);
+          }
+          sessions.set(token, { last: Date.now(), grants: new Map() });
+          return send({ token });
+        }
+        token = req.headers['x-studio-session'];
+        session = sessions.get(token);
+        if (!session || Date.now() - session.last >= 12 * 3600000) {
+          sessions.delete(token);
+          throw new StudioError('Reopen the local Studio session.', 401);
+        }
       }
       session.last = Date.now();
-      const path = url.slice('/api/studio/'.length);
+      if (path === 'collaboration' && req.method === 'GET') return send(collaboration.status(member));
+      if (!guest && path === 'collaboration' && req.method === 'POST') {
+        const controller = new AbortController();
+        res.once('close', () => controller.abort());
+        return send(await collaboration.host(await readBody(req, 1024), controller.signal));
+      }
+      if (path === 'presence' && req.method === 'POST')
+        return send(await collaboration.pulse(await readBody(req, 512), member, res));
+      const toolsFor = (id) => {
+        const tools = assets.status(id);
+        return guest ? { ...tools, agy: false, blender: false } : tools;
+      };
       const download = (name, bytes) => {
         res.writeHead(200, {
           'Content-Type': 'application/octet-stream',
@@ -161,12 +218,13 @@ export function studioHandler(storageRoot, options = {}) {
         return send({ models });
       }
       if (path === 'providers' && req.method === 'GET') {
-        const tools = assets.status();
+        const tools = toolsFor(room?.project);
+        const sharedPlan = room && store.get(room.project).plan;
         const catalog = {};
         for (const id of agents.options) {
           if (id === 'local') continue;
           const provider = providerFor(id, session);
-          const available = provider.available();
+          const available = enabled(sharedPlan, id) && provider.available();
           const models =
             (available && id === 'codex' ? await provider.discover?.() : null) ??
             provider.models?.() ??
@@ -175,7 +233,7 @@ export function studioHandler(storageRoot, options = {}) {
         }
         return send({
           agents: catalog,
-          tools: { ...tools, aseprite: !!asepritePath() },
+          tools: { ...tools, aseprite: !guest && !!asepritePath() },
           keySource: session.key ? 'session' : catalog.deepseek.available ? 'host' : null,
         });
       }
@@ -249,12 +307,13 @@ export function studioHandler(storageRoot, options = {}) {
       if (project) {
         const [, id, action] = project;
         if (req.method === 'GET') {
-          if (!action) return send(games.describe(store.get(id)));
+          if (!action) return send(guest ? store.get(id) : games.describe(store.get(id)));
           if (action === 'location') return send({ path: store.folder(id) });
-          if (action === 'assets') return send(assets.status(id));
+          if (action === 'assets') return send(toolsFor(id));
           if (/^models\/[a-f0-9]{64}$/.test(action))
             return download('asset.glb', loadModel(store.folder(id), action.slice(7)));
           if (action === 'characters') {
+            if (guest) return send({ available: false, ai: false });
             const plan = store.get(id).plan;
             const tools = enabled(plan, 'aseprite')
               ? await characters.status()
@@ -278,14 +337,20 @@ export function studioHandler(storageRoot, options = {}) {
               available: enabled(plan, 'codex') && jobs.agent.available(),
               connections,
               connected: connections.at(-1) ?? null,
-              jobs: jobs.projectJobs(id),
+              jobs: room
+                ? [...room.turns].slice(-80).map((key) => sharedTurn(jobs.readTurn(id, key)))
+                : jobs.projectJobs(id),
             });
           }
           if (action === 'agent/history') return send(jobs.history.catalogue(id));
           const thread = /^agent\/history\/([a-f0-9-]{36})(?:\/(before|at)\/([a-f0-9-]{36}))?$/.exec(
             action ?? '',
           );
-          if (thread) return send(jobs.history.page(id, thread[1], thread[2], thread[3]));
+          if (thread) {
+            const page = jobs.history.page(id, thread[1], thread[2], thread[3]);
+            if (room) page.jobs = page.jobs.filter((job) => room.turns.has(job.id)).map(sharedTurn);
+            return send(page);
+          }
           const attached = /^agent\/([a-f0-9-]{36})\/attachments\/([0-7])$/.exec(action ?? '');
           if (attached) {
             const { bytes, kind } = jobs.attachment(id, attached[1], Number(attached[2]));
@@ -342,6 +407,7 @@ export function studioHandler(storageRoot, options = {}) {
           }
           if (action === 'delete-preview' || action === 'delete') {
             const body = await readBody(req, 2048);
+            requireThat(!collaboration.sharing(id), 'End collaboration before deleting the project.', 409);
             requireThat(
               !jobs.active.has(id) &&
                 !preparing.has(id) &&
@@ -432,6 +498,7 @@ export function studioHandler(storageRoot, options = {}) {
                 ? guardBundle(store, id, data, playing)
                 : await packageProject(store, id, data, controller.signal, playing, proposal);
               if (!playing) return download('studio-game.zip', result);
+              if (room) return send(collaboration.preview(room, member, result));
               requireThat(stories.has(id) || stories.size < 6, 'Close other story previews first.', 409);
               const host = await serveBundle(result);
               if (res.destroyed) {
@@ -455,9 +522,12 @@ export function studioHandler(storageRoot, options = {}) {
           const assetOperation = /^assets\/(build|edit|generate|collect|handoff)$/.exec(action ?? '');
           if (assetOperation) {
             const data = await readBody(req, 64000);
+            if (room && assetOperation[1] === 'generate')
+              requireThat(['codex', 'gemini'].includes(data?.provider), 'Only the host can do this.', 403);
             const controller = new AbortController();
             res.once('close', () => controller.abort());
             const result = await assets.run(id, assetOperation[1], data, controller.signal);
+            if (room && assetOperation[1] === 'generate') collaboration.note(room, 'generated');
             return assetOperation[1] === 'handoff' ? download('studio-handoff.zip', result) : send(result);
           }
           if (action === 'sounds/clip') {
@@ -525,6 +595,7 @@ export function studioHandler(storageRoot, options = {}) {
             const controller = new AbortController();
             res.once('close', () => controller.abort());
             const result = await characters.operate(id, sprite[1], data, controller.signal);
+            if (guest && sprite[1] === 'timing') result.project = store.get(id);
             return send(result, 200, sprite[1] === 'preview');
           }
           if (action === 'agent/connect') {
@@ -542,7 +613,7 @@ export function studioHandler(storageRoot, options = {}) {
               const info = { ...(await provider.check()), agent };
               requireThat(
                 !res.destroyed &&
-                  sessions.get(token) === session &&
+                  (member ? !member.controller.signal.aborted : sessions.get(token) === session) &&
                   session.grants.get(agent) === grant &&
                   enabled(store.get(id).plan, agent),
                 'The provider changed. Reconnect to continue.',
@@ -557,8 +628,21 @@ export function studioHandler(storageRoot, options = {}) {
           }
           if (action === 'agent/tasks') {
             const data = await readBody(req, 36 * 1024 * 1024);
+            if (room)
+              requireThat(
+                data?.thread === room.thread &&
+                  data.edit === false &&
+                  !data.persistClaude &&
+                  (!data.follow || room.turns.has(data.follow)),
+                'Use the shared chat for project changes.',
+                403,
+              );
             const access = session.grants.get(data?.agent);
-            if (data?.agent === 'local') return send(jobs.start(id, data), 202);
+            const start = (provider) => {
+              const turn = jobs.start(id, data, provider, member?.controller.signal);
+              return send(room ? sharedTurn(turn) : turn, 202);
+            };
+            if (data?.agent === 'local') return start();
             requireThat(
               access?.info && access.project === id && access.agent === data?.agent,
               'Connect the selected provider first.',
@@ -572,10 +656,19 @@ export function studioHandler(storageRoot, options = {}) {
               'This connection accepts text only.',
               400,
             );
-            return send(jobs.start(id, data, access.provider), 202);
+            return start(access.provider);
           }
           const job = /^agent\/([a-f0-9-]{36})\/(approve|cancel|decline|restore)$/.exec(action ?? '');
-          if (job) return send(jobs.control(id, job[1], job[2], await readBody(req, 2048)));
+          if (job) {
+            const result = jobs.control(
+              id,
+              job[1],
+              job[2],
+              await readBody(req, 2048),
+              member?.controller.signal,
+            );
+            return send(room ? sharedTurn(result) : result);
+          }
           if (action === 'connect') {
             const { enabled, scene, revision } = await readBody(req, 24000);
             requireThat(
@@ -600,7 +693,16 @@ export function studioHandler(storageRoot, options = {}) {
           if (!action) {
             const { revision, plan } = await readBody(req, 7 * 1024 * 1024);
             const valid = planSchema.parse(plan);
-            const previous = store.get(id).plan;
+            const current = store.get(id);
+            if (collaboration.sharing(id) && revision !== current.revision)
+              return send({ error: 'The shared project changed.', conflict: true }, 409);
+            const previous = current.plan;
+            if (guest)
+              requireThat(
+                isDeepStrictEqual(valid.disabledTools, previous.disabledTools),
+                'Only the host can do this.',
+                403,
+              );
             requireThat(
               isDeepStrictEqual(valid.hud?.applied, previous.hud?.applied) &&
                 isDeepStrictEqual(valid.hud?.previous, previous.hud?.previous),
@@ -649,12 +751,17 @@ export function studioHandler(storageRoot, options = {}) {
     }
   }
   handle.dispose = () => {
+    collaboration.close();
     sessions.clear();
     jobs.dispose();
     games.dispose();
     for (const id of stories.keys()) closeStory(id);
   };
   return handle;
+}
+
+function sharedTurn({ owner, claudeSession, ...turn }) {
+  return turn;
 }
 
 export function studioPlugin({ storageRoot, ...options } = {}) {

@@ -41,7 +41,7 @@ export const planDigest = (r) =>
       ...(r.proposal ? [r.target, r.proposal, r.agent, r.mode] : []),
     ]),
   );
-export function createJobs(store, ferry, { agent = codex } = {}) {
+export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
   const owner = randomUUID();
   const active = new Map(),
     listeners = new Map();
@@ -86,6 +86,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       delete r.started;
     }
     writeAtomic(file(r.project, r.id), JSON.stringify(r));
+    onTurn?.(r);
     for (const cb of listeners.get(r.project) || []) cb(r);
   }
   function event(r, stage, label) {
@@ -119,13 +120,13 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
   }
   const history = chatHistory(directoryFor, records, readTurn);
 
-  function dispatch(r, task) {
+  function dispatch(r, task, revoked) {
     const controller = new AbortController();
     r.owner = owner;
     r.started = Date.now();
     active.set(r.project, { id: r.id, controller });
     const emit = (stage, label) => event(r, stage, label);
-    const signal = controller.signal;
+    const signal = revoked ? AbortSignal.any([controller.signal, revoked]) : controller.signal;
     const run = async () => {
       try {
         const reportModel = (id) => {
@@ -220,7 +221,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
     Object.assign(r, result, { status: undo ? 'restored' : 'applied', error: undefined });
     control.emit(r.status, undo ? '已還原並重拍' : '已套用並重拍，等待人手驗收');
   }
-  function start(project, body, selected = agent) {
+  function start(project, body, selected = agent, revoked) {
     requireThat(!active.has(project), '此企劃已有進行中的工作。', 409);
     requireThat(
       body?.agent === 'local' || body?.agent === selected.id,
@@ -324,7 +325,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
         return control.emit('waiting', '等待你批准此版本，遊戲檔案未變更');
       }
       await execute(r, control);
-    });
+    }, revoked);
     return r;
   }
   async function artwork(project, requestId, input, signal, provider = agent) {
@@ -358,7 +359,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       active.delete(project);
     }
   }
-  function control(project, key, action, body) {
+  function control(project, key, action, body, revoked) {
     if (action === 'cancel') {
       const current = active.get(project);
       requireThat(current?.id === key, '工作已結束或由另一個服務執行。', 409);
@@ -418,7 +419,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
       remember(record);
       return record;
     });
-    if (action !== 'decline') dispatch(r, (c) => execute(r, c, action === 'restore'));
+    if (action !== 'decline') dispatch(r, (c) => execute(r, c, action === 'restore'), revoked);
     return r;
   }
 
@@ -449,6 +450,7 @@ export function createJobs(store, ferry, { agent = codex } = {}) {
   }
   return {
     agent,
+    readTurn,
     artwork,
     attachment,
     start,

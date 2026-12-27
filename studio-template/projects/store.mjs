@@ -78,7 +78,7 @@ function verifyImages(plan, read) {
   return total;
 }
 
-export function createStore(storageRoot) {
+export function createStore(storageRoot, onSave) {
   const base = directory(join(directory(resolve(storageRoot)), 'projects'));
   const locations = projectLocations(base);
   const folder = (projectId) => {
@@ -329,6 +329,7 @@ export function createStore(storageRoot) {
       const commit = () => writeAtomic(join(dir, 'project.json'), bytes);
       if (publish) publish(commit, next.revision);
       else commit();
+      onSave?.(next, prior);
       return published(next, accepted);
     });
   }

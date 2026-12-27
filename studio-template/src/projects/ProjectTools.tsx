@@ -23,7 +23,8 @@ import {
   Flame,
   Orbit,
 } from 'lucide-react';
-import { api, message, projectPath, type Project, type Recent } from './api';
+import { api, isGuest, message, projectPath, type Project, type Recent } from './api';
+import { ConflictReview } from './Collaboration';
 import { Dialog, Field } from './ui';
 import { NewProjectForm, ProjectLocation } from './ProjectLocation';
 import { MarkdownFiles } from './MarkdownFiles';
@@ -523,20 +524,24 @@ export function Overview({
   return (
     <Dialog title={ui('Project overview')} close={close} wide>
       <div className="sf-line sf-project-tools">
-        <button className="sf-btn" onClick={openProjects}>
-          <FolderOpen />
-          {ui('My projects')}
-        </button>
-        <button
-          className="sf-btn"
-          onClick={() => {
-            close();
-            w.engine.connect();
-          }}
-        >
-          <Link2 />
-          {w.engine.enabled ? 'Three.js' : ui('Connections')}
-        </button>
+        {!isGuest && (
+          <>
+            <button className="sf-btn" onClick={openProjects}>
+              <FolderOpen />
+              {ui('My projects')}
+            </button>
+            <button
+              className="sf-btn"
+              onClick={() => {
+                close();
+                w.engine.connect();
+              }}
+            >
+              <Link2 />
+              {w.engine.enabled ? 'Three.js' : ui('Connections')}
+            </button>
+          </>
+        )}
         <button
           className="sf-btn"
           onClick={() => {
@@ -564,7 +569,7 @@ export function Overview({
         </button>
         <MarkdownFiles w={w} />
       </div>
-      <ProjectLocation id={w.id} />
+      {!isGuest && <ProjectLocation id={w.id} />}
       <div className="sf-fields">
         <label className="sf-field">
           {ui('Progression checks')}
@@ -659,6 +664,16 @@ export function SaveIssue({ local: w }: { local: Workspace }) {
   const ui = useText();
   const { editor, notice, notify } = w;
   const { error, flush } = editor;
+  if (editor.review) return <ConflictReview editor={editor} />;
+  if (editor.undoWarning)
+    return (
+      <div className="workbench">
+        <div className="sf-error sf-line" role="alert">
+          {ui('A teammate changed this item. Undo was skipped to preserve their work.')}
+          <button onClick={editor.clearWarning}>{ui('Close')}</button>
+        </div>
+      </div>
+    );
   if (!notice && !error) return <MarkdownFiles w={w} alert />;
   return (
     <div className="workbench">

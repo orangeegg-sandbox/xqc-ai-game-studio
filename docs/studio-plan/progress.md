@@ -6,6 +6,14 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 27 日 · 共同編輯企劃
+
+[協作指南](guide.zh-Hant.md#與隊友共同編輯企劃) · [English guide](../guide.md#work-with-a-teammate) · [主持人畫面](evidence/collaboration-host-zh.png)
+
+[`npm run check:collaboration`](../../studio-template/scripts/check-collaboration.mjs) 在獨立測試企劃開啟兩個 Chrome 頁面，檢查加入碼、重新整理、同時編輯段落、合併衝突、復原、段落次序、畫布、素材上傳、模擬生成、共用對話和提案審批。成員在自己的瀏覽器試玩 Three.js 故事預覽。測試亦涵蓋中斷連線、更換加入碼、離開和重開企劃，以及中英文介面、深淺色和窄視窗。
+
+[服務測試](../../studio-template/tests/collaboration.test.mjs)檢查企劃與對話隔離、權限、錯誤次數限制、HTTPS 轉送和取消進行中的請求。[合併測試](../../studio-template/tests/shared-plan.test.mjs)涵蓋同一記錄的文字和次序衝突，以及刪除上層文件時新增子文件的情況。開發及預覽版本均另外以本機 HTTPS 轉送和兩個獨立瀏覽器設定檔測試加入、重新載入和斷線恢復。沒有公開測試網址、使用真實 AI 帳戶或測試跨網絡延遲。
+
 ## 2026 年 12 月 24 日 · Game Bible 分割編輯器
 
 [三窗格示例](evidence/bible-splits-zh.png) · [操作指南](guide.zh-Hant.md#分割編輯器) · [English guide](../guide.md#split-the-editor)
