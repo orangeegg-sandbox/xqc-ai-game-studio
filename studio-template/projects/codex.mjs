@@ -83,11 +83,11 @@ const safety = (art = false) => [
     'multi_agent',
     'browser_use',
     'computer_use',
-    'code_mode_host',
+    ...(art ? [] : ['code_mode_host']),
     'skill_mcp_dependency_install',
     'workspace_dependencies',
   ].flatMap((flag) => ['--disable', flag]),
-  ...(art ? ['--enable', 'image_generation'] : []),
+  ...(art ? ['--enable', 'code_mode_host', '--enable', 'image_generation'] : []),
 ];
 
 // No provider tokens, project settings or URLs are copied from the browser.
@@ -311,6 +311,38 @@ export function parseEvent(line, emit, reportModel) {
   if (e.type === 'turn.failed') throw new StudioError('Codex 未能完成要求。請檢查登入、網絡及額度。', 503);
 }
 
+// Recent CLIs wrap the image tool in Code Mode. The wrapper is a tool_call
+// named exec, distinct from command_execution. Shell, MCP and other tools
+// stay disabled. Match completion events to this turn and reject extra calls.
+export function imageEvents() {
+  const started = new Map();
+  let wrapper = false, image = false;
+  return (event) => {
+    const item = event.item;
+    if (!item || !['item.started', 'item.completed'].includes(event.type)) return false;
+    const wrapped = item.type === 'tool_call';
+    const kind = wrapped ? item.tool : item.type;
+    const generation = ['image_generation', 'image_generation_call', 'imageGeneration'].includes(kind);
+    if (!generation && !(wrapped && ['exec', 'wait'].includes(kind))) return false;
+    const key = item.id ?? kind;
+    const reject = '此會話不允許模型呼叫外部工具。';
+    if (event.type === 'item.completed' && started.has(key)) {
+      requireThat(started.get(key) === kind, reject, 403);
+      started.delete(key);
+      return true;
+    }
+    requireThat(!started.has(key), reject, 403);
+    if (generation) {
+      requireThat(!image, '只容許一次生成。', 403);
+      image = true;
+    } else if (kind === 'exec') {
+      requireThat(!wrapper && !image && event.type === 'item.started', reject, 403);
+      wrapper = true;
+    } else requireThat(wrapper && event.type === 'item.started', reject, 403);
+    if (event.type === 'item.started') started.set(key, kind);
+    return true;
+  };
+}
 // A new ephemeral turn gets its own output folder. Never follow a path from
 // assistant prose or use the latest PNG from another desktop conversation.
 export function generatedPng(home, thread, started) {
@@ -412,8 +444,8 @@ async function invokeTurn(input, { signal, emit, reportModel }, art = false) {
       },
       art ? 360000 : ['high', 'xhigh', 'max', 'ultra'].includes(input.effort) ? 600000 : 150000,
     );
-    let thread = '',
-      artCalls = 0;
+    let thread = '';
+    const imageEvent = imageEvents();
     let length = 0,
       final = '';
     // No raw access tokens, home directories, model diagnostics or reasoning go into chat history or logs.
@@ -433,10 +465,7 @@ async function invokeTurn(input, { signal, emit, reportModel }, art = false) {
             thread = event.thread_id;
             emit('image-turn', thread);
           }
-          if (['image_generation', 'image_generation_call', 'imageGeneration'].includes(event.item?.type)) {
-            if (event.type === 'item.started') requireThat(++artCalls <= 1, '只容許一次生成。', 403);
-            continue;
-          }
+          if (imageEvent(event)) continue;
         }
         final = parseEvent(line, emit, reportModel) ?? final;
       }
