@@ -14,6 +14,7 @@
     "check:screen-layout": "node scripts/check-screen-layout.mjs",
     "check:responsive": "node scripts/check-responsive.mjs",
     "check:creative": "node scripts/check-creative.mjs",
+    "check:large-workspace": "node scripts/check-large-workspace.mjs",
     "check:project-menu": "node scripts/check-project-menu.mjs",
     "check:history": "node scripts/check-history.mjs",
     "check:versions": "node scripts/check-versions.mjs",

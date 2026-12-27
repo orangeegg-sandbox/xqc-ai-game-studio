@@ -56,7 +56,7 @@ export function ScopeName({ scope }: { scope: Scope }) {
     );
   }
   return (
-    <span className="chat-location">
+    <span className="chat-location" title={layer ? title + ' › ' + layer : title}>
       <small>
         {ui(scopeNames[scope.kind])}
         {scope.view && <> · {scope.view === 'draft' ? ui('Draft') : ui('In game')}</>}

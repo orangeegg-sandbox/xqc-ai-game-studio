@@ -623,15 +623,19 @@
   .studio-top nav button > span:first-child {
     display: none;
   }
+  .sf-fields {
+    grid-template-columns: 1fr;
+  }
+}
+/* Chat belongs to the workspace below the wrapping header. Its close button
+   stays inside main even when a narrow window needs an overlay. */
+@media (max-width: 690px) {
   .project-chat {
-    position: fixed;
+    position: absolute;
     inset: 0 0 0 auto;
     z-index: 40;
     max-width: 92vw;
     box-shadow: -6px 0 26px #10203020;
-  }
-  .sf-fields {
-    grid-template-columns: 1fr;
   }
 }
 

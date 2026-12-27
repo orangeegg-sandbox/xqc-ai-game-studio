@@ -59,6 +59,18 @@ test('first shortest link wins, with directed cross-links, aliases, cycles and i
   assert.deepEqual(documentGraph(docs).parent, g.parent);
 });
 
+test('cached wiki names resolve again after a rename, a new target or a Markdown edit', () => {
+  const root = overview('[[New ferry]]');
+  const current = page('a', 'New ferry');
+  const renamed = { ...current, title: 'Another', slug: 'another' };
+  const replacement = page('b', 'New ferry');
+  assert.deepEqual(documentGraph([root, current]).outgoing.get('overview'), ['a']);
+  assert.deepEqual(documentGraph([root, renamed]).outgoing.get('overview'), []);
+  assert.deepEqual(documentGraph([root, renamed, replacement]).outgoing.get('overview'), ['b']);
+  const edit = overview('[[Another]]');
+  assert.deepEqual(documentGraph([edit, renamed, replacement]).outgoing.get('overview'), ['a']);
+});
+
 test('code examples do not establish relationships and legacy references still resolve', () => {
   const start = overview('~~~md\n[[Party]]\n~~~\n\n\x60[[Combat]]\x60\n\n- **[[Walk]]**');
   start.sections[0].bullets = [{ text: '[[Village Square]]' }];

@@ -922,16 +922,27 @@ function useBibleWorkspace({
   const [collapsed, collapseInspector] = useState(false);
   const [overlay, showOverlay] = useState(false);
   const [tocWidth, setTocWidth] = useState(local ? 254 : 224);
-  const [tocCollapsed, setTocCollapsed] = useState(false);
+  // Keep the user's preferred rail on wide windows. When Chat leaves less
+  // than one writing column, show the tree on demand above the page.
+  const [railCollapsed, collapseRail] = useState(false);
+  const [floatingIndex, floatIndex] = useState(false);
+  const [indexOpen, showIndex] = useState(false);
+  const tocCollapsed = floatingIndex ? !indexOpen : railCollapsed;
+  const setTocCollapsed = (folded: boolean) => {
+    if (floatingIndex) showIndex(!folded);
+    else collapseRail(folded);
+  };
   const narrow = compact || multiple;
   useLayoutEffect(() => {
     if (!container.current) return;
     const observer = new ResizeObserver(([entry]) => {
       setCompact(dockedMode || entry.contentRect.width < 1070);
+      floatIndex(!!local && !dockedMode && entry.contentRect.width < 702);
     });
     observer.observe(container.current);
     return () => observer.disconnect();
-  }, [dockedMode]);
+  }, [dockedMode, !!local]);
+  useEffect(() => showIndex(false), [floatingIndex, current.doc, current.id]);
   useEffect(() => {
     showOverlay(false);
   }, [narrow, activeGame]);
@@ -943,6 +954,7 @@ function useBibleWorkspace({
   const edit = local?.edit;
   const open = (id: string) => {
     panes.visit(current.id, id, { map: false });
+    showIndex(false);
     setDockedIndexOpen(false);
     showOverlay(false);
   };
@@ -1015,10 +1027,12 @@ function useBibleWorkspace({
     filter,
     select: (id) => {
       panes.visit(pane.id, id);
+      showIndex(false);
       setDockedIndexOpen(false);
     },
     open: (id) => {
       panes.visit(pane.id, id, { map: false });
+      showIndex(false);
       setDockedIndexOpen(false);
       showOverlay(false);
     },
@@ -1094,6 +1108,7 @@ function useBibleWorkspace({
     setDockedIndexOpen,
     tocCollapsed,
     setTocCollapsed,
+    floatingIndex,
     tocWidth,
     setTocWidth,
     handleCreateNewDoc,
@@ -1116,6 +1131,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
     inspector,
     tocCollapsed,
     setTocCollapsed,
+    floatingIndex,
     tocWidth,
     setTocWidth,
     handleCreateNewDoc,
@@ -1128,7 +1144,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
       ref={container}
       data-compact={narrow}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') showOverlay(false);
+        if (e.key === 'Escape') {
+          showOverlay(false);
+          if (floatingIndex) setTocCollapsed(true);
+        }
         if (
           !panes.canSplit ||
           e.defaultPrevented ||
@@ -1148,10 +1167,12 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
       {controls}
       {!tocCollapsed && (
         <>
+          {floatingIndex && <button type="button" className="bn-shade" aria-label={ui('Close')} onClick={() => setTocCollapsed(true)} />}
           <aside
             aria-label={ui('Game Bible table of contents')}
             style={{ width: tocWidth }}
             className="bn-sidebar"
+            data-overlay={floatingIndex || undefined}
           >
             <DocumentTree
               key={storage}
@@ -1169,7 +1190,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
               }
             />
           </aside>
-          <ResizeHandle
+          {!floatingIndex && <ResizeHandle
             side="right"
             width={tocWidth}
             minWidth={192}
@@ -1177,7 +1198,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
             onResize={setTocWidth}
             darkMode={darkMode}
             ariaLabel={ui('Resize Game Bible table of contents')}
-          />
+          />}
         </>
       )}
       <PaneGrid panes={panes} render={render} darkMode={darkMode} />
@@ -1215,6 +1236,7 @@ function BibleEditor({
   const [aiPanelWidth, setAiPanelWidth] = useState(380);
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
   const [actionSection, setActionSection] = useState('');
+  const compactActions = multiple || workspace.floatingIndex;
   const [dockedChatOpen, setDockedChatOpen] = useState(false);
   const [noteSectionId, setNoteSectionId] = useState(activeSectionId);
   const [hoveredTickId, setHoveredTickId] = useState<string | null>(null);
@@ -2825,10 +2847,10 @@ function BibleEditor({
                   />
                   {!local&&originBadge(section.origin)}
                 </div>
-                {multiple && <button type="button" className="bp-actions" aria-label={ui('Section actions')+' · '+section.title}
+                {compactActions && <button type="button" className="bp-actions" aria-label={ui('Section actions')+' · '+section.title}
                   title={ui('Section actions')} aria-expanded={actionSection===section.id}
                   onClick={()=>setActionSection(actionSection===section.id?'':section.id)}><Ellipsis/></button>}
-                {local && (!multiple || actionSection === section.id) && (
+                {local && (!compactActions || actionSection === section.id) && (
                   <div className="flex gap-2 max-w-full flex-wrap items-center bible-section-actions">
                     {!linked && isEditing && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
                     <AudienceToggle w={local} id={section.id} scope="source" compact/>

@@ -45,6 +45,13 @@
   border-right: 1px solid var(--bn-line);
   max-width: 44%;
 }
+.bn-sidebar[data-overlay] {
+  position: absolute;
+  inset: 0 auto 0 0;
+  max-width: calc(100% - 32px);
+  z-index: 42;
+  box-shadow: 8px 0 20px #0001;
+}
 .bn-inspector {
   border-left: 1px solid var(--bn-line);
   width: 266px;
@@ -625,6 +632,16 @@
   font-size: 11.5px;
   font-weight: 530;
   color: var(--bn-secondary);
+}
+.bn-workspace .bm-header .bm-crumbs > button[title]:has(.lucide-arrow-left) {
+  flex: none;
+}
+@container bible-header (max-width: 500px) {
+  .bn-workspace .bm-crumbs > button:has(.lucide-arrow-left) > span,
+  .bn-workspace .bm-crumbs[data-trail='true'] > span[title],
+  .bn-workspace .bm-crumbs[data-trail='true'] > span[title] + span[aria-hidden] {
+    display: none;
+  }
 }
 .bn-workspace .bm-crumbs button[title]:hover {
   color: var(--bn-ink);

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Columns2, Ellipsis, FileText, FolderInput, Rows2, Trash2 } from 'lucide-react';
 import type { Direction } from './paneLayout';
 import { documentRemoval } from '../../projects/bible-documents.mjs';
@@ -9,6 +9,7 @@ import { usePopoverMenu } from './usePopoverMenu';
 import type { Workspace } from './workspace';
 
 type Entry = { id: string; title: string; sections: readonly unknown[] };
+type PageLabel = Pick<Entry, 'id' | 'title'>;
 type Pending = {
   doc: Entry;
   plan?: Plan;
@@ -31,11 +32,12 @@ export function useBibleDocuments(
   const [selected, select] = useState('');
   const [pending, review] = useState<Pending>();
   const doc = docs.find((d) => d.id === selected);
-  const home = selected === docs[0].id;
-  const label = (item: Entry) => ui('Document actions') + ' · ' + item.title;
+  const homeId = docs[0].id;
+  const home = selected === homeId;
+  const label = (item: PageLabel) => ui('Document actions') + ' · ' + item.title;
 
   function context(id: string) {
-    if (!split && id === docs[0].id) return {};
+    if (!split && id === homeId) return {};
     return {
       'aria-keyshortcuts': 'Shift+F10',
       onContextMenu(e: MouseEvent<HTMLButtonElement>) {
@@ -53,8 +55,8 @@ export function useBibleDocuments(
     };
   }
 
-  function more(item: Entry) {
-    if (!split && item.id === docs[0].id) return null;
+  function more(item: PageLabel) {
+    if (!split && item.id === homeId) return null;
     return (
       <button
         type="button"
@@ -200,5 +202,11 @@ export function useBibleDocuments(
       )}
     </>
   );
-  return { context, more, controls, split: canSplit ? split : undefined };
+  // Tree buttons only need the home page ID, label language and the state
+  // of the shared popover. Its open/close callbacks use stable element refs.
+  const buttons = useMemo(
+    () => ({ context, more }),
+    [homeId, !!split, menu.open, menu.panel.id, selected, ui],
+  );
+  return { ...buttons, controls, split: canSplit ? split : undefined };
 }
