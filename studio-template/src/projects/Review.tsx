@@ -48,7 +48,7 @@ type Props = Editing & {
   captureControls?: (r: Review) => ReactNode;
   details?: (v: Version) => ReactNode;
 };
-function newReview(origin: Origin, plan: Plan): Review {
+export function newReview(origin: Origin, plan: Plan): Review {
   const scene = plan.scenes.find((s) => s.id === origin.scene);
   const section = plan.sections.find((s) => s.id === origin.section);
   const title = scene?.title || section?.title || textNow('New review');
@@ -61,7 +61,10 @@ function newReview(origin: Origin, plan: Plan): Review {
           side: 'A',
           source: 'reference',
           created: Date.now(),
-          label: sectionImages(section).find((m) => m.blob === origin.reference)?.name.slice(0, 160) || title,
+          label:
+            sectionImages(section)
+              .find((m) => m.blob === origin.reference)
+              ?.name.slice(0, 160) || title,
           captureId: null,
         }
       : undefined;
@@ -426,9 +429,11 @@ function ReviewDetail({
                 ? ui('Not set')
                 : v.source === 'capture'
                   ? ui('In-game capture')
-                  : side === 'A'
-                    ? ui('Reference')
-                    : ui('Manual import')}
+                  : v.layoutInputs
+                    ? ui('Layout preview')
+                    : side === 'A'
+                      ? ui('Reference')
+                      : ui('Manual import')}
               {v && r.approved === v.id ? ui(' · Approved') : ''}
               {dim ? ' · ' + dim.width + '×' + dim.height : ''}
             </small>

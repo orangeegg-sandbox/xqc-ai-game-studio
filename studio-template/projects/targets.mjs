@@ -8,6 +8,7 @@ const screen = z.strictObject({
   layer: z.string().min(1).max(40),
 });
 const library = [
+  z.strictObject({ kind: z.literal('section'), id, layer: id.optional() }),
   z.strictObject({ kind: z.literal('sound'), id: eventKey }),
   z
     .strictObject({
@@ -19,7 +20,7 @@ const library = [
     })
     .refine((v) => v.from <= v.to),
   z.strictObject({
-    kind: z.enum(['section', 'scene', 'board', 'character', 'rule', 'asset', 'feature', 'decision']),
+    kind: z.enum(['scene', 'board', 'character', 'rule', 'asset', 'feature', 'decision']),
     id,
   }),
 ];

@@ -184,7 +184,7 @@ const PROJECT_GUIDES = {
   },
   'ui-hud': {
     moduleTitle: 'Game UI', title: 'New screen',
-    description: 'Name the screen and describe what the player can do. This creates an Interface in Game Bible. Add a reference and choose Compare to review it against a screenshot.',
+    description: 'Describe what the player can do. Each screen appears in Game Bible. Drag layers into place in Layout. Link buttons to other screens and try Preview. Compare draft saves a picture for feedback.',
   },
   'layout': {
     moduleTitle: 'Game UI', title: 'Game UI draft',

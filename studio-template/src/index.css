@@ -84,7 +84,16 @@ code, kbd, pre, samp {
   font-family: var(--font-mono);
 }
 
-/* Thariq-style warm-light dotted paper canvas */
+/* Keep the movable dock reachable when a split pane shrinks or ink tools appear. */
+.canvas-tool-rail {
+  max-height: calc(100% - 66px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.canvas-tool-rail > button { flex-shrink: 0; }
+.canvas-tool-rail[data-compact='true'] > button:not(:first-child) { padding-block: 5px; }
+/* Dotted paper canvas */
 .canvas-dot-grid {
   background-color: var(--canvas-bg);
   background-image: radial-gradient(var(--canvas-dot) 1.25px, transparent 1.25px);

@@ -54,7 +54,9 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 
 協作預設關閉。每次可分享一個已儲存的企劃，最多邀請 12 位隊友，協作時間上限為 12 小時。主持人需保持 Node 服務運行。你可以在 Discord 分享試玩畫面，讓隊友在自己的瀏覽器記錄問題和上傳素材。
 
-**只邀請你信任的人。** 所有成員都可閱讀、編輯、刪除及匯出企劃內容，包括「僅供人員參考」的頁面。這項標記會限制 AI 讀取，隊友仍能看見內容。成員也可傳送提示詞、批准修改及使用你已啟用的供應商，可能消耗你的帳戶額度。邀請前請檢查企劃及供應商設定，需要還原點的話可先匯出備份。
+**只邀請你信任的人。** 所有成員都可閱讀、編輯、刪除及匯出企劃內容，包括「僅供人員參考」的頁面。這項標記會限制 AI 讀取，隊友仍能看見內容。邀請前如需還原點，請先匯出備份。
+
+每次開始協作時，**訪客的 AI 使用權** 預設關閉。隊友仍可編輯企劃、上傳素材、使用離線規劃器及批准共用提案。只有主持人可在開始前或稍後到「協作成員」開啟這個選項，讓所有訪客透過已啟用的供應商使用主持人的額度。每次生成圖片仍須按一次確認。關閉選項會取消訪客進行中的供應商請求、清除訪客的連線，並保留主持人的連線。供應商已處理的部分仍可能計入用量。
 
 1. 開啟已儲存的企劃，選[設定 → 協作](evidence/settings.png)。
 2. 選[只限此電腦或網際網絡](evidence/collaboration-start.png)。前者可在同一部電腦用另一個瀏覽器試用。若要邀請遠方的隊友，請在主持人的電腦安裝 [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)，確認可執行 `cloudflared --version` 後重新啟動 Studio。毋須更改路由器設定。
@@ -108,7 +110,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 
 - **Chat** 點對話標題可[查找及分類對話](providers.zh-Hant.md#查找及分類對話)，旁邊的鉛筆方框可開始新對話。
 - **Game Bible 和 Canvas** 先寫設計要求，或在白板上放草圖。按 **Canvas guide** 查看各種卡片的用途。脈搏圖示可開啟 **Project Intelligence**，旁邊的 **Inspector** 會跟隨選取位置。
-- **Game UI** 按 [New screen](evidence/project-ui-empty.png)，填寫畫面名稱及用途。這個畫面會成為 Game Bible 的 **Interface** 物件。可上載參考圖、釘到白板、在 Chat 討論或[建立對照](game-ui.zh-Hant.md)。
+- **Game UI** 按 [New screen](evidence/project-ui-empty.png)，填寫畫面名稱及用途。這個畫面會成為 Game Bible 的 **Interface** 物件。可[拖曳圖層、連接按鈕及預覽選單](game-ui.zh-Hant.md#自己的遊戲)，也可釘到白板或在 Chat 討論。
 - **Assets 和 Animations** 在 **Assets** 匯入素材，或用 **Character sprites → New character** 製作角色。儲存精靈動畫後即可在 **Animations** 調整每格的時間。**Engine files** 可匯出選定版本。
 - **Sounds** 按 [New sound](evidence/project-audio-empty.png)，為音效命名。用 **Import Audio** 匯入錄音，或在 **Sounds Lab** 試聽後按 **Save audio candidate**。同一筆音訊素材可在 **Assets** 找到。
 - **Tasks** 按 **New task** 記下驗收條件，或從 Compare 的標記建立任務。開啟空白的 Game UI 或 Sounds 時，Chat 和任務選單不會預選示範畫面或音效。
@@ -223,7 +225,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 
 **獨立執行**　在遊戲資料夾雙擊 Play.cmd，或使用 `node serve.mjs` 並開啟 [本機遊戲](http://127.0.0.1:5188/)。獨立版沒有回傳功能。需要截圖回傳時請從 Studio 啟動。
 
-**減少面板**　在 Tasks 打開 Game Bible 側欄、Chat 或 Queue 時，任務詳情會收起，選取的任務保留。窄畫面把四個狀態排成兩行，再按任務卡可切回工作詳情。素材、3D 檢視器、Game UI、Animations 和 Sounds 在較窄視窗會讓抽屜覆蓋右側，避免把原工作區壓扁。按 Esc 或點背景可返回。
+**減少面板**　在 Tasks 打開 Game Bible 側欄、Chat 或 Queue 時，任務詳情會收起，選取的任務保留。窄畫面把四個狀態排成兩行，再按任務卡可切回工作詳情。一般企劃的遊戲介面、素材庫和聲音可在筆電視窗與對話並排。當空間再縮小，或開啟需要較大畫面的工具時，側欄會暫時覆蓋工作區。按 Esc 或點背景可返回。
 
 ## 先用自己的遊戲畫出全貌
 

@@ -1119,6 +1119,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   const [justQueuedMsg, setJustQueuedMsg] = useState<string | null>(null);
   const [dockPos, setDockPos] = useState<{ x: number; y: number } | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
+  const [dockHeight, setDockHeight] = useState(0);
   const [quickAddMenu, setQuickAddMenu] = useState<{
     screenX: number;
     screenY: number;
@@ -1249,10 +1250,12 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     let previous = vp.clientWidth;
     const observer = new ResizeObserver(() => {
       setViewportSize({ w: vp.clientWidth, h: vp.clientHeight });
+      setDockHeight(dockRef.current?.offsetHeight ?? 0);
       if (Math.abs(vp.clientWidth - previous) > 150 && !highlightNodeIdRef.current) fitAll();
       previous = vp.clientWidth;
     });
     observer.observe(vp);
+    if (dockRef.current) observer.observe(dockRef.current);
     return () => observer.disconnect();
   }, [fitAll]);
 
@@ -4512,12 +4515,12 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
         <div
           ref={dockRef}
           onMouseDown={(e) => e.stopPropagation()}
-          style={
-            dockPos
-              ? { left: dockPos.x, top: dockPos.y }
-              : { left: 14, top: 68 }
-          }
-          className={`absolute z-30 flex flex-col items-center gap-0.5 rounded-2xl border p-1.5 shadow-lg backdrop-blur-md ${
+          style={{
+            left: Math.min(dockPos?.x ?? 14, Math.max(8, viewportSize.w - 56)),
+            top: Math.min(dockPos?.y ?? 68, Math.max(56, viewportSize.h - 8 - dockHeight)),
+          }}
+          data-compact={viewportSize.h < (strokes.length ? 610 : 550)}
+          className={`canvas-tool-rail absolute z-30 flex flex-col items-center gap-0.5 rounded-2xl border p-1.5 shadow-lg backdrop-blur-md ${
             darkMode
               ? 'bg-slate-900/95 border-slate-700 text-slate-100'
               : 'bg-white/95 border-[#e3e0d8] text-[#1c1917]'

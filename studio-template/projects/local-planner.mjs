@@ -66,6 +66,44 @@ export function localPlan({ prompt, context, placement }) {
       );
       return found.length === 1 ? found[0] : undefined;
     };
+    const addLayer = command.match(
+      /^(?:add (?:a )?(button|text)(?: layer)?|新增(按鈕|文字)(?:圖層)?)\s*["“「]([^"”」\n]{1,100})["”」][.。]?$/iu,
+    );
+    const setText = command.match(
+      /^(?:set (?:the )?(?:selected )?layer text to|設定(?:選取的)?圖層文字為)\s*["“「]([^"”」\n]{1,500})["”」][.。]?$/iu,
+    );
+    if (addLayer || setText) {
+      if (!focus?.layout) return ask('Select a screen in Game UI.', '請在遊戲介面中選取畫面。');
+      if (addLayer) {
+        const button = /button|按鈕/i.test(addLayer[1] ?? addLayer[2]);
+        const name = addLayer[3].trim();
+        if (!name) return ask('Enter the display text.', '請輸入顯示文字。');
+        return proposal(
+          [
+            {
+              tool: 'addLayer',
+              screen: focus.id,
+              name,
+              bounds: null,
+              content: button ? { kind: 'button', text: name, target: null } : { kind: 'text', text: name },
+            },
+          ],
+          'Add a layer to ' + focus.title + '.',
+          '在「' + focus.title + '」加入圖層。',
+        );
+      }
+      const l = focus.layout.layers.find((l) => l.id === focus.layout.selected);
+      if (!l || l.locked || !['text', 'button'].includes(l.kind) || !setText[1].trim())
+        return ask(
+          'Select an unlocked text or button layer and enter its new text.',
+          '請選取已解鎖的文字或按鈕圖層，並輸入新文字。',
+        );
+      return proposal(
+        [{ tool: 'editLayer', screen: focus.id, layer: l.id, change: { text: setText[1] } }],
+        'Update the selected layer in ' + focus.title + '.',
+        '修改「' + focus.title + '」中選取的圖層。',
+      );
+    }
     // Offline compilation copies reviewed text only. A model can rewrite,
     // reconcile or summarise the same material through the project tools.
     const collect = command.match(

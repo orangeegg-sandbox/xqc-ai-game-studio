@@ -85,9 +85,18 @@ await fixture(
     await nav('Game Bible');
     await click('Add Section');
     await page.getByLabel('Section title', { exact: true }).last().fill('Battle design');
-    const notes = page.getByLabel('Design requirements and acceptance criteria', { exact: true }).last();
+    // A long page may still be mounting its nearby editors. Scope the input
+    // to the new section instead of typing into the last mounted editor.
+    const battle = page.locator('article[data-bible] section[data-section-id]').filter({
+      has: page.getByLabel('Section title', { exact: true }).filter({ hasText: 'Battle design' }),
+    });
+    const notes = battle.getByLabel('Design requirements and acceptance criteria', { exact: true });
     await notes.fill('Block consumes 15 stamina. Leave out confidential notes.');
     await save();
+    assert.equal(
+      read().plan.sections.find((s) => s.title === 'Battle design')?.text,
+      'Block consumes 15 stamina. Leave out confidential notes.',
+    );
     await notes.focus();
     await page.keyboard.press('Home');
     await page.keyboard.down('Shift');

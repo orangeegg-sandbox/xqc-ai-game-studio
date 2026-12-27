@@ -8,7 +8,8 @@ import {
   findModel,
   forModel,
 } from '../../projects/chat-models.mjs';
-import { api, message, projectPath, type Plan } from './api';
+import { api, isGuest, message, projectPath, type Plan } from './api';
+import { useSharing } from './Sharing';
 import { enabled } from '../../projects/connectors.mjs';
 import type { Workspace } from './workspace';
 
@@ -63,6 +64,8 @@ function load() {
 }
 
 function useProviderState() {
+  const { room } = useSharing();
+  const localOnly = isGuest && !room?.guestAI;
   const [prefs, set] = useState<Preferences>(load);
   const [saved, persisted] = useState(true);
   const [catalog, install] = useState<Catalog>();
@@ -93,11 +96,22 @@ function useProviderState() {
     }
   }, []);
   useEffect(() => {
+    if (isGuest) {
+      change.current++;
+      connected({});
+      install(undefined);
+      if (localOnly) {
+        show(false);
+        // Keep the draft on Local planner until the guest explicitly chooses
+        // a provider, even if the host later grants access again.
+        set((old) => ({ ...old, agent: 'local' }));
+      }
+    }
     void refresh();
     return () => {
       latest.current++;
     };
-  }, [refresh]);
+  }, [refresh, localOnly]);
 
   function edit(changes: Partial<Preferences>) {
     const next = preferences.parse({ ...prefs, ...changes });
@@ -194,6 +208,7 @@ function useProviderState() {
     await refresh();
   }
   return {
+    localOnly,
     prefs,
     edit,
     saved,

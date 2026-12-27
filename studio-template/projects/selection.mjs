@@ -3,6 +3,7 @@ import { enabled, tools, implementationSummary } from './connectors.mjs';
 import { recall, valueQuestion, valueAnswer } from './recall.mjs';
 import { artGuide } from './art-direction.mjs';
 import { agentPlan } from './audience.mjs';
+import { screenSummary } from './screen-layout.mjs';
 import { tagsOf } from './tags.mjs';
 import { boardPath, canvasSummary } from './board-data.mjs';
 import { soundInfo } from './sounds.mjs';
@@ -165,6 +166,8 @@ export function selectionContext(plan, target, connection) {
   }
   if (kind === 'section') {
     const s = plan.sections.find((s) => s.id === id);
+    const selected = s?.layout?.layers.find((l) => !l.hidden && l.id === target.layer);
+    if (target.layer && !selected) return;
     if (s)
       return {
         kind,
@@ -172,8 +175,14 @@ export function selectionContext(plan, target, connection) {
         document: s.document ?? 'overview',
         documentTitle: plan.documents?.find((d) => d.id === s.document)?.title ?? 'Overview & Core Loop',
         ...(plan.tagged?.[s.id] ? { tags: tagsOf(plan, s.id).map((t) => t.name) } : {}),
-        text: (s.object ? sectionText(s) : s.text).slice(0, 1800),
-        ...(s.object ? { detail: s.object.kind } : {}),
+        text: s.layout
+          ? [sectionText(s).slice(0, 800), screenSummary(s, selected?.id)].filter(Boolean).join('\n').slice(0, 1800)
+          : (s.object ? sectionText(s) : s.text).slice(0, 1800),
+        ...(selected
+          ? { layer: selected.id, detail: selected.name || selected.kind }
+          : s.object
+            ? { detail: s.object.kind }
+            : {}),
       };
   }
   if (kind === 'board') {
@@ -240,7 +249,10 @@ export function designExcerpt(plan, review) {
     pitch: cut(plan.pitch),
     audience: cut(plan.audience),
     question: cut(plan.question),
-    sections: sections.map((s) => ({ title: s.title, text: cut(s.text) })),
+    sections: sections.map((s) => ({
+      title: s.title,
+      text: cut([s.text, screenSummary(s)].filter(Boolean).join('\n')),
+    })),
     scenes: scenes.map((s) => ({
       title: s.title,
       action: cut(s.action),

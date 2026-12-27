@@ -89,6 +89,16 @@
   font-weight: 520;
   min-width: 0;
 }
+.ct-chat .ct-heading:has([data-layer='true']) {
+  height: auto;
+}
+.ct-heading .chat-location[data-layer='true'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.ct-heading .chat-location[data-layer='true'] small { max-width: 100%; }
+.ct-heading .chat-location[data-layer='true'] small::after { content: none; }
 .ct-heading .chat-scope .ic {
   width: 19px;
   height: 19px;

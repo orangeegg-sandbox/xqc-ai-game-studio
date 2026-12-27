@@ -3,6 +3,7 @@ import { memoryQuery, memoryState, valueQuestion, valueSummary } from './recall.
 import { valueLinks } from './values.mjs';
 import { agentPlan } from './audience.mjs';
 import { sectionImages } from './markdown-images.mjs';
+import { screenSummary, layoutContext } from './screen-layout.mjs';
 import { tagQuery, tagsOf } from './tags.mjs';
 import { boardChain, openComments } from './board-data.mjs';
 import { sectionText, objectInfo, resolvedFeature, checksFor } from './objects.mjs';
@@ -59,10 +60,17 @@ export function sources(plan, hud) {
     });
   add('overview', 'overview', plan.name, block(...overviewFields.map((k) => plan[k] && k + ' — ' + plan[k])));
   for (const s of plan.sections)
-    add('section', s.id, s.title, sectionText(s), [s.object?.asset], {
-      type: s.object?.kind,
-      media: sectionImages(s).length || undefined,
-    });
+    add(
+      'section',
+      s.id,
+      s.title,
+      block(sectionText(s), screenSummary(s)),
+      [s.object?.asset, ...(s.layout?.layers ?? []).filter((l) => !l.hidden).map((l) => l.target)],
+      {
+        type: s.object?.kind,
+        media: sectionImages(s).length || undefined,
+      },
+    );
   for (const s of plan.scenes) {
     const out = plan.links.filter((l) => l.from === s.id || (l.both && l.to === s.id));
     add(
@@ -433,6 +441,10 @@ export function projectContext(plan, prompt, target, review, access) {
             ? shorten(body, score >= 30 ? 680 : 240)
             : '';
     const asset = kind === 'asset' ? assets.get(id) : undefined;
+    const screen =
+      kind === 'section' && type === 'interface' && score >= 30
+        ? plan.sections.find((s) => s.id === id)
+        : undefined;
     const versions = asset?.versions.map((v, i) => ({
       id: v.id,
       number: i + 1,
@@ -446,6 +458,7 @@ export function projectContext(plan, prompt, target, review, access) {
       ...(kind === 'board' ? { cardCount: r.cardCount } : {}),
       ...(summary.length < body.length ? { excerpt: true } : {}),
       ...(versions?.length ? { versions } : {}),
+      ...(screen ? { layout: layoutContext(screen, target?.id === id ? target.layer : undefined) } : {}),
       ...(kind === 'section' ? { document: owner.get(id), position: positions.get(id) } : {}),
       ...(plan.tagged?.[id]?.length ? { tags: tagsOf(plan, id).map((t) => t.name) } : {}),
       title: shorten(title, 160),
@@ -472,7 +485,12 @@ export function projectContext(plan, prompt, target, review, access) {
           bytes({ ...rows.at(-1), related: r.related.slice(0, 8), depends: r.depends.slice(0, 8) }) / 2,
         )
       : 0;
-    budget -= Math.max(cost, chars + (versions?.length ? JSON.stringify(versions).length : 0));
+    budget -= Math.max(
+      cost,
+      chars +
+        (versions?.length ? JSON.stringify(versions).length : 0) +
+        (screen ? JSON.stringify(rows.at(-1).layout).length : 0),
+    );
   }
   for (const r of rows) {
     r.related = [...new Set(r.related.filter((k) => included.has(k)))].slice(0, 8);

@@ -27,7 +27,7 @@ export const mediaEdit = z.strictObject({
 function check(condition, message) {
   if (!condition) throw Error(message);
 }
-function reviewedVersion(asset, id, scope, policy, latest) {
+export function reviewedVersion(asset, id, scope, policy, latest) {
   const version = asset.versions.find((v) => v.id === id);
   const row = scope.rows.find((r) => r.kind === 'asset' && r.id === asset.id);
   check(

@@ -97,6 +97,14 @@ export function studioHandler(storageRoot, options = {}) {
     const path = guest ? guest.path : url.slice('/api/studio/'.length);
     const room = guest?.room;
     const member = guest?.member;
+    // Capture permission before awaiting a request body. Re-enabling access
+    // later must never revive an old upload, connection or pending model turn.
+    const guestGrant = room?.providers;
+    function guestProviderSignal() {
+      if (!guest) return;
+      requireThat(guestGrant && !guestGrant.signal.aborted, 'The host has disabled guest AI access.', 403);
+      return AbortSignal.any([member.controller.signal, guestGrant.signal]);
+    }
     // Check again after uploads finish. Removing a participant also revokes
     // writes that were still awaiting a request body.
     async function readBody(req, limit, raw) {
@@ -189,6 +197,7 @@ export function studioHandler(storageRoot, options = {}) {
       if (path === 'presence' && req.method === 'POST')
         return send(await collaboration.pulse(await readBody(req, 512), member, res));
       const toolsFor = (id) => {
+        if (guest && !guestGrant) return { codex: false, agy: false, gemini: null, blender: false };
         const tools = assets.status(id);
         return guest ? { ...tools, agy: false, blender: false } : tools;
       };
@@ -206,6 +215,7 @@ export function studioHandler(storageRoot, options = {}) {
         path,
       );
       if (catalogRequest && req.method === 'GET') {
+        guestProviderSignal();
         const [, project, key] = catalogRequest;
         const agent = providerFor(key, session);
         requireThat(
@@ -223,6 +233,10 @@ export function studioHandler(storageRoot, options = {}) {
         const catalog = {};
         for (const id of agents.options) {
           if (id === 'local') continue;
+          if (guest && !guestGrant) {
+            catalog[id] = { available: false, models: builtInModels[id] };
+            continue;
+          }
           const provider = providerFor(id, session);
           const available = enabled(sharedPlan, id) && provider.available();
           const models =
@@ -334,7 +348,7 @@ export function studioHandler(storageRoot, options = {}) {
               .filter((g) => g.info && g.project === id && enabled(plan, g.agent))
               .map((g) => g.info);
             return send({
-              available: enabled(plan, 'codex') && jobs.agent.available(),
+              available: (!guest || !!guestGrant) && enabled(plan, 'codex') && jobs.agent.available(),
               connections,
               connected: connections.at(-1) ?? null,
               jobs: room
@@ -526,7 +540,13 @@ export function studioHandler(storageRoot, options = {}) {
               requireThat(['codex', 'gemini'].includes(data?.provider), 'Only the host can do this.', 403);
             const controller = new AbortController();
             res.once('close', () => controller.abort());
-            const result = await assets.run(id, assetOperation[1], data, controller.signal);
+            const access = assetOperation[1] === 'generate' && guestProviderSignal();
+            const result = await assets.run(
+              id,
+              assetOperation[1],
+              data,
+              access ? AbortSignal.any([controller.signal, access]) : controller.signal,
+            );
             if (room && assetOperation[1] === 'generate') collaboration.note(room, 'generated');
             return assetOperation[1] === 'handoff' ? download('studio-handoff.zip', result) : send(result);
           }
@@ -605,6 +625,7 @@ export function studioHandler(storageRoot, options = {}) {
             const { plan } = store.get(id);
             session.grants.delete(agent);
             if (!connect) return send({ connected: false });
+            guestProviderSignal();
             requireThat(enabled(plan, agent), 'This agent is disabled in this project.', 403);
             const provider = providerFor(agent, session);
             const grant = { project: id, agent, provider };
@@ -639,7 +660,12 @@ export function studioHandler(storageRoot, options = {}) {
               );
             const access = session.grants.get(data?.agent);
             const start = (provider) => {
-              const turn = jobs.start(id, data, provider, member?.controller.signal);
+              const turn = jobs.start(
+                id,
+                data,
+                provider,
+                provider ? guestProviderSignal() : member?.controller.signal,
+              );
               return send(room ? sharedTurn(turn) : turn, 202);
             };
             if (data?.agent === 'local') return start();

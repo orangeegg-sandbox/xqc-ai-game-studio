@@ -277,7 +277,7 @@
   }
 }
 @container asset-workspace (max-width:840px) {
-  .as-content {
+  .as-content:has(> .as-browser) {
     display: grid;
     grid-template-columns: 155px minmax(280px, 1fr);
     overflow: auto;

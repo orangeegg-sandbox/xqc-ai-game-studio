@@ -13,7 +13,7 @@ const png = Buffer.from(
   'base64',
 );
 
-async function fixture(t, options = {}) {
+async function fixture(t, options = {}, initialAccess = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'studio-share-'));
   const announced = [];
   const service = studioHandler(dir, {
@@ -67,6 +67,7 @@ async function fixture(t, options = {}) {
       project: item.id,
       revision: item.revision,
       internet,
+      ...initialAccess,
     });
   assert.equal((await host.json('collaboration')).active, false);
   const status = await start();
@@ -155,6 +156,74 @@ test('host keeps the invitation secret separate from the URL, guests, status and
   await assert.rejects(fetch(status.url));
 });
 
+test(
+  'an initial guest grant can be revoked mid-image without losing edits or invoking the provider twice',
+  { timeout: 10000 },
+  async (t) => {
+    let calls = 0;
+    const started = Promise.withResolvers();
+    const { host, project, item, enter, status } = await fixture(
+      t,
+      {
+        agent: {
+          id: 'codex',
+          available: () => true,
+          async artwork(_, signal) {
+            calls++;
+            started.resolve();
+            // Even a provider which returns bytes after cancellation cannot publish a result.
+            await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+            return png;
+          },
+        },
+      },
+      { guestAI: true },
+    );
+    const a = await enter('Mira'),
+      b = await enter('Sol');
+    assert.equal(a.info.guestAI, true);
+    const asset = {
+      id: randomUUID(),
+      kind: 'image',
+      name: 'Boat',
+      brief: 'A skiff',
+      versions: [],
+      selected: null,
+      scenes: [],
+      sections: [],
+    };
+    const saved = await a.json(project, { revision: item.revision, plan: { ...item.plan, assets: [asset] } });
+    const request = {
+      asset: asset.id,
+      requestId: randomUUID(),
+      revision: saved.revision,
+      includeImage: false,
+      prompt: 'Draw a skiff',
+      provider: 'codex',
+      consent: true,
+    };
+    const path = project + '/assets/generate';
+    assert.equal((await a.call(path, { ...request, consent: false })).ok, false);
+    assert.equal(calls, 0);
+    const pending = a.call(path, request);
+    await Promise.race([
+      started.promise,
+      pending.then((res) => assert.fail('Unexpected image response ' + res.status)),
+    ]);
+    const permission = { room: status.id, action: 'providers', guestAI: false };
+    await host.json('collaboration', permission);
+    assert.equal((await pending).ok, false);
+    assert.equal((await b.json('session')).guestAI, false);
+    assert.equal((await b.call(path, { ...request, requestId: randomUUID() })).status, 403);
+    await host.json('collaboration', { ...permission, guestAI: true });
+    assert.equal((await a.call(path, request)).status, 409);
+    assert.equal(calls, 1);
+    const current = await b.json(project);
+    assert.equal(current.revision, saved.revision);
+    assert.deepEqual(current.plan.assets, [asset]);
+  },
+);
+
 test('limited attempts, participant presence, guest PNGs and stale plan protection', async (t) => {
   const { host, item, status, code, guest, project, admin } = await fixture(t);
   const stranger = guest();
@@ -220,6 +289,27 @@ test('a shared AI turn uses the chosen host provider and cannot access prior tur
   assert.equal((await a.call(endpoint + '/' + payload.id + '/cancel', {})).status, 403);
   assert.equal((await a.call(endpoint + '/tasks', payload)).status, 403);
   const turn = { ...payload, id: randomUUID(), thread: status.thread, prompt: 'Share this' };
+  assert.equal((await a.call(endpoint + '/tasks', turn)).status, 403);
+  const permission = { room: status.id, action: 'providers', guestAI: true };
+  assert.equal(status.guestAI, false);
+  assert.equal(a.info.guestAI, false);
+  assert.equal((await a.call('collaboration', permission)).status, 403);
+  assert.equal((await a.call(endpoint + '/connect', connect)).status, 403);
+  assert.equal((await a.call(endpoint + '/models/claude')).status, 403);
+  assert.equal((await a.call(endpoint + '/models/agy')).status, 403);
+  const disabled = await a.json('providers');
+  assert.ok(Object.values(disabled.agents).every((entry) => !entry.available));
+  assert.ok(!disabled.tools.codex && !disabled.tools.gemini && !disabled.keySource);
+  for (const provider of ['codex', 'gemini'])
+    assert.equal((await a.call(project + '/assets/generate', { provider })).status, 403);
+  assert.equal((await host.json('collaboration', permission)).guestAI, true);
+  assert.equal((await a.json('session')).guestAI, true);
+  await a.json(endpoint + '/connect', connect);
+  await host.json('collaboration', { ...permission, guestAI: false });
+  assert.equal((await a.json(endpoint)).connections.length, 0);
+  assert.equal((await a.call(endpoint + '/tasks', turn)).status, 403);
+  assert.equal((await host.json(endpoint)).connections.length, 1);
+  await host.json('collaboration', permission);
   assert.equal((await a.call(endpoint + '/tasks', turn)).status, 403);
   await a.json(endpoint + '/connect', connect);
   for (const extra of [{ edit: true }, { persistClaude: true }, { follow: payload.id }])
@@ -319,40 +409,47 @@ test('pending status requests wake on project changes and end securely on revoca
   assert.equal((await last).status, 401);
 });
 
-test('removing a guest aborts their pending AI request before it can commit', async (t) => {
-  let stopped = false;
-  const { host, item, enter, admin, project, status } = await fixture(t, {
-    agent: {
-      id: 'codex',
-      available: () => true,
-      check: async () => ({ images: true }),
-      run: (_, { signal }) =>
-        new Promise((resolve, reject) => {
-          signal.addEventListener('abort', () => {
-            stopped = true;
-            reject(signal.reason);
-          });
-        }),
-    },
+for (const revoke of ['kick', 'providers'])
+  test(revoke + ' stops pending guest AI before it can commit', async (t) => {
+    let stopped = false;
+    const { host, item, enter, admin, project, status } = await fixture(t, {
+      agent: {
+        id: 'codex',
+        available: () => true,
+        check: async () => ({ images: true }),
+        run: (_, { signal }) =>
+          new Promise((resolve, reject) => {
+            signal.addEventListener('abort', () => {
+              stopped = true;
+              reject(signal.reason);
+            });
+          }),
+      },
+    });
+    const guest = await enter();
+    const endpoint = project + '/agent';
+    await host.json('collaboration', { room: status.id, action: 'providers', guestAI: true });
+    await guest.json(endpoint + '/connect', { enabled: true, agent: 'codex' });
+    await guest.json(endpoint + '/tasks', {
+      id: randomUUID(),
+      thread: status.thread,
+      revision: item.revision,
+      agent: 'codex',
+      mode: 'Ask',
+      prompt: 'Tell me about the bridge.',
+      consent: true,
+      edit: false,
+      textOnly: true,
+      images: [],
+      reviewed: JSON.stringify(selectedText(item.plan, null, null, false)),
+    });
+    if (revoke === 'kick') await admin('kick', guest.info.self);
+    else {
+      await host.json('collaboration', { room: status.id, action: 'providers', guestAI: false });
+      assert.equal((await guest.json('session')).guestAI, false);
+      assert.equal((await guest.json(project)).revision, item.revision);
+    }
+    assert.ok(stopped);
+    assert.equal((await host.json(endpoint)).jobs.at(-1).status, 'cancelled');
+    assert.equal((await host.json(project)).revision, item.revision);
   });
-  const guest = await enter();
-  const endpoint = project + '/agent';
-  await guest.json(endpoint + '/connect', { enabled: true, agent: 'codex' });
-  await guest.json(endpoint + '/tasks', {
-    id: randomUUID(),
-    thread: status.thread,
-    revision: item.revision,
-    agent: 'codex',
-    mode: 'Ask',
-    prompt: 'Tell me about the bridge.',
-    consent: true,
-    edit: false,
-    textOnly: true,
-    images: [],
-    reviewed: JSON.stringify(selectedText(item.plan, null, null, false)),
-  });
-  await admin('kick', guest.info.self);
-  assert.ok(stopped);
-  assert.equal((await host.json(endpoint)).jobs.at(-1).status, 'cancelled');
-  assert.equal((await host.json(project)).revision, item.revision);
-});

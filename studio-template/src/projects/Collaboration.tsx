@@ -37,6 +37,10 @@ const actions: Record<string, Label> = {
   joined: 'Joined the session',
   left: 'Left the session',
   generated: 'Generated an image',
+  layout: 'Edited a screen layout',
+  planner: 'Used Local planner',
+  allowAI: 'Enabled guest AI access',
+  stopAI: 'Disabled guest AI access',
   bible: 'Edited Game Bible',
   canvas: 'Edited Canvas',
   gallery: 'Updated assets',
@@ -140,10 +144,51 @@ function Invitation({ room }: { room: Room }) {
   );
 }
 
+function GuestAccess({
+  value,
+  change,
+  disabled,
+}: {
+  value: boolean;
+  change: (allowed: boolean) => void;
+  disabled: boolean;
+}) {
+  const ui = useText();
+  if (isGuest)
+    return (
+      <p className="co-access">
+        {ui(value ? 'The host allows AI requests in this session.' : 'The host allows Local planner only.')}
+      </p>
+    );
+  return (
+    <label className="co-access">
+      <span>
+        <b>{ui('Guest AI access')}</b>
+        <small>
+          {ui(
+            value
+              ? 'Guests can spend your allowance on chat and image generation. Turning this off stops pending guest requests. Usage already incurred still counts.'
+              : 'Guests can edit and use Local planner. Turn on to let them spend your allowance on chat and image generation.',
+          )}
+        </small>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={ui('Guest AI access')}
+        checked={value}
+        disabled={disabled}
+        onChange={(e) => change(e.currentTarget.checked)}
+      />
+    </label>
+  );
+}
+
 export function Collaboration({ w }: { w?: Workspace }) {
   const ui = useText();
   const { room, busy, update, error, fail, show, starting } = useSharing();
   const [internet, setInternet] = useState(false);
+  const [guestAI, allowGuests] = useState(false);
   const [remove, disconnect] = useState('');
   const [pending, setPending] = useState(false);
   const close = () => {
@@ -155,12 +200,14 @@ export function Collaboration({ w }: { w?: Workspace }) {
     setPending(true);
     try {
       const saved = await w.editor.flush();
-      await update('collaboration', {
+      const started = await update('collaboration', {
         action: 'start',
         project: saved.id,
         revision: saved.revision,
         internet,
+        guestAI,
       });
+      if (started) allowGuests(false);
     } catch (e) {
       fail(message(e));
     } finally {
@@ -193,6 +240,13 @@ export function Collaboration({ w }: { w?: Workspace }) {
               </span>
             </div>
             {room.url && <Invitation key={room.id + ':' + room.generation} room={room} />}
+            <GuestAccess
+              value={room.guestAI}
+              disabled={!!locked}
+              change={(allowed) =>
+                void update('collaboration', { room: room.id, action: 'providers', guestAI: allowed })
+              }
+            />
             <section aria-label={ui('Participants')}>
               <div className="sf-line">
                 <Users />
@@ -304,11 +358,12 @@ export function Collaboration({ w }: { w?: Workspace }) {
                 </label>
               ))}
             </fieldset>
+            <GuestAccess value={guestAI} disabled={!!locked} change={allowGuests} />
             <div className="sf-info">
               <b>{ui('Only invite people you trust.')}</b>
               <p>
                 {ui(
-                  'Anyone with the link and code can see the whole design, including Human only pages, edit and export it, upload files and use your enabled AI providers. Requests can spend your allowance.',
+                  'Anyone with the link and code can read, edit and export the whole design, including Human only pages, and upload files.',
                 )}
               </p>
             </div>

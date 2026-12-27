@@ -43,11 +43,11 @@ export function ScopeName({ scope }: { scope: Scope }) {
   const layer =
     key && Object.hasOwn(widgetNames, key) ? ui(widgetNames[key as keyof typeof widgetNames]) : scope.detail;
   const title = scope.screen ? ui(screenInfo[scope.screen].name) : scope.title;
-  if (scope.kind === 'cards' && scope.detail) {
+  if ((scope.kind === 'cards' || (scope.kind === 'section' && scope.layer)) && scope.detail) {
     return (
-      <span className="chat-location" title={title + ' › ' + scope.detail}>
+      <span className="chat-location" title={title + ' › ' + scope.detail} data-layer={scope.kind === 'section' || undefined}>
         <small className="cx-cut">
-          {ui('Canvas')} · {title}
+          {ui(scope.kind === 'cards' ? 'Canvas' : 'Game UI')} · {title}
         </small>
         <b>{scope.detail}</b>
       </span>

@@ -17,6 +17,8 @@ The React interface lives in [src/](studio-template/src/). Shared design logic a
 | Area | Entry points |
 | --- | --- |
 | App shell and saved projects | [App.tsx](studio-template/src/App.tsx) · [Studio.tsx](studio-template/src/projects/Studio.tsx) · [workspace.ts](studio-template/src/projects/workspace.ts) |
+| Shared editing and guest access | [collaboration.mjs](studio-template/projects/collaboration.mjs) · [shared-plan.mjs](studio-template/projects/shared-plan.mjs) · [Sharing.tsx](studio-template/src/projects/Sharing.tsx) · [Collaboration.tsx](studio-template/src/projects/Collaboration.tsx) · [browser checks](studio-template/scripts/check-collaboration.mjs) |
+| Game UI in saved projects | [ScreenDesigns.tsx](studio-template/src/projects/ScreenDesigns.tsx) · [ScreenEditor.tsx](studio-template/src/projects/ScreenEditor.tsx) · [ScreenStage.tsx](studio-template/src/projects/ScreenStage.tsx) · [ScreenInspector.tsx](studio-template/src/projects/ScreenInspector.tsx) · [screen-layout.mjs](studio-template/projects/screen-layout.mjs) |
 | Game Bible editor, tree and inspector | [GameBibleTab.tsx](studio-template/src/tabs/GameBibleTab.tsx) · [BibleNavigation.tsx](studio-template/src/projects/BibleNavigation.tsx) · [BibleDocuments.tsx](studio-template/src/projects/BibleDocuments.tsx) · [bible-documents.mjs](studio-template/projects/bible-documents.mjs) |
 | Split editors | [BiblePanes.tsx](studio-template/src/projects/BiblePanes.tsx) · [paneLayout.ts](studio-template/src/projects/paneLayout.ts) · [bible-panes.css](studio-template/src/projects/bible-panes.css) · [browser checks](studio-template/scripts/check-bible-panes.mjs) |
 | Document relationships and map | [document-graph.mjs](studio-template/projects/document-graph.mjs) · [document-layout.mjs](studio-template/projects/document-layout.mjs) · [BibleMap.tsx](studio-template/src/projects/BibleMap.tsx) · [graph tests](studio-template/tests/document-graph.test.mjs) |
@@ -34,6 +36,8 @@ The React interface lives in [src/](studio-template/src/). Shared design logic a
 ## Preserve the workflow
 
 - Game Bible and Canvas share design records. Keep IDs, links and references stable when moving or renaming content. A new project can start without a story, sample content, engine or account.
+- [Game UI](docs/guide.md#prototype-a-menu-in-game-ui) stores optional layouts on Interface sections. Keep logical pixel bounds, stable layer IDs, preview destinations, task targets and image provenance across saves, merges and backups. Render the preview, PNG and comparison from the same canvas. Keep the connected Hotaru HUD and live captures separate. Chat uses reviewed layer IDs and PNG candidate IDs. The generated Markdown reference is read-only.
+- [Collaboration](docs/guide.md#work-with-a-teammate) shares a whole design with trusted human editors. Guest provider access starts off per room. Keep the host switch enforced in the service, cancel in-flight guest requests on revocation and preserve offline planning, editing and the host's sessions. Keep the guest route allowlist, per-generation approval and shared chat isolation. Use loopback and simulated providers for tests.
 - The [document tree and map](docs/guide.md#organize-game-bible-documents) use the same graph. A missing `parentId` follows wiki links, `null` pins a top-level page and an ID pins a parent. Keep extra references as cross-links. Moving a document preserves its Markdown path, prose and visibility. Check cycles, deletion, undo and links to Human only pages.
 - [Split editors](docs/guide.md#split-the-editor) share one saved plan. Keep the editor DOM keyed by pane, scope section and heading IDs to that pane and route Chat and the inspector through the active selection. Check two views of the same page for undo and paste. Browser layout preferences must exclude document text and cannot change the project revision.
 - Update saved plans through the existing change and revision checks. Keep older projects readable. Test save, reopen and undo for changes to stored data. Preserve external Markdown edits and surface conflicts before overwriting either version. Generate game-folder instructions in `projects/markdown-pages.mjs`.
@@ -51,6 +55,7 @@ From `studio-template/`, run `npm test` for the Node tests and `npm run build` f
 | Changed area | Useful checks |
 | --- | --- |
 | Saved projects and folders | `blank-project`, `project-menu`, `history` |
+| Saved screen layouts, layers and collaboration | `screen-layout`, `collaboration`, `project-agent`, `chat-access`, `review` |
 | Markdown, documents, tags and sync | `documents`, `document-graph`, `bible-panes`, `outlines`, `markdown`, `bible-images`, `design-workspace` |
 | Shared records and visibility | `boards`, `design-objects`, `design-context`, `project-agent` |
 | Chat, permissions, assets and account metadata | `chat`, `chat-access`, `chat-recovery`, `assets`, `providers`, `session`, `usage` |

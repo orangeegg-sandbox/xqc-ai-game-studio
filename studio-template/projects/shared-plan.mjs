@@ -1,4 +1,5 @@
 import { planSchema } from './model.mjs';
+import { emptyScreen } from './screen-layout.mjs';
 
 // Three-way merge for JSON design records. The authority is still store.save:
 // every merged draft goes back through the ordinary revision and schema checks.
@@ -76,6 +77,8 @@ export function mergePlans(base, mine, shared, choices = []) {
   function visit(old, local, remote, label, key) {
     if (equal(local, remote) || equal(old, local)) return remote;
     if (equal(old, remote)) return local;
+    // Two editors can add the very first layers to the same legacy screen.
+    if (key === 'layout' && !old && local?.layers && remote?.layers) old = emptyScreen();
     if (
       key === 'text' &&
       [old, local, remote].every((v) => typeof v === 'string') &&

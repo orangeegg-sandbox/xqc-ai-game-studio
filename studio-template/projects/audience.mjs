@@ -1,6 +1,7 @@
 import { valueLinks } from './values.mjs';
 import { visibleTags } from './tags.mjs';
 import { sectionImages, visibleImageText } from './markdown-images.mjs';
+import { screenImages } from './screen-layout.mjs';
 // This is an outbound view, never a draft to save. Human browsing, backups
 // and local search always use the complete plan. Identity, not a title match,
 // determines which items and linked copies belong to the same design.
@@ -82,7 +83,11 @@ export function visibility(p) {
         }
       }
     }
-  for (const s of p.sections) if (hidden.has(s.id)) for (const m of sectionImages(s)) protect(m.blob);
+  for (const s of p.sections)
+    if (hidden.has(s.id)) {
+      for (const m of sectionImages(s)) protect(m.blob);
+      for (const blob of screenImages(s.layout)) protect(blob);
+    }
   for (const s of p.scenes) if (hidden.has(s.id)) protect(s.image);
   for (const a of p.assets ?? [])
     if (hidden.has(a.id)) {
@@ -93,19 +98,27 @@ export function visibility(p) {
     for (const id of [...r.sections, ...r.scenes]) inherit(r.id, id);
     if (hidden.has(r.id)) for (const v of r.versions) protect(v.blob);
   }
-  // Do not offer an annotated copy as an alternative way to send a
-  // protected original through the library.
-  const layers = p.boards.flatMap((b) => b.cards.flatMap((c) => (c.attachments ?? []).filter((a) => a.base)));
-  if (media.size && layers.length) {
+  // Protect both annotated copies and flattened layout previews, including
+  // copies of copies, if an original is marked private after the fact.
+  if (media.size) {
     const copies = new Map();
-    for (const a of layers) {
-      if (!copies.has(a.base)) copies.set(a.base, []);
-      copies.get(a.base).push(a.blob);
+    function copy(base, blob) {
+      if (!copies.has(base)) copies.set(base, []);
+      copies.get(base).push(blob);
     }
+    for (const b of p.boards)
+      for (const c of b.cards) for (const a of c.attachments ?? []) if (a.base) copy(a.base, a.blob);
+    for (const r of p.reviews)
+      for (const v of r.versions) for (const blob of v.layoutInputs ?? []) copy(blob, v.blob);
     for (const key of media) for (const copy of copies.get(key) ?? []) protect(copy);
   }
   for (const t of p.tasks ?? []) {
     inherit(t.id, t.target?.id);
+    if (t.target?.kind === 'section' && t.target.layer) {
+      const screen = p.sections.find((s) => s.id === t.target.id);
+      const layer = screen?.layout?.layers.find((l) => l.id === t.target.layer);
+      if (layer?.blob && media.has(layer.blob)) hidden.add(t.id);
+    }
     for (const id of t.sourceCards ?? []) inherit(t.id, id);
   }
   for (const d of p.intelligence?.decisions ?? [])
@@ -154,6 +167,12 @@ export function agentPlan(p, policy = visibility(p)) {
       ...s,
       text: visibleImageText(s.text, media),
       media: s.media?.filter((m) => !media.has(m.blob)),
+      layout: s.layout && {
+        ...s.layout,
+        layers: s.layout.layers
+          .filter((l) => !media.has(l.blob))
+          .map((l) => (l.target && !visible(l.target) ? { ...l, target: null } : l)),
+      },
       object: s.object && !visible(s.object.asset) ? { ...s.object, asset: null } : s.object,
     })),
     boards: p.boards.filter(keep).map((b) => ({

@@ -400,7 +400,9 @@ export function DocumentTree({
           </div>
           <span>
             <i />
-            {local?.plan.name ?? ui('Synced from Canvas')}
+            <span className="truncate" title={local?.plan.name}>
+              {local?.plan.name ?? ui('Synced from Canvas')}
+            </span>
           </span>
         </div>
       )}

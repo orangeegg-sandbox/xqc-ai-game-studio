@@ -24,7 +24,8 @@ import { findVersion, tagNames } from './sprite-sheet.mjs';
 import { hudScreen } from './hud.mjs';
 import { screenInfo } from './hud-screens.mjs';
 import { overviewFields, sectionText } from './project-context.mjs';
-import { assetMedia, chooseAssetVersion, mediaEdit, editMedia } from './asset-edits.mjs';
+import { assetMedia, chooseAssetVersion, mediaEdit, editMedia, reviewedVersion } from './asset-edits.mjs';
+import { emptyScreen, layerLimit, makeLayer, maxFrame, minLayer } from './screen-layout.mjs';
 
 const name = z.string().trim().min(1).max(150);
 const text = z.string().trim().max(2200);
@@ -32,7 +33,42 @@ const ref = z.string().max(40);
 const sceneKind = z.enum(['story', 'explore', 'choice', 'rest', 'combat', 'ending']);
 const propertyInput = z.strictObject({ object: ref, name: z.string().trim().min(1).max(64) });
 const valueInputs = z.array(propertyInput).min(1).max(8);
+const bounds = z.strictObject({
+  x: z.int().min(0).max(maxFrame),
+  y: z.int().min(0).max(maxFrame),
+  width: z.int().min(minLayer).max(maxFrame),
+  height: z.int().min(minLayer).max(maxFrame),
+});
+const caption = z.string().trim().min(1).max(500);
+const ink = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const operation = z.union([
+  z.strictObject({
+    tool: z.literal('addLayer'),
+    screen: ref,
+    name: name.max(100),
+    bounds: bounds.nullable(),
+    content: z.union([
+      z.strictObject({ kind: z.literal('text'), text: caption }),
+      z.strictObject({ kind: z.literal('button'), text: caption, target: ref.nullable() }),
+      z.strictObject({ kind: z.literal('meter'), value: z.int().min(0).max(100) }),
+      z.strictObject({ kind: z.literal('panel') }),
+      z.strictObject({ kind: z.literal('image'), asset: ref, version: ref }),
+    ]),
+  }),
+  z.strictObject({
+    tool: z.literal('editLayer'),
+    screen: ref,
+    layer: ref,
+    change: z.union([
+      z.strictObject({ bounds }),
+      z.strictObject({ text: caption }),
+      z.strictObject({ target: ref.nullable() }),
+      z.strictObject({ value: z.int().min(0).max(100) }),
+      z.strictObject({ fill: ink }),
+      z.strictObject({ color: ink }),
+      z.strictObject({ fontSize: z.int().min(8).max(200) }),
+    ]),
+  }),
   mediaEdit,
   z.strictObject({
     tool: z.literal('editOverview'),
@@ -235,6 +271,7 @@ export const projectAnswer = z.strictObject({
   operations: operations.nullable(),
 });
 export const projectPrompt = [
+  'For Game UI use addLayer on an interface section ID with layout, or @object after creating an interface object. Bounds use whole pixels inside the frame, or null for automatic placement. For a new screen use 1280×720. Image layers use a listed PNG asset and version ID. A button target is another interface section ID or null. Use editLayer on a listed unlocked layer ID, preferably layout.selected for "this layer". Change one property or bounds per operation. Never infer unlisted layers or claim an engine change.',
   'Use editMedia with an asset ID, a listed version ID and one change to make a new local candidate. PNG images and sprites support resize (width,height), crop (x,y,width,height), mirror (axis horizontal or vertical), tint (color #RRGGBB,percent). WAV supports volume (percent) or trim (startMs,endMs). A static GLB supports scale (percent). Never guess an ambiguous version. The original and export choice stay intact unless the user explicitly asks to select @version.',
   'If project.overview is present use editOverview for the shared pitch, audience, platform, core loop (core), scope, budget or playtest question. Do not replace truncated fields. These are distinct from document sections.',
   'When grouping Canvas ideas into the Game Bible, preserve the original cards. Write the agreed content as Markdown in a document. Use linkBoard with board and section IDs and enabled=true to link the board directly to a section, or pin to show the section as a reference card. A summarised source is not automatically kept in sync. Never promote, remove or change the source cards unless requested. An excerpt is partial. Compare board.cardCount with the included cards before claiming coverage of the entire board.',
@@ -439,9 +476,9 @@ export function proposeProject(
     );
     return (f.id ??= makeId());
   }
-  const change = (kind, id, title, detail, action = 'add') =>
+  const change = (kind, id, title, detail, action = 'add', tab = tabFor[kind]) =>
     changes.push({
-      tab: tabFor[kind],
+      tab,
       kind,
       id,
       title,
@@ -1341,6 +1378,92 @@ export function proposeProject(
         }
         draft.times.fill(op.ms, op.clip * 8 + op.from - 1, op.clip * 8 + op.to);
         change('animation', op.version, tag, op.from + '–' + op.to + ' · ' + op.ms + ' ms', 'edit');
+        break;
+      }
+      case 'addLayer':
+      case 'editLayer': {
+        const screen = resolve(op.screen, 'section');
+        const reviewed = scope.rows.find((r) => r.id === screen.id && r.kind === 'section')?.layout;
+        requireEdit(
+          screen.object?.kind === 'interface' && (reviewed || screen.id === latestObject),
+          'Choose an interface in the reviewed context.',
+        );
+        const frame = (screen.layout ??= emptyScreen());
+        function destination(key) {
+          if (key === null) return null;
+          const dest = resolve(key, 'section');
+          requireEdit(
+            dest.object?.kind === 'interface' && dest.id !== screen.id,
+            'Choose a different interface.',
+          );
+          return dest.id;
+        }
+        function position(bounds) {
+          requireEdit(
+            bounds.x + bounds.width <= frame.width && bounds.y + bounds.height <= frame.height,
+            'Keep every layer inside the screen.',
+          );
+          return bounds;
+        }
+        let layer, detail;
+        if (op.tool === 'addLayer') {
+          requireEdit(frame.layers.length < layerLimit, 'Layer limit reached');
+          const data = op.content;
+          let source;
+          if (data.kind === 'image') {
+            source = reviewedVersion(resolve(data.asset, 'asset'), data.version, scope, policy);
+            requireEdit(source.format === 'png', 'Choose a reviewed PNG image.');
+          }
+          layer = makeLayer(frame, data.kind, op.name, source?.blob, false, makeId());
+          if (op.bounds) Object.assign(layer, position(op.bounds));
+          if (data.text) layer.text = data.text;
+          if (data.kind === 'button') layer.target = destination(data.target);
+          if (data.kind === 'meter') layer.value = data.value;
+          frame.layers.push(layer);
+          detail = [
+            layer.kind,
+            layer.text,
+            source?.name,
+            layer.value !== undefined && layer.value + '%',
+            layer.target && resolve(layer.target, 'section').title,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+        } else {
+          layer = frame.layers.find((l) => l.id === op.layer);
+          requireEdit(
+            layer &&
+              !layer.locked &&
+              !layer.hidden &&
+              reviewed?.layers.some((l) => l.id === op.layer) &&
+              !policy.media.has(layer.blob),
+            'Choose an unlocked layer in the reviewed screen.',
+          );
+          const [key, value] = Object.entries(op.change)[0];
+          if (key === 'bounds') {
+            detail = layer.x + ', ' + layer.y + ' · ' + layer.width + '×' + layer.height + ' →';
+            Object.assign(layer, position(value));
+          } else {
+            requireEdit(Object.hasOwn(layer, key), 'Choose a property supported by this layer.');
+            let next = value;
+            if (key === 'target') {
+              requireEdit(!policy.hidden.has(layer.target), 'Choose a visible destination.');
+              next = destination(value);
+            }
+            const label = (v) =>
+              key === 'target' ? (plan.sections.find((s) => s.id === v)?.title ?? '—') : String(v);
+            detail = key + ' · ' + label(layer[key]) + ' → ' + label(next);
+            layer[key] = next;
+          }
+        }
+        change(
+          'section',
+          screen.id,
+          screen.title + ' · ' + layer.name,
+          detail + ' · ' + layer.x + ', ' + layer.y + ' · ' + layer.width + '×' + layer.height,
+          op.tool === 'addLayer' ? 'add' : 'edit',
+          'ui-hud',
+        );
         break;
       }
       case 'caption': {

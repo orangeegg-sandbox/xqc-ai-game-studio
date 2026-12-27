@@ -18,6 +18,7 @@ export type Room = {
   self?: string;
   url?: string;
   internet?: boolean;
+  guestAI: boolean;
   expires: number;
   generation?: number;
   members: Participant[];

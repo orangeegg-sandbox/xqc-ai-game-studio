@@ -80,6 +80,7 @@ export interface GameBibleTabProps {
   masterMuted: boolean;
   onJumpToCanvasNode: (nodeId: string) => void;
   onPlacement?: (id: string) => void;
+  onScreen?: (id: string) => void;
   onAddToReviewQueue: (item: {
     targetId: string;
     targetName: string;
@@ -1187,7 +1188,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
 type EditorProps = GameBibleTabProps & { pane: Pane; workspace: ReturnType<typeof useBibleWorkspace> };
 function BibleEditor({
   dataset, local, hideDirection, activeGame, currentTab, darkMode, masterMuted, onJumpToCanvasNode,
-  onPlacement, onAddToReviewQueue, dockedMode = false, onExpandFullPage, onCloseDocked, pane, workspace,
+  onPlacement, onScreen, onAddToReviewQueue, dockedMode = false, onExpandFullPage, onCloseDocked, pane, workspace,
 }: EditorProps) {
   const ui = useText();
   const hideCanvasLink = currentTab === 'canvas';
@@ -2879,9 +2880,10 @@ function BibleEditor({
 
               {local && linked && <BoardLinks local={local} from="section" id={section.id} open={onJumpToCanvasNode}/>}
 
-              {local&&local.plan.sections.find(s=>s.id===section.id)?.object&&<ObjectBadge w={local} preview={objectMedia[section.id]} section={local.plan.sections.find(s=>s.id===section.id)!} open={onJumpToCanvasNode} onPlacement={onPlacement}/>}
+              {local&&local.plan.sections.find(s=>s.id===section.id)?.object&&<ObjectBadge w={local} preview={objectMedia[section.id]} section={local.plan.sections.find(s=>s.id===section.id)!} open={onJumpToCanvasNode} onPlacement={onPlacement} onScreen={onScreen}/>}
               {local && section.markdown ? (
                 <BibleMarkdown key={bibleMode} id={domId(section.id)} title={section.title} mode={bibleMode} doc={section.markdown}
+                  active={focusedSectionId===section.id || activeSectionId===section.id}
                   images={{ id: local.id, notify: local.notify, urls }}
                   inline={(text) => renderWikiLinkedContent(text, wikiDocRefs, handleOpenDoc, darkMode, true)}
                   onChange={(text) => changeMarkdown(section.id, text)}

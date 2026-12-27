@@ -190,6 +190,25 @@ export function retainLinks(plan, previous) {
   // If an item was explicitly removed elsewhere, its instances become
   // editable notes. A project import with missing IDs is rejected instead.
   if (previous) {
+    // A removed or reclassified interface leaves a usable, unlinked button.
+    const screens = new Set(plan.sections.filter((s) => s.object?.kind === 'interface').map((s) => s.id));
+    const detached = (l) => l.target && !screens.has(l.target);
+    if (plan.sections.some((s) => s.layout?.layers.some(detached))) {
+      plan = {
+        ...plan,
+        sections: plan.sections.map((s) =>
+          !s.layout?.layers.some(detached)
+            ? s
+            : {
+                ...s,
+                layout: {
+                  ...s.layout,
+                  layers: s.layout.layers.map((l) => (detached(l) ? { ...l, target: null } : l)),
+                },
+              },
+        ),
+      };
+    }
     const assetIds = new Set(plan.assets?.map((a) => a.id));
     if (plan.sections.some((s) => s.object?.asset && !assetIds.has(s.object.asset))) {
       plan = {

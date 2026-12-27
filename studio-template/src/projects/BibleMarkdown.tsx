@@ -40,6 +40,7 @@ export function BibleModes({ mode, change }: { mode: BibleMode | 'map'; change: 
 
 type Props = {
   id: string;
+  active?: boolean;
   images: BibleImages;
   title: string;
   mode: BibleMode;
@@ -55,6 +56,7 @@ const limit = 65536;
 
 export function BibleMarkdown({
   id,
+  active,
   images,
   title,
   mode,
@@ -68,7 +70,7 @@ export function BibleMarkdown({
   const ui = useText();
   const [split, show] = useState(true);
   const writing = useRef<HTMLDivElement>(null);
-  const [mounted, mount] = useState(false);
+  const [mounted, mount] = useState(!!active);
   // On long documents render static blocks first. Once a section is near
   // the viewport, retain its editor and native undo history for this visit.
   useEffect(() => {

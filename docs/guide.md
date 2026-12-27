@@ -6,6 +6,7 @@
 | --- | --- |
 | Make my first plan | [Start Studio](#start-studio) · [Saved projects](#start-a-saved-project) · [Write and format](#write-directly-in-game-bible-and-canvas) |
 | Work with a teammate | [Host and join](#work-with-a-teammate) · [Concurrent edits and shared AI](#edit-and-play-together) |
+| Design a menu | [Create and link screens](#prototype-a-menu-in-game-ui) · [Edit layers with Chat](#edit-a-layout-in-chat) |
 | Organise my work | [Document tree and map](#organize-game-bible-documents) · [Split the editor](#split-the-editor) · [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
 | Work outside Studio | [Markdown files](project-files.md) · [Split a page](project-files.md#split-a-long-overview) · [Tags](project-files.md#organise-with-tags) · [Claude Code sessions](project-files.md#resume-in-claude-code) |
 | Design on Canvas | [Racing game](#design-a-game-without-a-story) · [Village sketch](#sketch-a-village-and-discuss-it-on-canvas) · [World and routes](#walk-a-world-and-check-design-decisions) |
@@ -59,7 +60,7 @@ Try one small design decision first. In Game Bible, write “The player can see 
 - **Game Bible** opens the full-page editor for your saved project. Organise requirements into documents and sections. Use **Preview** to read or cite text. The separate panel icon beside Game Bible opens the same document alongside another workspace.
 - **Canvas** shows the visual references for your design. Use **New Board** for a top-level board or **+** beside an existing board for a child. Click empty space to add a card. **Link to Game Bible** connects a board to one or more sections. A section can also open or create its own board.
 - **Assets → Asset library** links design briefs, image, sprite, static GLB and audio candidates to scenes and Bible sections. **Character sprites** edits and exports PNG sheets, JSON timings and layered Aseprite documents. Start at **Character sprites → New character** to trace or import your own artwork.
-- **Game UI → [New screen](studio-plan/evidence/project-ui-empty.png)** creates an **Interface** in Game Bible. Add a reference, pin the design to Canvas or start a comparison. Connected Hotaru projects also have a dedicated editor for screen layouts, layers and in-game previews.
+- **Game UI → [New screen](studio-plan/evidence/project-ui-empty.png)** creates an **Interface** in Game Bible. [Compose layers and preview navigation](#prototype-a-menu-in-game-ui), pin the design to Canvas or compare the draft with its reference. Connected Hotaru projects have a [dedicated in-game editor](#design-the-game-interface).
 - **Animations** edits the timing of saved sprites and exports new layered Aseprite versions. In Hotaru, preview the chosen frame on the actual stage.
 - **Sounds → [New sound](studio-plan/evidence/project-audio-empty.png)** creates an audio asset shared with **Assets**. Import a clip or preview a local preset in **Sounds Lab** and save a WAV. The seven-event mixer opens for compatible Hotaru projects and existing saved mixes.
 - **Tasks** saves a four-column board with links to reviews, UI layers, designs, scenes, clips and sounds. **Queue → Copy notes to Tasks** keeps the text in the project. Attachment previews and the manual queue stay in the browser session.
@@ -70,11 +71,34 @@ Try one small design decision first. In Game Bible, write “The player can see 
 - **Chat** shows the selection and project excerpts for each message. Use **Local planner** offline or choose **Codex**, **Claude Code**, **Antigravity (AGY)** or **DeepSeek API** for a model response. Review linked changes across tabs, rehearse a route before approval, or use Auto for supported edits. Chat can also propose Hotaru UI drafts and a specific change to the ferry crate.
 - **Last Lantern** and **Space Hoops** are the original temporary demos. Opening a tab in a saved project never adds those games’ screens, tracks or artwork. See the [original gallery](upstream-gallery.md) for the prototype designs.
 
+## Prototype a menu in Game UI
+
+In a saved project, create **Ticket counter** and **Ferry gate** using **Game UI → New screen**. Give each a short description of the player's next action. The screens are Game Bible sections. Rename one in Game Bible and its name changes here too. Opening Layout or Preview alone leaves a blank project untouched.
+
+![Ferry gate in Layout. The button layer opens Ticket counter.](studio-plan/evidence/screen-layout.png)
+
+1. On **Ticket counter**, use **Start layout → Text** and type `Choose a ticket` in **Display text**. Return to **Ferry gate**. In [Reference](studio-plan/evidence/project-ui-owned.png), upload a picture with **Add reference**, then choose **Use as background** for a locked, full-frame copy. You can also start with a blank layout. **Image** accepts local uploads, reference art and library versions.
+2. In **Layout**, add a panel, a text label, a meter or a button. Drag a layer to move it. Drag its corner to resize. The arrow keys move a focused layer by one pixel, or ten with **Shift**. Use the inspector for exact values, colour, opacity, visibility, locking, duplication and stacking order. Undo and redo use Studio's project history.
+3. Select the button and enter `Buy a ticket`. Set **Open screen → Ticket counter**. In **Preview**, click the button, then the back arrow. This tests navigation within Studio. It does not run game logic or change engine files.
+4. Choose [Compare draft](studio-plan/evidence/screen-compare.png) to save the reference as A and a clean layout picture as B. With no reference, add A in Compare. Annotate the pair and use **Edit layout** to return. A changed draft adds a version and keeps earlier marks. **Reference → Compare** also accepts your own gameplay screenshot. **Export PNG** downloads the current frame without editing handles.
+
+The editor supports 64 layers per screen and frame dimensions from 240 to 1,920 pixels. Select the frame size below the canvas to edit the background or resize all layers. In a narrow workspace, use the screen selector above the canvas and the layer selector below. The same layout is saved in project backups. Keep the backup if you need to edit the layers again.
+
+Use **Open in Game UI** on an Interface in Game Bible to return to the design. To follow up on a control, select it and choose **Create task** in the inspector. **Tasks → Open linked item** returns to the same layer, even after a rename. A deleted layer makes that link unavailable.
+
+### Edit a layout in Chat
+
+Choose **Local planner → Plan → Project access → Edit project** with a screen selected. Try `Add button "Continue"`. Approve the proposal, select the new button and try `Set layer text to "Board the ferry"`. Check the screen and layer in the Chat selection before sending. **Ask** with editing enabled and **Plan** require review. **Auto** applies supported layer changes directly.
+
+With project access, a connected model can also propose placement, colours, type size, meter values, links and existing PNG candidates. It receives a bounded description of visible layers. To discuss the pixels, explicitly attach an image or use Compare. Locked layers must be unlocked in Studio. **Human only** excludes the screen from agent context. Marking source artwork private also protects linked draft pictures. The generated section of the [Markdown page](project-files.md) describes visible layers and is edited through Studio.
+
 ## Work with a teammate
 
 Sharing starts off. A host can share one saved project with up to 12 guests for up to 12 hours. Keep the host's Node service running. You can reload the host tab or move to another workspace while someone else writes.
 
-**Before inviting someone**, check the project and its enabled providers. Every participant can read, edit, remove and export design records, including **Human only** pages. That setting excludes material from Studio's AI context. It does not hide it from people. Guests can send prompts, approve proposals and spend your provider allowance. Make a backup first if you want a recovery point.
+**Before inviting someone**, check the project and consider exporting a backup. Every participant can read, edit, remove and export design records, including **Human only** pages. That setting excludes material from Studio's AI context. Teammates can still see it.
+
+**Guest AI access** starts off for each session. Guests can edit, upload files, run Local planner and approve shared proposals. Only the host can enable access when starting a session or later in **Participants**. This lets everyone in that session use enabled chat and image providers against the host's allowance. Generating an image still takes an explicit click. Turning the switch off cancels pending guest provider requests and clears their connections. The host's own connections stay active. Work already processed may still count towards usage.
 
 1. Open a saved project and choose [**Settings → Collaboration**](studio-plan/evidence/settings.png).
 2. Pick [**This computer only** or **Internet**](studio-plan/evidence/collaboration-start.png). The first option works in another browser on the host. For **Internet**, install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) on the host and make sure `cloudflared --version` works. Restart Studio after installing it. No router changes are needed.
@@ -87,7 +111,7 @@ Internet sessions use a [Cloudflare Quick Tunnel](https://developers.cloudflare.
 
 ### Edit and play together
 
-- **Game Bible, Canvas and Tasks** save to the host. Each browser keeps its own selection and layout. Studio merges independent edits by record ID. Content appears after saving. Overlapping edits open a [side-by-side review](studio-plan/evidence/collaboration-conflict.png). Pick a version for each conflict and choose **Apply choices**. If linked records cannot be merged safely, **Export draft** before reopening. Undo skips edits that would overwrite a teammate's changes.
+- **Game Bible, Canvas, Game UI and Tasks** save to the host. Each browser keeps its own selection and workspace layout. Studio merges independent edits by record ID. Content appears after saving. Overlapping edits open a [side-by-side review](studio-plan/evidence/collaboration-conflict.png). Pick a version for each conflict and choose **Apply choices**. If linked records cannot be merged safely, **Export draft** before reopening. Undo skips edits that would overwrite a teammate's changes.
 - **Assets** accepts images, audio and static GLB files. The same project size limits apply. The guest service also limits uploads and chat request bodies to 128 MB per joined session. The host handles native tool windows, engine connections, external Markdown conflict review and project deletion.
 - **Shared chat** starts a fresh conversation. Guests see it by default. The host can switch to it from the Chat header. Messages and attachments in this conversation are visible to all participants and remain in the host's project history. Other host conversations, native transcripts, folder paths, account settings and usage stay private. Provider and model selection, [project access](#give-chat-project-access), approvals and one-click generation still apply. A temporary DeepSeek key stays with its original browser session.
 - **Preview → Play story preview** runs a Three.js snapshot in the guest browser if the project has a start scene. Launch it again for later edits. [Engine files](#plan-a-scene-and-hand-it-to-another-agent) also provides downloads. A hosted session does not synchronise native engine folders or stream the host's game.
@@ -422,6 +446,7 @@ npm run check:workspace
 npm run check:usage
 npm run check:chat-access
 npm run check:collaboration
+npm run check:screen-layout
 ```
 
 Use `npm run preview` to open [the built preview](http://127.0.0.1:4173/). Keep the security headers in the Vite config if you use a different local server. Run `npm run check:document-graph` for the tree, inspector and map, or `npm run check:chat-recovery` for conversations interrupted by project changes. The [contributor guide](../AGENTS.md#verify-and-hand-off), [scripts](../studio-template/package.json) and [test history](studio-plan/progress.md) describe other checks. Some checks require the external RPG, Aseprite, Blender or a game engine.

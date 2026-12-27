@@ -11,6 +11,7 @@ import { taskSchema } from './targets.mjs';
 import { soundsSchema } from './sounds.mjs';
 import { z } from 'zod';
 import { hudScreen, hudWidth, hudWorkspace } from './hud.mjs';
+import { layerLimit, screenLayout, screenImages } from './screen-layout.mjs';
 
 export const id = z.uuid();
 export const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -67,6 +68,7 @@ const board = z.strictObject({
 const section = z.strictObject({
   id,
   object: objectSchema.optional(),
+  layout: screenLayout.optional(),
   title,
   text: z.string().max(65536),
   document: id.optional(),
@@ -128,6 +130,8 @@ const imageVersion = z.strictObject({
   side: z.enum(['A', 'B']),
   label: title,
   source: z.enum(['reference', 'manual', 'capture']),
+  // A composed UI draft remembers its image inputs for Human only filtering.
+  layoutInputs: z.array(hash).max(layerLimit).optional(),
   captureId: id.nullable(),
   created: z.number().int().nonnegative(),
 });
@@ -311,8 +315,16 @@ export const planSchema = z
     }
     ids(p.tags ?? []);
     checkTags(p, check);
+    const screens = new Set(p.sections.filter((s) => s.object?.kind === 'interface').map((s) => s.id));
     for (const section of p.sections) {
       check(!section.document || docs.has(section.document), 'Missing document');
+      if (section.layout) {
+        check(screens.has(section.id), 'A layout requires an interface.');
+        ids(section.layout.layers);
+        for (const l of section.layout.layers)
+          if (l.target)
+            check(l.target !== section.id && screens.has(l.target), 'Missing destination screen.');
+      }
       ids(section.media ?? []);
       ids(section.object?.properties.filter((f) => f.id) ?? []);
     }
@@ -429,6 +441,9 @@ export const planSchema = z
       );
       ids(r.versions);
       ids(r.notes);
+      for (const v of r.versions)
+        if (v.layoutInputs)
+          check(v.source === 'manual' && v.side === 'B' && !v.captureId, 'Invalid layout preview.');
       const versions = new Map(r.versions.map((v) => [v.id, v]));
       const notes = new Map(r.notes.map((n) => [n.id, n]));
       check(!r.target || versions.get(r.target)?.side === 'A', 'Missing reference');
@@ -458,6 +473,7 @@ export function imagesOf(plan) {
         b.cards.flatMap((c) => [c.image, ...(c.attachments ?? []).flatMap((a) => [a.blob, a.base])]),
       ),
       ...plan.sections.flatMap((s) => sectionImages(s).map((m) => m.blob)),
+      ...plan.sections.flatMap((s) => screenImages(s.layout)),
       ...plan.scenes.map((s) => s.image),
       ...plan.reviews.flatMap((r) => r.versions.map((v) => v.blob)),
     ].filter(Boolean),

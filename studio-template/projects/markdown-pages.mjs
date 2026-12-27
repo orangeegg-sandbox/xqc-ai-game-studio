@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 import { agentPlan } from './audience.mjs';
+import { screenSummary } from './screen-layout.mjs';
 import { objectInfo, plainText } from './objects.mjs';
 import { assignTag, setTag, tagKey, tagName, tagsOf } from './tags.mjs';
 import { requireThat } from './files.mjs';
@@ -50,7 +51,8 @@ function details(s) {
       '\n',
     );
   const files = (s.media ?? []).map((m) => mdLink(m.name, '../../media/' + m.blob + '.png'));
-  return [bullets, table, properties, ...files].filter(Boolean).join('\n\n').replace(/\r\n?/g, '\n');
+  const layout = s.layout && screenSummary(s).split('\n').map((row) => '    ' + row).join('\n');
+  return [bullets, table, properties, layout, ...files].filter(Boolean).join('\n\n').replace(/\r\n?/g, '\n');
 }
 
 function documentText(p, doc, sections) {

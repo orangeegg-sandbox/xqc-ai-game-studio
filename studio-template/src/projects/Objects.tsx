@@ -53,6 +53,7 @@ export function ObjectBadge({
   w,
   open,
   onPlacement,
+  onScreen,
   preview,
 }: {
   section: Section;
@@ -60,6 +61,7 @@ export function ObjectBadge({
   w: Workspace;
   open?: (id: string) => void;
   onPlacement?: (id: string) => void;
+  onScreen?: (id: string) => void;
 }) {
   const ui = useText(),
     object = section.object;
@@ -109,6 +111,12 @@ export function ObjectBadge({
           </dl>
         )}
         <div className="cx-wrap">
+          {object.kind === 'interface' && !w.usesHudEditor && onScreen && (
+            <button className="cx-use" onClick={() => onScreen(section.id)}>
+              <Link2 />
+              {ui('Open in Game UI')}
+            </button>
+          )}
           {refs.map((r) =>
             'card' in r ? (
               <button type="button" className="cx-use" key={r.card} onClick={() => open?.(r.card)}>
@@ -189,6 +197,7 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
         const s = next.sections.find((r) => r.id === section.id)!;
         s.title = title.trim();
         s.object = data;
+        if (data.kind !== 'interface') delete s.layout;
         id = section.id;
       } else if (action.mode === 'promote' && card && page) {
         const note = page.cards.find((c) => c.id === card.id)!;
@@ -241,7 +250,12 @@ function RecordEditor({ w, navigate, action }: { action: Exclude<ObjectAction, {
             <select
               aria-label={ui('Object type')}
               value={kind}
-              disabled={!!screen}
+              disabled={!!screen || !!section?.layout?.layers.length}
+              title={
+                section?.layout?.layers.length
+                  ? ui('Remove the screen layers before changing its type.')
+                  : undefined
+              }
               onChange={(e) => select(e.target.value as Category)}
             >
               {(Object.keys(objectKinds) as Category[]).map((k) => (

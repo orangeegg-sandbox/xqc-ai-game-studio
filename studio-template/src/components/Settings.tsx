@@ -80,17 +80,19 @@ export function Settings({
         <small>
           {ui('Changes apply to Studio on this browser. Project content stays in its original language.')}
         </small>
-        <button
-          className="sf-btn"
-          onClick={() => {
-            close();
-            providers.show(true);
-          }}
-        >
-          <SlidersHorizontal />
-          {ui('Providers')}
-          <ChevronRight className="push" />
-        </button>
+        {!providers.localOnly && (
+          <button
+            className="sf-btn"
+            onClick={() => {
+              close();
+              providers.show(true);
+            }}
+          >
+            <SlidersHorizontal />
+            {ui('Providers')}
+            <ChevronRight className="push" />
+          </button>
+        )}
         {(plugins || sharing.room) && (
           <button
             className="sf-btn"

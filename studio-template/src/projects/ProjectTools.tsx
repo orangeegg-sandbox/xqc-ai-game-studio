@@ -719,7 +719,7 @@ export function LocalReview({
 }: {
   local: Workspace;
   character: (blob: string) => void;
-  openHud: () => void;
+  openHud: (screen?: string) => void;
   back: () => void;
   jump: (type: 'section' | 'scene', id: string) => void;
   attach: () => void;
@@ -765,6 +765,15 @@ export function LocalReview({
         create={w.createReview}
         captureControls={(r) => (
           <>
+            {!w.usesHudEditor &&
+              !r.hudScreen &&
+              r.sections.length === 1 &&
+              !r.scenes.length &&
+              w.interfaces.some((s) => s.id === r.sections[0] && s.layout) && (
+                <button className="sf-btn" onClick={() => openHud(r.sections[0])}>
+                  {ui('Edit layout')}
+                </button>
+              )}
             {r.hudScreen && w.usesHudEditor && (
               <button
                 className="sf-btn"

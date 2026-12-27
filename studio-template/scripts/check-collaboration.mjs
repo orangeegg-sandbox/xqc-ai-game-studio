@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickChatAgent } from './studio-browser.mjs';
 import { createStore } from '../projects/store.mjs';
 import { emptyPlan } from '../projects/model.mjs';
 
@@ -88,6 +88,8 @@ await fixture(
     await click('Settings', header(page));
     await shot('settings');
     await click('Collaboration', dialog(page));
+    const guestAI = dialog(page).getByRole('switch', { name: 'Guest AI access' });
+    assert.equal(await guestAI.isChecked(), false);
     await shot('collaboration-start');
     await click('Host session', dialog(page));
     await page.getByLabel('Invite link', { exact: true }).waitFor({ timeout: 90000 });
@@ -281,6 +283,24 @@ await fixture(
     await saved(guest);
     assert.ok(read().assets[0].versions[0].blob);
     await click('Prompt & handoff', guest);
+    await dialog(guest).getByText('The host allows Local planner only.').waitFor();
+    assert.equal(await button('Generate with Codex', dialog(guest)).count(), 0);
+    await click('Close', dialog(guest));
+    await click('Studio chat', header(guest));
+    const chat = guest.locator('.sf-chat');
+    await chat.getByText('Local planner only').waitFor();
+    await chat.getByLabel('Chat message', { exact: true }).fill('Summarize the current project.');
+    await click('Send plan', chat);
+    await chat.locator('.chat-turn[data-status=answered]').waitFor();
+    assert.equal(calls.length, 0);
+    await click('Participants', header(page));
+    await guestAI.click();
+    await button('Chat model', chat).waitFor();
+    await dialog(page).getByRole('switch', { name: 'Guest AI access', checked: true }).waitFor();
+    await pickChatAgent(guest, 'codex');
+    await click('Close', dialog(page));
+    await click('Close chat', chat);
+    await click('Prompt & handoff', guest);
     await dialog(guest).getByLabel('Provider', { exact: true }).selectOption('codex');
     assert.equal(pictures, 0);
     await click('Generate with Codex', dialog(guest));
@@ -292,7 +312,6 @@ await fixture(
     console.log('Guest uploaded an image to the host asset library.');
 
     await click('Studio chat', header(guest));
-    const chat = guest.locator('.sf-chat');
     await chat.getByText('Shared chat', { exact: true }).waitFor();
     await click('Project access', chat);
     await click('Edit project', chat.locator('.ct-access-options'));
@@ -309,6 +328,11 @@ await fixture(
     await click('Shared chat', hostChat);
     await hostChat.locator('.chat-turn[data-status=updated]').waitFor();
     await click('Close chat', hostChat);
+    await click('Participants', header(page));
+    await guestAI.click();
+    await chat.getByText('Local planner only').waitFor();
+    await dialog(page).getByRole('switch', { name: 'Guest AI access', checked: false }).waitFor();
+    await click('Close', dialog(page));
     await click('Close chat', chat);
     console.log('Shared simulated AI request and approval passed.');
 
@@ -323,12 +347,43 @@ await fixture(
     await click('Close', dialog(guest));
     console.log('Sandboxed Three.js story ran in the guest browser.');
 
+    // Revoking the grant leaves the shared editor and offline proposals usable.
+    await click('Game UI', header(page).locator('nav'));
+    await click('New screen', page.locator('[data-project-screens]'));
+    await dialog(page).getByLabel('Screen name', { exact: true }).fill('Boarding pass');
+    await click('Create screen', dialog(page));
+    await save();
+    await click('Game UI', header(guest).locator('nav'));
+    await click('Start layout', guest.locator('.screen-design'));
+    await click('Studio chat', header(guest));
+    await chat.getByText('Local planner only').waitFor();
+    await click('Project access', chat);
+    await click('Edit project', chat.locator('.ct-access-options'));
+    await chat.getByLabel('Chat message', { exact: true }).fill('Add button "Show ticket"');
+    await click('Send plan', chat);
+    await click('Approve plan', chat);
+    await click('Close chat', chat);
+    await page.locator('.sl-layers').getByText('Show ticket', { exact: true }).waitFor();
+    await click('Show ticket', page.locator('.sl-layers'));
+    await page.getByLabel('Display text', { exact: true }).fill('Present ticket');
+    await save();
+    await click('Show ticket', guest.locator('.sl-layers'));
+    await guest.waitForFunction(
+      () => document.querySelector('.sl-inspector textarea')?.value === 'Present ticket',
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(pictures, 1);
+    console.log('Guest used the offline planner after revocation and edited the same screen as the host.');
+
     await click('Participants', header(guest));
     assert.equal(await button('Show code', guest).count(), 0);
     await click('Close', dialog(guest));
     await click('Toggle light or dark mode', header(page));
     await click('Participants', header(page));
     await dialog(page).locator('summary').click();
+    assert.equal(await dialog(page).getByText('Used Local planner', { exact: true }).count(), 2);
+    assert.equal(await dialog(page).getByText('Sent an AI request', { exact: true }).count(), 1);
+    await dialog(page).getByText('Edited a screen layout', { exact: false }).first().waitFor();
     await shot('collaboration-host');
     await click('Close', dialog(page));
     await click('Settings', header(page));
@@ -367,6 +422,7 @@ await fixture(
     await click('End session', dialog(page));
     await click('End now', dialog(page));
     await button('Host session', page).waitFor();
+    assert.equal(await guestAI.isChecked(), false);
     await page.goto(hostPath);
     await page.locator('article[data-bible]').first().waitFor();
     assert.equal(read().sections[0].text, 'Board the ferry at dawn.');

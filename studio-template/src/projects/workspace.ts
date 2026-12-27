@@ -57,6 +57,10 @@ export function useWorkspace(initial: Project) {
   );
   const interfaces = plan.sections.filter((section) => section.object?.kind === 'interface');
   const screenDesign = interfaces.find((section) => section.id === selectedScreen) ?? interfaces[0];
+  const [selectedLayer, selectScreenLayer] = useState(
+    () => new URLSearchParams(location.search).get('layer') ?? '',
+  );
+  const screenLayer = screenDesign?.layout?.layers.find((l) => l.id === selectedLayer)?.id ?? '';
   const contextPlan = useMemo(() => soundView(plan, project.connection) as Plan, [plan, project.connection]);
   const usesSoundMix = !!contextPlan.sounds;
   const [audioId, selectAudio] = useState(() => new URLSearchParams(location.search).get('audio') ?? '');
@@ -151,7 +155,11 @@ export function useWorkspace(initial: Project) {
     const matches = plan.reviews.filter((r) =>
       type === 'scene' ? r.scenes.includes(key) : r.sections.includes(key),
     );
-    const found = matches.find((r) => r.id === (rid || reviewId)) ?? matches[0];
+    const suitable =
+      reference && !rid
+        ? matches.filter((r) => r.versions.some((v) => v.id === r.target && v.blob === reference))
+        : matches;
+    const found = suitable.find((r) => r.id === (rid || reviewId)) ?? suitable[0];
     if (found) openReview(found.id);
     else {
       createReview({ [type]: key, reference });
@@ -212,6 +220,8 @@ export function useWorkspace(initial: Project) {
     assetLibrary,
     interfaces,
     screenDesign,
+    screenLayer,
+    selectScreenLayer,
     selectScreenDesign,
     usesSoundMix,
     usesHudEditor: !isGuest && !!(plan.hud || project.connection?.hud),
@@ -280,8 +290,12 @@ export function chatTarget(w: Workspace, tab: string): ChatTarget | undefined {
     ? (w.plan.reviews.find((r) => r.id === w.reviewId) ?? w.plan.reviews[0])
     : undefined;
   if (w.reviewOpen && !review?.hudScreen) return;
-  if (!review && tab === 'ui-hud' && !w.usesHudEditor)
-    return w.screenDesign ? { kind: 'section', id: w.screenDesign.id } : undefined;
+  if (!review && tab === 'ui-hud' && !w.usesHudEditor) {
+    const screen = w.screenDesign;
+    if (!screen) return;
+    const layer = screen.layout?.layers.find((l) => l.id === w.screenLayer && !l.hidden);
+    return { kind: 'section', id: screen.id, ...(layer ? { layer: layer.id } : {}) };
+  }
   if (review?.hudScreen || tab === 'ui-hud') {
     const screen = review?.hudScreen ?? w.hudScreen;
     const view = w.inGame && !review ? 'game' : 'draft';

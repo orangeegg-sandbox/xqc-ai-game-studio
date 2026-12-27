@@ -1,5 +1,21 @@
 import { useState } from 'react';
-import { BookOpen, Columns2, ImagePlus, PanelsTopLeft, Pencil, Pin, Plus, Scan } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Columns2,
+  ImagePlus,
+  Images,
+  LayoutPanelTop,
+  PanelsTopLeft,
+  Pencil,
+  Pin,
+  Play,
+  Plus,
+  Scan,
+} from 'lucide-react';
+import { emptyScreen, layerLimit } from '../../projects/screen-layout.mjs';
+import { makeLayer } from './screenDrawing';
+import ScreenEditor from './ScreenEditor';
 import { sectionText } from '../../projects/objects.mjs';
 import { linkedImage } from '../../projects/board-data.mjs';
 import { sectionImages } from '../../projects/markdown-images.mjs';
@@ -9,12 +25,32 @@ import { ImageInput, Picture } from './ui';
 import { AudienceToggle } from './DesignAccess';
 import { uid, type Section } from './api';
 import './assets.css';
+import './screen-layout.css';
 
 // A screen without an engine adapter is an ordinary Interface design in the
 // Game Bible. Its title, images, permissions and pins have one shared source.
 export default function ScreenDesigns({ w, openBible }: { w: Workspace; openBible: (id: string) => void }) {
   const ui = useText();
   const item = w.screenDesign;
+  const [mode, setMode] = useState<{ screen: string; tab: 'Reference' | 'Layout' | 'Preview' }>();
+  const view = (tab: 'Reference' | 'Layout' | 'Preview') => item && setMode({ screen: item.id, tab });
+  const [previous, trail] = useState<string[]>([]);
+  const tab = mode && mode.screen === item?.id ? mode.tab : item?.layout ? 'Layout' : 'Reference';
+  const [selected, select] = useState<string>();
+  function choose(id: string) {
+    w.selectScreenDesign(id);
+    w.selectScreenLayer('');
+    trail([]);
+    setMode(undefined);
+    select(undefined);
+  }
+  function jump(key: string, back = false) {
+    if (!item) return;
+    trail(back ? previous.slice(0, -1) : [...previous.slice(-49), item.id]);
+    setMode({ screen: key, tab: 'Preview' });
+    w.selectScreenDesign(key);
+    select(undefined);
+  }
   const create = (
     <button
       type="button"
@@ -26,18 +62,35 @@ export default function ScreenDesigns({ w, openBible }: { w: Workspace; openBibl
       {ui('New screen')}
     </button>
   );
+  const list = (
+    <div className="sl-screens">
+      <h4>
+        {ui('Screens')} · {w.interfaces.length}
+      </h4>
+      {w.interfaces.map((s) => (
+        <button
+          key={s.id}
+          data-human-only={w.policy.hidden.has(s.id)}
+          aria-pressed={s.id === item?.id}
+          title={s.title}
+          onClick={() => choose(s.id)}
+        >
+          <Columns2 />
+          <span>
+            <b>{s.title}</b>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+  const images = item
+    ? ([
+        ...new Set([linkedImage(w.plan, item.id), ...sectionImages(item).map((m) => m.blob)].filter(Boolean)),
+      ] as string[])
+    : [];
+  const image = images.find((blob) => blob === selected) ?? images[0];
   return (
     <div className="as-root workbench" data-project-screens="">
-      <header className="sf-line">
-        <PanelsTopLeft />
-        <h2>{ui('Game UI')}</h2>
-        {item && (
-          <>
-            <span className="push" />
-            {create}
-          </>
-        )}
-      </header>
       {!item ? (
         <div className="as-blank">
           <PanelsTopLeft />
@@ -46,26 +99,100 @@ export default function ScreenDesigns({ w, openBible }: { w: Workspace; openBibl
           {create}
         </div>
       ) : (
-        <div className="as-content">
-          <aside className="as-browser">
-            <h4>
-              {ui('Screens')} · {w.interfaces.length}
-            </h4>
-            {w.interfaces.map((s) => (
+        <div className="screen-design" data-human-only={w.policy.hidden.has(item.id)}>
+          <header className="sf-line sl-head">
+            <div className="sf-line sl-title">
+              {tab === 'Preview' && previous.length > 0 && (
+                <button className="ic" title={ui('Back')} onClick={() => jump(previous.at(-1)!, true)}>
+                  <ArrowLeft />
+                </button>
+              )}
+              <PanelsTopLeft />
+              <h2 title={item.title}>{item.title}</h2>
+              <select aria-label={ui('Screens')} value={item.id} onChange={(e) => choose(e.target.value)}>
+                {w.interfaces.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+              <AudienceToggle w={w} id={item.id} scope="source" compact />
+            </div>
+            <div className="sf-line sl-tabs">
+              {(
+                [
+                  ['Reference', Images],
+                  ['Layout', LayoutPanelTop],
+                  ['Preview', Play],
+                ] as const
+              ).map(([value, Icon]) => (
+                <button
+                  key={value}
+                  aria-pressed={value === tab}
+                  onClick={() => {
+                    view(value);
+                    trail([]);
+                    if (value !== 'Layout') w.selectScreenLayer('');
+                  }}
+                >
+                  <Icon />
+                  {ui(value)}
+                </button>
+              ))}
+            </div>
+            <div className="sf-line sl-links">
               <button
-                key={s.id}
-                data-human-only={w.policy.hidden.has(s.id)}
-                aria-pressed={s.id === item.id}
-                onClick={() => w.selectScreenDesign(s.id)}
+                className="ic"
+                title={ui('Edit properties')}
+                onClick={() => w.editObject({ mode: 'edit', id: item.id })}
               >
-                <Columns2 />
-                <span>
-                  <b>{s.title}</b>
-                </span>
+                <Pencil />
               </button>
-            ))}
-          </aside>
-          <ScreenDetails key={item.id} w={w} item={item} openBible={openBible} />
+              <button
+                className="ic"
+                title={ui('Pin to Canvas')}
+                onClick={() => w.editObject({ mode: 'pin', source: item.id })}
+              >
+                <Pin />
+              </button>
+              <button
+                className="sf-btn"
+                title={ui('Game Bible')}
+                aria-label={ui('Game Bible')}
+                onClick={() => openBible(item.id)}
+              >
+                <BookOpen />
+                <span>{ui('Game Bible')}</span>
+              </button>
+              {create}
+            </div>
+          </header>
+          {tab === 'Reference' ? (
+            <div className="sl-space">
+              <aside className="as-browser">{list}</aside>
+              <ScreenDetails
+                key={item.id}
+                w={w}
+                item={item}
+                images={images}
+                image={image}
+                select={select}
+                design={() => view('Layout')}
+              />
+            </div>
+          ) : (
+            <ScreenEditor
+              key={item.id}
+              w={w}
+              item={item}
+              list={list}
+              images={images}
+              reference={image}
+              preview={tab === 'Preview'}
+              jump={jump}
+              design={() => view('Layout')}
+            />
+          )}
         </div>
       )}
     </div>
@@ -74,18 +201,19 @@ export default function ScreenDesigns({ w, openBible }: { w: Workspace; openBibl
 function ScreenDetails({
   w,
   item,
-  openBible,
+  images,
+  image,
+  select,
+  design,
 }: {
   w: Workspace;
   item: Section;
-  openBible: (id: string) => void;
+  images: string[];
+  image?: string;
+  select: (blob: string) => void;
+  design: () => void;
 }) {
   const ui = useText();
-  const [selected, select] = useState<string>();
-  const images = [
-    ...new Set([linkedImage(w.plan, item.id), ...sectionImages(item).map((m) => m.blob)].filter(Boolean)),
-  ] as string[];
-  const image = images.find((blob) => blob === selected) ?? images[0];
   const brief = sectionText(item);
   const upload = (item.media?.length ?? 0) < 100 && (
     <ImageInput
@@ -106,19 +234,7 @@ function ScreenDetails({
     />
   );
   return (
-    <div className="as-center screen-design" data-human-only={w.policy.hidden.has(item.id)}>
-      <div className="sf-line wrap">
-        <h2>{item.title}</h2>
-        <AudienceToggle w={w} id={item.id} scope="source" compact />
-        <button className="pl-link" onClick={() => w.editObject({ mode: 'edit', id: item.id })}>
-          <Pencil />
-          {ui('Edit properties')}
-        </button>
-        <button className="sf-btn push" onClick={() => openBible(item.id)}>
-          <BookOpen />
-          {ui('Game Bible')}
-        </button>
-      </div>
+    <div className="as-center sl-reference">
       {brief && <p className="screen-brief">{brief}</p>}
       <div className="as-preview">
         {image ? (
@@ -126,6 +242,7 @@ function ScreenDetails({
         ) : (
           <div className="as-blank">
             <ImagePlus />
+            <h3>{ui('Add a reference or start with a blank layout.')}</h3>
             {upload}
           </div>
         )}
@@ -141,13 +258,34 @@ function ScreenDetails({
             ))}
           </select>
         )}
-        <button className="sf-btn push" onClick={() => w.editObject({ mode: 'pin', source: item.id })}>
-          <Pin />
-          {ui('Pin to Canvas')}
-        </button>
+        <span className="push" />
+        {image &&
+          (item.layout?.layers.length ?? 0) < layerLimit &&
+          !item.layout?.layers.some((l) => l.kind === 'image' && l.blob === image) && (
+            <button
+              className="sf-btn"
+              onClick={() => {
+                const frame = item.layout ?? emptyScreen();
+                const layer = makeLayer(frame, 'image', ui('Background'), image, true);
+                w.edit((p) => ({
+                  ...p,
+                  sections: p.sections.map((s) =>
+                    s.id === item.id ? { ...s, layout: { ...frame, layers: [layer, ...frame.layers] } } : s,
+                  ),
+                }));
+                design();
+              }}
+            >
+              {ui('Use as background')}
+            </button>
+          )}
         <button className="sf-btn" onClick={() => w.compare('section', item.id, undefined, image)}>
           <Scan />
           {ui('Compare')}
+        </button>
+        <button className="sf-btn primary" onClick={design}>
+          <LayoutPanelTop />
+          {ui(item.layout ? 'Edit layout' : 'Start layout')}
         </button>
       </div>
     </div>

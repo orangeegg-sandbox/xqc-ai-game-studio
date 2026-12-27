@@ -91,6 +91,30 @@ await fixture(
         await shot(tab === 'Game UI' ? 'project-ui-empty' : 'project-audio-empty');
       assert.equal(projectId(), id);
     }
+    await page.setViewportSize({ width: 1024, height: 640 });
+    for (const tab of ['Game Bible', 'Canvas', 'Assets', 'Game UI', 'Sounds', 'Tasks']) {
+      await nav(tab);
+      await click('Studio chat', header);
+      await page.locator('.sf-chat').waitFor();
+      const workspace = page.locator('[data-workspace-view]');
+      assert.equal(await workspace.getAttribute('inert'), null, tab);
+      if (tab === 'Canvas') {
+        const rail = workspace.locator('.canvas-tool-rail');
+        await rail.waitFor();
+        await page.waitForFunction(() => {
+          const r = document.querySelector('.canvas-tool-rail')?.getBoundingClientRect();
+          return r && r.bottom <= innerHeight - 4;
+        });
+      }
+      if (tab === 'Assets' || tab === 'Sounds') {
+        const content = workspace.locator('.as-content');
+        assert.ok(await content.evaluate((n) => n.firstElementChild.clientWidth >= n.clientWidth - 2));
+      }
+      await clean();
+      await click('Close chat', page.locator('.sf-chat'));
+    }
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await nav('Game Bible');
     await page.getByTitle('Open docked Review Queue beside workspace').click();
     await page.getByText('Your queue is empty. Use Queue note on a Pink Note in Canvas to add a draft.').waitFor();
     await click('Close Review Queue');

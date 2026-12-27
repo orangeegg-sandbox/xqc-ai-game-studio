@@ -23,6 +23,12 @@ const start = z.strictObject({
   project: z.uuid(),
   revision: z.uuid(),
   internet: z.boolean(),
+  guestAI: z.boolean().default(false),
+});
+const providerControl = z.strictObject({
+  action: z.literal('providers'),
+  room: z.uuid(),
+  guestAI: z.boolean(),
 });
 const control = z.strictObject({
   room: z.uuid(),
@@ -156,7 +162,11 @@ export function createCollaboration({
       if (isDeepStrictEqual(before, after)) continue;
       const old = new Map(Array.isArray(before) ? before.map((item) => [item.id, item]) : []);
       const row = Array.isArray(after) && after.find((item) => !isDeepStrictEqual(old.get(item.id), item));
-      note(active, kind, undefined, row?.title || row?.name);
+      const layoutChanged =
+        field === 'sections' &&
+        row?.object?.kind === 'interface' &&
+        !isDeepStrictEqual(row.layout, old.get(row.id)?.layout);
+      note(active, layoutChanged ? 'layout' : kind, undefined, row?.title || row?.name);
       return;
     }
     note(active, 'project');
@@ -164,7 +174,7 @@ export function createCollaboration({
   function turn(record) {
     const r = active;
     if (!r || r.project !== record.project || r.thread !== record.thread || record.engine) return;
-    if (!r.turns.has(record.id)) note(r, 'chat');
+    if (!r.turns.has(record.id)) note(r, record.agent === 'local' ? 'planner' : 'chat');
     r.turns.add(record.id);
     r.chatVersion++;
     changed(r);
@@ -206,6 +216,7 @@ export function createCollaboration({
       revision: r.revision,
       thread: r.thread,
       chatVersion: r.chatVersion,
+      guestAI: !!r.providers,
       expires: r.expires,
       ...(guest ? { self: guest.id } : { url: r.url, internet: r.internet, generation: r.generation }),
       members: [r.host, ...r.members.values()].map(({ id, name, view, last }) => ({
@@ -221,6 +232,21 @@ export function createCollaboration({
     requireMember(active === r && !guest.controller.signal.aborted && Date.now() < r.expires);
   }
   async function host(body, signal) {
+    if (body?.action === 'providers') {
+      const { room, guestAI } = providerControl.parse(body);
+      const r = active;
+      requireThat(r?.url && r.id === room, inactive, 409);
+      if (guestAI !== !!r.providers) {
+        // This grant belongs only to guest requests in this room. Keep
+        // editing, Local planner jobs and the host's own sessions intact.
+        const previous = r.providers;
+        r.providers = guestAI ? new AbortController() : undefined;
+        for (const guest of r.members.values()) guest.grants.clear();
+        previous?.abort();
+        note(r, guestAI ? 'allowAI' : 'stopAI');
+      }
+      return status();
+    }
     if (body?.action !== 'start') {
       const request = control.parse(body);
       const r = active;
@@ -244,7 +270,7 @@ export function createCollaboration({
       changed(r);
       return status();
     }
-    const { project, revision, internet } = start.parse(body);
+    const { project, revision, internet, guestAI } = start.parse(body);
     requireThat(!active, 'A project is already being shared.', 409);
     const item = store.get(project);
     requireThat(revision === item.revision, 'The project changed. Reopen the latest version.', 409);
@@ -255,6 +281,7 @@ export function createCollaboration({
       revision,
       name: item.plan.name,
       internet,
+      providers: guestAI ? new AbortController() : undefined,
       host: { id: 'host', name: 'Host', last: Date.now() },
       version: 0,
       listeners: new Set(),

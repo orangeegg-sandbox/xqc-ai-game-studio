@@ -310,8 +310,11 @@ export function Chat({
   const reusable = (job: Job) => reusableExchange(job, stored.plan, policy);
   const base = projectPath(project.id) + '/agent';
   const providers = useProviders();
-  const provider =
-    staged !== undefined && providers.prefs.agent === 'local' ? 'codex' : providers.prefs.agent;
+  const provider = providers.localOnly
+    ? 'local'
+    : staged !== undefined && providers.prefs.agent === 'local'
+      ? 'codex'
+      : providers.prefs.agent;
   const restricted = provider !== 'local' && !enabled(stored.plan, provider);
   const model = providers.model(provider);
   const selectionSettings = providers.selection(provider);
@@ -975,6 +978,7 @@ export function Chat({
     images.every((i) => selection?.[i.kind] === i.version);
   const canSend =
     !blocked &&
+    !(providers.localOnly && isolated) &&
     (provider === 'local' ||
       (!restricted &&
         installed === true &&
@@ -1055,7 +1059,7 @@ export function Chat({
               <MessageSquarePlus />
             </button>
           )}
-          <button
+          {!providers.localOnly && <button
             type="button"
             className="ic"
             aria-label={ui('Providers')}
@@ -1063,7 +1067,7 @@ export function Chat({
             onClick={() => providers.show(true)}
           >
             <Settings2 />
-          </button>
+          </button>}
           {!shared && (provider === 'claude' || latestClaude) && (
             <button
               type="button"
@@ -1205,6 +1209,11 @@ export function Chat({
                     onClick={() => compose(ui('What depends on this?'))}
                   >
                     {ui('What depends on this?')}
+                  </button>
+                )}
+                {workspace === 'ui-hud' && target?.kind==='section' && (
+                  <button type="button" className="chat-link" onClick={()=>compose(ui('Add button "Continue"'))}>
+                    {ui('Add button "Continue"')}
                   </button>
                 )}
               </div>
@@ -1658,10 +1667,14 @@ export function Chat({
                 </button>
               )}
               {isolated && (
-                <button type="button" className="chat-link" onClick={() => stage(undefined)}>
+                <button type="button" className="chat-link" onClick={() => {
+                  if (providers.localOnly) holdBrief(staged);
+                  stage(undefined);
+                }}>
                   {ui(projectAccess ? 'Brief + project ×' : 'Brief only ×')}
                 </button>
               )}
+              {isolated && providers.localOnly && <small>{ui('Close the brief to use Local planner. Your text will be kept here.')}</small>}
               {!isolated && heldBrief !== undefined && (
                 <button
                   type="button"
@@ -1738,14 +1751,18 @@ export function Chat({
                 >
                   <Ellipsis />
                 </button>
-                <ChatModel
+                {providers.localOnly ? (
+                  <small className="co-local" title={ui('The host allows Local planner only.')}>
+                    {ui('Local planner only')}
+                  </small>
+                ) : <ChatModel
                   id={provider}
                   plan={stored.plan}
                   project={project.id}
                   isolated={isolated}
                   disabled={!!running || posting || !!providers.connecting}
                   onSwitch={resetAgentDraft}
-                />
+                />}
                 {running && runningThread === history.id ? (
                   <button
                     type="button"

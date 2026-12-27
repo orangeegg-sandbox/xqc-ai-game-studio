@@ -107,8 +107,12 @@ function taskName(link: TaskTarget, w: Workspace, ui: ReturnType<typeof useText>
       return plan.boards.find((b) => b.id === link.id)?.title;
     case 'scene':
       return plan.scenes.find((s) => s.id === link.id)?.title;
-    case 'section':
-      return plan.sections.find((s) => s.id === link.id)?.title;
+    case 'section': {
+      const section = plan.sections.find((s) => s.id === link.id);
+      if (!link.layer) return section?.title;
+      const layer = section?.layout?.layers.find((l) => l.id === link.layer);
+      return layer && section && section.title + ' · ' + (layer.name || layer.kind);
+    }
     case 'review':
       return plan.reviews.find((r) => r.id === link.id)?.name;
     case 'asset':
@@ -163,7 +167,8 @@ function LinkField({
           if (i && value && JSON.stringify(value) === JSON.stringify(link)) return null;
           return (
             <option value={i} key={i}>
-              {ui(sourceNames[link.kind])} · {taskName(link, w, ui) ?? ui('Unavailable')}
+              {ui(link.kind === 'section' && link.layer ? 'Game UI' : sourceNames[link.kind])} ·{' '}
+              {taskName(link, w, ui) ?? ui('Unavailable')}
             </option>
           );
         })}
@@ -240,6 +245,10 @@ function Linked({ link, w, go }: { link: TaskTarget; w: Workspace; go: Nav }) {
   function open() {
     switch (link.kind) {
       case 'section':
+        if (link.layer && !w.usesHudEditor) {
+          w.selectScreenLayer(link.layer);
+          return go('ui-hud', link.id);
+        }
         return go('bible', link.id);
       case 'board':
         return go('canvas', link.id);
@@ -403,7 +412,11 @@ export default function Tasks({ w, darkMode, dock, closeDocks, navigate, discuss
                     {t.target && (
                       <small>
                         <Link2 />
-                        {ui(sourceNames[t.target.kind])}
+                        {ui(
+                          t.target.kind === 'section' && t.target.layer
+                            ? 'Game UI'
+                            : sourceNames[t.target.kind],
+                        )}
                       </small>
                     )}
                   </button>

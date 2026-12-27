@@ -414,7 +414,10 @@ function AssetEditor({
     [height, size] = useState(1.7);
   const providers = useProviders();
   const [override, choose] = useState<ImageProvider>();
-  const provider = image ? (override ?? imageChoice(providers.prefs.image, tools, w.plan)) : 'manual';
+  const provider =
+    image && !providers.localOnly
+      ? (override ?? imageChoice(providers.prefs.image, tools, w.plan))
+      : 'manual';
   const importFirst = models
     ? providers.prefs.model3d === 'manual' || !tools?.blender
     : audio
@@ -1047,7 +1050,12 @@ function AssetEditor({
             <b>
               {ui('Asset')} · {a.name}
             </b>
-            {image && <ImageSelect value={provider} onChange={choose} tools={tools} disabled={busy} />}
+            {image &&
+              (providers.localOnly ? (
+                <small>{ui('The host allows Local planner only.')}</small>
+              ) : (
+                <ImageSelect value={provider} onChange={choose} tools={tools} disabled={busy} />
+              ))}
             <Field label={ui('Generation prompt')} rows={6} max={8192} value={prompt} update={write} />
             {direction.control}
             {tooLong && (

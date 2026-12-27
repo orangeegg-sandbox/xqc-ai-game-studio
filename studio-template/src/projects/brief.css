@@ -6,7 +6,7 @@
   height: min(610px, 73vh);
   font-size: 12px;
 }
-.sf-dialog:has(.brief-root) {
+.sf-dialog.wide:has(.brief-root) {
   width: min(940px, 94vw);
 }
 .brief-root fieldset {
@@ -18,6 +18,14 @@
   overflow: auto;
   padding-right: 5px;
   min-width: 0;
+}
+@media (min-width: 721px) {
+  .brief-config fieldset {
+    height: 100%;
+    min-height: 0;
+  }
+  .brief-config fieldset > :not(.brief-rows) { flex-shrink: 0; }
+  .brief-config .brief-rows { flex: 1; max-height: none; }
 }
 .brief-config fieldset:disabled {
   opacity: 0.6;

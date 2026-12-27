@@ -31,15 +31,21 @@ On Windows, [Studio.cmd](Studio.cmd) starts or reopens Studio after the dependen
 
 Open a saved project and choose **Settings → Collaboration**. Try **This computer only** in a second browser, or select **Internet** to create a temporary HTTPS link with [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/). Click **Host session** and send the link and access code separately. Your teammate needs only a browser.
 
-Keep Studio running while you share your screen on Discord. Your teammate can write in Game Bible, change Canvas cards, upload assets, use **Shared chat** and play a supported Three.js preview on their own device. **Only invite people you trust.** Everyone who joins can edit and export the entire design, read Human only pages and spend allowance through enabled providers. [Hosting, conflicts and disconnecting](docs/guide.md#work-with-a-teammate)
+Your teammate can edit the Game Bible, Canvas and Game UI, upload assets, use **Shared chat** and play a supported Three.js preview on their own device. **Only invite people you trust.** Everyone who joins can edit and export the entire design, including Human only pages.
+
+**Guest AI access is off by default for every new session.** Guests can still use the offline Local planner. Only the host can share their provider allowance, at setup or later under **Participants**. [Hosting, permissions and disconnecting](docs/guide.md#work-with-a-teammate)
 
 ## Make your first game plan
 
 1. **Game Bible** — Write one player goal and one way to test it in **Overview & Core Loop**. [Paste a screenshot](docs/guide.md#paste-images-in-game-bible) beside the goal. Edit formatted text directly, switch to [Markdown](docs/studio-plan/evidence/bible-md-source.png) or use Preview to read and cite it.
 2. **Canvas** — Create a board for a location or mechanic. Add an Idea Card, a sketch or a reference image. Link it to the relevant Game Bible section. A story is optional.
 3. **Chat** — Select a card, choose **Local planner → Plan** and try `Develop this idea`. Inspect the proposed changes before approving. Use [chat history](docs/guide.md#find-a-conversation-or-a-project-folder) to organise separate conversations.
-4. **Assets, Game UI, Animations and Sounds** — Describe what the game needs, compare candidate versions and prepare selected files for your engine.
+4. **Assets and Game UI** — [Build a menu](docs/guide.md#prototype-a-menu-in-game-ui) with your own artwork, add buttons and try the links in Preview. Use Animations and Sounds to prepare clips and audio for the game.
 5. **Compare and Tasks** — Place a concept beside a screenshot, mark the differences and create a task with a clear acceptance check.
+
+![Game UI in a saved project. The selected ticket button opens a second screen in Preview.](docs/studio-plan/evidence/screen-layout-dark.png)
+
+*This example uses the existing harbour artwork. Create two screens, select a button in **Layout** and choose its destination under **Open screen**. You can test the flow without an engine or AI account.*
 
 ## Organize the Game Bible
 
@@ -86,6 +92,8 @@ Open [Remaining](docs/guide.md#check-remaining-usage) below the Chat composer to
 New Claude Code conversations normally keep a separate native transcript. Use the terminal icon in Chat for the [resume command and opt-out](docs/project-files.md#resume-in-claude-code).
 
 Use **Engine files** to export selected assets and data. [Three.js, Godot and Unity](docs/guide.md#plan-a-scene-and-hand-it-to-another-agent) have starter projects. Unreal has an optional importer. Custom engines can read the exported files. Direct changes to game scene files currently cover the ferry example's crate. [Original demo screens](docs/upstream-gallery.md) illustrate additional concepts.
+
+The [workspace review](docs/workspace-review.md) lists the tested workflows, remaining gaps and suggested next checks for a real game.
 
 ## Your data
 

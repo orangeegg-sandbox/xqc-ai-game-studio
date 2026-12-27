@@ -289,10 +289,14 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   // them at their natural width behind the active drawer on smaller screens.
   const planning =
     activeTab === 'systems' && (local?.storyMode === 'world' || local?.storyMode === 'intelligence');
+  // The project library and screen editor can reflow their inspectors below
+  // the work surface. Keep them usable beside Chat on laptop-sized windows.
+  const compactEditor = local && ((uiOpen && !liveLayout) || (spritesOpen && local.assetLibrary) ||
+    (soundsOpen && !local.usesSoundMix));
   const focusDrawer =
     docked &&
     !reviewing &&
-    mainWidth - dockSize < (uiOpen || motionOpen || soundsOpen || planning ? 740 : 1050) &&
+    mainWidth - dockSize < (compactEditor ? 520 : uiOpen || motionOpen || soundsOpen || planning ? 740 : 1050) &&
     (inspecting&&mainWidth<910||planning || ['gallery', '3d-inspect', 'anim-mocap', 'sounds', 'ui-hud'].includes(activeTab));
   const closeDocks = () => {
     showInspector(false);
@@ -503,7 +507,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       else url.searchParams.delete('task');
       if(uiOpen&&!reviewing&&(liveLayout||local.screenDesign))url.searchParams.set('screen',liveLayout?local.hudScreen:local.screenDesign!.id);
       else url.searchParams.delete('screen');
-      if(uiOpen&&liveLayout&&!reviewing&&local.hudLayer)url.searchParams.set('layer',local.hudLayer);
+      const layer = liveLayout ? local.hudLayer : local.screenLayer;
+      if(uiOpen && !reviewing && layer) url.searchParams.set('layer',layer);
       else url.searchParams.delete('layer');
       if (activeTab === 'canvas' && local.board) url.searchParams.set('board', local.board);
       else url.searchParams.delete('board');
@@ -541,7 +546,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     window.history.replaceState({}, '', url.toString());
   }, [
     activeGame, activeTab, helpOpen, local?.reviewId, local?.board, local?.chapter, bibleDrawerOpen,
-    reviewing, projectsOpen, uiOpen,liveLayout,local?.screenDesign?.id,local?.audioAsset?.id,local?.hudScreen, local?.hudLayer, tasksOpen, local?.task,
+    reviewing, projectsOpen, uiOpen,liveLayout,local?.screenDesign?.id,local?.screenLayer,local?.audioAsset?.id,local?.hudScreen, local?.hudLayer, tasksOpen, local?.task,
     spritesOpen, local?.asset, local?.assetLibrary, local?.storyMode, local?.scene, local?.roomMode,
     local?.point, local?.insight, local?.subject,
   ]);
@@ -1032,7 +1037,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           <LocalReview
             local={local}
             back={() => local.review(false)}
-            openHud={() => {closeDocks();navigate('ui-hud')}}
+            openHud={(screen) => {closeDocks();navigate('ui-hud',screen)}}
             jump={(type, key) => navigate(type === 'section' ? 'bible' : 'systems', key)}
             character={(blob) => {
               closeDocks();
@@ -1091,6 +1096,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   darkMode={darkMode}
                   masterMuted={masterMuted}
                   onPlacement={key=>{closeDocks();navigate('systems',key)}}
+                  onScreen={key=>{closeDocks();navigate('ui-hud',key)}}
                   onJumpToCanvasNode={(nodeId) => {
                     navigate('canvas', nodeId);
                   }}
@@ -1316,6 +1322,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                   navigate('bible');
                 }}
                 onPlacement={key=>{closeDocks();navigate('systems',key)}}
+                onScreen={key=>{closeDocks();navigate('ui-hud',key)}}
                   onJumpToCanvasNode={(nodeId) => {
                   navigate('canvas', nodeId);
                 }}

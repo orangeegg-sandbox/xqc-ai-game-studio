@@ -1,3 +1,53 @@
+.co-local {
+  color: var(--muted);
+  font-size: 11px;
+  margin-left: auto;
+  text-align: right;
+}
+.co-access {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--wash);
+}
+.co-access small {
+  display: block;
+  margin-top: 4px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+.co-access input[role='switch'] {
+  flex: none;
+  cursor: pointer;
+  appearance: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 12px;
+  background: #636d7c;
+  padding: 3px;
+}
+.co-access input:checked {
+  background: #6153d6;
+}
+.co-access input::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.co-access input:checked::before {
+  transform: translateX(14px);
+}
+.co-access input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
 .co-entrance {
   height: 100dvh;
   overflow: auto;
