@@ -9,6 +9,7 @@ import {
   minFrame,
   maxFrame,
   resizeScreen,
+  sharedComponent,
 } from '../../projects/screen-layout.mjs';
 import type { ScreenLayer, ScreenLayout, Section } from './api';
 import type { Workspace } from './workspace';
@@ -407,31 +408,22 @@ export function Components({
 }: {
   w: Workspace;
   available: number;
-  insert: (source: Section, layer: ScreenLayer) => void;
+  insert: (source: Section, layer: ScreenLayer, linkStyles: boolean) => void;
   close: () => void;
 }) {
   const ui = useText();
   const [query, filter] = useState('');
   const [limit, show] = useState(24);
+  const [linkStyles, link] = useState(false);
   const components = useMemo(
     () =>
       w.interfaces
         .filter((s) => s.layout && !w.policy.hidden.has(s.id))
         .flatMap((s) => {
-          const tree = layerTree(s.layout) as { layer: ScreenLayer; hidden: boolean }[];
-          return tree.flatMap(({ layer, hidden }) => {
-            if (!layer.component || hidden || layer.hidden) return [];
-            const group = branchOf(s.layout, layer.id) as ScreenLayer[];
-            if (
-              group.some(
-                (l) =>
-                  l.hidden ||
-                  (l.kind === 'image' && w.policy.media.has(l.blob)) ||
-                  (l.kind === 'button' && l.target && w.policy.hidden.has(l.target)),
-              )
-            )
-              return [];
-            return [{ layer, screen: s, count: group.length }];
+          const tree = layerTree(s.layout) as { layer: ScreenLayer }[];
+          return tree.flatMap(({ layer }) => {
+            const group = layer.component && sharedComponent(s, layer.id, w.policy);
+            return group ? [{ layer, screen: s, count: group.layers.length }] : [];
           });
         }),
     [w.interfaces, w.policy],
@@ -447,6 +439,12 @@ export function Components({
             'Mark a layer or panel as a reusable component. Each insertion makes an editable copy with its own children.',
           )}
         </p>
+        {!!components.length && (
+          <label className="sl-link-option">
+            <input type="checkbox" checked={linkStyles} onChange={(e) => link(e.target.checked)} />
+            {ui('Link styles for manual updates')}
+          </label>
+        )}
         {components.length > 6 && (
           <input
             type="search"
@@ -464,7 +462,7 @@ export function Components({
             key={screen.id + layer.id}
             className="sf-line"
             disabled={count > available}
-            onClick={() => insert(screen, layer)}
+            onClick={() => insert(screen, layer, linkStyles)}
           >
             <Component />
             <span>
@@ -473,7 +471,11 @@ export function Components({
                 {screen.title} · {ui('Layers')} {count}
               </small>
             </span>
-            <small className="push">{ui(count > available ? 'Layer limit reached' : 'Insert copy')}</small>
+            <small className="push">
+              {ui(
+                count > available ? 'Layer limit reached' : linkStyles ? 'Insert linked copy' : 'Insert copy',
+              )}
+            </small>
           </button>
         ))}
         {filtered.length > limit && (

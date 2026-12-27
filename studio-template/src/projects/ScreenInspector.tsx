@@ -68,6 +68,7 @@ export function ScreenInspector({
   duplicate,
   remove,
   imagePicker,
+  styles,
   clear,
 }: {
   frame: ScreenLayout;
@@ -80,6 +81,7 @@ export function ScreenInspector({
   duplicate: () => void;
   remove: () => void;
   imagePicker: ReactNode;
+  styles?: ReactNode;
   clear: () => void;
 }) {
   const ui = useText();
@@ -169,6 +171,7 @@ export function ScreenInspector({
           )}
         </small>
       )}
+      {styles}
       <fieldset disabled={l.locked || inherited?.locked}>
         <label>
           {ui('Layer name')}

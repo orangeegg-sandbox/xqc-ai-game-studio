@@ -328,6 +328,13 @@ export const planSchema = z
         for (const l of section.layout.layers) {
           if (l.originScreen)
             check(l.originScreen !== section.id && screens.has(l.originScreen), 'Missing component source screen.');
+          if (l.styleLink)
+            check(
+              l.styleLink.screen === section.id
+                ? l.styleLink.layer !== l.id
+                : l.styleLink.screen === l.originScreen,
+              'Component styles require the original screen.',
+            );
           if (l.target)
             check(l.target !== section.id && screens.has(l.target), 'Missing destination screen.');
         }

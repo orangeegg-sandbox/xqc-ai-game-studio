@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Download,
   Component,
+  Link2,
   Gauge,
   Image as Photo,
   LayoutPanelTop,
@@ -44,6 +45,7 @@ import {
   type PreviewOptions,
 } from './ScreenResponsive';
 import { LayerTools, ScreenInspector } from './ScreenInspector';
+import ComponentStyles from './ComponentStyles';
 import ScreenStage, { useScreenArt } from './ScreenStage';
 
 const icons = { text: Type, button: RectangleHorizontal, meter: Gauge, panel: Square, image: Photo };
@@ -319,7 +321,13 @@ export default function ScreenEditor({
                   data-active={l.id === active?.id}
                 >
                   <button title={label} aria-pressed={l.id === active?.id} onClick={() => select(l.id)}>
-                    {l.component ? <Component className="sl-master" /> : <Icon />}
+                    {l.component ? (
+                      <Component className="sl-master" />
+                    ) : l.styleLink ? (
+                      <Link2 className="sl-master" />
+                    ) : (
+                      <Icon />
+                    )}
                     <span>
                       <b>{label}</b>
                     </span>
@@ -481,6 +489,19 @@ export default function ScreenEditor({
             })
           }
           change={change}
+          styles={
+            active?.styleLink && (
+              <ComponentStyles
+                w={w}
+                item={item}
+                frame={frame}
+                layer={active}
+                disabled={!!(active.locked || active.hidden || selected?.locked || selected?.hidden)}
+                images={art.decoded}
+                change={change}
+              />
+            )
+          }
           clear={() => select('')}
           screens={w.interfaces.filter((s) => s.id !== item.id)}
           update={(patch, batch) => active && update(active, patch, batch)}
@@ -503,10 +524,15 @@ export default function ScreenEditor({
           w={w}
           available={layerLimit - layers.length}
           close={() => showLibrary(false)}
-          insert={(source, layer) => {
+          insert={(source, layer, linkStyles) => {
+            if (w.editor.latest.current.plan !== w.plan) {
+              showLibrary(false);
+              return fail(ui('The screen changed. Try again.'));
+            }
             const copied = copyLayers(source.layout, layer.id, frame, {
               originScreen: source.id,
               screen: item.id,
+              linkStyles,
             });
             if (!copied) return fail(ui('The screen changed. Try again.'));
             change(copied.frame);

@@ -8,6 +8,9 @@ import {
   resizeScreen,
   changeLayer,
   copyLayers,
+  sharedComponent,
+  componentStylePreview,
+  detachStyles,
   paintedLayers,
   layerTree,
   layoutContext,
@@ -165,6 +168,7 @@ test('a component copy is one independent subtree, with new IDs and only live de
     [undefined, copy.root, copy.root],
   );
   assert.ok(copy.frame.layers.every((l) => !l.component && !frame.layers.some((v) => v.id === l.id)));
+  assert.ok(copy.frame.layers.every((l) => !l.styleLink));
   assert.equal(copy.frame.layers[2].target, null);
   assert.deepEqual(rect(copy.frame.layers[0]), [470, 265, 340, 190]);
   assert.deepEqual(rect(copy.frame.layers[2]), [490, 367, 300, 68]);
@@ -178,6 +182,150 @@ test('a component copy is one independent subtree, with new IDs and only live de
     layers: Array.from({ length: 62 }, () => makeLayer(frame, 'panel', 'UI')),
   };
   assert.equal(copyLayers(frame, panel.id, full), undefined);
+});
+
+function linkedPanel() {
+  const { frame, panel, title, button } = layout();
+  const plan = emptyPlan('Harbour');
+  const source = createObject(plan, { kind: 'interface', title: 'Source', body: '' });
+  const dest = createObject(plan, { kind: 'interface', title: 'Destination', body: '' });
+  source.layout = frame;
+  const copy = copyLayers(frame, panel.id, emptyScreen(), {
+    originScreen: source.id,
+    screen: dest.id,
+    linkStyles: true,
+  });
+  dest.layout = copy.frame;
+  const preview = () => componentStylePreview(dest.layout, copy.root, source, visibility(plan));
+  return { plan, source, dest, panel, title, button, root: copy.root, preview };
+}
+
+test('linked styles are opt-in, ID-based and preserve local content, navigation and geometry', () => {
+  const { plan, source, dest, panel, title, button, root, preview } = linkedPanel();
+  assert.equal(preview().frame, dest.layout);
+  const [box, text, action] = dest.layout.layers;
+  text.name = 'Evening';
+  text.text = 'Meet me at 7';
+  text.horizontal = 'start';
+  action.target = source.id;
+  action.x -= 5;
+  Object.assign(panel, { fill: '#002211', radius: 6, opacity: 30, name: 'After midnight' });
+  Object.assign(title, { text: 'New source', color: '#123456', fontSize: 18, bold: false, align: 'right' });
+  delete title.autoFit;
+  Object.assign(button, { fill: '#abcdef', text: 'Buy another', target: dest.id });
+  source.layout.layers.reverse();
+  dest.layout.layers = [box, action, text];
+  const original = structuredClone(plan);
+  const next = preview();
+  assert.deepEqual(plan, original);
+  assert.deepEqual(
+    next.changes.map((c) => c.layer.id),
+    [root, action.id, text.id],
+  );
+  assert.deepEqual(next.frame.layers, [
+    { ...box, fill: '#002211', radius: 6, opacity: 30 },
+    { ...action, fill: '#abcdef' },
+    { ...text, color: '#123456', fontSize: 18, bold: false, align: 'right', autoFit: undefined },
+  ]);
+  dest.layout = next.frame;
+  assert.equal(preview().frame, dest.layout);
+  const persisted = planSchema.parse(JSON.parse(JSON.stringify(plan)));
+  const [a, b] = persisted.sections;
+  a.layout.layers.at(-1).opacity = 72;
+  assert.equal(componentStylePreview(b.layout, root, a, visibility(persisted)).frame.layers[0].opacity, 72);
+  const duplicate = copyLayers(dest.layout, root, dest.layout);
+  assert.ok(duplicate.frame.layers.slice(3).every((l) => !l.styleLink && l.originScreen === source.id));
+});
+
+test('style updates never replace image artwork or meter data, and detach preserves provenance', () => {
+  const { plan, source, dest, panel } = linkedPanel();
+  const image = makeLayer(source.layout, 'image', 'Badge', 'b'.repeat(64));
+  const meter = makeLayer(source.layout, 'meter', 'Tickets');
+  for (const l of [image, meter]) {
+    Object.assign(l, { parent: panel.id, x: 930, y: 520, width: 42, height: 42 });
+    source.layout.layers.push(l);
+  }
+  const copy = copyLayers(source.layout, panel.id, emptyScreen(), {
+    originScreen: source.id,
+    screen: dest.id,
+    linkStyles: true,
+  });
+  dest.layout = copy.frame;
+  Object.assign(image, { fit: 'cover', opacity: 68, blob: 'a'.repeat(64) });
+  Object.assign(meter, { value: 10, color: '#ABCDEF' });
+  const { frame } = componentStylePreview(dest.layout, copy.root, source, visibility(plan));
+  assert.deepEqual(frame.layers[3], { ...dest.layout.layers[3], fit: 'cover', opacity: 68 });
+  assert.deepEqual(frame.layers[4], { ...dest.layout.layers[4], color: '#ABCDEF' });
+  dest.layout = detachStyles(frame, copy.root);
+  assert.ok(!dest.layout.layers[0].styleLink);
+  assert.ok(dest.layout.layers.every((l) => l.originScreen === source.id));
+  plan.humanOnly = [source.id];
+  assert.ok(visibility(plan).hidden.has(dest.id));
+  assert.equal(agentPlan(plan).sections.length, 0);
+});
+
+test('locks, removed or released children and replacement layers never silently acquire a style update', () => {
+  const { dest, source, panel, title, button, root, preview } = linkedPanel();
+  const [box, text, action] = dest.layout.layers;
+  Object.assign(panel, { radius: 4 });
+  Object.assign(title, { color: '#234567' });
+  Object.assign(button, { fill: '#456789' });
+  box.locked = true;
+  assert.equal(preview().frame, dest.layout);
+  assert.equal(detachStyles(dest.layout, root), dest.layout);
+  box.locked = false;
+  const enclosing = { ...box, styleLink: undefined, locked: true, id: randomUUID() };
+  dest.layout.layers.push(enclosing);
+  box.parent = enclosing.id;
+  assert.equal(preview().frame, dest.layout);
+  assert.equal(detachStyles(dest.layout, root), dest.layout);
+  enclosing.locked = false;
+  action.locked = true;
+  text.hidden = true;
+  assert.equal(preview().skipped, 2);
+  text.hidden = false;
+  delete text.parent;
+  assert.equal(preview().skipped, 2);
+  text.parent = root;
+  action.locked = false;
+  source.layout.layers[1] = { ...title, id: randomUUID() };
+  assert.equal(preview().skipped, 1);
+  assert.equal(preview().frame.layers[1], text);
+  dest.layout = removeLayer(dest.layout, action.id);
+  assert.equal(preview().skipped, 2);
+  assert.ok(screenLayout.safeParse(preview().frame).success);
+  source.layout = removeLayer(source.layout, panel.id);
+  assert.equal(preview(), undefined);
+});
+
+test('private, unshared or removed originals never reveal styles and stale origin metadata is rejected', () => {
+  const { plan, source, dest, panel, title, button, preview } = linkedPanel();
+  const link = dest.layout.layers[0].styleLink;
+  link.screen = randomUUID();
+  assert.ok(!planSchema.safeParse(plan).success);
+  link.screen = source.id;
+  link.children.push(link.children[0]);
+  assert.ok(!planSchema.safeParse(plan).success);
+  link.children.pop();
+  assert.ok(planSchema.safeParse(plan).success);
+  panel.component = false;
+  assert.equal(preview(), undefined);
+  panel.component = true;
+  title.hidden = true;
+  assert.equal(preview(), undefined);
+  title.hidden = false;
+  button.target = dest.id;
+  plan.humanOnly = [dest.id];
+  assert.equal(preview(), undefined);
+  plan.humanOnly = [source.id];
+  assert.equal(sharedComponent(source, panel.id, visibility(plan)), undefined);
+  assert.equal(preview(), undefined);
+  assert.equal(agentPlan(plan).sections.length, 0);
+  const after = retainLinks({ ...plan, sections: [dest] }, plan);
+  assert.ok(planSchema.safeParse(after).success);
+  assert.deepEqual(after.humanOnly, [dest.id]);
+  assert.ok(after.sections[0].layout.layers.every((l) => !l.originScreen && !l.styleLink));
+  assert.equal(agentPlan(after).sections.length, 0);
 });
 
 test('inherited visibility and locks apply to agent selection, proposed moves and Markdown', () => {

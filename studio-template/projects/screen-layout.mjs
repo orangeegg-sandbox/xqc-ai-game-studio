@@ -10,6 +10,13 @@ const dimension = z.int().min(minFrame).max(maxFrame);
 const color = z.string().regex(/^#[a-fA-F0-9]{6}$/);
 const axis = z.enum(['scale', 'start', 'center', 'end', 'stretch']);
 const inset = z.int().min(0).max(25);
+// Only the inserted root owns the optional link. Source and local child IDs
+// survive renames and reordering. Never match a replacement by name or index.
+const styleLink = z.strictObject({
+  screen: z.uuid(),
+  layer: z.uuid(),
+  children: z.array(z.strictObject({ source: z.uuid(), copy: z.uuid() })).max(layerLimit - 1),
+});
 const box = z.strictObject({
   id: z.uuid(),
   name: z.string().max(100),
@@ -28,6 +35,7 @@ const box = z.strictObject({
   // A component copy can be edited independently. Remember its source
   // screen so later privacy changes also cover copied text and artwork.
   originScreen: z.uuid().optional(),
+  styleLink: styleLink.optional(),
 });
 const label = {
   text: z.string().max(500),
@@ -61,6 +69,16 @@ export const screenLayout = z
     const byId = new Map(frame.layers.map((l) => [l.id, l]));
     if (byId.size !== frame.layers.length) return false;
     for (const layer of frame.layers) {
+      if (layer.styleLink) {
+        const { layer: original, children } = layer.styleLink;
+        const sources = new Set([original]),
+          copies = new Set([layer.id]);
+        for (const { source, copy } of children) {
+          if (sources.has(source) || copies.has(copy)) return false;
+          sources.add(source);
+          copies.add(copy);
+        }
+      }
       if (layer.parent && (byId.get(layer.parent)?.kind !== 'panel' || layer.safe)) return false;
       if (!inside(layer, boundsFor(frame, layer, byId))) return false;
       let parent = layer.parent;
@@ -317,7 +335,8 @@ export function removeLayer(frame, id) {
       .map((l) => (l.parent === id ? { ...l, parent: parent.parent, hidden: l.hidden || parent.hidden } : l)),
   };
 }
-// Insert a fresh independent subtree, remapping every child identity.
+// Insert a fresh subtree, remapping every child identity. Neither normal
+// duplication nor inserting a copy inherits the original's style links.
 // Copies preserve button links except links back to the destination itself.
 export function copyLayers(source, id, destination, options = {}) {
   const layers = branchOf(source, id);
@@ -325,6 +344,14 @@ export function copyLayers(source, id, destination, options = {}) {
   if (!master || layers.length + destination.layers.length > layerLimit) return;
   const ids = new Map(layers.map((l) => [l.id, crypto.randomUUID()]));
   const same = !options.originScreen;
+  const link =
+    options.linkStyles && !same && master.component
+      ? {
+          screen: options.originScreen,
+          layer: id,
+          children: layers.filter((l) => l !== master).map((l) => ({ source: l.id, copy: ids.get(l.id) })),
+        }
+      : undefined;
   const root = fitLayer(destination, {
     ...master,
     parent: same ? master.parent : undefined,
@@ -339,6 +366,7 @@ export function copyLayers(source, id, destination, options = {}) {
       ...l,
       id: ids.get(l.id),
       component: undefined,
+      styleLink: l.id === id ? link : undefined,
       parent: l.id === id ? root.parent : ids.get(l.parent),
       ...(options.originScreen && options.originScreen !== options.screen
         ? { originScreen: options.originScreen }
@@ -346,6 +374,69 @@ export function copyLayers(source, id, destination, options = {}) {
       ...(l.target && l.target === options.screen ? { target: null } : {}),
     }));
   return { root: ids.get(id), frame: { ...destination, layers: [...destination.layers, ...copied] } };
+}
+
+// The library and the refresh preview must agree on what can be shared.
+// Check before returning the original's title, layer names or appearance.
+export function sharedComponent(screen, id, policy) {
+  if (!screen?.layout || policy.hidden.has(screen.id)) return;
+  const item = layerTree(screen.layout).find(({ layer }) => layer.id === id);
+  if (!item?.layer.component || item.hidden) return;
+  const layers = branchOf(screen.layout, id);
+  if (layers.some((l) => l.hidden || policy.media.has(l.blob) || policy.hidden.has(l.target))) return;
+  return { layer: item.layer, layers };
+}
+
+const visualKeys = ['fill', 'color', 'opacity', 'radius', 'fontSize', 'align', 'bold', 'autoFit', 'fit'];
+// A pure proposal. Only touch the intersection of the two current subtrees
+// and the original mapping, including after a child was released or deleted.
+export function componentStylePreview(frame, id, source, policy) {
+  const root = frame.layers.find((l) => l.id === id);
+  const link = root?.styleLink;
+  if (!link || source?.id !== link.screen) return;
+  const master = sharedComponent(source, link.layer, policy);
+  if (!master || master.layer.kind !== root.kind) return;
+  const originals = new Map(master.layers.map((l) => [l.id, l]));
+  const copies = new Set(branchOf(frame, id).map((l) => l.id));
+  const editable = new Set(
+    paintedLayers(frame)
+      .filter((l) => !l.locked)
+      .map((l) => l.id),
+  );
+  const pairs = new Map(link.children.map(({ source, copy }) => [copy, source]));
+  pairs.set(id, link.layer);
+  const changes = [];
+  let skipped = pairs.size;
+  const layers = frame.layers.map((l) => {
+    if (!copies.has(l.id) || !editable.has(l.id)) return l;
+    const original = originals.get(pairs.get(l.id));
+    if (!original || original.kind !== l.kind) return l;
+    skipped--;
+    const keys = visualKeys.filter((key) => {
+      if (key === 'autoFit') return !!original.autoFit !== !!l.autoFit;
+      if (key === 'color' || key === 'fill') return original[key]?.toLowerCase() !== l[key]?.toLowerCase();
+      return original[key] !== l[key];
+    });
+    if (!keys.length) return l;
+    const next = { ...l };
+    for (const key of keys) next[key] = original[key];
+    changes.push({ layer: l, keys });
+    return next;
+  });
+  return { original: master.layer, changes, skipped, frame: changes.length ? { ...frame, layers } : frame };
+}
+
+export function detachStyles(frame, id) {
+  // Preserve originScreen, even after detaching, to protect copied content.
+  if (!paintedLayers(frame).some((l) => l.id === id && l.styleLink && !l.locked)) return frame;
+  return {
+    ...frame,
+    layers: frame.layers.map((layer) => {
+      if (layer.id !== id) return layer;
+      const { styleLink, ...rest } = layer;
+      return rest;
+    }),
+  };
 }
 
 // Agent context is text only. Use after filtering the plan for Human only
