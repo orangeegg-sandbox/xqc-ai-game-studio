@@ -60,8 +60,8 @@ try {
         await button('Review files');
       };
       const bridge = page.locator('.eb-root');
-      const connect = async () => {
-        await implement();
+      const connect = async (start = implement) => {
+        await start();
         await button('Connect game folder');
         await bridge.getByRole('combobox', { name: 'Engine', exact: true }).selectOption('three');
         await bridge.getByRole('textbox', { name: 'Game folder', exact: true }).fill(folder);
@@ -135,11 +135,24 @@ try {
       assert.equal(calls.length, 1);
       await click('Close', page.getByRole('dialog').last());
       assert.equal(await draft.innerText(), request);
+      // The first connection must keep the draft too. Later entry from the Bible
+      // must not reuse text from an earlier Chat.
+      await click('Project connections', page.locator('header.studio-top'));
+      await click('Three.js · Inspect scenes', page.getByRole('dialog').last());
+      await click('Disconnect', bridge);
+      await bridge.getByRole('textbox', { name: 'Game folder', exact: true }).waitFor();
+      await click('Close', page.getByRole('dialog').last());
+      await connect(() => shortcut.click());
+      await panel.getByRole('checkbox', { name: 'guard.js' }).check();
+      await button('Review files');
+      assert.equal(await panel.getByRole('textbox', { name: 'Request to Codex' }).inputValue(), request);
+      await click('Close', page.getByRole('dialog').last());
       await click('Close chat', chat);
       assert.equal(readFileSync(path, 'utf8'), original);
 
       await page.setViewportSize({ width: 1024, height: 640 });
       await open();
+      assert.notEqual(await panel.getByRole('textbox', { name: 'Request to Codex' }).inputValue(), request);
       await button('Edit locally');
       await field('Source text').fill('export const ;');
       await button('Review changes');

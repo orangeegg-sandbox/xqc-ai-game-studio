@@ -54,12 +54,13 @@ type Status = Game | { connected: false };
 type Options = {
   editor: ReturnType<typeof usePlan>;
   openDelivery: () => void;
-  onImplement?: (id: string) => void;
+  onImplement?: (id: string, prompt?: string) => void;
   reviewFrame: (id: string) => void;
   playerWindow: () => Window | null;
   verifiedPlayer: (url: string) => URL;
 };
 type Focus = { section?: string; review?: string; run?: boolean };
+type OpenRequest = Focus & { prompt?: string };
 type Selection = Focus & {
   plugin?: string;
   kit?: boolean;
@@ -93,7 +94,8 @@ const hint = {
 export function useExistingGame(options: Options) {
   const { id } = options.editor.project;
   const [game, link] = useState<Game>();
-  const [focus, open] = useState<Focus>();
+  // Keep an unsent Chat draft only for this dialog, never in the remembered scene selection.
+  const [focus, open] = useState<OpenRequest>();
   const last = useRef<Selection>({});
   useEffect(() => {
     if (isGuest) return;
@@ -111,8 +113,8 @@ export function useExistingGame(options: Options) {
     linked: game?.kind,
     canPlay: !!game && game.scenes.some((path) => runnable(game.kind, path)),
     canKit: !!game && game.scenes.some((path) => kitEngine(game.kind, path)),
-    open: (section?: string, review?: string, run = false) => {
-      if (!isGuest) open({ section, review, run });
+    open: (request: OpenRequest = {}) => {
+      if (!isGuest) open(request);
     },
     panel: focus && !isGuest && (
       <EngineBridge
@@ -143,7 +145,7 @@ function EngineBridge({
 }: Options & {
   initial?: Game;
   link: (value?: Game) => void;
-  focus: Focus;
+  focus: OpenRequest;
   saved: Selection;
   close: () => void;
 }) {
@@ -582,7 +584,7 @@ function EngineBridge({
                     onClick={() => {
                       if (section) {
                         leave();
-                        onImplement(section.id);
+                        onImplement(section.id, section.id === focus.section ? focus.prompt : undefined);
                       }
                     }}
                   >

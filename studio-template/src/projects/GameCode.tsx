@@ -287,7 +287,7 @@ export default function GameCode({ w, initial, close }: Props) {
               className="sf-btn primary"
               onClick={() => {
                 close();
-                w.engine.openExisting(section);
+                w.engine.openExisting({ section, prompt: initial.prompt });
               }}
             >
               {ui('Connect game folder')}
@@ -336,7 +336,7 @@ export default function GameCode({ w, initial, close }: Props) {
                 disabled={!!busy}
                 onClick={() => {
                   close();
-                  w.engine.openExisting(section);
+                  w.engine.openExisting({ section });
                 }}
               >
                 {ui('Inspect scenes')}

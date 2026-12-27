@@ -122,7 +122,7 @@ export function useEngine(
   reviewFrame: (review: string) => void,
   notify: (text: string) => void,
   openDelivery: () => void,
-  onImplement?: (sectionId: string) => void,
+  onImplement?: (sectionId: string, prompt?: string) => void,
 ) {
   const { ui, language } = useLanguage();
   const [modal, show] = useState<'connection' | 'capture' | 'play' | null>(null);
@@ -265,7 +265,7 @@ export function useEngine(
     if (isGuest) return null;
     if (!r.hudScreen && game.linked)
       return (
-        <button className="sf-btn primary" onClick={() => game.open(r.sections[0], r.id, true)}>
+        <button className="sf-btn primary" onClick={() => game.open({ section: r.sections[0], review: r.id, run: true })}>
           {game.canPlay || game.canKit ? <Camera /> : <FolderOpen />}
           {ui(game.canPlay ? 'Run & compare' : game.canKit ? 'Capture kit' : 'Inspect scenes')}
         </button>
@@ -473,12 +473,12 @@ export function useEngine(
     controls,
     linked: game.linked,
     canPlay: game.canPlay,
-    openExisting: (sectionId?: string) => game.open(sectionId),
+    openExisting: game.open,
     name: game.linked ? engineNames[game.linked] : enabled ? 'Three.js' : undefined,
     connect: () => show('connection'),
     play: (r?: Review) =>
       game.linked && !r?.hudScreen
-        ? game.open(r?.sections[0], r?.id, game.canPlay)
+        ? game.open({ section: r?.sections[0], review: r?.id, run: game.canPlay })
         : enabled
           ? void run('play', r)
           : show('connection'),
