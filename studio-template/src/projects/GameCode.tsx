@@ -116,6 +116,7 @@ export default function GameCode({ w, initial, close }: Props) {
   const [choice, selectModel] = useState<Selection>(() => providers.selection('codex'));
   const [receipt, saved] = useState<Receipt>(),
     [confirm, ask] = useState<Edit[]>();
+  const [didRestore, restored] = useState(false);
   const [error, report] = useState(''),
     [busy, working] = useState('');
   const active = useRef<AbortController | null>(null);
@@ -135,6 +136,7 @@ export default function GameCode({ w, initial, close }: Props) {
     const task = new AbortController();
     active.current = task;
     report('');
+    if (action === 'read') restored(false);
     working(action);
     try {
       const revision = action === 'read' ? (await w.editor.flush()).revision : scope?.revision;
@@ -184,29 +186,9 @@ export default function GameCode({ w, initial, close }: Props) {
     <div className="gc-undo">
       <div className="sf-line">
         <span>
-          {ui('Last change')} · {new Date(last.created).toLocaleString()}
+          {ui('Last change')} · {new Date(last.created).toLocaleString(document.documentElement.lang)}
         </span>
-        {confirm ? (
-          <>
-            <button className="sf-btn push" onClick={() => ask(undefined)} disabled={!!busy}>
-              {ui('Cancel')}
-            </button>
-            <button
-              className="sf-btn danger"
-              disabled={!!busy}
-              onClick={() =>
-                run('undo', { receipt: last.id, confirmed: true }, () => {
-                  w.notify(ui('Original files restored.'));
-                  choose([]);
-                  name('');
-                  reset();
-                })
-              }
-            >
-              {ui('Confirm restore')}
-            </button>
-          </>
-        ) : (
+        {!confirm && (
           <button
             className="sf-btn push"
             disabled={!!busy}
@@ -221,11 +203,43 @@ export default function GameCode({ w, initial, close }: Props) {
       </div>
       {confirm && (
         <>
-          <p>{ui('Restore edited files and remove newly created files?')}</p>
+          <p>
+            {ui(
+              confirm.some((file) => file.remove)
+                ? 'Restore edited files and remove newly created files?'
+                : 'Review the original files before restoring.',
+            )}
+          </p>
           <div className="gc-patches">
             {confirm.map((file) => (
               <Change key={file.path} file={file} />
             ))}
+          </div>
+          <div className="sf-line">
+            <button
+              className="sf-btn"
+              onClick={() => {
+                ask(undefined);
+                report('');
+              }}
+              disabled={!!busy}
+            >
+              {ui('Cancel')}
+            </button>
+            <button
+              className="sf-btn primary push"
+              disabled={!!busy}
+              onClick={() =>
+                run('undo', { receipt: last.id, confirmed: true }, () => {
+                  restored(true);
+                  choose([]);
+                  name('');
+                  reset();
+                })
+              }
+            >
+              {ui('Confirm restore')}
+            </button>
           </div>
         </>
       )}
@@ -239,7 +253,7 @@ export default function GameCode({ w, initial, close }: Props) {
   const stale =
     scope && (w.project.revision !== scope.revision || w.editor.dirty || w.policy.hidden.has(section));
   const [limit, more] = useState(100);
-  const phase = receipt ? 'saved' : preview ? 'review' : scope ? 'request' : 'pick';
+  const phase = confirm ? 'undo' : receipt ? 'saved' : preview ? 'review' : scope ? 'request' : 'pick';
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (top.current?.parentElement) top.current.parentElement.scrollTop = 0;
@@ -279,6 +293,8 @@ export default function GameCode({ w, initial, close }: Props) {
               {ui('Connect game folder')}
             </button>
           </>
+        ) : confirm ? (
+          undo
         ) : receipt ? (
           <>
             <div className="sf-line gc-done">
@@ -332,6 +348,12 @@ export default function GameCode({ w, initial, close }: Props) {
           </>
         ) : !scope || !source ? (
           <>
+            {didRestore && (
+              <p role="status" className="sf-line gc-done">
+                <Check />
+                {ui('Original files restored.')}
+              </p>
+            )}
             <label className="gc-search">
               <Search />
               <input
@@ -537,7 +559,11 @@ export default function GameCode({ w, initial, close }: Props) {
                       )}
                       {providers.rows('codex').map((row) => (
                         <option key={row.id} value={row.id}>
-                          {row.name} · {row.id === 'default' ? row.resolved || ui('Default') : row.id}
+                          {row.id === 'default'
+                            ? ui('Default') + (row.resolved ? ' · ' + row.resolved : '')
+                            : row.name === row.id
+                              ? row.id
+                              : row.name + ' · ' + row.id}
                         </option>
                       ))}
                     </select>

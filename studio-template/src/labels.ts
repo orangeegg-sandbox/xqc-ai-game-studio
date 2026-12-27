@@ -2,6 +2,7 @@ import { traditionalFindings } from '../projects/findings.mjs';
 // Interface copy only. Project titles, notes and other authored content are never looked up here.
 export const traditional = {
   ...traditionalFindings,
+  'Review the original files before restoring.': '請在還原前檢閱原始檔案。',
   "Remove file": "移除檔案",
   "Test the change in your game. Reconnect this folder to review and restore your last change.": "請在遊戲中測試修改。重新連接此資料夾即可檢閱及還原上次的修改。",
   "Frame times": "幀時間",
@@ -291,7 +292,7 @@ export const traditional = {
   'Project record': '企劃記錄',
   'Shared chat': '共用對話',
   'Native transcripts are unavailable in shared chat.': '共用對話不提供本機終端對話記錄。',
-  'Everyone in this session can read this chat and its attachments.': '所有協作成員均可閱讀這個對話和附件。',
+  'The host and editors can read this chat and its attachments.': '主持人及編輯者可閱讀這個對話和附件。',
   'Host': '主持人',
   'Host session': '開始協作',
   'Join a workspace': '加入工作區',

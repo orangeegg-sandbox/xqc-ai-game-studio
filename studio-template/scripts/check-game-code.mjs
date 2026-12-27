@@ -3,7 +3,7 @@ import { randomUUID as uid } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fixture } from './studio-browser.mjs';
+import { fixture, pickMode } from './studio-browser.mjs';
 import { createStore } from '../projects/store.mjs';
 import { emptyPlan } from '../projects/model.mjs';
 import { codex } from '../projects/codex.mjs';
@@ -107,8 +107,37 @@ try {
       await shot('game-code-recovery');
       await button('Confirm restore');
       await field('Find game files').waitFor();
+      await panel.getByRole('status').filter({ hasText: 'Original files restored.' }).waitFor();
       assert.equal(readFileSync(path, 'utf8'), original);
       await click('Close', page.getByRole('dialog').last());
+
+      // A Chat draft stays local until the user chooses files and requests a proposal.
+      const chat = page.locator('.sf-chat');
+      const draft = chat.getByLabel('Chat message', { exact: true });
+      const request = 'Use 15 stamina for guarding. Keep the 20-frame cooldown.';
+      const access = async (name) => {
+        await click('Project access', chat);
+        await click(name, chat.locator('.ct-access-options'));
+      };
+      await click('Studio chat', page.locator('header.studio-top'));
+      await pickMode(page, 'Ask');
+      await access('Read project');
+      await draft.fill(request);
+      const shortcut = chat.getByRole('button', { name: 'Implement in game', exact: true });
+      assert.equal(await shortcut.count(), 0);
+      await access('Edit project');
+      await shortcut.waitFor();
+      await click('Review message', chat.locator('.chat-bottom'));
+      await click('Implement in game', page.getByRole('dialog').last());
+      await panel.getByRole('checkbox', { name: 'guard.js' }).check();
+      await button('Review files');
+      assert.equal(await panel.getByRole('textbox', { name: 'Request to Codex' }).inputValue(), request);
+      assert.equal(calls.length, 1);
+      await click('Close', page.getByRole('dialog').last());
+      assert.equal(await draft.innerText(), request);
+      await click('Close chat', chat);
+      assert.equal(readFileSync(path, 'utf8'), original);
+
       await page.setViewportSize({ width: 1024, height: 640 });
       await open();
       await button('Edit locally');
@@ -137,7 +166,7 @@ try {
       await shot('game-code-zh');
       assert.equal(calls.length, 1);
       console.log(
-        'Game code: scoped preview, explicit application, rollback, syntax, external edit conflict, narrow view and Chinese passed.',
+        'Game code: scoped preview, Chat handoff, explicit application, rollback, syntax, external edit conflict, narrow view and Chinese passed.',
       );
     },
     {

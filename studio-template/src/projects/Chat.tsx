@@ -523,6 +523,10 @@ export function Chat({
             defaultProjectScope(target, selection, intent)))));
   const projectAccess = projectScope && (access === 'read' || access === 'edit') ? access : undefined;
   const readOnly = projectPolicy(mode, projectAccess) === 'read';
+  const reviewSource = implement && !isolated && !selection && !privateFocus && !readOnly &&
+    target?.kind==='section' && !posting && !running
+    ? () => {previewContext(false); implement(target.id, draft);}
+    : undefined;
   // A visual question can use the art guide without broadening an ordinary
   // selection into the full project planner (especially for HUD editing).
   const guidance =
@@ -1095,7 +1099,7 @@ export function Chat({
         </div>
         {shared && (
           <small className="co-chat-note">
-            {ui('Everyone in this session can read this chat and its attachments.')}
+            {ui('The host and editors can read this chat and its attachments.')}
           </small>
         )}
         <div className="sf-line ct-heading">
@@ -1201,6 +1205,9 @@ export function Chat({
                         ? ui('Ask about this section or attach a reference.')
                         : ui('Attach files with +, drop or paste.')}
             </p>
+            {reviewSource && <button type="button" className="chat-link" onClick={reviewSource}>
+              {ui('Implement in game')}
+            </button>}
             {local && (
               <div className="sf-line wrap">
                 <button type="button" className="chat-link" onClick={() => compose(ui('Check project'))}>
@@ -1868,8 +1875,8 @@ export function Chat({
                   </select>
                 </label>
               )}
-              {implement && !isolated && target?.kind==='section' && !readOnly &&
-                <button className="sf-btn" onClick={()=>{previewContext(false);implement(target.id,draft)}}>
+              {reviewSource &&
+                <button type="button" className="sf-btn" onClick={reviewSource}>
                   {ui('Implement in game')}
                 </button>}
               {!isolated && (
