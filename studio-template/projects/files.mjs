@@ -35,9 +35,9 @@ export function readFile(path, limit) {
   requireThat(stat.isFile() && !stat.isSymbolicLink() && stat.size <= limit, 'Unexpected file type or size.');
   return readFileSync(path);
 }
-export function writeAtomic(path, bytes) {
+export function writeAtomic(path, bytes, {mode = 0o600, beforeReplace} = {}) {
   const tmp = join(dirname(path), '.pending-' + randomUUID());
-  const fd = openSync(tmp, 'wx', 0o600);
+  const fd = openSync(tmp, 'wx', mode);
   try {
     try {
       writeFileSync(fd, bytes);
@@ -45,6 +45,7 @@ export function writeAtomic(path, bytes) {
     } finally {
       closeSync(fd);
     }
+    beforeReplace?.();
     renameSync(tmp, path);
   } finally {
     if (existsSync(tmp)) unlinkSync(tmp);
