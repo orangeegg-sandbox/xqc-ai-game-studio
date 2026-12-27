@@ -43,7 +43,7 @@ type Preferences = z.infer<typeof preferences>;
 export type ImageProvider = Exclude<Preferences['image'], 'auto'>;
 export type Catalog = {
   agents: Record<Remote, { available: boolean; models: Model[] }>;
-  tools: { codex: boolean; gemini: string | null; agy: boolean; blender: boolean; aseprite: boolean };
+  tools: { codex: boolean; gemini: string | null; agy: boolean; blender: boolean; aseprite: boolean; meshy?: boolean };
   keySource: 'session' | 'host' | null;
 };
 const storage = 'studio:providers:v1';

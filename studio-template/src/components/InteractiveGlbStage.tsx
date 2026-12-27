@@ -8,6 +8,26 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RotateCw, Grid3X3, Loader2 } from 'lucide-react';
 
+function releaseMesh(root: THREE.Object3D, originals?: Map<THREE.Mesh, THREE.Material | THREE.Material[]>) {
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry.dispose();
+    const original = originals?.get(mesh) ?? mesh.material;
+    for (const material of Array.isArray(original) ? original : [original]) materials.add(material);
+  });
+  for (const material of materials) {
+    for (const value of Object.values(material)) if (value instanceof THREE.Texture) textures.add(value);
+    material.dispose();
+  }
+  for (const texture of textures) {
+    texture.dispose();
+    if (texture.image instanceof ImageBitmap) texture.image.close();
+  }
+}
+
 export interface InteractiveGlbStageProps {
   glbPath: string;
   label?: string;
@@ -49,6 +69,7 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
     cameraPreset ? cameraPreset === 'orbit' : true
   );
   const [wireframe, setWireframe] = useState(false);
+  const refresh = useRef<() => void>(() => {});
 
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -185,6 +206,10 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
   }, [wireframe, clayOverride, loading]);
 
   useEffect(() => {
+    refresh.current();
+  }, [autoRotate, cameraPreset, clayOverride, currentFrame, inPlace, isPlaying, loading, mirrorLR, motionStyle, rotYOffset, totalFrames, wireframe]);
+
+  useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
@@ -214,8 +239,10 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
 
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envMap;
+    const room = new RoomEnvironment();
+    const environment = pmrem.fromScene(room, 0.04);
+    room.dispose();
+    scene.environment = environment.texture;
 
     const hemi = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 1.05);
     scene.add(hemi);
@@ -269,7 +296,10 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
     loader.load(
       glbPath,
       (gltf) => {
-        if (cancelled) return;
+        if (cancelled) {
+          releaseMesh(gltf.scene);
+          return;
+        }
         const root = gltf.scene;
         loadedRoot = root;
         modelRef.current = root;
@@ -347,7 +377,7 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
           controls.update();
         }
 
-        renderer.render(scene, camera);
+        refresh.current();
         setLoading(false);
         onReadyChange?.(true);
       },
@@ -360,9 +390,22 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
       }
     );
 
+    // Don't repaint a stationary model, a covered viewport or a hidden tab.
+    // Damping/pose transitions keep drawing only until they settle.
+    let visible = false;
+    let covered = false;
+    let settle = 0;
+    const schedule = () => {
+      if (!cancelled && !rafId && visible && !covered && !document.hidden && loadedRoot)
+        rafId = requestAnimationFrame(animate);
+    };
+    refresh.current = () => {
+      if (typeof animPropsRef.current.currentFrame === 'number') settle = 24;
+      schedule();
+    };
     const animate = () => {
-      if (cancelled) return;
-      rafId = requestAnimationFrame(animate);
+      rafId = 0;
+      if (cancelled || !visible || covered || document.hidden) return;
 
       // Smoothly transition camera preset if active
       if (cameraGoalRef.current.active) {
@@ -435,8 +478,25 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
 
       controls.update();
       renderer.render(scene, camera);
+      if (controls.autoRotate || cameraGoalRef.current.active || settle > 0) {
+        settle = Math.max(0, settle - 1);
+        schedule();
+      }
     };
-    animate();
+    controls.addEventListener('change', schedule);
+    const visibility = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      schedule();
+    });
+    visibility.observe(container);
+    const overlay = () => {
+      const modal = document.querySelector('dialog:modal');
+      covered = !!modal && !modal.contains(container);
+      schedule();
+    };
+    overlay();
+    document.addEventListener('toggle', overlay, true);
+    document.addEventListener('visibilitychange', schedule);
 
     const resizeObs = new ResizeObserver(() => {
       if (!container || cancelled) return;
@@ -445,35 +505,33 @@ export const InteractiveGlbStage: React.FC<InteractiveGlbStageProps> = ({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      schedule();
     });
     resizeObs.observe(container);
 
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
+      refresh.current = () => {};
+      document.removeEventListener('toggle', overlay, true);
+      document.removeEventListener('visibilitychange', schedule);
+      visibility.disconnect();
       resizeObs.disconnect();
+      controls.removeEventListener('change', schedule);
       controls.dispose();
       controlsRef.current = null;
       cameraRef.current = null;
       modelRef.current = null;
       motionGroupRef.current = null;
       framingRef.current = null;
+      if (loadedRoot) releaseMesh(loadedRoot,origMats);
       origMats.clear();
-      if (loadedRoot) {
-        loadedRoot.traverse((obj) => {
-          const mesh = obj as THREE.Mesh;
-          if (mesh.isMesh) {
-            mesh.geometry?.dispose();
-            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-            mats.forEach((m) => m?.dispose());
-          }
-        });
-      }
       if (clayMatRef.current) {
         clayMatRef.current.dispose();
         clayMatRef.current = null;
       }
-      envMap.dispose();
+      grid.dispose();
+      environment.dispose();
       pmrem.dispose();
       renderer.dispose();
     };

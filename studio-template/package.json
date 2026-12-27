@@ -35,6 +35,7 @@
     "check:world": "node scripts/check-world.mjs",
     "check:delivery": "node scripts/check-delivery.mjs",
     "check:assets": "node scripts/check-assets.mjs",
+    "check:asset-batch": "node scripts/check-asset-batch.mjs",
     "check:project-agent": "node scripts/check-project-agent.mjs",
     "check:local": "node scripts/check-local.mjs",
     "check:workspace": "node scripts/check-workspace.mjs",

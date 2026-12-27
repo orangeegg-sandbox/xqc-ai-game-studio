@@ -9,7 +9,7 @@ const id = z.uuid(),
   hash = z.string().regex(/^[a-f0-9]{64}$/);
 export const assetKind = z.enum(['image', 'model', 'sprite', 'audio']);
 export const engineKind = z.enum(['three', 'godot', 'unity', 'unreal', 'custom']);
-export const assetProvider = z.enum(['manual', 'agy', 'gemini', 'codex', 'blender', 'aseprite', 'local']);
+export const assetProvider = z.enum(['manual', 'agy', 'gemini', 'codex', 'blender', 'aseprite', 'local', 'meshy']);
 const text = z.string().max(8192);
 const version = z.strictObject({
   id,

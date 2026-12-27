@@ -156,6 +156,17 @@ const english = new Map<string, string>(
 );
 const chinese = new Map<string, string>(
   Object.entries({
+    "Choose an image, sprite or model.": "請選擇圖片、精靈圖或模型。",
+    "Meshy accepts up to 800 characters including art direction.": "Meshy 的提示詞（含美術指引）最多為 800 個字元。",
+    "No confirmed Meshy task. Check your account before creating another.": "未能確認 Meshy 工作。請先檢查帳戶再建立另一項工作。",
+    "Install Meshy CLI 0.8.6 or later in the 0.8 series and sign in on the host.": "請在主機上安裝 Meshy CLI 0.8.6 或以上的 0.8 系列版本並登入。",
+    "Meshy did not confirm submission. Check the Meshy account before creating another task.": "未能確認工作是否已提交給 Meshy，請先檢查帳戶再建立另一項工作。",
+    "The Meshy task may still be running. Use Check result to resume it.": "Meshy 工作可能仍在進行。請按「檢查結果」繼續。",
+    "Meshy could not produce a supported result. Check this task in Meshy.": "未能取得支援的格式，請在 Meshy 中檢查工作。",
+    "Sign in to Meshy on the host before generating.": "生成前請在主機上登入 Meshy。",
+    "Meshy reported insufficient credits.": "Meshy 點數不足。",
+    "Could not process this image. Try a smaller PNG.": "無法處理此圖片，請試用較小的 PNG。",
+    "No opaque pixels remain at this resolution.": "此解像度下沒有不透明的像素。",
     "Select game source files in the connected folder.": "請在已連接的遊戲資料夾中選擇原始碼檔案。",
     "Source or design changed. Review the latest files before continuing.": "原始碼或設計已變更，請先檢閱最新的檔案。",
     "Connect your game folder first.": "請先連接遊戲資料夾。",

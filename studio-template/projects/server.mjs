@@ -226,7 +226,7 @@ export function studioHandler(storageRoot, options = {}) {
       const toolsFor = (id) => {
         if (guest && !guestGrant) return { codex: false, agy: false, gemini: null, blender: false };
         const tools = assets.status(id);
-        return guest ? { ...tools, agy: false, blender: false } : tools;
+        return guest ? { ...tools, agy: false, blender: false, meshy: false } : tools;
       };
       const download = (name, bytes) => {
         res.writeHead(200, {
@@ -594,9 +594,13 @@ export function studioHandler(storageRoot, options = {}) {
               saveModel(store.folder(id), await readBody(req, modelLimit, 'model/gltf-binary')),
               201,
             );
-          const assetOperation = /^assets\/(build|edit|generate|collect|handoff)$/.exec(action ?? '');
+          const assetOperation = /^assets\/(build|edit|generate|collect|handoff|meshy|result|pixels|inspect)$/.exec(action ?? '');
           if (assetOperation) {
             const data = await readBody(req, 64000);
+            if (['meshy','result','pixels','inspect'].includes(assetOperation[1]))
+              requireThat(!guest,'Only the host can do this.',403);
+            if(['generate','meshy'].includes(assetOperation[1]))
+              requireThat(!code.busy(id), 'A project operation is in progress.', 409);
             if (room && assetOperation[1] === 'generate')
               requireThat(['codex', 'gemini'].includes(data?.provider), 'Only the host can do this.', 403);
             const controller = new AbortController();

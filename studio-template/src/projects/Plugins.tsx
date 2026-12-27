@@ -153,6 +153,8 @@ export default function Plugins({ w }: { w: Workspace }) {
                             ? 'Image generation'
                             : key === 'agy'
                               ? 'Text chat and interactive image handoff'
+                              : key === 'meshy'
+                                ? 'Image and 3D generation in Asset batch'
                               : key === 'blender'
                                 ? 'Models and FBX'
                                 : 'Sprite editing',
