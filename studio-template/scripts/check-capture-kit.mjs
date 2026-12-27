@@ -209,9 +209,9 @@ try {
       assert.equal(result.status, 0, result.stderr);
       const report = readFileSync(join(out, 'report.json'));
       assert.equal(JSON.parse(report).sha256, digest(sample.png));
-      const provide = (png) =>
+      const provide = (png, data = report) =>
         bridge.getByLabel('Returned files', { exact: true }).setInputFiles([
-          { name: 'report.json', mimeType: 'application/json', buffer: report },
+          { name: 'report.json', mimeType: 'application/json', buffer: data },
           { name: 'capture.png', mimeType: 'image/png', buffer: png },
         ]);
       await provide(sample.original);
@@ -243,7 +243,7 @@ try {
       await click('Capture kit', page.locator('.review-workspace'));
       await menu('Game values').waitFor();
       assert.equal(await menu('Compare destination').inputValue(), review.id);
-    assert.equal(await menu('Game values').inputValue(), 'kiosk');
+      assert.equal(await menu('Game values').inputValue(), 'kiosk');
       for (const [kind, path, name] of [
         ['unity', unity, 'StudioCapture.cs'],
         ['unreal', unreal, 'studio_capture.py'],
@@ -252,8 +252,29 @@ try {
         await connect(kind, path);
         assert.equal(await button('Run & compare', bridge).count(), 0);
         const packed = await download();
-        assert.equal(JSON.parse(Buffer.from(packed['request.json'])).engine, kind);
+        const request = JSON.parse(Buffer.from(packed['request.json']));
+        assert.equal(request.engine, kind);
         assert.deepEqual(Buffer.from(packed[name]), readFileSync(join('engines', 'capture', name)));
+        if (kind === 'unity') {
+          // Exercise both preview captions without launching an editor or
+          // saving test readings. check:unity-capture covers native pixels.
+          for (const [capture, label] of [
+            ['camera', 'Main Camera without overlay UI'],
+            ['game-view', 'Game view'],
+          ]) {
+            const sampleReport = {
+              ...JSON.parse(report),
+              request: request.id,
+              engine: kind,
+              scene: request.scene,
+              capture,
+            };
+            await provide(sample.png, Buffer.from(JSON.stringify(sampleReport)));
+            await bridge.locator('.eb-return small').filter({ hasText: label }).waitFor();
+            await press('Back');
+            assert.equal(current().revision, saved.revision);
+          }
+        }
       }
       await page.goto(url + '?project=' + item.id + '&tab=canvas&notour=1');
       await click('Canvas', header.locator('nav'));

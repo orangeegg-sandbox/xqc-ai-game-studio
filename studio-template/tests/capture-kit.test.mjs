@@ -200,6 +200,30 @@ for (const kind of ['custom', 'unity', 'unreal'])
     await assert.rejects(call('kit', { ...input, revision: hidden.revision }), /visible, mapped/);
   });
 
+test('Unity camera and Game view returns are identified separately and remain manual evidence', async (t) => {
+  const f = await fixture(t, 'unity');
+  for (const [capture, label] of [
+    ['camera', 'Main Camera'],
+    ['game-view', 'Game view'],
+  ]) {
+    const revision = f.current().revision;
+    const stage = await f.preview({ revision, report: { ...f.report, capture } });
+    assert.equal(stage.capture, capture);
+    const result = await f.apply(stage.ticket, { revision });
+    const version = result.item.plan.reviews.at(-1).versions[0];
+    assert.ok(version.label.includes(label));
+    assert.equal(version.source, 'manual');
+    assert.equal(version.captureId, null);
+    assert.equal(result.item.plan.connectors[0].checks[0].file, 'unity-' + capture + '.json');
+  }
+  await assert.rejects(
+    f.preview({ revision: f.current().revision, report: { ...f.report, capture: 'unknown' } }),
+    /fields/,
+  );
+  const other = await fixture(t, 'custom');
+  await assert.rejects(other.preview({ report: { ...other.report, capture: 'camera' } }), /fields/);
+});
+
 test('a screenshot-only kit works without a value connection and cannot import undeclared values', async (t) => {
   const f = await fixture(t);
   const input = { ...f.input, plugin: undefined };

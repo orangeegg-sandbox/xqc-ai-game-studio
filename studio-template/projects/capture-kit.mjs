@@ -27,6 +27,7 @@ const report = z.strictObject({
   engine: z.enum(['unity', 'unreal', 'custom']),
   scene: z.string().min(1).max(4096),
   source: z.enum(['runtime', 'editor']),
+  capture: z.enum(['camera', 'game-view']).optional(),
   sha256: hash,
   values: z.array(z.strictObject({ key, value: z.string().max(500) })).max(32),
 });
@@ -129,6 +130,7 @@ function observed(item, kit, input) {
     409,
   );
   requireThat(actual.sha256 === input.imageHash, wrongImage, 409);
+  requireThat(!actual.capture || request.engine === 'unity', invalid, 422);
   requireThat(
     request.engine === 'custom' || actual.source === (request.engine === 'unreal' ? 'editor' : 'runtime'),
     invalid,
@@ -158,11 +160,11 @@ function observed(item, kit, input) {
       item.id,
       request.plugin,
       request.engine,
-      request.engine + '-' + actual.source + '.json',
+      request.engine + '-' + (actual.capture ?? actual.source) + '.json',
       JSON.stringify(payload),
     );
   }
-  return { source: actual.source, rows, receipt };
+  return { source: actual.source, capture: actual.capture, rows, receipt };
 }
 
 // Keep the checked pixel data. Strip optional metadata such as author text,
@@ -229,18 +231,19 @@ export async function captureKit({
   const kit = await makeRequest(game, item, input, section, signal);
   recheck();
   if (action === 'kit') return packageKit(kit);
-  const { source, rows, receipt } = observed(item, kit, input);
+  const { source, capture, rows, receipt } = observed(item, kit, input);
   if (!importing) {
     if (input.review) targetReview(item.plan, input);
     const ticket = uid();
     game.returned = { ticket, request: input, until: Date.now() + 10 * 60 * 1000 };
-    return { ticket, source, rows };
+    return { ticket, source, capture, rows };
   }
   const review = targetReview(item.plan, input);
   linkReview(item, review, kit.plugin, receipt);
   const { blob } = store.putImage(item.id, image.png);
   const label = [
-    engineNames[game.kind],
+    engineNames[game.kind] +
+      (capture === 'camera' ? ' · Main Camera' : capture === 'game-view' ? ' · Game view' : ''),
     basename(input.path).slice(0, 90),
     image.width + '×' + image.height,
     source,

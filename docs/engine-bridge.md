@@ -47,11 +47,18 @@ Select a saved Unity scene under `Assets`, an Unreal map under `Content`, or a r
 
 | Engine | How to supply a numeric `price` |
 | --- | --- |
-| Unity 6 | Copy `StudioCapture.cs` into an unused `Assets/Editor` location in a trusted project. Enter Play mode with the saved scene active. Select a GameObject with a serialized MonoBehaviour field named `price`. Use **Studio → Capture for Studio…** and select the kit's `request.json`. |
+| Unity 6 | Copy `StudioCapture.cs` into an unused `Assets/Editor` location in a trusted project. Enter Play mode with the saved scene active. Select a GameObject with a serialized MonoBehaviour field named `price`. Choose a capture command under **Studio**, then select the extracted `request.json`. |
 | Unreal Engine 5 | Stop Play, frame the map and select an actor with a `price` editor property. With the Python Editor Script Plugin enabled, run `studio_capture.py` from the extracted kit. The report records the editor value and level viewport. |
 | Custom | Save `capture.png` and an `observed.json` file beside `request.json`. For the example below, the game emitted `{"scene":"Harbor.level.json","values":{"price":47,"route":"Pier 3"}}`. Run `node collect.mjs` there to create `report.json`. Use the exact scene path and field keys in your own kit. |
 
 ![The returned ticket shows 47 coins, compared with a design price of 55. The boarding location matches.](studio-plan/evidence/engine-capture-return.png)
+
+Unity offers two explicit views. Keep the GameObject with the requested fields selected for either command.
+
+- **Studio → Capture for Studio…** requests the full Game view. Use it for Screen Space – Overlay UI and multiple cameras. Keep the Game view active.
+- **Studio → Capture Main Camera for Studio…** renders a single camera offscreen. It requires the Built-in Render Pipeline and one enabled camera tagged `MainCamera` in the active scene. It leaves out Screen Space – Overlay canvases and other cameras. Studio labels this return **Main Camera**.
+
+Both commands create a fresh `Return-…` directory beside the selected `request.json`. Use the PNG and report from that same directory.
 
 Imported images appear as **Manual import**. Plugins keeps the latest check for that engine, and Game Bible keeps the design values. Unreal editor observations appear as a data check. A mismatch can flag a design issue for review. Importing a Studio backup keeps the image and field mappings but clears the previous project's checks.
 
@@ -61,4 +68,17 @@ Studio verifies that the report matches the PNG, scene contents, design and sele
 
 From `studio-template`, run `npm run build` and `npm run check:engine-bridge -- --require-godot`. This opens disposable Studio, Godot and Three.js projects, checks the section link and two sizes, restores the original scene bytes and checks the interface in English and Traditional Chinese. Omitting `--require-godot` allows the native capture step to be skipped when Godot is unavailable. No AI account or personal game is needed.
 
-`npm run check:capture-kit` exercises a real browser canvas and the downloaded custom collector, then verifies the Unity and Unreal package contents. `npm run check:capture-helpers` exercises the Unreal Python helper with a simulated editor API. Set `STUDIO_TEST_PYTHON` to a Python 3 executable if needed. Set `STUDIO_TEST_UNITY_DATA` to a Unity 6 `Editor/Data` directory to compile the C# helper against its assemblies with `dotnet`. These checks do not launch either native editor. Unity Play mode and a live Unreal viewport still need native verification.
+`npm run check:capture-kit` exercises a browser canvas and the downloaded custom collector, then verifies both Unity view labels and the Unity and Unreal package contents. `npm run check:capture-helpers` exercises the Unreal Python helper with a simulated editor API. Set `STUDIO_TEST_PYTHON` to a Python 3 executable if needed. Set `STUDIO_TEST_UNITY_DATA` to a Unity 6 `Editor/Data` directory to compile the C# helper against its assemblies with `dotnet`. These checks do not launch either editor. A live Unreal viewport remains unverified.
+
+### Optional Unity Play mode check
+
+On Windows, use an already activated Unity 6 installation with a graphics device. Run this from `studio-template` in PowerShell, adjusting the version or installation directory as needed.
+
+```powershell
+$env:STUDIO_TEST_UNITY_DATA = Join-Path $env:ProgramFiles 'Unity\Hub\Editor\6000.3.28f1\Editor\Data'
+npm run check:unity-capture
+```
+
+The [check](../studio-template/scripts/check-unity-capture.mjs) starts a hidden editor with `-batchmode -noUpm`, uses only built-in modules and removes its temporary projects. It accepts no game path. It keeps a sample PNG under `.studio/checks/`.
+
+Unity 6000.3.28f1 on Direct3D 11 rendered [this 640 × 480 Main Camera image](studio-plan/evidence/unity-camera-ticket.png). The test read **47** from both the pixels and the selected object's serialized price. The route was **Pier 3**. Studio imported the pair as a manual version and kept the design price of **55**. The ordinary Game view produced no PNG within the helper's 20-second limit in batch mode. The interactive file picker, full Game view and overlay UI remain unverified.

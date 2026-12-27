@@ -8,6 +8,7 @@ import type { usePlan } from './usePlan';
 type CheckResult = {
   ticket: string;
   source: 'runtime' | 'editor';
+  capture?: 'camera' | 'game-view';
   rows: { key: string; label: string; unit: string; design: string | number; actual: string | number }[];
 };
 type Preview = CheckResult & { file: File; width: number; height: number; revision: string };
@@ -204,7 +205,14 @@ export function CaptureKit({
             <div>
               <Frame file={preview.file} />
               <small>
-                {ui('External screenshot')} · {preview.width} × {preview.height}
+                {ui(
+                  preview.capture === 'camera'
+                    ? 'Main Camera without overlay UI'
+                    : preview.capture === 'game-view'
+                      ? 'Game view'
+                      : 'External screenshot',
+                )}{' '}
+                · {preview.width} × {preview.height}
               </small>
             </div>
             <div className="sf-stack">
@@ -263,7 +271,7 @@ export function CaptureKit({
               <p>
                 {ui(
                   engine === 'unity'
-                    ? 'In Unity Play mode, run the kit’s Studio menu command.'
+                    ? 'In Unity Play mode, use the Studio menu for the full Game view or Main Camera only.'
                     : engine === 'unreal'
                       ? 'In Unreal Editor, run the kit’s Python helper with the map open.'
                       : 'Save the game view and observed.json together. Run node collect.mjs in the kit folder.',
