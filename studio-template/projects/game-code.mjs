@@ -11,7 +11,7 @@ import { sectionText } from './objects.mjs';
 import { screenSummary } from './screen-layout.mjs';
 import { checkPart, localDirectory, within } from './locations.mjs';
 import { gameFile, gameText, walkGame, checkGameRoot } from './engine-files.mjs';
-import { digest, directory, locked, requireThat, StudioError, writeAtomic } from './files.mjs';
+import { digest, directory, locked, requireThat, StudioError, writeAtomic, readFile } from './files.mjs';
 import { verifyMarkdownClean } from './markdown-files.mjs';
 
 const maxBytes = 64000;
@@ -44,6 +44,7 @@ const request = z.discriminatedUnion('action', [
     text: z.string().max(maxBytes),
   }),
   z.strictObject({ ...base, action: z.literal('apply'), proposal: id, confirmed: z.literal(true) }),
+  z.strictObject({ action: z.literal('review-undo'), token: id, receipt: id }),
   z.strictObject({ action: z.literal('undo'), token: id, receipt: id, confirmed: z.literal(true) }),
 ]);
 
@@ -239,6 +240,105 @@ function commitFiles(game, changes, reverse = false) {
   }
 }
 
+const signature = z.string().regex(/^[0-9a-f]{64}$/);
+const pointer = z.strictObject({
+  id,
+  created: z.int().nonnegative(),
+  section: id,
+  files: z.array(pathName).min(1).max(6),
+  checksum: signature,
+});
+const recovery = z.strictObject({
+  format: z.literal(2),
+  game: signature,
+  id,
+  originals: z
+    .array(
+      z.strictObject({
+        path: pathName,
+        text: z.string().max(maxBytes),
+        hash: signature.nullable(),
+        afterHash: signature,
+      }),
+    )
+    .min(1)
+    .max(6),
+});
+function privateWork(store, project) {
+  return directory(join(store.controls?.(project) ?? store.folder(project), 'work'));
+}
+// Only a matching, explicitly connected game can offer a restore. The review
+// reconstructs every destination and reads the live file again. Recovery data
+// is never an execution grant and never travels in portable designs.
+function journal(store, project, game) {
+  const key = digest(JSON.stringify([project, game.kind, game.root, game.identity]));
+  const folder = directory(join(privateWork(store, project), 'code-recovery'));
+  const path = join(folder, 'current-' + key + '.json');
+  const file = (record) => join(folder, id.parse(record.id) + '.json');
+  function current() {
+    if (!existsSync(path)) return;
+    return pointer.parse(JSON.parse(readFile(path, 16000)));
+  }
+  function read(record) {
+    const bytes = readFile(file(record), 700000);
+    requireThat(digest(bytes) === record.checksum, stale, 409);
+    const value = recovery.parse(JSON.parse(bytes));
+    requireThat(
+      value.game === key && value.id === record.id && value.originals.length === record.files.length,
+      stale,
+      409,
+    );
+    const unique = new Set();
+    return value.originals.map((item, i) => {
+      const { path, text, hash, afterHash } = item;
+      requireThat(record.files[i] === path && !unique.has(path.toLowerCase()), stale, 409);
+      unique.add(path.toLowerCase());
+      requireThat(
+        hash === null
+          ? text === ''
+          : digest(text) === hash &&
+              !sensitive.test(text) &&
+              !text.includes('\0') &&
+              Buffer.byteLength(text) <= maxBytes,
+        stale,
+        409,
+      );
+      const live = inspect(game, path);
+      requireThat(live.hash === afterHash, stale, 409);
+      return { ...live, text, hash, afterHash, after: live.text };
+    });
+  }
+  function write(receipt, changes) {
+    const text = JSON.stringify(
+      recovery.parse({
+        format: 2,
+        game: key,
+        id: receipt.id,
+        originals: changes.map(({ path, text, hash, afterHash }) => ({ path, text, hash, afterHash })),
+      }),
+    );
+    writeFileSync(file(receipt), text, { flag: 'wx', mode: 0o600 });
+    const previous = current();
+    const index = pointer.parse({ ...receipt, checksum: digest(text) });
+    writeAtomic(path, JSON.stringify(index));
+    try {
+      commitFiles(game, changes);
+    } catch (error) {
+      if (previous) writeAtomic(path, JSON.stringify(previous));
+      else unlinkSync(path);
+      throw error;
+    }
+  }
+  function restore(preview) {
+    const last = current();
+    requireThat(last && preview.id === last.id && preview.checksum === last.checksum, stale, 409);
+    const changes = read(last);
+    commitFiles(game, changes, true);
+    unlinkSync(path);
+  }
+  return { current, read, write, restore };
+}
+
 export function createGameCode(store, engine, agent) {
   const running = new Set();
   function state(session, project, game) {
@@ -285,15 +385,32 @@ export function createGameCode(store, engine, agent) {
         token: game.token,
         files: files.sort(),
         limited,
-        receipt: data.applied?.receipt,
+        receipt: journal(store, project, game).current(),
       };
     }
     requireThat(!running.has(project) && !engine.busy(project), 'A project operation is in progress.', 409);
+    if (req.action === 'review-undo') {
+      const history = journal(store, project, game);
+      const last = history.current();
+      requireThat(last && last.id === req.receipt, stale, 409);
+      const changes = history.read(last);
+      data.recovery = last;
+      return {
+        files: changes.map((f) => ({
+          path: f.path,
+          before: f.after,
+          after: f.text,
+          remove: f.hash === null,
+          checked: null,
+          newFile: false,
+        })),
+      };
+    }
     if (req.action === 'undo') {
-      const record = data.applied;
-      requireThat(record && record.receipt.id === req.receipt, stale, 409);
-      locked(store.folder(project), () => commitFiles(game, record.changes, true));
-      data.applied = undefined;
+      const record = data.recovery;
+      requireThat(record && record.id === req.receipt, stale, 409);
+      locked(store.folder(project), () => journal(store, project, game).restore(record));
+      data.recovery = undefined;
       data.scope = undefined;
       data.pending = undefined;
       return { restored: true };
@@ -351,27 +468,9 @@ export function createGameCode(store, engine, agent) {
       };
       locked(store.folder(project), () => {
         live();
-        const dir = directory(join(directory(join(store.folder(project), 'work')), 'code-recovery'));
-        const original = join(dir, pending.id + '.json');
-        // Originals are private. Never reload file paths or write grants from
-        // a portable design, a model response or a recovery file.
-        writeFileSync(
-          original,
-          JSON.stringify({
-            format: 1,
-            ...receipt,
-            originals: pending.changes.map(({ path, text, hash, afterHash }) => ({
-              path,
-              text,
-              hash,
-              afterHash,
-            })),
-          }),
-          { flag: 'wx', mode: 0o600 },
-        );
-        commitFiles(game, pending.changes);
+        journal(store, project, game).write(receipt, pending.changes);
       });
-      data.applied = { changes: pending.changes, receipt };
+      data.recovery = undefined;
       data.scope = undefined;
       data.pending = undefined;
       return { receipt };
@@ -394,7 +493,7 @@ export function createGameCode(store, engine, agent) {
       );
       running.add(project);
       try {
-        const dir = directory(join(directory(join(store.folder(project), 'work')), 'code-requests'));
+        const dir = directory(join(privateWork(store, project), 'code-requests'));
         try {
           writeFileSync(join(dir, req.requestId + '.request'), String(Date.now()), {
             flag: 'wx',

@@ -46,14 +46,17 @@ try {
         await panel.getByRole('checkbox', { name: 'guard.js' }).check();
         await button('Review files');
       };
-      await click('Implement in game');
-      await button('Connect game folder');
       const bridge = page.locator('.eb-root');
-      await bridge.getByRole('combobox', { name: 'Engine', exact: true }).selectOption('three');
-      await bridge.getByRole('textbox', { name: 'Game folder', exact: true }).fill(folder);
-      await click('Connect game', bridge);
-      await bridge.getByRole('combobox', { name: 'Game Bible requirement' }).selectOption(section.id);
-      await click('Implement with Codex', bridge);
+      const connect = async () => {
+        await click('Implement in game');
+        await button('Connect game folder');
+        await bridge.getByRole('combobox', { name: 'Engine', exact: true }).selectOption('three');
+        await bridge.getByRole('textbox', { name: 'Game folder', exact: true }).fill(folder);
+        await click('Connect game', bridge);
+        await bridge.getByRole('combobox', { name: 'Game Bible requirement' }).selectOption(section.id);
+        await click('Implement with Codex', bridge);
+      };
+      await connect();
       await panel.getByRole('checkbox', { name: 'guard.js' }).check();
       await button('Review files');
       assert.equal(calls.length, 0);
@@ -84,8 +87,11 @@ try {
       await player.close();
       await click('Stop preview', bridge);
       await click('Close', page.getByRole('dialog').last());
-      await click('Implement in game');
+      await page.reload();
+      await connect();
       await button('Restore original files');
+      await panel.locator('.gc-undo .gc-file').waitFor();
+      await shot('game-code-recovery');
       await button('Confirm restore');
       await field('Find game files').waitFor();
       assert.equal(readFileSync(path, 'utf8'), original);

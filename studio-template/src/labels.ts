@@ -2,6 +2,8 @@ import { traditionalFindings } from '../projects/findings.mjs';
 // Interface copy only. Project titles, notes and other authored content are never looked up here.
 export const traditional = {
   ...traditionalFindings,
+  "Remove file": "移除檔案",
+  "Test the change in your game. Reconnect this folder to review and restore your last change.": "請在遊戲中測試修改。重新連接此資料夾即可檢閱及還原上次的修改。",
   "Frame times": "幀時間",
   "Showing the first 80 changes. Expand the full record for the rest.": "只顯示首 80 項修改。請展開完整記錄查看其餘內容。",
   "Full record": "完整記錄",
