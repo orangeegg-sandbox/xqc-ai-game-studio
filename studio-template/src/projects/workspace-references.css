@@ -1,0 +1,163 @@
+button.wr-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  cursor: grab;
+  color: var(--text-muted);
+}
+button.wr-link svg {
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+button.wr-link[data-linked='true'] {
+  width: auto;
+  gap: 3px;
+  padding-inline: 5px;
+  opacity: 1;
+  color: #4f46e5;
+  font: 600 11px/1 var(--font-sans);
+}
+.studio-dark button.wr-link[data-linked='true'] {
+  color: #bdb2fa;
+}
+.wr-hint {
+  pointer-events: none;
+}
+section[data-section-id] .wr-link[data-linked='false'] {
+  opacity: 0.8;
+}
+section[data-section-id]:is(:hover, :focus-within) .wr-link,
+button.wr-link:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+button.wr-link:is(:hover, :focus-visible) {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.wr-link:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 1px;
+}
+.wr-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: absolute;
+  z-index: 19;
+  top: -13px;
+  right: 11px;
+}
+.wr-card-actions .ca-badge {
+  position: static;
+}
+.wr-card-actions .wr-link {
+  height: 23px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  box-shadow: 0 1px 3px #0f172a0a;
+}
+[data-reference-drag]:not([data-reference-drag='bible']) [data-reference-tab='bible'],
+[data-reference-drag]:not([data-reference-drag='canvas']) [data-reference-tab='canvas'],
+[data-reference-drag]:not([data-reference-drag='gallery']) [data-reference-tab='gallery'] {
+  outline: 1px dashed #818cf8;
+  outline-offset: -1px;
+  color: var(--text-primary);
+}
+body [data-reference-over] {
+  outline: 2px solid #818cf8 !important;
+  outline-offset: -2px;
+  background-color: color-mix(in srgb, #818cf8 13%, var(--surface-1)) !important;
+}
+.wr-source {
+  flex-wrap: wrap;
+}
+.wr-source strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.wr-source small {
+  overflow-wrap: anywhere;
+}
+.wr-tabs {
+  border-bottom: 1px solid var(--line);
+}
+.wr-tabs button {
+  padding: 7px 4px;
+  color: var(--sub);
+  border-bottom: 2px solid transparent;
+}
+.wr-tabs [aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 600;
+  border-color: var(--accent);
+}
+.wr-picker .sf-search {
+  flex: none;
+}
+.wr-items {
+  max-height: min(45dvh, 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wr-row {
+  flex-wrap: wrap;
+  border-radius: 7px;
+  padding: 2px;
+}
+.wr-row:hover,
+.wr-row:focus-within {
+  background: var(--wash);
+}
+.wr-target {
+  flex: 1;
+  min-width: 0;
+  border-radius: 6px;
+  text-align: left;
+  padding: 7px 6px;
+}
+.wr-target > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.wr-target > span:last-child {
+  color: var(--accent);
+  white-space: nowrap;
+  font-size: 11px;
+  gap: 4px;
+}
+.wr-remove {
+  width: 100%;
+  justify-content: flex-end;
+}
+.wr-toast {
+  position: fixed;
+  z-index: 130;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  max-width: min(94vw, 520px);
+  box-shadow: 0 5px 18px #0f172a26;
+}
+.wr-toast span {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  min-width: 60px;
+}
+.wr-toast button {
+  flex: none;
+}

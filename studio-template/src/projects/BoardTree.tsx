@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type DragEvent, type CSSProperties } from 'react';
-import { ChevronDown, ChevronRight, Plus, CornerLeftUp } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus, CornerLeftUp, FolderOpen, Settings2, MessageSquare } from 'lucide-react';
+import { useItemMenu } from './ItemMenu';
 import {
   boardChain,
   boardPath,
@@ -72,16 +73,25 @@ export function BoardTree({ w, cards, full, icons, query, go, child }: Props) {
   const [dragging, drag] = useState(''),
     [over, hover] = useState('');
   const tree = useRef<HTMLDivElement>(null);
+  const menu=useItemMenu(ui('Board actions'),boards,b=>[
+    {label:ui('Open board'), icon:FolderOpen, run:()=>go(b.id)},
+    {label:ui('New child board'), icon:Plus, disabled:boards.length>=60,run:()=>child(b.id)},
+    {label:ui('Board settings'), icon:Settings2,run:()=>{go(b.id);w.configureBoard(b.id)}},
+    {label:ui('Status and comments'),icon:MessageSquare,run:()=>w.boardPanel({board:b.id})}
+  ]);
   const rows = treeRows(boards) as Row[];
   const ancestors = boardChain(boards, w.board)
     .slice(0, -1)
     .map((b) => b.id);
   const path = ancestors.join('/');
   useEffect(() => {
-    change((last) => new Set([...last].filter((k) => !ancestors.includes(k))));
-    requestAnimationFrame(() =>
+    change((last) => ancestors.some((id) => last.has(id))
+      ? new Set([...last].filter((id) => !ancestors.includes(id)))
+      : last);
+    const frame = requestAnimationFrame(() =>
       tree.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }),
     );
+    return () => cancelAnimationFrame(frame);
   }, [w.board, path]);
   useEffect(() => {
     try {
@@ -224,7 +234,7 @@ export function BoardTree({ w, cards, full, icons, query, go, child }: Props) {
                   drag('');
                   hover('');
                 }}
-                onKeyDown={(e) => keyboard(e, b, i, children)}
+                {...menu.trigger(b.id,e=>keyboard(e,b,i,children))}
                 onClick={() => go(b.id)}
               >
                 {w.policy.hidden.has(b.id) ? <EyeOff aria-label={ui('Human only')} /> : <Icon />}
@@ -266,6 +276,7 @@ export function BoardTree({ w, cards, full, icons, query, go, child }: Props) {
         );
       })}
       {!matched.length && <small>{ui('No matching boards or cards.')}</small>}
+      {menu.panel}
     </div>
   );
 }

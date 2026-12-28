@@ -4,6 +4,7 @@ import { taskSteps, checklist, toggleStep, taskProgress } from '../../projects/t
 import {
   ArrowUpRight,
   Check,
+  Circle,
   Columns3,
   Link2,
   ListPlus,
@@ -26,6 +27,7 @@ import type { StudioTab } from '../components/TopBar';
 import type { DrawerQueueItem } from '../components/ReviewQueueDrawer';
 import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
 import { AudienceToggle } from './DesignAccess';
+import { useItemMenu } from './ItemMenu';
 import './tasks.css';
 
 const columns = {
@@ -362,6 +364,13 @@ export default function Tasks({ w, darkMode, dock, closeDocks, navigate, discuss
     closeDocks();
     w.selectTask(task);
   };
+  const menu=useItemMenu(ui('Task actions'),tasks,t=>[
+    {label:ui('Open task'),icon:ArrowUpRight,run:()=>select(t.id)},
+    {label:ui('Chat'),icon:MessageSquare,run:()=>{select(t.id);discuss()}},
+    ...order.map(status=>({label:ui(columns[status]),disabled:t.status===status,icon:t.status===status?Check:Circle,
+      run:()=>patch(t,{status})})),
+    {label:ui('Delete task'),danger:true,icon:Trash2,run:()=>{select(t.id);confirm(true)}}
+  ]);
   const pending = w.plan.reviews.flatMap((r) =>
     r.notes
       .filter(
@@ -373,6 +382,7 @@ export default function Tasks({ w, darkMode, dock, closeDocks, navigate, discuss
   );
   return (
     <div className="workbench tk-work" ref={box}>
+      {menu.panel}
       <div className="tk-main">
         <header className="sf-line">
           <Columns3 />
@@ -433,6 +443,7 @@ export default function Tasks({ w, darkMode, dock, closeDocks, navigate, discuss
                     key={t.id}
                     aria-pressed={t === current}
                     className="tk-card"
+                    {...menu.trigger(t.id)}
                     onClick={() => select(t.id)}
                     onDragStart={(e) => {
                       drop(t.id);

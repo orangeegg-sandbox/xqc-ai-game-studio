@@ -144,7 +144,7 @@ export async function request(
           ...(method === 'POST'
             ? {
                 'Content-Type': binary
-                  ? body.type === 'model/gltf-binary'
+                  ? body.type === 'model/gltf-binary' || body.type === 'application/zip'
                     ? body.type
                     : 'image/png'
                   : 'application/json',
@@ -183,7 +183,8 @@ export function download(name: string, blob: Blob) {
 }
 export async function backup({ id, plan }: Project) {
   const res = await request(projectPath(id) + '/backup', { plan });
-  download((plan.name || 'studio') + '.studio.json', await res.blob());
+  const suffix = res.headers.get('Content-Type')?.startsWith('application/zip') ? '.studio.zip' : '.studio.json';
+  download((plan.name || 'studio') + suffix, await res.blob());
 }
 export async function normalisePicture(file: File, preserveGrid = false) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 16 * 1024 * 1024)

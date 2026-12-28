@@ -1,0 +1,84 @@
+.gs-intro {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 14px;
+  background: var(--wash);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.gs-intro > span,
+.gs-guide b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.gs-intro > small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.gs-intro > .chat-link {
+  margin-left: auto;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.gs-intro > svg {
+  color: var(--accent);
+}
+.gs-intro .ic {
+  min-width: 24px;
+}
+.gs-guide b {
+  overflow-wrap: anywhere;
+}
+.gs-guide .push {
+  flex-shrink: 0;
+}
+.gs-list {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.gs-list button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 13px;
+  align-items: center;
+  padding: 13px;
+  width: 100%;
+  text-align: left;
+}
+.gs-list button:nth-child(n + 2) {
+  border-top: 1px solid var(--line);
+}
+.gs-list button:hover,
+.gs-list button:focus-visible {
+  background: var(--wash);
+  outline-offset: -3px !important;
+}
+.gs-list button > svg {
+  color: var(--sub);
+  width: 17px !important;
+  height: 17px !important;
+}
+.gs-list button > svg:last-child:not(.good) {
+  opacity: 0.55;
+}
+.gs-list strong {
+  font-weight: 550;
+  font-size: 13.5px;
+}
+.gs-list small {
+  display: block;
+  margin-top: 2px;
+  line-height: 1.55;
+}
+@media (max-width: 690px), (max-height: 580px) {
+  .gs-intro > small {
+    display: none;
+  }
+  .gs-intro {
+    padding-block: 3px;
+  }
+}

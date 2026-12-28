@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   Clock3,
+  FilePenLine,
   LoaderCircle,
   Folder,
   FolderOpen,
@@ -144,6 +145,7 @@ function EditChat({
 
 export const ChatHistory = memo(function ChatHistory({
   history,
+  drafts,
   select,
   project,
   disabled,
@@ -151,6 +153,7 @@ export const ChatHistory = memo(function ChatHistory({
   running,
 }: {
   history: ReturnType<typeof useChatHistory>;
+  drafts?: (show:boolean)=>void;
   select: (id?: string, hit?: string) => void;
   project: string;
   disabled: boolean;
@@ -301,6 +304,7 @@ export const ChatHistory = memo(function ChatHistory({
       <div className="ch-project" title={project}>
         <FolderOpen />
         <strong>{project}</strong>
+        {drafts && <button className="ic push" type="button" title={ui('Local drafts')} aria-label={ui('Local drafts')} onClick={()=>drafts(true)}><FilePenLine/></button>}
       </div>
       <button type="button" className="ch-create" disabled={disabled || busy} onClick={newChat}>
         <SquarePen />
@@ -451,6 +455,7 @@ export const ChatHistory = memo(function ChatHistory({
             <div className="ch-contents">
               <nav aria-label={ui('Chat categories')}>
                 <b title={project}>{project}</b>
+                {drafts && <button type="button" className="sf-line" onClick={()=>{history.display(false);drafts(true)}}><FilePenLine/>{ui('Local drafts')}</button>}
                 {menu('all', ui('All chats'), History)}
                 {menu('pinned', ui('Pinned'), Pin)}
                 <h4>{ui('Categories')}</h4>

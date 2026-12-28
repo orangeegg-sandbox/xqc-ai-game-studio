@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Ellipsis, ListMinus, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useLanguage, useText } from '../language';
 import type { Recent } from './api';
@@ -20,11 +20,13 @@ export type ProjectAction =
 
 export function ProjectMenu({
   project: p,
+  children,
   busy,
   act,
   fail,
 }: {
   project: Recent;
+  children: ReactNode;
   busy: boolean;
   act: (kind: ProjectAction['kind'] | 'visibility') => void;
   fail: (error: string) => void;
@@ -37,7 +39,18 @@ export function ProjectMenu({
     act(kind);
   }
   return (
-    <>
+    <div className="sp-project"
+      onContextMenu={event=>{
+        if(busy || !menu.trigger.ref.current || menu.panel.ref.current?.contains(event.target as Node)) return;
+        event.preventDefault();
+        menu.showFor(menu.trigger.ref.current,{x:event.clientX,y:event.clientY});
+      }}
+      onKeyDown={event=>{
+        if(busy || !menu.trigger.ref.current || (event.key!=='ContextMenu' && !(event.shiftKey && event.key==='F10')))return;
+        event.preventDefault();
+        menu.showFor(menu.trigger.ref.current);
+      }}>
+      {children}
       <button
         type="button"
         className="ic sp-more"
@@ -86,7 +99,7 @@ export function ProjectMenu({
           </>
         )}
       </div>
-    </>
+    </div>
   );
 }
 

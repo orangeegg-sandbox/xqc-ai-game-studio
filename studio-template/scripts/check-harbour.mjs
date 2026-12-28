@@ -122,7 +122,7 @@ try {
       const connections = page.getByRole('dialog').last();
       await connections.getByText('Connected', { exact: true }).waitFor();
       assert.equal(await connections.getByText('Not connected', { exact: true }).count(), 0);
-      assert.equal(await connections.getByText('Import Ferry Gate scene').count(), 0);
+      assert.equal(await connections.getByText('Import scene settings').count(), 0);
       await shot('harbour-connection');
 
       if (godotBinary(game)) {

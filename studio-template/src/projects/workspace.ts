@@ -12,6 +12,7 @@ import {
   isGuest,
 } from './api';
 import { usePlan } from './usePlan';
+import { resumeWorkspace } from './workspaceLocation';
 import { useEngine } from './Engine';
 import { layerIds, hudReview } from '../../projects/hud-screens.mjs';
 import { screens } from './hud-layout';
@@ -19,21 +20,24 @@ import type { AttachmentSelection, Origin } from './Review';
 import type { GuidanceIntent } from './ProjectGuidance';
 
 export function useWorkspace(initial: Project) {
+  const [locationState] = useState(() => resumeWorkspace(initial));
+  const view = locationState.query;
   const editor = usePlan(initial);
   const { project, latest, change } = editor;
   const { plan, id } = project;
   const policy = useMemo(() => visibility(plan), [plan]);
   const [hudScreen, screen] = useState<HudScreen>(() => {
-    const screen = new URLSearchParams(location.search).get('screen');
+    const screen = view.get('screen');
     return screens.find((s) => s === screen) ?? 'title';
   });
-  const [hudLayer, setHudLayer] = useState(() => new URLSearchParams(location.search).get('layer') ?? '');
+  const [hudLayer, setHudLayer] = useState(() => view.get('layer') ?? '');
   const [inGame, showInGame] = useState(false);
   const setHudScreen = (value: HudScreen) => {
     if (hudScreen !== value) setHudLayer('');
     screen(value);
   };
   const [notice, notify] = useState('');
+  const [archive, showArchive] = useState(false);
   const [chatView, showChat] = useState<'dock' | 'panel' | false>(false);
   const [agentBusy, setAgentBusy] = useState(false);
   const [boardFrame, frameBoard] = useState(0);
@@ -41,12 +45,13 @@ export function useWorkspace(initial: Project) {
   const [author, editObject] = useState<import('./Objects').ObjectAction>();
   const [artSetup, openArt] = useState<{ section?: string; board?: string; card?: string }>();
   const [newBoard, boardDialog] = useState<boolean | string>(false);
+  const [boardSettings, configureBoard] = useState('');
   const [boardPanelState, boardPanel] = useState<import('./CardActivity').PanelState>();
   const [canvasRequest, requestCanvasChat] = useState<import('./CardActivity').CanvasRequest>();
   const [cardAction, startCard] = useState<{ kind: 'idea' | 'note' | 'image'; seq: number }>();
   const [pluginsOpen, showPlugins] = useState(false);
   const [deliveryOpen, deliveryPanel] = useState(false);
-  const [asset, selectAsset] = useState(() => new URLSearchParams(location.search).get('asset') ?? '');
+  const [asset, selectAsset] = useState(() => view.get('asset') ?? '');
   const [reviewAsset, reviewAssetPrompt] = useState<string>();
   const [brief, openBrief] = useState<import('./Brief').BriefStart>();
   const [implementation,implement]=useState<{section:string;prompt?:string}>();
@@ -56,18 +61,18 @@ export function useWorkspace(initial: Project) {
     libraryChoice ??
     (!!plan.assets?.length || (!plan.sprites?.characters.length && !project.connection?.actors?.traveler));
   const [selectedScreen, selectScreenDesign] = useState(
-    () => new URLSearchParams(location.search).get('screen') ?? '',
+    () => view.get('screen') ?? '',
   );
   const interfaces = plan.sections.filter((section) => section.object?.kind === 'interface');
   const screenDesign = interfaces.find((section) => section.id === selectedScreen) ?? interfaces[0];
   const [selectedLayer, selectScreenLayer] = useState(
-    () => new URLSearchParams(location.search).get('layer') ?? '',
+    () => view.get('layer') ?? '',
   );
   const screenLayer = screenDesign?.layout?.layers.find((l) => l.id === selectedLayer)?.id ?? '';
   const contextPlan = useMemo(() => soundView(plan, project.connection) as Plan, [plan, project.connection]);
   const usesSoundMix = !!contextPlan.sounds;
-  const [clipId, selectClip] = useState(() => new URLSearchParams(location.search).get('clip') ?? '');
-  const [cueId, selectCue] = useState(() => new URLSearchParams(location.search).get('event') ?? '');
+  const [clipId, selectClip] = useState(() => view.get('clip') ?? '');
+  const [cueId, selectCue] = useState(() => view.get('event') ?? '');
   const [clipView, showClips] = useState<boolean|undefined>(() => clipId ? true : undefined);
   const [mixView, showMixer] = useState(!!cueId);
   const usesClips = clipView ?? (!project.connection?.actors?.traveler &&
@@ -75,15 +80,15 @@ export function useWorkspace(initial: Project) {
   const usesMixer = !usesSoundMix && mixView;
   const clip = plan.creative?.clips.find((c) => c.id === clipId) ?? plan.creative?.clips[0];
   const cue = plan.creative?.events.find((e) => e.id === cueId) ?? plan.creative?.events[0];
-  const [audioId, selectAudio] = useState(() => new URLSearchParams(location.search).get('audio') ?? '');
+  const [audioId, selectAudio] = useState(() => view.get('audio') ?? '');
   const audio = plan.assets?.filter((item) => item.kind === 'audio');
   const audioAsset = audio?.find((item) => item.id === audioId) ?? audio?.[0];
-  const [task, selectTask] = useState(() => new URLSearchParams(location.search).get('task') ?? '');
+  const [task, selectTask] = useState(locationState.task);
   const [taskIntent, startTask] = useState<TaskIntent>();
   const [resumeTask, requestStep] = useState('');
-  const [sound, selectSound] = useState<SoundEvent>('talk');
+  const [sound, selectSound] = useState<SoundEvent>(locationState.sound);
   const [motion, setMotion] = useState({ clip: 0, from: 0, to: 0 });
-  const [actorView, setActorView] = useState({ character: '', version: '' });
+  const [actorView, setActorView] = useState(locationState.actor);
   const comparison = useRef<AttachmentSelection | undefined>(undefined);
   const [attachment, attach] = useState<AttachmentSelection>();
   const syncPair = useCallback((next: AttachmentSelection) => {
@@ -93,9 +98,8 @@ export function useWorkspace(initial: Project) {
         : next,
     );
   }, []);
-  const [selectedCards, setSelectedCards] = useState<string[]>([]);
-  const [rule, setRule] = useState<string | null>(null);
-  const view = new URLSearchParams(location.search);
+  const [selectedCards, setSelectedCards] = useState<string[]>(locationState.cards);
+  const [rule, setRule] = useState<string | null>(locationState.rule);
   const [storyMode, setStoryMode] = useState<'mechanics' | 'story' | 'world' | 'intelligence'>(() => {
     const tab = view.get('view');
     return tab === 'world' || tab === 'intelligence' || tab === 'mechanics' ? tab : 'story';
@@ -115,21 +119,18 @@ export function useWorkspace(initial: Project) {
     remember?: { title: string; note: string; sources: string[] };
   }>();
   const [selectedBoard, selectBoard] = useState(() => {
-    const key = new URLSearchParams(location.search).get('board');
+    const key = view.get('board');
     return plan.boards.find((b) => b.id === key)?.id ?? plan.boards[0].id;
   });
   const board = plan.boards.some((b) => b.id === selectedBoard) ? selectedBoard : plan.boards[0].id;
-  const [chapter, selectChapter] = useState(() => {
-    const key = new URLSearchParams(location.search).get('section');
-    return plan.sections.find((s) => s.id === key)?.id ?? '';
-  });
+  const [chapter, selectChapter] = useState(locationState.chapter);
   const [selectedScene, selectScene] = useState<string | null>(() => view.get('scene') ?? plan.start);
   const scene =
     selectedScene === null ? null : (plan.scenes.find((s) => s.id === selectedScene)?.id ?? plan.start);
-  const [reviewId, selectReview] = useState(() => new URLSearchParams(location.search).get('review') || '');
-  const [reviewOpen, review] = useState(() => new URLSearchParams(location.search).get('view') === 'reviews');
+  const [reviewId, selectReview] = useState(() => view.get('review') || '');
+  const [reviewOpen, review] = useState(() => view.get('view') === 'reviews');
   const [overview, showOverview] = useState(
-    () => new URLSearchParams(location.search).get('view') === 'overview',
+    () => view.get('view') === 'overview',
   );
   const [origin, createReview] = useState<Origin>();
   const engine = useEngine(
@@ -188,7 +189,10 @@ export function useWorkspace(initial: Project) {
     requestCanvasChat(undefined);
   }, [plan.humanOnly?.join('/')]);
   return {
+    locationState,
     policy,
+    archive,
+    showArchive,
     guidance,
     showGuidance,
     editor,
@@ -210,6 +214,8 @@ export function useWorkspace(initial: Project) {
     editObject,
     newBoard,
     boardDialog,
+    boardSettings,
+    configureBoard,
     artSetup,
     openArt,
     boardPanelState,

@@ -234,7 +234,7 @@ button.da-direction[data-active='true'] {
 .da-swatch {
   margin-right: 5px;
 }
-.group:has(> .ca-badge[data-human-only='true']) {
+.group:has(> .wr-card-actions[data-human-only='true']) {
   border-style: dashed;
 }
 @container board-tools (max-width: 1380px) {

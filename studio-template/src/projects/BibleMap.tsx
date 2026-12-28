@@ -1,8 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { FileText, Folder, Maximize, Minus, Network, Plus, Scan } from 'lucide-react';
 import { cardWidth, documentLayout } from '../../projects/document-layout.mjs';
+import { boardWindow, inWindow } from '../../projects/canvas-window.mjs';
 import { relatedPages } from '../../projects/document-graph.mjs';
 import type { Book } from './BibleNavigation';
+import { useImageUrls } from './ui';
 import { useLanguage, useText } from '../language';
 import './bible-map.css';
 
@@ -67,7 +69,17 @@ export function BibleMap({ book, view, urls }: { book: Book; view: View; urls: R
     return () => window.clearTimeout(timer);
   }, [pending]);
   const layout = useMemo(() => documentLayout(graph, view.horizontal, here), [graph, view.horizontal, here]);
-  const byId = new Map(docs.map((d) => [d.id, d]));
+  const byId = useMemo(() => new Map(docs.map((d) => [d.id, d])), [docs]);
+  const covers = useMemo(() => {
+    const result = new Map<string, string>();
+    for (const doc of docs) {
+      const first =
+        doc.sections.flatMap((s) => s.insertedMedia ?? []).find((m) => m.blob)?.blob ??
+        doc.sections.find((s) => s.markdown?.images.length)?.markdown?.images[0];
+      if (first) result.set(doc.id, first);
+    }
+    return result;
+  }, [docs]);
   const frame = useRef<HTMLDivElement>(null);
   const [size, resize] = useState({ w: 1, h: 1 });
   const [custom, adjust] = useState<{ x: number; y: number; scale: number }>();
@@ -82,6 +94,25 @@ export function BibleMap({ book, view, urls }: { book: Book; view: View; urls: R
   const scale = custom?.scale ?? fit;
   const x = custom?.x ?? (size.w - layout.width * scale) / 2;
   const y = custom?.y ?? (size.h - 42 - layout.height * scale) / 2;
+  // A map needs one cover per nearby document. Reuse any image already
+  // shown in a neighbouring editor pane, and leave the other pages alone.
+  const area = boardWindow({ x, y }, scale, size);
+  const nearby =
+    size.w > 1
+      ? layout.nodes
+          .filter((n) =>
+            inWindow(
+              area,
+              n.x - cardWidth / 2,
+              n.y - layout.heightPerCard / 2,
+              cardWidth,
+              layout.heightPerCard,
+            ),
+          )
+          .map((n) => covers.get(n.id))
+          .filter((hash) => hash && !urls[hash])
+      : [];
+  const thumbnails = useImageUrls(book.local?.id, nearby);
   useLayoutEffect(() => {
     const el = frame.current!;
     const ro = new ResizeObserver(() => resize({ w: el.clientWidth, h: el.clientHeight }));
@@ -212,15 +243,13 @@ export function BibleMap({ book, view, urls }: { book: Book; view: View; urls: R
           {layout.nodes.map((n) => {
             const doc = byId.get(n.id)!;
             const count = relatedPages(graph, n.id).size - 1;
+            const cover = covers.get(n.id);
             const thumb =
               doc.sections.find((s) => s.figure)?.figure?.src ??
               doc.sections
                 .flatMap((s) => s.insertedMedia ?? [])
                 .find((m) => m.kind === 'image' && m.previewUrl)?.previewUrl ??
-              doc.sections
-                .flatMap((s) => s.markdown?.images ?? [])
-                .map((k) => urls[k])
-                .find(Boolean);
+              (cover && (urls[cover] || thumbnails[cover]));
             const dim = !filter.matches.has(n.id) || (related && !related.has(n.id));
             const relation =
               focus === n.id

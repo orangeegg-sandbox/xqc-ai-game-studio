@@ -1,37 +1,31 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { matchShortcut } from './shortcuts';
 
 const widePanel = '(min-width: 830px)';
 
-export function chatFocusKey(event: KeyboardEvent) {
-  return (
-    event.ctrlKey &&
-    event.altKey &&
-    !event.shiftKey &&
-    !event.metaKey &&
-    !event.isComposing &&
-    event.keyCode !== 229 &&
-    event.key.toLowerCase() === 'i'
-  );
-}
-
-// The thread and its editor never move to another window or React root. Reflow
-// only the surrounding layout so a live turn, selection and undo stack survive.
+// A detached panel keeps its React root. All focus, layout and shortcut
+// checks must use the window currently hosting the editor.
 export function useChatPanel({
   open,
   maximized,
   showChat,
   guest,
+  thread,
+  host,
 }: {
   open: boolean;
   maximized: boolean;
   showChat: (view: 'dock' | 'panel') => void;
   guest: boolean;
+  thread: string;
+  host: Window;
 }) {
+  const document = host.document;
   const frame = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [atBottom, stick] = useState(true);
-  const [wide, setWide] = useState(() => window.matchMedia(widePanel).matches);
+  const [wide, setWide] = useState(() => host.matchMedia(widePanel).matches);
   const [collapsed, collapse] = useState(false);
   const sidebar = maximized && !guest && wide && !collapsed;
   const anchor = useRef<{ node: HTMLElement; offset: number } | null>(null);
@@ -94,7 +88,7 @@ export function useChatPanel({
       trackPosition();
     });
     if (log) observer.observe(log);
-    const media = window.matchMedia(widePanel);
+    const media = host.matchMedia(widePanel);
     const resize = () => {
       rememberPosition();
       setWide(media.matches);
@@ -105,7 +99,7 @@ export function useChatPanel({
       media.removeEventListener('change', resize);
       observer.disconnect();
     };
-  }, [open]);
+  }, [open,host]);
 
   function focus() {
     const root = frame.current;
@@ -129,7 +123,7 @@ export function useChatPanel({
     const previous = document.activeElement;
     let nextFrame: number;
     function schedule() {
-      nextFrame = requestAnimationFrame(() => {
+      nextFrame = host.requestAnimationFrame(() => {
         if (document.activeElement === previous || document.activeElement === document.body) focus();
       });
     }
@@ -141,34 +135,34 @@ export function useChatPanel({
     if (root.querySelector('.ct-loading')) observer.observe(root, { childList: true, subtree: true });
     else schedule();
     return () => {
-      cancelAnimationFrame(nextFrame);
+      host.cancelAnimationFrame(nextFrame);
       observer.disconnect();
     };
-  }, [open, maximized]);
+  }, [open, maximized, thread, host]);
 
   useEffect(() => {
     if (!open) return;
     function key(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
-      const modifier = event.ctrlKey || event.metaKey;
-      const focusKey = chatFocusKey(event);
-      const sizeKey = modifier && event.shiftKey && !event.altKey && event.key === 'Enter';
+      const press=matchShortcut(event);
+      const focusKey = press==='focus';
+      const sizeKey = press==='maximize';
       const escape = maximized && event.key === 'Escape';
       if (!focusKey && !sizeKey && !escape) return;
       if (document.querySelector('dialog[open], :popover-open, [aria-modal=true]')) return;
       const el = event.target;
-      if (!focusKey && el instanceof HTMLElement && !frame.current?.contains(el) && el !== document.body)
+      if (!focusKey && el && !frame.current?.contains(el as Node) && el !== document.body)
         return;
-      if (escape && el instanceof HTMLInputElement && el.type === 'search' && el.value) return;
+      if (escape && (el as HTMLInputElement)?.type === 'search' && (el as HTMLInputElement).value) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat) return;
       if (focusKey) focus();
       else toggle();
     }
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  }, [open, maximized, showChat]);
+    host.addEventListener('keydown', key, true);
+    return () => host.removeEventListener('keydown', key, true);
+  }, [open, maximized, showChat, host]);
 
   return {
     frame,

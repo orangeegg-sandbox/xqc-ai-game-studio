@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ReferenceButton } from '../projects/WorkspaceReferences';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -59,7 +60,7 @@ import { SectionDiscussion } from '../projects/CardActivity';
 import { documentGraph, ancestors, moveDocument } from '../../projects/document-graph.mjs';
 import { DocumentTree, DocumentInspector, DocumentTags, MoveDocument, useDocumentFilter, type Book } from '../projects/BibleNavigation';
 import { PaneGrid, PaneTitle, SplitButtons, useBiblePanes } from '../projects/BiblePanes';
-import type { Pane } from '../projects/paneLayout';
+import { leaves, type Pane } from '../projects/paneLayout';
 import { BibleMap, MapTools, useMapView } from '../projects/BibleMap';
 import type { RichControls } from '../projects/RichEditor';
 import { bibleText, formatMarkdown, type BibleText, type MarkdownCommand } from '../projects/markdownEditing';
@@ -265,7 +266,7 @@ function sectionBody(s: Plan['sections'][number]) {
   }
   return body;
 }
-function openSection(s: Plan['sections'][number], urls: Record<string, string>): BibleSection {
+function openSection(s: Plan['sections'][number]): BibleSection {
   return {
     id: s.id,
     title: s.title,
@@ -275,20 +276,24 @@ function openSection(s: Plan['sections'][number], urls: Record<string, string>):
     origin: 'Streamer pick',
     bullets: s.bullets,
     table: s.table,
-    insertedMedia: s.media?.map((m) => ({ ...m, previewUrl: urls[m.blob], kind: 'image' as const })),
+    insertedMedia: s.media?.map((m) => ({ ...m, kind: 'image' as const })),
   };
 }
-function openVault(plan: Plan, urls: Record<string, string>): BibleDoc[] {
+function openVault(plan: Plan): BibleDoc[] {
   const headings = [
     { id: 'overview', slug: 'overview', title: 'Overview & Core Loop' },
     ...(plan.documents ?? []),
   ];
+  const groups = new Map<string, BibleSection[]>();
+  for (const section of plan.sections) {
+    const key = section.document ?? 'overview';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(openSection(section));
+  }
   return headings.map((doc) => ({
     ...doc,
     fileName: doc.slug + '.md',
-    sections: plan.sections
-      .filter((s) => (s.document ?? 'overview') === doc.id)
-      .map((s) => openSection(s, urls)),
+    sections: groups.get(doc.id) ?? [],
   }));
 }
 
@@ -878,17 +883,9 @@ function useBibleWorkspace({
     'last-lantern': local ? [] : buildLastLanternVault(dataset),
     'space-hoops': local ? [] : buildSpaceHoopsVault(dataset),
   }));
-  const urls = useImageUrls(
-    local?.id,
-    local?.plan.sections.flatMap((s) => [
-      ...sectionBody(s).markdown.images,
-      ...(s.media?.map((m) => m.blob) ?? []),
-    ]) ?? [],
-  );
-  const objectMedia = useSceneArt(local?.id, local?.plan, undefined, 'objects');
   const vaultDocs = useMemo(
-    () => (local ? openVault(local.plan, urls) : demoVault[activeGame]),
-    [activeGame, local?.plan.sections, local?.plan.documents, urls, demoVault],
+    () => (local ? openVault(local.plan) : demoVault[activeGame]),
+    [activeGame, local?.plan.sections, local?.plan.documents, demoVault],
   );
   const graph = useMemo(() => documentGraph(vaultDocs), [vaultDocs]);
   const filter = useDocumentFilter(graph, vaultDocs, local);
@@ -902,6 +899,20 @@ function useBibleWorkspace({
   const full = !!local && !dockedMode;
   const panes = useBiblePanes(full ? local.id : undefined, vaultDocs, sectionTarget);
   const { current, multiple } = panes;
+  // The document graph is text-only. Fetch images and model previews once
+  // for open editors, keeping a second view of the same page in sync.
+  const openSections = useMemo(() => {
+    const pages = new Set(leaves(panes.layout.root).filter((p) => !p.map).map((p) => p.doc));
+    return local?.plan.sections.filter((s) => pages.has(s.document ?? 'overview')) ?? [];
+  }, [panes.layout.root, local?.plan.sections]);
+  const urls = useImageUrls(
+    local?.id,
+    openSections.flatMap((s) => [
+      ...sectionBody(s).markdown.images,
+      ...(s.media?.map((m) => m.blob) ?? []),
+    ]),
+  );
+  const objectMedia = useSceneArt(local?.id, local?.plan, { sections: openSections });
   const docOf = (pane: Pane) => vaultDocs.find((d) => d.id === pane.doc) ?? vaultDocs[0];
   const activeDoc = docOf(current);
   const sections = activeDoc.sections;
@@ -1328,19 +1339,24 @@ function BibleEditor({
   function handleGoBackDoc() {
     if (previousDoc) panes.visit(pane.id, previousDoc, {history:docHistory.slice(0, docHistory.lastIndexOf(previousDoc))});
   }
+  // A new pane already starts at the top. Reset only when replacing the
+  // document in an existing scroller, before processing a section jump.
+  const previousPage = useRef({ game: activeGame, doc: activeDocId });
   useLayoutEffect(() => {
+    if (previousPage.current.game === activeGame && previousPage.current.doc === activeDocId) return;
+    if (previousPage.current.game !== activeGame) {
+      setCitations([]);
+      setEditingCitationId(null);
+      setPromptSegments([]);
+      setPromptResetKey((k) => k + 1);
+    }
+    previousPage.current = { game: activeGame, doc: activeDocId };
     setFocusedSectionId(null);
-    setActiveFormats([]);
+    updateFormats([]);
     setCiteOverlay(null);
     setLinkPickerOpen(false);
     if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
   }, [activeGame, activeDocId]);
-  useEffect(() => {
-    setCitations([]);
-    setEditingCitationId(null);
-    setPromptSegments([]);
-    setPromptResetKey((k) => k + 1);
-  }, [activeGame]);
   useEffect(() => {
     if (!citations.length) return;
     const existing = new Set(vaultDocs.flatMap(doc => doc.sections.map(s => s.id)));
@@ -1576,7 +1592,7 @@ function BibleEditor({
             ...p,
             sections: p.sections.map((s) => {
               if (s.id !== sectionId) return s;
-              const previous = openSection(s, urls);
+              const previous = openSection(s);
               const next = updater(previous);
               const changed = previous.summary !== next.summary;
               return {
@@ -1611,7 +1627,7 @@ function BibleEditor({
         }));
       markSectionEdited(sectionId);
     },
-    [activeGame, activeDocId, markSectionEdited, edit, urls]
+    [activeGame, activeDocId, markSectionEdited, edit]
   );
 
   // Formatting applies to the active local source or to the visual text selection.
@@ -2845,7 +2861,7 @@ function BibleEditor({
                       }));
                     }}
                   />
-                  {!local&&originBadge(section.origin)}
+                  {local ? <ReferenceButton plan={local.plan} kind="section" id={section.id} title={section.title}/> : originBadge(section.origin)}
                 </div>
                 {compactActions && <button type="button" className="bp-actions" aria-label={ui('Section actions')+' · '+section.title}
                   title={ui('Section actions')} aria-expanded={actionSection===section.id}
@@ -3227,17 +3243,18 @@ function BibleEditor({
               {/* User-inserted visual media blocks from WYSIWYG toolbar */}
               {section.insertedMedia && section.insertedMedia.length > 0 && (
                 <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {section.insertedMedia.map((media) => (
-                    <div
+                  {section.insertedMedia.map((media) => {
+                    const previewUrl = media.blob ? urls[media.blob] : media.previewUrl;
+                    return <div
                       key={media.id}
                       className={`relative rounded-lg border overflow-hidden ${wellBg}`}
                     >
-                      {media.previewUrl ? (
+                      {previewUrl ? (
                         <button
                           type="button"
                           onClick={() =>
                             openMediaLightbox({
-                              src: media.previewUrl,
+                              src: previewUrl,
                               title: media.name,
                               subtitle: `${media.size} · Added to ${section.title}`,
                             })
@@ -3245,7 +3262,7 @@ function BibleEditor({
                           className="block w-full cursor-zoom-in"
                         >
                           <img
-                            src={media.previewUrl}
+                            src={previewUrl}
                             alt={media.name}
                             className="w-full h-36 object-cover block"
                           />
@@ -3293,8 +3310,8 @@ function BibleEditor({
                           )}
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    </div>;
+                  })}
                 </div>
               )}
 

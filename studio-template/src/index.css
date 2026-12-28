@@ -193,3 +193,31 @@ code, kbd, pre, samp {
 .studio-dark .studio-contrast-btn:hover {
   background-color: var(--surface-3);
 }
+
+/* Reading preferences change Studio text only. Keep authored game screens,
+   screenshots, pointer coordinates and project exports at their true size. */
+html[data-reading="large"] { --read-body: 18px; --read-chat: 16px; --read-card: 16px; }
+html[data-reading="larger"] { --read-body: 20px; --read-chat: 18px; --read-card: 17px; }
+html:is([data-reading="large"], [data-reading="larger"]) :is([data-bible],.bm-wrapper) .bm-prose {
+  font-size:var(--read-body);
+}
+html:is([data-reading="large"], [data-reading="larger"]) :is(.ct-chat .ct-rich,.ct-draft textarea,.bm-source textarea[data-markdown-source],.tk-detail textarea) {
+  font-size:var(--read-chat);
+  line-height:1.65;
+}
+html:is([data-reading="large"], [data-reading="larger"]) :is(.cx-writer,.cx-idea,.cx-pink,.cx-reference) .cx-prose {
+  font-size:var(--read-card);
+}
+html :is(.studio-top,.workbench) :is(button, input, select, summary, a):focus-visible {
+  outline:2px solid var(--accent,#6366f1);
+  outline-offset:2px;
+}
+html .workbench .sp-menu [role=menuitem]:focus-visible { outline-offset:-2px }
+@media(prefers-reduced-motion:reduce){
+  :is(.workbench,.studio-top,.bn-workspace,.cx-surface) *, :is(.workbench,.studio-top,.bn-workspace,.cx-surface) *::before {
+    scroll-behavior:auto!important;
+    transition-duration:0s!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+  }
+}

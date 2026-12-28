@@ -82,6 +82,25 @@ const observe = () => {
         if (key === 'mousemove' && !e.buttons) return;
         const target = window.__check;
         const start = e.timeStamp;
+        // A lazy tab can paint a loading indicator before any cards or
+        // document text exist. Measure the actual destination separately.
+        if (key === 'click' && e.target.closest('.studio-top nav button')) {
+          const tab = e.target.closest('button').textContent.trim();
+          const selector = tab === 'Canvas' ? '[data-card-box]' : '[data-bible-pane] .ProseMirror';
+          if (tab === 'Canvas' || tab === 'Game Bible') {
+            const ready = () => {
+              if (window.__check !== target) return;
+              if (!document.querySelector('[data-workspace-view] ' + selector))
+                return requestAnimationFrame(ready);
+              setTimeout(() => {
+                const elapsed = performance.now() - start;
+                (target.events[tab] ??= []).push(elapsed);
+                (target.events.workspace ??= []).push(elapsed);
+              }, 0);
+            };
+            requestAnimationFrame(ready);
+          }
+        }
         requestAnimationFrame(() =>
           setTimeout(() => {
             (target.events[key] ??= []).push(performance.now() - start);
@@ -94,6 +113,7 @@ const observe = () => {
 
 const profile = process.argv.includes('--profile');
 const recordOnly = process.argv.includes('--baseline');
+const development = process.argv.includes('--dev');
 const output = {};
 const p = (entries, q) =>
   Math.round(
@@ -108,6 +128,7 @@ await fixture(
       remoteCard = plan.boards[0].cards[177];
     remoteCard.image = hash;
     remoteCard.kind = 'image_ref';
+    remoteCard.text = '**Lighting** · Match the glow.';
     let artReads = 0;
     page.on('request', (r) => {
       if (r.url().endsWith('/images/' + hash)) artReads++;
@@ -116,7 +137,7 @@ await fixture(
     const read = () => store.get(item.id);
     const header = page.locator('.studio-top'),
       tree = page.locator('.bn-tree nav');
-    const editor = page.locator('.ProseMirror').first();
+    const editor = page.locator('[data-bible-pane] .ProseMirror').first();
     const clip = page.locator('[data-workspace-view]');
     const nav = (name) => click(name, header.locator('nav'));
     page.setDefaultTimeout(24000);
@@ -141,6 +162,7 @@ await fixture(
       await settle();
       const { events, long } = await page.evaluate(() => window.__check);
       const samples = events[event] ?? [];
+      assert.ok(samples.length, label + ' did not record any ' + event + ' events.');
       output[label] = {
         elapsed,
         events: samples.length,
@@ -149,6 +171,13 @@ await fixture(
         longTasks: long.length,
         worstTask: p(long, 1),
       };
+      if (events.Canvas || events['Game Bible']) {
+        for (const tab of ['Canvas', 'Game Bible']) {
+          const times = events[tab];
+          if (times)
+            output[label][tab] = { events: times.length, median: p(times, 0.5), p95: p(times, 0.95) };
+        }
+      }
       console.log(label, JSON.stringify(output[label]));
       if (debug) {
         const timing = (await debug.send('Profiler.stop')).profile;
@@ -251,6 +280,52 @@ await fixture(
       await tree.waitFor();
       await editor.waitFor();
     });
+    if (!recordOnly) {
+      const first = plan.documents[1].title;
+      await button(first, tree).focus();
+      await page.keyboard.press('Tab');
+      assert.ok(
+        await button('Add child document · ' + first, tree).evaluate((el) => document.activeElement === el),
+      );
+      await page.keyboard.press('Tab');
+      assert.ok(
+        await button('Document actions · ' + first, tree).evaluate((el) => document.activeElement === el),
+      );
+      const hovered = plan.documents[3].title;
+      await button(hovered, tree).hover();
+      await click('Document actions · ' + hovered, tree);
+      await page.getByRole('menu', { name: 'Document actions' }).waitFor();
+      await page.keyboard.press('Escape');
+    }
+    if (process.argv.includes('--switches')) {
+      const revision = read().revision;
+      const chat = page.locator('.sf-chat');
+      for (const docked of [false, true]) {
+        const label = docked ? 'switchesWithChat' : 'switches';
+        await measure(label, 'workspace', async () => {
+          for (let i = 0; i < 7; i++) {
+            // Older builds closed the dock when returning to Game Bible.
+            if (docked && !(await chat.isVisible())) {
+              await click('Studio chat', header);
+              await chat.waitFor();
+              await settle();
+            }
+            await nav('Canvas');
+            await node.waitFor();
+            await settle();
+            assert.equal(await chat.isVisible(), docked);
+            await nav('Game Bible');
+            await editor.waitFor();
+            await settle();
+            if (!recordOnly) assert.equal(await chat.isVisible(), docked);
+          }
+        });
+        for (const tab of ['Canvas', 'Game Bible'])
+          assert.equal(output[label][tab]?.events, 7, label + ' failed to render ' + tab);
+        if (docked && (await chat.isVisible())) await click('Close chat');
+      }
+      assert.equal(read().revision, revision, 'Changing workspaces must not change the design');
+    }
     await click('Toggle light or dark mode', header);
     await click('Studio chat', header);
     await page.locator('.sf-chat').waitFor();
@@ -331,25 +406,60 @@ await fixture(
     await picture.waitFor();
     await picture.evaluate((img) => img.decode());
     assert.ok(artReads > 0, 'Entering a new area loads its pictures.');
+    if (!recordOnly) {
+      const photo = page.locator('[data-card-box="' + remoteCard.id + '"]');
+      await photo.locator('[data-card-markdown] strong').filter({ hasText: 'Lighting' }).waitFor();
+      await button('Image caption', photo).press('Enter');
+      const caption = photo.locator('.ProseMirror');
+      await caption.focus();
+      await caption.press('Control+End');
+      await page.keyboard.type(' Keep the lamp warm.');
+      await save();
+      assert.match(read().plan.boards[0].cards[177].text, /Keep the lamp warm/);
+      await button('Content', farNode).press('Enter');
+    }
     await farEditor.focus();
     await page.keyboard.press('Control+End');
-    await measure('cardTyping', 'input', () => page.keyboard.type(' Check the tide.', { delay: 6 }));
+    const more = 'Spot the marker.';
+    await measure('cardTyping', 'input', () => page.keyboard.type(' ' + more, { delay: 6 }));
     await save();
-    assert.ok(read().plan.boards[0].cards[178].text.includes('Check the tide.'));
+    assert.ok(read().plan.boards[0].cards[178].text.includes(more));
     assert.equal(read().plan.boards[0].cards.length, 180);
+    const farPosition = async () => {
+      const card = await farNode.boundingBox();
+      const board = await viewport.boundingBox();
+      return [card.x - board.x, card.y - board.y, card.width].map(Math.round);
+    };
+    const found = await farPosition();
     await nav('Game Bible');
     await editor.waitFor();
     await nav('Canvas');
     await viewport.waitFor();
+    if (!recordOnly) {
+      await farEditor.waitFor();
+      assert.deepEqual(await farPosition(), found, 'Returning to Canvas changed the pan or zoom');
+      // A Strict Mode effect replay must not overwrite the previous position.
+      await page.reload();
+      await farNode.waitFor();
+      await page
+        .locator('[data-card-box="' + remoteCard.id + '"] [data-card-markdown]')
+        .filter({ hasText: 'Keep the lamp warm.' })
+        .waitFor();
+      await settle();
+      assert.deepEqual(await farPosition(), found, 'Refreshing changed the pan or zoom');
+    }
     await page.setViewportSize({ width: 1024, height: 640 });
     await click('Studio chat', header);
     await page.locator('.sf-chat').waitFor();
     await shot('large-canvas-dock');
     if (!recordOnly) {
-      assert.equal(
-        Math.round((await node.boundingBox()).width),
-        275,
-        'A new dock should not shrink a large board.',
+      const card = await farNode.boundingBox();
+      const board = await viewport.boundingBox();
+      assert.equal(Math.round(card.width), found[2], 'A new dock should not shrink a large board.');
+      assert.ok(card.x + card.width <= board.x + board.width - 14, 'Chat covered the selected card.');
+      assert.ok(
+        card.y + card.height <= board.y + board.height - 60,
+        'Zoom controls covered the active card.',
       );
     }
     await click('Close chat');
@@ -358,6 +468,7 @@ await fixture(
     await page.reload();
     await editor.waitFor();
     assert.ok(read().plan.sections[0].text.includes(words.trim()));
+    assert.ok(read().plan.boards[0].cards[178].text.includes(more));
     assert.ok(
       read()
         .plan.sections.find((s) => s.document === target.id)
@@ -379,4 +490,5 @@ await fixture(
       },
     },
   },
+  { development },
 );

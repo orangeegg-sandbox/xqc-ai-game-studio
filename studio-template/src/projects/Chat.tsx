@@ -36,6 +36,7 @@ import {
   ArrowDown,
   ListPlus,
   BookmarkPlus,
+  ExternalLink,
   Library,
   History,
   Maximize2,
@@ -68,6 +69,8 @@ import { soundView } from '../../projects/sounds.mjs';
 import { useProviders, type Agent, type Capability, type Selection } from './ProviderState';
 import { ChatModel, generationName, ProviderIcon } from './ModelPicker';
 import { ChatFiles, useChatFiles, type FileMeta } from './ChatFiles';
+import { useChatDraft } from './ChatDrafts';
+import { ariaKeys, useShortcuts, keyboardTitle } from './shortcuts';
 import { ChatMarkdown, ChatActivity } from './ChatReply';
 import { ChatComposer } from './ChatComposer';
 import { ChatUsage } from './ChatUsage';
@@ -131,6 +134,10 @@ export type Job = {
 type Visual = { card: string; media: string; blob: string; title: string; sketch: boolean };
 const visualKey = (v: Visual) => [v.card, v.media, v.blob].join('/');
 type Props = {
+  popup?: Window;
+  popupBlocked: boolean;
+  dismissBlocked: () => void;
+  detachChat: () => void;
   resumeTask: string;
   clearStep: (id: string) => void;
   guidanceDialog: (initial: GuidanceIntent) => void;
@@ -296,6 +303,10 @@ function PlanPreview({ project, job }: { project: Project; job: Job }) {
 }
 
 export function Chat({
+  popup,
+  popupBlocked,
+  dismissBlocked,
+  detachChat,
   resumeTask,
   clearStep,
   guidanceDialog,
@@ -387,14 +398,17 @@ export function Chat({
   const target = !isolated && candidate && detached !== targetKey ? activeTarget : undefined;
   const scope = target ? candidate : undefined;
   const draftingUI = target?.kind === 'hud' && target.view === 'draft';
-  const [messages, updateDrafts] = useState<Record<string, string>>({});
   const draftKey = JSON.stringify([
     history.id,
     privateFocus ? (blocked ? 'private' : 'shared-project') : targetKey || selection?.review || 'general',
+    target?.kind === 'section' ? target.layer : undefined,
+    selection?.mark, selection?.left, selection?.right, detached, isolated,
   ]);
-  const draft = staged ?? messages[draftKey] ?? '';
+  const privateDraft = !isGuest && !shared && !isolated && !privateFocus;
+  const savedDraft = useChatDraft(project.id, history.id, draftKey, stored.plan.humanOnly?.join('/') ?? '', privateDraft, open);
+  const draft = staged ?? savedDraft.text;
   const compose = (value: string) =>
-    isolated ? stage(value) : updateDrafts((old) => ({ ...old, [draftKey]: value }));
+    isolated ? stage(value) : savedDraft.change({text:value});
   const jobs = history.jobs;
   const turns = useMemo(() => jobs.map((job) => ({ job, proposal: projectPreview(job.proposal) })), [jobs]);
   const sessionKey = 'studio:claude-sessions:' + project.id;
@@ -428,6 +442,7 @@ export function Chat({
   const fileKey = JSON.stringify([
     project.id,
     draftKey,
+    savedDraft.cleared,
     isolated,
     selection?.review,
     selection?.left,
@@ -436,11 +451,12 @@ export function Chat({
   ]);
   const uploads = useChatFiles(
     fileKey,
-    blocked || isolated || posting,
+    blocked || isolated || posting || savedDraft.pending,
     stored.plan.humanOnly?.join('/') ?? '',
+    savedDraft.files, files=>savedDraft.change({files}),
   );
   const photos = uploads.files.filter((file) => file.kind === 'image');
-  const panel = useChatPanel({ open, maximized, showChat, guest: isGuest });
+  const panel = useChatPanel({ open, maximized, showChat, guest: isGuest, thread: history.id, host:popup ?? window });
   const { list, following, atBottom, scrollDown } = panel;
   const lastScroll = useRef({ id: '', status: '' });
   const composer = useRef<HTMLDivElement>(null);
@@ -452,14 +468,14 @@ export function Chat({
   const [showRequest, inspect] = useState<Job>();
   const [expanded, expand] = useState(false);
   useEffect(() => {
-    if (!open || !resumeTask || history.loading) return;
+    if (!open || !resumeTask || history.loading || savedDraft.pending) return;
     clearStep('');
     if (target?.kind !== 'task' || resumeTask !== target.id || isolated || blocked) return;
     if (!draft.trim()) compose(ui('Continue this implementation plan. Work on the next unchecked step and explain how to verify it.'));
     else fail(ui('Your existing draft was kept. Finish it before resuming this task.'));
     expand(true);
     focusComposer();
-  }, [open, resumeTask, history.loading]);
+  }, [open, resumeTask, history.loading, savedDraft.pending]);
   const [designEnabled, setDesign] = useState(false);
   const includeDesign = !isolated && designEnabled;
   const [showContext, previewContext] = useState(false);
@@ -649,7 +665,7 @@ export function Chat({
   // Ask agent stages a draft on exactly the requested selection. Changing
   // boards or switching to a brief must not carry picture permissions along.
   useEffect(() => {
-    if (!open || !canvasRequest || selection) return;
+    if (!open || !canvasRequest || selection || savedDraft.pending) return;
     if (blocked) {
       clearCanvasRequest();
       return;
@@ -678,7 +694,7 @@ export function Chat({
     link(undefined);
     expand(true);
     clearCanvasRequest();
-  }, [open, canvasRequest?.token, targetKey, detached, isolated, selection]);
+  }, [open, canvasRequest?.token, targetKey, detached, isolated, selection, savedDraft.pending]);
 
   // The stream contains only this Studio project's jobs. A dropped connection
   // reconnects to a local log and never repeats the original model request.
@@ -883,7 +899,7 @@ export function Chat({
       const reading = file && new TextDecoder().decode(Uint8Array.from(atob(file.data), (s) => s.charCodeAt(0)));
       fail('');
       guidanceDialog({ view: setup, prompt: draft, reading, saved: () => {
-        compose(''); uploads.clear(); setLastSent(uid());
+        savedDraft.change({text:'', files:[]}); setLastSent(uid());
       }, insert: (name) => { compose('$' + name + ' '); focusComposer(); } });
       return;
     }
@@ -957,7 +973,6 @@ export function Chat({
         if (provider !== 'local') providers.forget(provider);
         throw e;
       }
-      uploads.clear();
       // A new message gets its own undo stack. A failed send keeps the
       // previous editor, its attachments and the selection intact.
       setLastSent(payload.id);
@@ -965,7 +980,7 @@ export function Chat({
       rememberForMessage(true);
       if (isolated) stage(undefined);
       else {
-        compose('');
+        savedDraft.change({text:'',files:[]});
         setPicks((old) => {
           const next = { ...old };
           delete next[draftKey];
@@ -1066,6 +1081,7 @@ export function Chat({
     activeAttach.current === selection &&
     images.every((i) => selection?.[i.kind] === i.version);
   const canSend =
+    !savedDraft.pending &&
     !blocked &&
     !(providers.localOnly && isolated) &&
     (provider === 'local' ||
@@ -1089,11 +1105,12 @@ export function Chat({
     last?.status === 'waiting' &&
     (!last.proposal || !!turns.at(-1)?.proposal) &&
     !selection &&
-    !draft &&
+    !draft && !uploads.files.length &&
     !follow &&
     (!last.target || JSON.stringify(last.target) === JSON.stringify(target));
   const drafting = !waiting || expanded || !!running;
   const sizeLabel = ui(maximized ? 'Restore chat to side' : 'Maximize chat');
+  const keys=useShortcuts();
   const conversation = (
     <aside
       className={'sf-chat ct-chat' + (uploads.dragging ? ' ct-drag' : '')}
@@ -1169,7 +1186,7 @@ export function Chat({
             className="ic"
             aria-label={ui('Providers')}
             title={ui('Providers')}
-            onClick={() => providers.show(true)}
+            onClick={() => {window.focus(); providers.show(true)}}
           >
             <Settings2 />
           </button>}
@@ -1184,19 +1201,25 @@ export function Chat({
               <Terminal />
             </button>
           )}
+          {!isGuest && !popup && maximized && (
+            <button type="button" className="ic" onClick={detachChat}
+              title={ui('Open Chat in a separate window')} aria-label={ui('Open Chat in a separate window')}>
+              <ExternalLink />
+            </button>
+          )}
           <button
             type="button"
             className="ic ct-size"
             data-chat-size=""
-            title={sizeLabel + ' · Ctrl+Shift+Enter'}
+            title={[sizeLabel,keyboardTitle(keys.maximize)].filter(Boolean).join(' · ')}
             aria-label={sizeLabel}
-            aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
+            aria-keyshortcuts={ariaKeys(keys.maximize)}
             onClick={panel.toggle}
           >
             {maximized ? <Minimize2 /> : <Maximize2 />}
             {maximized && <span>{ui('Dock')}</span>}
           </button>
-          <button
+          {!popup && <button
             type="button"
             className="ic"
             aria-label={ui('Close chat')}
@@ -1204,8 +1227,12 @@ export function Chat({
             onClick={close}
           >
             <X />
-          </button>
+          </button>}
         </div>
+        {popupBlocked && <div className="sf-line co-chat-note" role="alert">
+          {ui('Allow pop-ups for Studio to open Chat in another window.')}
+          <button className="ic push" aria-label={ui('Dismiss')} onClick={dismissBlocked}><X/></button>
+        </div>}
         {shared && (
           <small className="co-chat-note">
             {ui('The host and editors can read this chat and its attachments.')}
@@ -1699,6 +1726,7 @@ export function Chat({
                   focusComposer();
               }}
             >
+              {savedDraft.note}
               {uploads.loading && <small role="status">{ui('Preparing attachments…')}</small>}
               {setup ? (
                 <small className="ct-knowledge" role="status">{ui('Local preview · No model request')}</small>
@@ -1824,9 +1852,10 @@ export function Chat({
                   {ui('Resume brief')}
                 </button>
               )}
-              {open && (
+              {savedDraft.pending && <span className="ct-loading" role="status">{ui('Restoring draft…')}</span>}
+              {open && !savedDraft.pending && (
                 <ChatComposer
-                  key={JSON.stringify([draftKey, isolated])}
+                  key={JSON.stringify([draftKey, savedDraft.cleared])}
                   lastSent={lastSent}
                   ref={composer}
                   disabled={blocked || posting}
@@ -2448,11 +2477,13 @@ export function Chat({
       ref={panel.frame}
       className="ct-window"
       data-maximized={maximized}
+      data-detached={!!popup}
       onKeyDown={maximized ? (event) => event.stopPropagation() : undefined}
     >
       {!isGuest && (maximized || history.show) && (
         <ChatHistory
           history={history}
+          drafts={privateDraft ? savedDraft.browse : undefined}
           project={stored.plan.name}
           disabled={switchingDisabled}
           select={selectChat}
@@ -2461,6 +2492,7 @@ export function Chat({
         />
       )}
       {conversation}
+      {savedDraft.dialog}
     </div>
   );
 }

@@ -67,6 +67,8 @@ await fixture(async ({ page, root, url, click, button, save, shot }) => {
   await press('ArrowDown');
   assert.ok(await option('Open below').evaluate((e) => e === document.activeElement));
   await press('ArrowDown');
+  assert.ok(await option('Link reference').evaluate((e) => e === document.activeElement));
+  await press('ArrowDown');
   assert.ok(await option('Move document').evaluate((e) => e === document.activeElement));
   await press('ArrowDown');
   assert.ok(await option('Delete document').evaluate((e) => e === document.activeElement));
@@ -169,7 +171,7 @@ await fixture(async ({ page, root, url, click, button, save, shot }) => {
   await page.locator('article[data-bible]').waitFor();
   assert.equal(current().documents.length, 0);
   await click('設定', header);
-  await dialog.locator('select').selectOption('en');
+  await dialog.getByLabel('介面語言', { exact:true }).selectOption('en');
   await click('Done', dialog);
   await page.setViewportSize({ width: 1440, height: 900 });
   await create('Unused page');

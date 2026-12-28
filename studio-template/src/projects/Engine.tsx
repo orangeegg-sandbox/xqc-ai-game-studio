@@ -407,9 +407,9 @@ export function useEngine(
             )}
             {!isGuest && !bound && !game.linked && (
               <details className="engine-ferry-import">
-                <summary>{ui('Import Ferry Gate scene')}</summary>
+                <summary>{ui('Import scene settings')}</summary>
                 <label className="sf-field">
-                  {ui('Import a compatible Three.js dock.scene.json')}
+                  {ui('Import Ferry Gate scene')} · {ui('Import a compatible Three.js dock.scene.json')}
                   <input
                     type="file"
                     disabled={working}

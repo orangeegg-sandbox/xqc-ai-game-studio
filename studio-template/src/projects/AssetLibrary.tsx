@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ReferenceButton, linkSelection } from './WorkspaceReferences';
+import { useItemMenu } from './ItemMenu';
 import {
   Box,
   Check,
@@ -215,6 +217,14 @@ export default function AssetLibrary({ w, darkMode, audioOnly = false }: Props) 
   const assets = w.plan.assets ?? [];
   const list = audioOnly ? assets.filter((a) => a.kind === 'audio') : assets;
   const current = audioOnly ? w.audioAsset : (list.find((a) => a.id === w.asset) ?? list[0]);
+  const selectAsset = audioOnly ? w.selectAudio : w.selectAsset;
+  const [removing, remove] = useState('');
+  const menu=useItemMenu(ui('Asset actions'),list,a=>[
+    {label:ui('Open asset'),icon:Box,run:()=>selectAsset(a.id)},
+    {label:ui('Link current selection'),icon:Layers,run:()=>linkSelection({kind:'asset',id:a.id})},
+    {label:ui('Create task'),icon:Plus,run:()=>w.startTask({title:a.name,note:a.brief,target:{kind:'asset',id:a.id}})},
+    {label:ui('Delete asset'),icon:Trash2,danger:true,run:()=>{selectAsset(a.id);remove(a.id)}}
+  ]);
   const Icon = audioOnly ? Music : Box;
   const newItem = (
     <button className="sf-btn primary" disabled={assets.length >= 300} onClick={() => add(true)}>
@@ -268,8 +278,14 @@ export default function AssetLibrary({ w, darkMode, audioOnly = false }: Props) 
                   {sub.map((a) => (
                     <button
                       key={a.id}
+                      draggable
+                      data-reference-source="asset"
+                      data-reference-id={a.id}
+                      data-reference-asset={a.id}
+                      data-human-only={w.policy.hidden.has(a.id)}
                       aria-pressed={a === current}
-                      onClick={() => (audioOnly ? w.selectAudio(a.id) : w.selectAsset(a.id))}
+                      {...menu.trigger(a.id)}
+                      onClick={() => selectAsset(a.id)}
                     >
                       <Icon />
                       <span>
@@ -291,7 +307,8 @@ export default function AssetLibrary({ w, darkMode, audioOnly = false }: Props) 
           </aside>
         )}
         {current ? (
-          <AssetEditor w={w} asset={current} darkMode={darkMode} key={current.id} tools={tools} />
+          <AssetEditor w={w} asset={current} darkMode={darkMode} key={current.id} tools={tools}
+            removing={removing===current.id} handled={()=>remove('')} />
         ) : (
           <div className="as-blank">
             <Icon />
@@ -306,6 +323,7 @@ export default function AssetLibrary({ w, darkMode, audioOnly = false }: Props) 
           </div>
         )}
       </div>
+      {menu.panel}
       {batch && <Suspense fallback={null}><AssetBatch w={w} active={current?.id} close={()=>openBatch(false)}/></Suspense>}
       {adding && (
         <NewAsset
@@ -385,11 +403,15 @@ function FilePreview({
 function AssetEditor({
   w,
   asset: a,
+  removing,
+  handled,
   tools,
   darkMode,
 }: {
   w: Workspace;
   asset: DesignAsset;
+  removing:boolean;
+  handled:()=>void;
   tools?: Tools;
   darkMode: boolean;
 }) {
@@ -485,6 +507,11 @@ function AssetEditor({
     w.reviewAssetPrompt(undefined);
     if (!hidden && a.generationPrompt) change('handoff');
   }, [w.reviewAsset, a.id]);
+  useEffect(()=>{
+    if(!removing)return;
+    handled();
+    change('remove');
+  },[removing]);
   function candidate(
     result: Result,
     origin: AssetVersion['source'],
@@ -753,10 +780,11 @@ function AssetEditor({
         )}
         {!panel && messages}
       </div>
-      <aside className="as-detail" data-human-only={hidden}>
+      <aside className="as-detail" data-human-only={hidden} data-reference-asset={a.id}>
         <div className="sf-line">
           <Icon />
           <b>{ui(kinds[a.kind])}</b>
+          <ReferenceButton plan={w.plan} kind="asset" id={a.id} title={a.name || ui('Untitled')} />
           <button
             className="ic push"
             aria-label={ui('Undo')}

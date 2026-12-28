@@ -140,6 +140,21 @@
 .cx-idea .cx-writer {
   min-height: 68px;
 }
+.cx-image-caption .cx-writer {
+  padding-inline: 8px;
+  min-height: 22px;
+  max-height: 48px;
+}
+.cx-image-caption .cx-writer:focus-within {
+  max-height: 160px;
+  resize: vertical;
+}
+.cx-image-caption .cx-prose,
+.cx-image-caption .cx-writer [role='button'],
+.cx-image-caption .cx-writer .ProseMirror {
+  min-height: 1.6em;
+  font-size: 12.5px;
+}
 .cx-pink .cx-prose {
   font-size: 15px;
 }

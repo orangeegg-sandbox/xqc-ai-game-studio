@@ -2,13 +2,23 @@ import { boardPath } from '../../projects/board-data.mjs';
 import { tagQuery, tagsOf } from '../../projects/tags.mjs';
 import { TagFilter, TagPills } from '../projects/DesignTags';
 import { objectInfo, sectionText, resolvedFeature } from '../../projects/objects.mjs';
-import {screens,screenInfo} from '../../projects/hud-screens.mjs';
-import {events} from '../../projects/hotaru-audio.mjs';
-import {soundInfo} from '../../projects/sounds.mjs';
+import { screens, screenInfo } from '../../projects/hud-screens.mjs';
+import { events } from '../../projects/hotaru-audio.mjs';
+import { soundInfo } from '../../projects/sounds.mjs';
 import { useText } from '../language';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
+  Archive,
+  Link2,
+  ExternalLink,
+  FilePenLine,
+  FolderOpen,
+  Keyboard,
+  Library,
+  Maximize2,
+  MessageSquare,
+  Settings,
   Layers,
   Box,
   Kanban,
@@ -30,9 +40,14 @@ import type { NormalizedStudioDataset } from '../utils/studioAdapters';
 import type { StudioTab } from './TopBar';
 
 import type { Workspace } from '../projects/workspace';
+import { shortcutNames, useShortcuts, keyboardTitle, type Shortcut } from '../projects/shortcuts';
+import './command-palette.css';
 
 interface CommandPaletteProps {
-  local?:Workspace;
+  commands: Partial<Record<Shortcut, () => void>>;
+  actionsOnly: boolean;
+  link?: () => void;
+  local?: Workspace;
   open: boolean;
   onClose: () => void;
   dataset: NormalizedStudioDataset;
@@ -49,14 +64,8 @@ interface PaletteItem {
   label: string;
   sublabel: string;
   keywords?: string;
-  group:
-    | 'Go to'
-    | 'Actions'
-    | 'Canvas Zones'
-    | 'Game Bible'
-    | '3D & Assets'
-    | 'Kanban Tasks'
-    | 'Sounds Lab';
+  shortcut?: Shortcut;
+  group: 'Go to' | 'Actions' | 'Canvas Zones' | 'Game Bible' | '3D & Assets' | 'Kanban Tasks' | 'Sounds Lab';
   game?: GameId;
   tab?: StudioTab;
   targetId?: string;
@@ -66,6 +75,9 @@ interface PaletteItem {
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   open,
   onClose,
+  commands,
+  actionsOnly,
+  link,
   dataset,
   local,
   activeGame = 'last-lantern',
@@ -76,6 +88,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onNavigate,
 }) => {
   const ui = useText();
+  const keys = useShortcuts();
+  const modal = useRef<HTMLDialogElement>(null);
+  const entry = useRef<HTMLInputElement>(null);
+  const [actions, toggleActions] = useState(actionsOnly);
+  useEffect(() => {
+    const el = modal.current;
+    if (!el) return;
+    el.showModal();
+    entry.current?.focus();
+    return () => el.close();
+  }, []);
   const [query, setQuery] = useState('');
   const [tag, filterBy] = useState('');
   const selectedTag = local?.plan.tags?.find((t) => t.id === tag);
@@ -94,18 +117,89 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const items = useMemo<PaletteItem[]>(() => {
     const out: PaletteItem[] = [
       // Go to (Studio workspaces and Canvas tools)
-      { id: 'tab-kanban', label: local?ui('Tasks'):ui('Tasks (Kanban & Studio Floor)'), sublabel: local?ui('Tasks, linked reviews and acceptance criteria'):ui('Live AI team floor, tasks & before/after review'), keywords: 'tasks kanban office bots review', group: 'Go to', tab: 'kanban' },
-      { id: 'tab-canvas', label: ui('Canvas (Ideas & Boards)'), sublabel: ui('Multi-board whiteboard · Sketch ideas, pick & iterate with AI'), keywords: 'canvas whiteboard sketch sticky thariq boards', group: 'Go to', tab: 'canvas' },
-      { id: 'tab-bible', label: 'Game Bible', sublabel: ui('Linked multi-doc vault · [[WikiLinks]], WYSIWYG & highlight-to-cite'), keywords: 'bible doc plan cite markdown obsidian vault wikilinks', group: 'Go to', tab: 'bible' },
-      { id: 'tab-gallery', label: local?ui('Assets'):ui('Assets & Character Dossier'), sublabel: local?ui('Asset library'):ui('Browse 3D models, 2D art, Adjust Look & Compare'), keywords: 'assets gallery models characters 3d dossier', group: 'Go to', tab: 'gallery' },
-      { id: 'tab-ui-hud', label: local?ui('Game UI'):ui('Game UI & HUD'), sublabel: local?ui(local.usesHudEditor?'Game UI screens and element layers':'Interface designs from Game Bible'):ui('Drag HUD widgets, swipe themes, draw markup'), keywords: 'game ui hud menu preview', group: 'Go to', tab: 'ui-hud' },
-      { id: 'tab-systems', label: ui('Flow'), sublabel: ui('Canvas'),keywords:'story flow nodes',group:'Go to',tab:'systems',targetId:'story' },
-      { id: 'tab-mocap', label: local?ui('Animations'):ui('Animations & Mocap'), sublabel: local?ui('Sprite clips, timing and game preview'):ui('4-view mocap, multi-range timeline & character moves'), keywords: 'animations mocap timeline sprites moves', group: 'Go to', tab: 'anim-mocap' },
-      { id: 'tab-sounds', label: local?ui('Sounds'):ui('Sounds Lab'), sublabel: local?local.usesSoundMix?ui('Mix, audition and export game sounds'):ui('Project audio'):ui('Music, SFX, Play over music & Voice Cast'), keywords: 'sounds audio music sfx voice', group: 'Go to', tab: 'sounds' },
+      {
+        id: 'tab-kanban',
+        label: local ? ui('Tasks') : ui('Tasks (Kanban & Studio Floor)'),
+        sublabel: local
+          ? ui('Tasks, linked reviews and acceptance criteria')
+          : ui('Live AI team floor, tasks & before/after review'),
+        keywords: 'tasks kanban office bots review',
+        group: 'Go to',
+        tab: 'kanban',
+      },
+      {
+        id: 'tab-canvas',
+        label: ui('Canvas (Ideas & Boards)'),
+        sublabel: ui('Multi-board whiteboard · Sketch ideas, pick & iterate with AI'),
+        keywords: 'canvas whiteboard sketch sticky thariq boards',
+        group: 'Go to',
+        tab: 'canvas',
+      },
+      {
+        id: 'tab-bible',
+        label: 'Game Bible',
+        sublabel: ui('Linked multi-doc vault · [[WikiLinks]], WYSIWYG & highlight-to-cite'),
+        keywords: 'bible doc plan cite markdown obsidian vault wikilinks',
+        group: 'Go to',
+        tab: 'bible',
+      },
+      {
+        id: 'tab-gallery',
+        label: local ? ui('Assets') : ui('Assets & Character Dossier'),
+        sublabel: local ? ui('Asset library') : ui('Browse 3D models, 2D art, Adjust Look & Compare'),
+        keywords: 'assets gallery models characters 3d dossier',
+        group: 'Go to',
+        tab: 'gallery',
+      },
+      {
+        id: 'tab-ui-hud',
+        label: local ? ui('Game UI') : ui('Game UI & HUD'),
+        sublabel: local
+          ? ui(
+              local.usesHudEditor
+                ? 'Game UI screens and element layers'
+                : 'Interface designs from Game Bible',
+            )
+          : ui('Drag HUD widgets, swipe themes, draw markup'),
+        keywords: 'game ui hud menu preview',
+        group: 'Go to',
+        tab: 'ui-hud',
+      },
+      {
+        id: 'tab-systems',
+        label: ui('Flow'),
+        sublabel: ui('Canvas'),
+        keywords: 'story flow nodes',
+        group: 'Go to',
+        tab: 'systems',
+        targetId: 'story',
+      },
+      {
+        id: 'tab-mocap',
+        label: local ? ui('Animations') : ui('Animations & Mocap'),
+        sublabel: local
+          ? ui('Sprite clips, timing and game preview')
+          : ui('4-view mocap, multi-range timeline & character moves'),
+        keywords: 'animations mocap timeline sprites moves',
+        group: 'Go to',
+        tab: 'anim-mocap',
+      },
+      {
+        id: 'tab-sounds',
+        label: local ? ui('Sounds') : ui('Sounds Lab'),
+        sublabel: local
+          ? local.usesSoundMix
+            ? ui('Mix, audition and export game sounds')
+            : ui('Project audio')
+          : ui('Music, SFX, Play over music & Voice Cast'),
+        keywords: 'sounds audio music sfx voice',
+        group: 'Go to',
+        tab: 'sounds',
+      },
       // Actions
       {
         id: 'act-theme',
-        label: darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+        label: ui(darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'),
         sublabel: ui('Toggle Studio color theme (saved automatically)'),
         keywords: 'dark light theme appearance',
         group: 'Actions',
@@ -129,6 +223,61 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     ];
 
+    const controls = (
+      [
+        'focus',
+        'maximize',
+        'detach',
+        'projects',
+        'archive',
+        'drafts',
+        'skills',
+        'settings',
+        'keyboard',
+        'guide',
+      ] as const
+    )
+      .filter((key) => commands[key])
+      .map((key): PaletteItem => ({
+        id: 'app-' + key,
+        label: ui(shortcutNames[key]),
+        shortcut: key,
+        sublabel:
+          key === 'archive'
+            ? '.studio.zip'
+            : key === 'drafts'
+              ? ui('Chat')
+              : key === 'skills'
+                ? ui('Project Intelligence')
+                : '',
+        keywords:
+          shortcutNames[key] +
+          (key === 'archive'
+            ? ' export history backup zip'
+            : key === 'skills'
+              ? ' guidance intelligence rule'
+              : key === 'guide'
+                ? ' welcome start introduction help onboarding first steps'
+                : ''),
+        group: 'Actions',
+        action: commands[key],
+      }));
+    if (link)
+      controls.push({
+        id: 'app-link',
+        label: ui('Link current selection'),
+        sublabel: ui('Canvas'),
+        keywords: 'link reference dependency connect',
+        group: 'Actions',
+        action: link,
+      });
+    const actionsAt = out.findIndex((item) => item.group === 'Actions');
+    out.splice(actionsAt, 0, ...controls);
+    if (local)
+      out.splice(
+        out.findIndex((item) => item.id === 'act-welcome'),
+        1,
+      );
     if (local) {
       out.push({
         id: 'rules',
@@ -153,7 +302,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           sublabel: ui('Compare · Concept and gameplay'),
           group: 'Go to',
           action: () => local.openReview(),
-        }
+        },
       );
       out.push({
         id: 'world',
@@ -194,8 +343,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           targetId: d.id,
         });
       }
-      out.push({id:'engine-files',label:ui('Engine files'),sublabel:ui('Prepare files'),group:'Actions',action:()=>local.deliveryPanel(true)});
-      out.push({id:'export-brief',label:ui('Export brief'),sublabel:ui('Selected text'),group:'Actions',action:()=>local.openBrief({ids:[]})});
+      out.push({
+        id: 'engine-files',
+        label: ui('Engine files'),
+        sublabel: ui('Prepare files'),
+        group: 'Actions',
+        action: () => local.deliveryPanel(true),
+      });
+      out.push({
+        id: 'export-brief',
+        label: ui('Export brief'),
+        sublabel: ui('Selected text'),
+        group: 'Actions',
+        action: () => local.openBrief({ ids: [] }),
+      });
       for (const b of local.plan.boards) {
         out.push({
           id: b.id,
@@ -225,7 +386,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             targetId: c.id,
           });
       }
-      for (const doc of [{ id: 'overview', title: ui('Overview & Core Loop') }, ...(local.plan.documents ?? [])])
+      for (const doc of [
+        { id: 'overview', title: ui('Overview & Core Loop') },
+        ...(local.plan.documents ?? []),
+      ])
         out.push({
           id: doc.id,
           label: doc.title,
@@ -267,22 +431,102 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           tab: 'systems',
           targetId: rule.id,
         });
-      for(const task of local.plan.tasks??[])out.push({id:task.id,label:task.title||ui('Untitled task'),sublabel:ui('Tasks'),keywords:task.note+' '+task.criteria,group:'Kanban Tasks',tab:'kanban',targetId:task.id});
-      if(local.usesHudEditor)for(const key of screens){
-        const catalog=local.plan.hud?.catalogs?.find(c=>c.screens.includes(key));
-        out.push({id:'hud-'+key,label:ui(screenInfo[key].name),sublabel:[ui('Game UI'),catalog?.name??ui(screenInfo[key].area)].join(' · '),keywords:key+' '+(catalog?.name??''),group:'Go to',tab:'ui-hud',targetId:key});
+      for (const task of local.plan.tasks ?? [])
+        out.push({
+          id: task.id,
+          label: task.title || ui('Untitled task'),
+          sublabel: ui('Tasks'),
+          keywords: task.note + ' ' + task.criteria,
+          group: 'Kanban Tasks',
+          tab: 'kanban',
+          targetId: task.id,
+        });
+      if (local.usesHudEditor)
+        for (const key of screens) {
+          const catalog = local.plan.hud?.catalogs?.find((c) => c.screens.includes(key));
+          out.push({
+            id: 'hud-' + key,
+            label: ui(screenInfo[key].name),
+            sublabel: [ui('Game UI'), catalog?.name ?? ui(screenInfo[key].area)].join(' · '),
+            keywords: key + ' ' + (catalog?.name ?? ''),
+            group: 'Go to',
+            tab: 'ui-hud',
+            targetId: key,
+          });
+        }
+      if (!local.usesHudEditor)
+        for (const screen of local.interfaces)
+          out.push({
+            id: 'interface-' + screen.id,
+            label: screen.title,
+            sublabel: ui('Game UI'),
+            keywords: sectionText(screen),
+            group: 'Go to',
+            tab: 'ui-hud',
+            targetId: screen.id,
+          });
+      for (const asset of local.plan.assets ?? []) {
+        const audio = asset.kind === 'audio' && !local.usesSoundMix;
+        out.push({
+          id: asset.id,
+          label: asset.name,
+          sublabel: ui(audio ? 'Sounds' : 'Asset library'),
+          keywords: asset.brief,
+          group: audio ? 'Sounds Lab' : '3D & Assets',
+          tab: audio ? 'sounds' : 'gallery',
+          targetId: asset.id,
+        });
       }
-      if(!local.usesHudEditor)for(const screen of local.interfaces)
-        out.push({id:'interface-'+screen.id,label:screen.title,sublabel:ui('Game UI'),keywords:sectionText(screen),group:'Go to',tab:'ui-hud',targetId:screen.id});
-      for(const asset of local.plan.assets??[]){
-        const audio=asset.kind==='audio'&&!local.usesSoundMix;
-        out.push({id:asset.id,label:asset.name,sublabel:ui(audio?'Sounds':'Asset library'),keywords:asset.brief,group:audio?'Sounds Lab':'3D & Assets',tab:audio?'sounds':'gallery',targetId:asset.id});
+      for (const actor of local.plan.sprites?.characters ?? []) {
+        out.push({
+          id: actor.id,
+          label: actor.name,
+          sublabel: ui('Assets'),
+          group: '3D & Assets',
+          tab: 'gallery',
+          targetId: actor.id,
+        });
+        out.push({
+          id: 'motion-' + actor.id,
+          label: actor.name,
+          sublabel: ui('Animations'),
+          group: '3D & Assets',
+          tab: 'anim-mocap',
+          targetId: actor.id,
+        });
       }
-      for(const actor of local.plan.sprites?.characters??[]){
-        out.push({id:actor.id,label:actor.name,sublabel:ui('Assets'),group:'3D & Assets',tab:'gallery',targetId:actor.id});
-        out.push({id:'motion-'+actor.id,label:actor.name,sublabel:ui('Animations'),group:'3D & Assets',tab:'anim-mocap',targetId:actor.id});
-      }
-      if(local.usesSoundMix)for(const id of events)out.push({id:'sound-'+id,label:ui(soundInfo[id].title),sublabel:ui('Sounds Lab'),keywords:id+' '+ui(soundInfo[id].category),group:'Sounds Lab',tab:'sounds',targetId:id});
+      if (!local.usesSoundMix)
+        for (const event of local.plan.creative?.events ?? [])
+          out.push({
+            id: event.id,
+            label: event.name,
+            sublabel: ui('Sounds'),
+            keywords: 'cue',
+            group: 'Sounds Lab',
+            tab: 'sounds',
+            targetId: event.id,
+          });
+      for (const clip of local.plan.creative?.clips ?? [])
+        out.push({
+          id: clip.id,
+          label: clip.name,
+          sublabel: ui('Animations'),
+          keywords: 'clip',
+          group: '3D & Assets',
+          tab: 'anim-mocap',
+          targetId: clip.id,
+        });
+      if (local.usesSoundMix)
+        for (const id of events)
+          out.push({
+            id: 'sound-' + id,
+            label: ui(soundInfo[id].title),
+            sublabel: ui('Sounds Lab'),
+            keywords: id + ' ' + ui(soundInfo[id].category),
+            group: 'Sounds Lab',
+            tab: 'sounds',
+            targetId: id,
+          });
       for (const r of local.plan.reviews)
         out.push({
           id: r.id,
@@ -349,33 +593,80 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       });
     }
     return out;
-  }, [dataset, local, onNavigate, darkMode, onToggleDarkMode, onToggleQueue, onOpenWelcome, ui]);
+  }, [
+    dataset,
+    local,
+    onNavigate,
+    darkMode,
+    onToggleDarkMode,
+    onToggleQueue,
+    onOpenWelcome,
+    ui,
+    commands,
+    link,
+  ]);
 
+  const onlyCommands = actions || query.startsWith('>');
   const filtered = useMemo(() => {
-    const search = local && tagQuery(local.plan, (selectedTag ? '#' + selectedTag.name + ' ' : '') + query);
-    const q = (search?.text ?? query).trim().toLowerCase();
-    const gameScoped = items.filter(
-      (i) => (showAllGames || !i.game || i.game === activeGame) && (!search || search.matches(i.id))
+    const text = query.replace(/^>\s*/, '');
+    const search =
+      local && !onlyCommands
+        ? tagQuery(local.plan, (selectedTag ? '#' + selectedTag.name + ' ' : '') + text)
+        : undefined;
+    const q: string = (search?.text ?? text).trim().toLowerCase();
+    const tokens = q.split(/\s+/);
+    const results = items.filter(
+      (i) =>
+        (!onlyCommands ||
+          i.group === 'Actions' ||
+          i.id.startsWith('tab-') ||
+          ['intelligence', 'rules', 'world', 'local-review'].includes(i.id)) &&
+        (showAllGames || !i.game || i.game === activeGame) &&
+        (!search || search.matches(i.id)),
     );
-    if (!q) {
-      // Show Go to + Actions + top active-game items
-      return search?.tags.length ? gameScoped : gameScoped.slice(0, 14);
-    }
-    return gameScoped
-      .filter(
-        (i) =>
-          i.label.toLowerCase().includes(q) ||
-          i.sublabel.toLowerCase().includes(q) ||
-          i.group.toLowerCase().includes(q) ||
-          (i.keywords && i.keywords.toLowerCase().includes(q)) ||
-          (local && tagsOf(local.plan, i.id).some((t: { name: string }) => t.name.toLowerCase().includes(q)))
-      )
-      .slice(0, search?.tags.length ? undefined : 16);
-  }, [items, query, activeGame, showAllGames, local, selectedTag]);
+    if (!q)
+      return onlyCommands
+        ? results.sort((a, b) => Number(b.group === 'Actions') - Number(a.group === 'Actions'))
+        : search?.tags.length
+          ? results
+          : results.slice(0, 14);
+    return results
+      .flatMap((i) => {
+        const label = i.label.toLowerCase();
+        const body = [label, i.sublabel, i.group, i.keywords].join(' ').toLowerCase();
+        if (
+          !tokens.every(
+            (t) =>
+              body.includes(t) ||
+              (local &&
+                tagsOf(local.plan, i.id).some((tag: { name: string }) => tag.name.toLowerCase().includes(t))),
+          )
+        )
+          return [];
+        return [
+          {
+            i,
+            score:
+              label === q
+                ? 4
+                : label.startsWith(q)
+                  ? 3
+                  : label.includes(q)
+                    ? 2
+                    : tokens.every((t) => label.includes(t))
+                      ? 1
+                      : 0,
+          },
+        ];
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, search?.tags.length ? undefined : 40)
+      .map((r) => r.i);
+  }, [items, query, activeGame, showAllGames, local, selectedTag, onlyCommands]);
 
   useEffect(() => {
     setSelectedIndex(0);
-  }, [query, showAllGames, tag]);
+  }, [query, showAllGames, tag, actions]);
 
   const executeItem = (item: PaletteItem) => {
     if (item.action) {
@@ -391,7 +682,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if ((e.target as HTMLElement).tagName === 'SELECT') return;
+    if (e.nativeEvent.isComposing || e.keyCode === 229 || (e.target as HTMLElement).closest('select,button'))
+      return;
     if (e.key === 'Escape') {
       e.preventDefault();
       onClose();
@@ -421,7 +713,27 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const renderIcon = (item: PaletteItem) => {
     if (item.group === 'Actions') {
-      if (item.id === 'act-theme') return darkMode ? <Sun className="w-3.5 h-3.5 text-amber-500" /> : <Moon className="w-3.5 h-3.5 text-indigo-500" />;
+      const icons: Partial<Record<Shortcut, typeof Search>> = {
+        focus: MessageSquare,
+        maximize: Maximize2,
+        detach: ExternalLink,
+        projects: FolderOpen,
+        archive: Archive,
+        drafts: FilePenLine,
+        skills: Library,
+        settings: Settings,
+        keyboard: Keyboard,
+        guide: Compass,
+      };
+      const Icon = item.shortcut && icons[item.shortcut];
+      if (Icon) return <Icon />;
+      if (item.id === 'app-link') return <Link2 />;
+      if (item.id === 'act-theme')
+        return darkMode ? (
+          <Sun className="w-3.5 h-3.5 text-amber-500" />
+        ) : (
+          <Moon className="w-3.5 h-3.5 text-indigo-500" />
+        );
       if (item.id === 'act-queue') return <ListChecks className="w-3.5 h-3.5 text-rose-500" />;
       return <Sparkles className="w-3.5 h-3.5 text-emerald-500" />;
     }
@@ -429,157 +741,141 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (item.tab === 'ui-hud') return <LayoutGrid className="w-3.5 h-3.5 text-sky-500" />;
     if (item.tab === 'systems') return <GitBranch className="w-3.5 h-3.5 text-amber-500" />;
     if (item.tab === 'anim-mocap') return <Film className="w-3.5 h-3.5 text-purple-500" />;
-    if (item.group === 'Canvas Zones' || item.tab === 'canvas') return <Compass className="w-3.5 h-3.5 text-emerald-600" />;
+    if (item.group === 'Canvas Zones' || item.tab === 'canvas')
+      return <Compass className="w-3.5 h-3.5 text-emerald-600" />;
     if (item.group === 'Game Bible') return <Layers className="w-3.5 h-3.5 text-[#d93870]" />;
-    if (item.group === '3D & Assets' || item.tab === 'gallery') return <Box className="w-3.5 h-3.5 text-indigo-600" />;
-    if (item.group === 'Kanban Tasks' || item.tab === 'kanban') return <Kanban className="w-3.5 h-3.5 text-orange-600" />;
+    if (item.group === '3D & Assets' || item.tab === 'gallery')
+      return <Box className="w-3.5 h-3.5 text-indigo-600" />;
+    if (item.group === 'Kanban Tasks' || item.tab === 'kanban')
+      return <Kanban className="w-3.5 h-3.5 text-orange-600" />;
     return <Music className="w-3.5 h-3.5 text-violet-600" />;
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-[2px] flex items-start justify-center pt-16 px-4"
-      onClick={onClose}
+    <dialog
+      ref={modal}
+      aria-label={ui('Quick Jump Command Palette')}
+      className="workbench cmd-palette"
+      onKeyDown={handleKeyDown}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={ui('Quick Jump Command Palette')}
-        className={`w-full max-w-xl rounded-2xl shadow-2xl border overflow-hidden ${
-          darkMode
-            ? 'bg-slate-900 border-slate-700 text-slate-100'
-            : 'bg-white border-slate-200 text-slate-900'
-        }`}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={handleKeyDown}
-      >
-        <div
-          className={`flex items-center gap-3 px-4 py-3 border-b ${
-            darkMode ? 'border-slate-800' : 'border-slate-200/80'
-          }`}
-        >
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
+      <div className="cmd-shell">
+        <div className="cmd-query">
+          <Search aria-hidden="true" />
           <input
-            autoFocus
+            ref={entry}
+            autoComplete="off"
+            maxLength={200}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={ui('Jump to any tab, action, 3D model, sound, or task...')}
-            className={`w-full text-[13.5px] outline-none bg-transparent ${
-              darkMode
-                ? 'text-slate-100 placeholder:text-slate-500'
-                : 'text-slate-900 placeholder:text-slate-400'
-            }`}
+            aria-label={ui('Search Studio')}
+            role="combobox"
+            aria-expanded={true}
+            aria-autocomplete="list"
+            aria-controls="studio-command-results"
+            aria-activedescendant={filtered[selectedIndex] ? 'command-' + selectedIndex : undefined}
+            placeholder={ui(onlyCommands ? 'Search actions…' : 'Jump to any tab, action or project item…')}
           />
-          {local?.plan.tags?.length ? <div className="dt-search">
-            <TagFilter plan={local.plan} value={selectedTag?.id ?? ''} change={filterBy} />
-          </div> : <button
-            type="button"
-            disabled={!!local}
-            onClick={() => setShowAllGames((v) => !v)}
-            className={`px-2 py-0.5 rounded-md border text-[10.5px] font-medium whitespace-nowrap cursor-pointer ${
-              darkMode
-                ? 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
-                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {local?ui('This project'):showAllGames ? ui('All games') : activeGame === 'last-lantern' ? 'Last Lantern' : 'Space Hoops'}
-          </button>}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={ui('Close Quick Jump')}
-            className={`p-1 rounded-md cursor-pointer ${
-              darkMode
-                ? 'text-slate-400 hover:text-white hover:bg-slate-800'
-                : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            <X className="w-4 h-4" />
+          <button type="button" className="ic" aria-label={ui('Close Quick Jump')} onClick={onClose}>
+            <X />
           </button>
         </div>
-
-        <div ref={listRef} className="max-h-[390px] overflow-y-auto p-2 space-y-1">
-          {filtered.length === 0 ? (
-            <div className={`py-8 text-center text-[13px] ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-              {ui('No matching tabs, actions, assets, sounds, or tasks.')}
+        <div className="cmd-filters">
+          <div className="cmd-scope" role="group" aria-label={ui('Command palette')}>
+            {[false, true].map((on) => (
+              <button
+                key={String(on)}
+                type="button"
+                aria-pressed={onlyCommands === on}
+                onClick={() => {
+                  toggleActions(on);
+                  setQuery(query.replace(/^>\s*/, ''));
+                  entry.current?.focus();
+                }}
+              >
+                {ui(on ? 'Actions' : 'Everything')}
+              </button>
+            ))}
+          </div>
+          {local?.plan.tags?.length && !onlyCommands ? (
+            <div className="dt-search">
+              <TagFilter plan={local.plan} value={selectedTag?.id ?? ''} change={filterBy} />
             </div>
+          ) : !local && !onlyCommands ? (
+            <button type="button" className="sf-btn" onClick={() => setShowAllGames((v) => !v)}>
+              {showAllGames
+                ? ui('All games')
+                : activeGame === 'last-lantern'
+                  ? 'Last Lantern'
+                  : 'Space Hoops'}
+            </button>
           ) : (
-            filtered.map((item, idx) => {
-              const isSelected = idx === selectedIndex;
-              const showGroupHeader = idx === 0 || filtered[idx - 1].group !== item.group;
-              return (
-                <React.Fragment key={item.id}>
-                  {showGroupHeader && (
-                    <div
-                      className={`px-3 pt-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                        darkMode ? 'text-slate-400' : 'text-slate-400'
-                      }`}
-                    >
-                      {ui(item.group)}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    data-idx={idx}
-                    onMouseEnter={() => setSelectedIndex(idx)}
-                    onClick={() => executeItem(item)}
-                    className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
-                      isSelected
-                        ? darkMode
-                          ? 'bg-slate-800 text-white ring-1 ring-slate-600'
-                          : 'bg-slate-100 text-slate-900 ring-1 ring-slate-200'
-                        : darkMode
-                        ? 'text-slate-200 hover:bg-slate-800/70'
-                        : 'text-slate-800 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${
-                          darkMode
-                            ? 'bg-slate-900 border-slate-700'
-                            : 'bg-white border-slate-200/90'
-                        }`}
-                      >
-                        {renderIcon(item)}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 text-[12.5px] font-semibold truncate">
-                          <span className="truncate">{item.label}</span>
-                          {local && <TagPills plan={local.plan} id={item.id}/>}
-                        </div>
-                        <div className={`text-[11px] truncate ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                          {item.sublabel}
-                        </div>
-                      </div>
-                    </div>
-                    <ArrowRight
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        isSelected
-                          ? darkMode
-                            ? 'text-white'
-                            : 'text-slate-700'
-                          : 'text-slate-300'
-                      }`}
-                    />
-                  </button>
-                </React.Fragment>
-              );
-            })
+            <span className="cmd-project">{local?.plan.name}</span>
           )}
         </div>
-
         <div
-          className={`px-4 py-2 border-t flex items-center justify-between text-[10.5px] ${
-            darkMode
-              ? 'border-slate-800 bg-slate-950/60 text-slate-400'
-              : 'border-slate-100 bg-slate-50 text-slate-500'
-          }`}
+          ref={listRef}
+          className="cmd-list"
+          id="studio-command-results"
+          role="listbox"
+          aria-label={ui('Search Studio')}
         >
-          <span>{ui('Use ↑ / ↓ to select · Enter to jump · Esc to close')}</span>
-          <span>Ctrl+K</span>
+          {!filtered.length && <p role="status">{ui('No results')}</p>}
+          {filtered.map((item, idx) => {
+            const key =
+              item.shortcut ??
+              (item.id === 'intelligence'
+                ? 'intelligence'
+                : item.id === 'local-review'
+                  ? 'compare'
+                  : item.id.startsWith('tab-')
+                    ? (item.tab as Shortcut)
+                    : undefined);
+            return (
+              <React.Fragment key={item.id}>
+                {(idx === 0 || filtered[idx - 1].group !== item.group) && (
+                  <h3 role="presentation">{ui(item.group)}</h3>
+                )}
+                <button
+                  type="button"
+                  role="option"
+                  key={item.id}
+                  tabIndex={-1}
+                  id={'command-' + idx}
+                  data-idx={idx}
+                  className="cmd-row"
+                  aria-selected={selectedIndex === idx}
+                  title={[item.label, item.sublabel].join(' · ')}
+                  onMouseMove={() => setSelectedIndex(idx)}
+                  onClick={() => executeItem(item)}
+                >
+                  <span className="cmd-icon">{renderIcon(item)}</span>
+                  <span className="cmd-main">
+                    <strong>{item.label}</strong>
+                    {item.sublabel && item.sublabel !== item.label && <small>{item.sublabel}</small>}
+                  </span>
+                  {local && <TagPills plan={local.plan} id={item.id} />}
+                  {key && keys[key] ? (
+                    <kbd>{keyboardTitle(keys[key])}</kbd>
+                  ) : (
+                    <ArrowRight className="cmd-go" />
+                  )}
+                </button>
+              </React.Fragment>
+            );
+          })}
         </div>
+        <footer>
+          <span>{ui('Use ↑ / ↓ to select · Enter to jump · Esc to close')}</span>
+          <kbd>{keyboardTitle(onlyCommands ? keys.actions : keys.search)}</kbd>
+        </footer>
       </div>
-    </div>
+    </dialog>
   );
 };

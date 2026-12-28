@@ -34,8 +34,9 @@ export function BoardLinks({ local, from, id, open }: Props) {
   const linked = isBoard
     ? (board?.sections ?? [])
     : boards.filter((b) => b.sections?.includes(id)).map((b) => b.id);
+  const sources = board && new Set(board.cards.map((c) => c.reference));
   const automatic = isBoard
-    ? sections.filter((s) => board?.cards.some((c) => c.reference === s.id)).map((s) => s.id)
+    ? sections.filter((s) => sources?.has(s.id)).map((s) => s.id)
     : boards.filter((b) => b.cards.some((c) => c.reference === id)).map((b) => b.id);
   const combined = [...new Set([...linked, ...automatic])];
   const first = targets.find((item) => item.id === combined[0]);

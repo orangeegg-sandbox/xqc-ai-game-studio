@@ -45,20 +45,14 @@ async function prepareFile(file: File): Promise<Upload> {
   return { name: file.name, kind, blob, size: data.size, data: base64 };
 }
 
-export function useChatFiles(key: string, blocked: boolean, privacy: string) {
+export function useChatFiles(key: string, blocked: boolean, privacy: string, files: Upload[], setFiles: (items: Upload[])=>void) {
   const ui = useText();
-  const [drafts, set] = useState<Record<string, Upload[]>>({});
   const [error, fail] = useState(''),
     [loading, wait] = useState(false),
     [dragging, drag] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const revision = useRef(0);
   const active = useRef(false);
-  const files = drafts[key] ?? [];
-  useEffect(() => {
-    set({});
-    revision.current++;
-  }, [privacy]);
   useEffect(() => {
     fail('');
     drag(false);
@@ -70,7 +64,7 @@ export function useChatFiles(key: string, blocked: boolean, privacy: string) {
     };
   }, [key, blocked, privacy]);
   function change(next: Upload[]) {
-    set((prev) => ({ ...prev, [key]: next }));
+    setFiles(next);
     fail('');
   }
   async function add(list: File[]) {

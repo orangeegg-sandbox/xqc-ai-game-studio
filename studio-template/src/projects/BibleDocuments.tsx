@@ -1,5 +1,6 @@
 import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Columns2, Ellipsis, FileText, FolderInput, Rows2, Trash2 } from 'lucide-react';
+import { Columns2, Ellipsis, FileText, FolderInput, Link2, Rows2, Trash2 } from 'lucide-react';
+import { linkSelection } from './WorkspaceReferences';
 import type { Direction } from './paneLayout';
 import { documentRemoval } from '../../projects/bible-documents.mjs';
 import { useText } from '../language';
@@ -131,6 +132,19 @@ export function useBibleDocuments(
               {ui(axis === 'right' ? 'Open to the right' : 'Open below')}
             </button>
           ))}
+        {local && (
+          <button
+            type="button"
+            role="menuitem"
+            data-option=""
+            onClick={() => {
+              menu.close();
+              if (doc) linkSelection({ kind: 'document', id: doc.id });
+            }}
+          >
+            <Link2 /> {ui('Link reference')}
+          </button>
+        )}
         {!home && (
           <>
             <button

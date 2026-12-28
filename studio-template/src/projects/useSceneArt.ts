@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { projectPath, request, type Plan } from './api';
+import { projectPath, request, type Board, type Plan } from './api';
 import { useImageUrls } from './ui';
 import { resolvedFeature, objectInfo } from '../../projects/objects.mjs';
 import { candidateFor } from '../../projects/design.mjs';
@@ -9,30 +9,40 @@ import { candidateFor } from '../../projects/design.mjs';
 export function useSceneArt(
   project?: string,
   plan?: Plan,
-  room?: string,
-  mode: 'scene' | 'cards' | 'objects' = 'scene',
+  scope?: string | Pick<Board, 'cards'> | Pick<Plan, 'sections'>,
 ) {
+  const room = typeof scope === 'string' ? scope : undefined;
+  const cards = typeof scope === 'object' && 'cards' in scope ? scope.cards : undefined;
+  const sections = typeof scope === 'object' && 'sections' in scope ? scope.sections : undefined;
   const placements = plan?.scenes.find((s) => s.id === room)?.room?.features;
   const chosen = useMemo(() => {
     const result = new Map<string, { key: string; model: boolean }>();
-    if (mode === 'objects') {
-      for (const s of plan?.sections ?? []) {
+    if (sections) {
+      for (const s of sections) {
         if (!s.object?.asset) continue;
         const v = candidateFor(plan?.assets?.find((a) => a.id === s.object?.asset));
-        if (v && v.format !== 'wav') result.set(s.id, { key: v.blob, model: v.format === 'glb' });
+        // ObjectBadge already owns the selected PNG and inline fallback.
+        if (v?.format === 'glb') result.set(s.id, { key: v.blob, model: true });
       }
       return result;
     }
-    if (plan && mode === 'cards')
-      for (const b of plan.boards)
-        for (const c of b.cards) {
-          if (!c.reference) continue;
-          const src = objectInfo(plan, c.reference);
-          const asset = src?.asset && plan.assets?.find((a) => a.id === src.asset);
-          const choice = asset && candidateFor(asset);
-          if (choice && choice.format !== 'wav')
-            result.set(c.id, { key: choice.blob, model: choice.format === 'glb' });
-        }
+    let scenes: Set<string> | undefined;
+    if (plan && cards) {
+      // The minimap and text search include all cards, but must never trigger
+      // a model download or render thumbnails for the other boards.
+      for (const c of cards) {
+        if (!c.reference) continue;
+        const src = objectInfo(plan, c.reference);
+        const asset = src?.asset && plan.assets?.find((a) => a.id === src.asset);
+        const choice = asset && candidateFor(asset);
+        // ObjectCard already loads the linked image if there is no override.
+        if (choice && (choice.format === 'glb' || (choice.format === 'png' && c.image)))
+          result.set(c.id, { key: choice.blob, model: choice.format === 'glb' });
+      }
+      const ids = new Set(cards.map((c) => c.id));
+      scenes = new Set(plan.storyboard?.filter((e) => ids.has(e.card)).map((e) => e.scene));
+      if (!scenes.size) return result;
+    }
     for (const a of plan?.assets ?? []) {
       const v = candidateFor(a);
       if (!v || a.kind === 'audio') continue;
@@ -43,11 +53,11 @@ export function useSceneArt(
         continue;
       }
       for (const scene of a.scenes)
-        if (!result.has(scene) || a.kind === 'model')
+        if ((!scenes || scenes.has(scene)) && (!result.has(scene) || a.kind === 'model'))
           result.set(scene, { key: v.blob, model: a.kind === 'model' });
     }
     return result;
-  }, [plan?.assets, plan?.sections, mode === 'cards' ? plan?.boards : undefined, room, placements, mode]);
+  }, [plan?.assets, plan?.sections, plan?.storyboard, room, placements, sections, cards]);
   const hashes = Array.from(
     new Set(
       Array.from(chosen.values())
@@ -65,24 +75,39 @@ export function useSceneArt(
   );
   const [models, set] = useState<Record<string, string>>({});
   useEffect(() => {
-    if (!project || !hashes) {
-      set({});
-      return;
-    }
+    const wanted = new Map(
+      hashes
+        .split('/')
+        .filter(Boolean)
+        .map((hash) => [project + ':' + hash, hash]),
+    );
+    set((old) =>
+      Object.keys(old).some((key) => !wanted.has(key))
+        ? Object.fromEntries(Object.entries(old).filter(([key]) => wanted.has(key)))
+        : old,
+    );
+    if (!project || !wanted.size) return;
     const ctrl = new AbortController();
     async function run() {
-      const { getGlbSnapshot } = await import('../components/glbThumbnailEngine');
-      for (const hash of hashes.split('/')) {
+      const { getCachedGlbSnapshot, getGlbSnapshot } = await import('../components/glbThumbnailEngine');
+      for (const [key, hash] of wanted) {
         if (ctrl.signal.aborted) break;
-        const res = await request(projectPath(project!) + '/models/' + hash, undefined, ctrl.signal);
-        const url = URL.createObjectURL(await res.blob());
+        let url: string | undefined;
         try {
-          const result = await getGlbSnapshot(url, project + ':' + hash);
-          if (!ctrl.signal.aborted) set((old) => ({ ...old, [hash]: result.dataUrl }));
+          let result = getCachedGlbSnapshot(key);
+          if (!result) {
+            const res = await request(projectPath(project!) + '/models/' + hash, undefined, ctrl.signal);
+            const blob = await res.blob();
+            if (ctrl.signal.aborted) break;
+            url = URL.createObjectURL(blob);
+            result = await getGlbSnapshot(url, key);
+          }
+          const { dataUrl } = result;
+          if (!ctrl.signal.aborted) set((old) => (old[key] === dataUrl ? old : { ...old, [key]: dataUrl }));
         } catch {
           // An unsupported GPU can still open the graph and its text.
         } finally {
-          URL.revokeObjectURL(url);
+          if (url) URL.revokeObjectURL(url);
         }
       }
     }
@@ -92,10 +117,10 @@ export function useSceneArt(
   return useMemo(() => {
     const urls: Record<string, string> = {};
     for (const [id, v] of chosen) {
-      const url = v.model ? models[v.key] : images[v.key];
+      const url = v.model ? models[project + ':' + v.key] : images[v.key];
       if (url) urls[id] = url;
     }
     for (const entry of plan?.storyboard ?? []) if (urls[entry.scene]) urls[entry.card] = urls[entry.scene];
     return urls;
-  }, [models, images, chosen, plan?.storyboard]);
+  }, [project, models, images, chosen, plan?.storyboard]);
 }

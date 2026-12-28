@@ -532,6 +532,14 @@
 .project-chat[hidden] {
   display: none;
 }
+.sf-guard {
+  display:grid; place-items:center; height:100%; flex:1; min-width:0;
+  padding:20px; background:var(--paper); overflow:auto;
+}
+.sf-guard.full {position:fixed;inset:0;z-index:42}
+.sf-guard section {max-width:420px}
+.sf-guard h2 {font-size:18px;font-weight:600}
+.sf-guard p {font-size:13px;color:var(--sub);line-height:1.6}
 .studio-top nav {
   scrollbar-width: none;
 }

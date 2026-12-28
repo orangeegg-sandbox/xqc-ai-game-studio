@@ -10,6 +10,9 @@ import {
   type NormalizedStudioDataset,
 } from './utils/studioAdapters';
 import {chatTarget, type Workspace } from './projects/workspace';
+import { useRememberWorkspace } from './projects/workspaceLocation';
+import GettingStarted,{FirstSteps} from './projects/GettingStarted';
+import { WorkspaceReferences, linkSelection } from './projects/WorkspaceReferences';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
 import CardActivity from './projects/CardActivity';
 import { DirectionDialog } from './projects/DesignAccess';
@@ -31,7 +34,9 @@ import type { DrawerQueueItem } from './components/ReviewQueueDrawer';
 import { HelpModal, AskCodexPopover } from './components/HelpAndAskModals';
 import { MediaLightbox } from './components/MediaLightbox';
 import { ResizeHandle, usePanelWidth } from './components/ResizeHandle';
-import { chatFocusKey } from './projects/useChatPanel';
+import { matchShortcut, type Shortcut } from './projects/shortcuts';
+import { ChatSurface, useChatWindow } from './projects/ChatWindow';
+import { WorkspaceGuard } from './projects/WorkspaceGuard';
 import { ModuleTour } from './components/ModuleTour';
 import { Settings } from './components/Settings';
 import { isGuest } from './projects/api';
@@ -61,6 +66,9 @@ const GameBibleTab = editorView(() => import('./tabs/GameBibleTab').then(m => m.
 const SystemsStoryTab = lazy(() => import('./tabs/SystemsStoryTab').then(m => ({default:m.SystemsStoryTab})));
 const Chat = editorView(() => import('./projects/Chat').then(m => m.Chat));
 const ProjectGuidance = lazy(() => import('./projects/ProjectGuidance'));
+const ProjectArchive = lazy(() => import('./projects/ProjectArchive'));
+const KeyboardSettings = lazy(() => import('./projects/KeyboardSettings'));
+const DraftManager = lazy(() => import('./projects/ChatDrafts').then(m=>({default:m.DraftManager})));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({default:m.CommandPalette})));
 const ReviewQueueDrawer = lazy(() => import('./components/ReviewQueueDrawer').then(m => ({default:m.ReviewQueueDrawer})));
 const ResourceLibrary = lazy(() => import('./components/ResourceLibrary').then(m => ({default:m.ResourceLibrary})));
@@ -111,13 +119,12 @@ declare global {
   }
 }
 
-function parseUrlParams(): {
+function parseUrlParams(params = new URLSearchParams(window.location.search)): {
   game: GameId;
   tab: StudioTab;
   assetId: string | null;
   openGuide: boolean;
 } {
-  const params = new URLSearchParams(window.location.search);
   const rawGame = params.get('game');
   const view = params.get('view');
     const hint=params.get('tab');
@@ -200,19 +207,34 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const ui = useText();
   const sharing = useSharing();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [reading, setReading] = useState(() => {
+    try {
+      const saved = localStorage.getItem('studio:reading');
+      return saved === 'large' || saved === 'larger' ? saved : 'normal';
+    } catch { return 'normal'; }
+  });
+  useLayoutEffect(()=>{
+    document.documentElement.dataset.reading=reading;
+    try {localStorage.setItem('studio:reading',reading);} catch {}
+  },[reading]);
+  const [keyboard, configureKeys] = useState(false);
+  const [showDrafts, manageDrafts] = useState(false);
+  const [actionSearch, actionsOnly] = useState(false);
+  const [firstSteps, offerSteps] = useState(()=>!!local && !isGuest && new URLSearchParams(location.search).get('start')==='1');
+  const [gettingStarted, startGuide] = useState(false);
   const providers = useProviders();
   const [bibleTarget, setBibleTarget] = useState(() => ({ id: local?.chapter || '' }));
   const [projectsOpen, setProjectsOpen] = useState(
     () => !isGuest && (!!startupError || new URLSearchParams(location.search).get('projects') === '1')
   );
   const dataset = useMemo(() => getNormalizedStudioData(), []);
-  const initial = useMemo(() => parseUrlParams(), []);
+  const initial = useMemo(() => parseUrlParams(local?.locationState.query), []);
 
   const [activeGame, setActiveGame] = useState<GameId>(initial.game);
   // A Canvas URL may also identify the section being read beside the board.
   const [activeTab, setActiveTab] = useState<StudioTab>(() =>
     local && initial.tab === '3d-inspect' ? 'gallery' :
-    initial.tab === 'canvas' && local?.chapter && window.innerWidth < 960 ? 'bible' : initial.tab
+    initial.tab === 'canvas' && local?.locationState.beside && local.chapter && window.innerWidth < 960 ? 'bible' : initial.tab
   );
   // In a saved design these are the common next views. Fetch their local
   // modules after the first paint without mounting editors or opening Chat.
@@ -263,9 +285,10 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       sharing.setView(local.chat ? 'chat' : local.reviewOpen ? 'review' : activeTab);
   }, [sharing.room?.project, activeTab, local?.chat, local?.reviewOpen]);
   const [bibleDrawerOpen, setBibleDrawerOpen] = useState(() =>
-    activeTab === 'canvas' && !!local?.chapter && !local.reviewOpen
+    activeTab === 'canvas' && !!local?.locationState.beside && !!local.chapter && !local.reviewOpen
   );
-  const [chatWidth,setChatWidth]=useState(372);
+  const [chatWidth,setChatWidth]=useState(local?.locationState.width ?? 372);
+  useRememberWorkspace(local, activeTab, bibleDrawerOpen, chatWidth);
   const returnToChatButton = useRef(false);
   useLayoutEffect(() => {
     if (local?.chat || !returnToChatButton.current) return;
@@ -357,6 +380,14 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     setQueueDrawerOpen(false);
     local?.showChat(false);
   };
+  const separate = useChatWindow(local?.plan.name ?? '', () => {
+    closeDocks();
+    local?.showChat('dock');
+  });
+  const detachChat = () => {
+    if (!isGuest && local && separate.detach()) local.showChat(false);
+  };
+  const chatVisible = !!local?.chat || !!separate.popup;
   async function openHotaruUI() {
     if (openingUI || local?.agentBusy) return;
     setOpeningUI(true);
@@ -389,6 +420,11 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     else openBibleBeside();
   };
   const openChat = (withCurrent=false, panel=false) => {
+    if (separate.popup) {
+      if(withCurrent&&local?.reviewOpen&&local.comparison.current)local.attach(local.comparison.current);
+      separate.popup.focus();
+      return;
+    }
     if (local?.chat && panel) {
       local.showChat('panel');
       return;
@@ -430,7 +466,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     }
     local?.review(false);
     if (tab === 'bible') {
-      closeDocks();
+      if (!local?.chat || target || local.chatPanel || mainWidth <= 690) closeDocks();
       setBibleTarget({ id: target || local?.chapter || '' });
     }
     if (local && tab === 'systems' && target) {
@@ -564,6 +600,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     if (!projectsOpen) url.searchParams.delete('projects');
     if (local) {
       url.searchParams.delete('game');
+      url.searchParams.delete('start');
       if(spritesOpen&&!reviewing&&local.assetLibrary)url.searchParams.set('asset',local.asset||local.plan.assets?.[0]?.id||'library');
       else url.searchParams.delete('asset');
       if(soundsOpen&&!reviewing&&!local.usesMixer&&!local.usesSoundMix&&local.audioAsset)url.searchParams.set('audio',local.audioAsset.id);
@@ -630,18 +667,57 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     }
   }, [darkMode]);
 
-  // Global Ctrl+K & Ctrl+Z shortcuts
+  const palette = (actions = false) => {
+    actionsOnly(actions);
+    setSearchOpen(true);
+  };
+  const commands: Partial<Record<Shortcut,()=>void>> = {
+    search:()=>palette(), actions:()=>palette(true),
+    settings:()=>setSettingsOpen(true), keyboard:()=>configureKeys(true),
+  };
+  if (local) {
+    for (const tab of ['bible','canvas','gallery','ui-hud','anim-mocap','sounds','kanban'] as const)
+      commands[tab]=()=>navigate(tab);
+    commands.intelligence=()=>navigate('systems','intelligence');
+    commands.compare=()=>{closeDocks();local.openReview()};
+    commands.focus=()=>openChat(true);
+    commands.maximize=()=>openChat(true,true);
+    if(!isGuest) {
+      commands.drafts=()=>manageDrafts(true);
+      commands.guide=()=>startGuide(true);
+      commands.archive=()=>local.showArchive(true);
+      commands.skills=()=>local.showGuidance({});
+      commands.detach=()=>{if(!separate.popup) openChat(true,true);detachChat()};
+    }
+  }
+  if (!isGuest) commands.projects=()=>setProjectsOpen(true);
+  const target=local && chatTarget(local,activeTab);
+  const canLink=target && (target.kind==='section'||target.kind==='document'||target.kind==='asset'||
+    (target.kind==='cards' && target.cards.length===1));
+  // Commands are opt-in. Never intercept text entry, IME composition, or
+  // shortcuts that belong to a dialog or to a popover in this window.
+  useEffect(()=>{
+    const shortcut=(e:KeyboardEvent)=>{
+      if(e.defaultPrevented || helpOpen || libraryOpen || searchOpen)return;
+      const command=matchShortcut(e);
+      if(!command || !commands[command] || document.querySelector('dialog[open], :popover-open, [aria-modal=true]'))return;
+      if(command==='maximize' && (local?.chat || separate.popup))return;
+      if(command==='focus' && local?.chat)return;
+      if(command==='search' && (e.target as HTMLElement)?.closest?.('[contenteditable="true"]') &&
+        e.key.toLowerCase()==='k' && !e.shiftKey && !e.altKey)return;
+      e.preventDefault();
+      e.stopPropagation();
+      if(!e.repeat) commands[command]!();
+    };
+    window.addEventListener('keydown',shortcut,true);
+    return ()=>window.removeEventListener('keydown',shortcut,true);
+  });
+
+  // Global undo and Escape. Text editors retain their own undo stacks.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || (e.target as HTMLElement).closest?.('dialog')) return;
-      if (local && !local.chat && chatFocusKey(e) && !searchOpen && !helpOpen && !libraryOpen &&
-        !document.querySelector('dialog[open], :popover-open, [aria-modal=true]')) {
-        e.preventDefault();
-        openChat(true);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen((v) => !v);
-      } else if (
+      if (e.defaultPrevented || e.isComposing || (e.target as HTMLElement).closest?.('dialog')) return;
+      if (
         local &&
         !queueDrawerOpen &&
         !searchOpen &&
@@ -1016,13 +1092,13 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           navigate(tab);
         }}
         onSettings={() => setSettingsOpen(true)}
-        onOpenSearch={() => setSearchOpen(true)}
+        onOpenSearch={() => palette()}
         onOpenLibrary={() => setLibraryOpen(true)}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((v) => !v)}
         masterMuted={masterMuted}
         onToggleMasterMute={() => setMasterMuted((v) => !v)}
-        askCodexOpen={local ? local.chat : askCodexOpen}
+        askCodexOpen={local ? chatVisible : askCodexOpen}
         onToggleAskCodex={(panel) => {
           if (local) {
             if (local.chat && !panel) local.showChat(false);
@@ -1040,11 +1116,24 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         kanbanReviewCount={local ? local.plan.tasks?.filter(t=>t.status==='review').length??0 : kanbanReviewCount}
       />
 
+      {local && !isGuest && firstSteps && !local.chatPanel && <FirstSteps start={()=>startGuide(true)} close={()=>offerSteps(false)}/>}
+      {local && !isGuest && gettingStarted && <GettingStarted w={local}
+        close={()=>{offerSteps(false);startGuide(false)}}
+        go={tab=>{closeDocks();navigate(tab)}}
+        keys={()=>configureKeys(true)}/>}
       {providers.open && <Providers w={local} back={()=>{providers.show(false);setSettingsOpen(true)}}/>}
       {settingsOpen && (
         <Settings guidance={local && !isGuest ? () => local.showGuidance({}) : undefined}
+          reading={reading} setReading={setReading}
+          keyboard={()=>configureKeys(true)}
+          drafts={local && !isGuest ? ()=>manageDrafts(true) : undefined}
           plugins={local ? () => local.showPlugins(true) : undefined} dark={darkMode} toggle={() => setDarkMode(v => !v)} close={() => setSettingsOpen(false)} />
       )}
+      {keyboard && <Suspense fallback={null}><KeyboardSettings close={()=>configureKeys(false)}
+        back={()=>{configureKeys(false);setSettingsOpen(true)}}/></Suspense>}
+      {showDrafts && local && !isGuest && <Suspense fallback={null}>
+        <DraftManager project={local.id} close={()=>manageDrafts(false)}/>
+      </Suspense>}
       {sharing.open && <Collaboration w={local} />}
       {local && sharing.room?.project === local.id &&
         sharing.room.members.filter((m) => m.online && (m.role === 'host' || m.role === 'editor')).length > 1 &&
@@ -1055,6 +1144,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       {local && (
         <>
           <SaveIssue local={local} />
+          <WorkspaceReferences w={local} navigate={navigate} />
+          {local.archive && !isGuest && <Suspense fallback={null}><ProjectArchive w={local}/></Suspense>}
           {local.guidance && !isGuest && <Suspense fallback={null}>
             <ProjectGuidance w={local} intent={local.guidance} go={(id) => navigate('bible', id)} />
           </Suspense>}
@@ -1115,6 +1206,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
       )}
       {/* Main Active Studio Workspace + Docked Push-Aside Review Queue */}
       <main ref={mainRef} data-chat-panel={local?.chatPanel || undefined} className="relative isolate flex-1 flex min-h-0 overflow-hidden">
+        <WorkspaceGuard w={local} view={reviewing?'reviews':activeTab}>
         {local && reviewing ? (
           <LocalReview
             local={local}
@@ -1314,6 +1406,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           </div>
         )}
 
+        </WorkspaceGuard>
         {focusDrawer && !local?.chatPanel && (
           <button type="button" aria-label={ui('Return to the workspace')} title="Esc"
             className="flex-1 cursor-pointer bg-slate-950/55" onClick={closeDocks} />
@@ -1335,10 +1428,16 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 ariaLabel={ui('Resize Studio chat')}
               />
             )}
-            <div id="studio-chat" className="workbench project-chat" hidden={!local.chat} style={{ width: chatWidth }}>
-              <OnFirstOpen open={local.chat}>
+            <ChatSurface popup={separate.popup} visible={chatVisible} width={chatWidth}>
+              <WorkspaceGuard w={local} view={!chatVisible?'closed':local.chatPanel||separate.popup?'panel':'dock'}
+                close={()=>{if(separate.popup)separate.restore();local.showChat(false)}}>
+              <OnFirstOpen open={chatVisible}>
               <Chat
-                guidanceDialog={local.showGuidance}
+                popup={separate.popup}
+                popupBlocked={separate.blocked}
+                dismissBlocked={separate.dismiss}
+                detachChat={detachChat}
+                guidanceDialog={intent=>{window.focus();local.showGuidance(intent)}}
                 resumeTask={local.resumeTask}
                 clearStep={local.requestStep}
                 workspace={reviewing ? 'review' : activeTab}
@@ -1354,14 +1453,15 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 stage={local.stageBrief}
                 brief={(reply,checks)=>local.openBrief(reply?{ids:[],passage:reply,criteria:checks?.join('\n')}:{ids:focusedIds(chatTarget(local,activeTab),local.reviewOpen?local.plan.reviews.find(r=>r.id===local.reviewId):undefined)})}
                 editor={local.editor}
-                open={local.chat}
-                maximized={local.chatPanel}
-                showChat={local.showChat}
+                open={chatVisible}
+                maximized={local.chatPanel || !!separate.popup}
+                showChat={separate.popup ? separate.restore : local.showChat}
                 close={() => {
+                  if (separate.popup) { separate.restore(); return; }
                   returnToChatButton.current = true;
                   local.showChat(false);
                 }}
-                target={chatTarget(local,activeTab)}
+                target={target}
                 task={(intent,target)=>local.startTask({
                   ...intent,target:intent.target??taskLink(target),
                   sourceCards:target?.kind==='cards'?target.cards:undefined
@@ -1387,7 +1487,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 }}
               />
               </OnFirstOpen>
-            </div>
+              </WorkspaceGuard>
+            </ChatSurface>
           </>
         )}
 
@@ -1462,6 +1563,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
 
       {/* Global Ctrl+K Quick-Jump Palette */}
       {searchOpen && <Suspense fallback={null}><CommandPalette
+        commands={commands}
+        actionsOnly={actionSearch}
+        link={canLink ? ()=>linkSelection(target) : undefined}
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         dataset={dataset}
@@ -1471,6 +1575,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         local={local}
         onToggleQueue={toggleQueue}
         onOpenWelcome={() => {
+          if(local && !isGuest){startGuide(true);return}
           prevTabBeforeWelcomeRef.current = activeTab;
           setHelpOpen(true);
         }}

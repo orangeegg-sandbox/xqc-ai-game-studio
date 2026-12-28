@@ -227,6 +227,7 @@ const PageButtons = memo(function PageButtons({
   childPages,
   expanded,
   filtering,
+  deferActions,
   color,
   tag,
   hidden,
@@ -241,6 +242,7 @@ const PageButtons = memo(function PageButtons({
   childPages: boolean;
   expanded: boolean;
   filtering: boolean;
+  deferActions: boolean;
   color?: string;
   tag?: string;
   hidden?: boolean;
@@ -249,12 +251,20 @@ const PageButtons = memo(function PageButtons({
   more: Book['actions']['more'];
 }) {
   const ui = useText();
+  // Hidden action buttons and their icons dominate the cost of mounting a
+  // long tree. Keep every page and its context menu in keyboard navigation,
+  // and mount its inline controls the first time that row is approached.
+  const [visited, visit] = useState(false);
+  const ready = active || !deferActions || visited;
+  const reveal = ready ? undefined : () => visit(true);
   return (
     <>
       {childPages ? (
         <button
           type="button"
           className="bn-fold"
+          onFocus={reveal}
+          onPointerEnter={reveal}
           aria-expanded={expanded}
           disabled={filtering}
           aria-label={ui(expanded ? 'Collapse' : 'Expand') + ' · ' + label}
@@ -263,12 +273,14 @@ const PageButtons = memo(function PageButtons({
           <ChevronRight />
         </button>
       ) : (
-        <span className="bn-spacer" />
+        <span className="bn-spacer" onPointerEnter={reveal} />
       )}
       <button
         type="button"
         className="bn-page"
         data-page={id}
+        onFocus={reveal}
+        onPointerEnter={reveal}
         aria-current={active ? 'page' : undefined}
         aria-label={label}
         title={label}
@@ -287,16 +299,18 @@ const PageButtons = memo(function PageButtons({
         <span>{label}</span>
         {hidden && <EyeOff />}
       </button>
-      <span className="bn-actions">
-        <button
-          aria-label={ui('Add child document') + ' · ' + label}
-          title={ui('Add child document')}
-          onClick={() => events.current.start(id)}
-        >
-          <Plus />
-        </button>
-        {more({ id, title })}
-      </span>
+      {ready && (
+        <span className="bn-actions">
+          <button
+            aria-label={ui('Add child document') + ' · ' + label}
+            title={ui('Add child document')}
+            onClick={() => events.current.start(id)}
+          >
+            <Plus />
+          </button>
+          {more({ id, title })}
+        </span>
+      )}
     </>
   );
 });
@@ -401,11 +415,14 @@ export function DocumentTree({
           data-active={active.id === id}
           data-ancestor={!filter.matches.has(id)}
           data-drop={over === id}
-          draggable={id !== graph.ids[0]}
+          data-reference-source={local ? 'document' : undefined}
+          data-reference-id={local ? id : undefined}
+          draggable={!!local || id !== graph.ids[0]}
           onDragStart={(e) => {
             e.stopPropagation();
+            if (id === graph.ids[0]) return;
             dragFrom(id);
-            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.effectAllowed = local ? 'linkMove' : 'move';
             e.dataTransfer.setData(dragType, id);
           }}
           onDragEnd={() => {
@@ -440,6 +457,7 @@ export function DocumentTree({
             childPages={!!children.length}
             expanded={expanded}
             filtering={filter.active}
+            deferActions={filter.visible.size > 24}
             color={tag?.color}
             tag={tag?.name}
             hidden={local?.policy.hidden.has(id)}

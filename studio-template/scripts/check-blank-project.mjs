@@ -120,6 +120,7 @@ await fixture(
     await click('Close Review Queue');
     await click('Project connections', header);
     assert.doesNotMatch(await dialog.innerText(), forbidden);
+    await dialog.getByText('Import scene settings', { exact:true }).waitFor();
     assert.equal(await dialog.locator('input[type=file]').count(), 1);
     await click('Close', dialog);
     await nav('Assets');

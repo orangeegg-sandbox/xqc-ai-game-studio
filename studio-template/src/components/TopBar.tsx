@@ -48,6 +48,7 @@ import type { Workspace } from '../projects/workspace';
 import { isGuest, message } from '../projects/api';
 import { useSharing } from '../projects/Sharing';
 import { useText } from '../language';
+import { useShortcuts, keyboardTitle, ariaKeys } from '../projects/shortcuts';
 import { launchHotaru } from '../projects/Engine';
 
 interface TopBarProps {
@@ -125,13 +126,24 @@ export const TopBar: React.FC<TopBarProps> = ({
   kanbanReviewCount,
 }) => {
   const ui = useText();
+  const keys=useShortcuts();
   const sharing = useSharing();
   const [launching,setLaunching]=useState(false);
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    navRef.current
-      ?.querySelector('button[aria-pressed="true"]')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // An unconditional scroll forces layout of the incoming workspace,
+    // even on a wide monitor where all the tabs are already in view.
+    const nav = navRef.current;
+    const active = nav?.querySelector('button[aria-pressed="true"]');
+    if (!nav || !active) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      observer.disconnect();
+      if (active.matches('[aria-pressed="true"]') &&
+          entry.intersectionRect.width + 0.5 < entry.boundingClientRect.width)
+        active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }, { root: nav });
+    observer.observe(active);
+    return () => observer.disconnect();
   }, [activeTab]);
 
   const tabs: {
@@ -379,7 +391,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         ref={navRef}
       >
         <div className="bible-switch">
-          <button type="button" className="bible-main" aria-pressed={activeTab === 'bible' && !local?.reviewOpen}
+          <button type="button" className="bible-main" data-reference-tab="bible" aria-pressed={activeTab === 'bible' && !local?.reviewOpen}
             title={ui('Open Game Bible editor')} onClick={() => onSelectTab('bible')}>
             <BookOpenText aria-hidden="true" />Game Bible
           </button>
@@ -401,6 +413,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           return (
             <button
               key={tab.id}
+              data-reference-tab={tab.id}
               type="button"
               title={tab.tooltip}
               aria-pressed={isActive}
@@ -498,14 +511,16 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenSearch}
-          title={ui('Quick jump to any asset, sound, canvas zone, or task (Ctrl+K)')}
+          title={[ui('Search Studio'),keyboardTitle(keys.search)].filter(Boolean).join(' · ')}
+          aria-label={ui('Search Studio')}
+          aria-keyshortcuts={ariaKeys(keys.search)}
           className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${utilBtnCls}`}
         >
           <Search className={`w-3 h-3 ${darkMode ? 'text-slate-300' : 'text-[#9ca3af]'}`} />
           <kbd
             className={`text-[9.5px] font-medium tabular-nums ${darkMode ? 'text-slate-300' : 'text-[#6b7280]'}`}
           >
-            Ctrl+K
+            {keyboardTitle(keys.search)}
           </kbd>
         </button>
 
@@ -547,9 +562,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           id={local ? 'studio-chat-toggle' : undefined}
           aria-controls={local ? 'studio-chat' : undefined}
-          aria-keyshortcuts={local ? 'Control+Alt+I' : undefined}
+          aria-keyshortcuts={local ? ariaKeys(keys.focus) : undefined}
           onClick={(event) => onToggleAskCodex(!!local && event.shiftKey)}
-          title={local ? ui('Focus chat') + ' · Ctrl+Alt+I\n' + ui('Shift-click to maximize chat') : ui('Draft a question for the local review queue')}
+          title={local ? [ui('Focus chat'),keyboardTitle(keys.focus)].filter(Boolean).join(' · ')+'\n'+ui('Shift-click to maximize chat') : ui('Draft a question for the local review queue')}
           aria-label={local ? ui('Studio chat') : ui('Draft')}
           aria-pressed={askCodexOpen}
           className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shadow-2xs shrink-0 ${

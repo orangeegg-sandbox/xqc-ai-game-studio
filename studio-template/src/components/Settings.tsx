@@ -1,5 +1,8 @@
 import {
   Globe2,
+  Keyboard,
+  FilePenLine,
+  Type,
   Moon,
   Sun,
   Plug,
@@ -24,12 +27,20 @@ export function Settings({
   toggle,
   plugins,
   guidance,
+  keyboard,
+  drafts,
+  reading,
+  setReading,
 }: {
   close: () => void;
   dark: boolean;
   toggle: () => void;
   plugins?: () => void;
   guidance?: () => void;
+  keyboard: () => void;
+  drafts?: () => void;
+  reading:string;
+  setReading:(v:string)=>void;
 }) {
   const { language, setLanguage, saved, ui } = useLanguage();
   const providers = useProviders();
@@ -82,10 +93,24 @@ export function Settings({
             </button>
           </div>
         </div>
+        <label className="sf-field">
+          <span className="sf-line"><Type/>{ui('Reading size')}</span>
+          <select value={reading} aria-label={ui('Reading size')} onChange={e=>setReading(e.target.value)}>
+            <option value="normal">{ui('Default')}</option>
+            <option value="large">{ui('Larger')}</option>
+            <option value="larger">{ui('Largest')}</option>
+          </select>
+        </label>
         <small>
           {ui(desktop ? 'Changes apply to this app. Project content stays in its original language.'
             : 'Changes apply to Studio on this browser. Project content stays in its original language.')}
         </small>
+        <button className="sf-btn" onClick={()=>{close();keyboard()}}>
+          <Keyboard/>{ui('Keyboard shortcuts')}<ChevronRight className="push"/>
+        </button>
+        {drafts && <button className="sf-btn" onClick={()=>{close();drafts()}}>
+          <FilePenLine/>{ui('Local drafts')}<ChevronRight className="push"/>
+        </button>}
         {!providers.localOnly && (
           <button
             className="sf-btn"
@@ -133,6 +158,7 @@ export function Settings({
           >
             <Plug />
             {ui('Project plugins')}
+            <ChevronRight className="push"/>
           </button>
         )}
         <a

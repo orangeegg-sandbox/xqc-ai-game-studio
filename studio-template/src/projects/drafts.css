@@ -1,0 +1,33 @@
+.dr-note {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.dr-note .chat-link {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dr-note svg,
+.dr-entry svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.dr-list .dr-entry {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  gap: 6px;
+}
+.dr-list .dr-entry p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  margin: 0;
+}
+.dr-list small {
+  line-height: 1.5;
+}

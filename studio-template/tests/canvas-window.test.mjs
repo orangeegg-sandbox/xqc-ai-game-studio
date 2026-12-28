@@ -1,9 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID as id } from 'node:crypto';
-import { boardWindow, inWindow, dragPositions, placeCards } from '../projects/canvas-window.mjs';
+import {
+  boardWindow,
+  inWindow,
+  keepCardInView,
+  dragPositions,
+  placeCards,
+} from '../projects/canvas-window.mjs';
 import { emptyPlan, planSchema } from '../projects/model.mjs';
 import { mergePlans } from '../projects/shared-plan.mjs';
+
+test('narrowing the board keeps the selected card readable without undoing a manual pan', () => {
+  const wide = { w: 1200, h: 720 },
+    dock = { w: 600, h: 480 };
+  const card = { x: 670, y: 380, w: 260, h: 185 };
+  assert.deepEqual(keepCardInView(wide, dock, card), { x: -346, y: -149 });
+  assert.deepEqual(keepCardInView(wide, { w: 240, h: 250 }, card), { x: -604, y: -284 });
+  assert.equal(keepCardInView(wide, dock, { ...card, x: 60, y: 70 }), undefined);
+  assert.equal(keepCardInView(wide, dock, { ...card, x: 1250 }), undefined);
+  assert.equal(keepCardInView(wide, dock, { ...card, y: -150 }), undefined);
+  assert.equal(keepCardInView(wide, wide, card), undefined);
+});
 
 test('the canvas includes intersecting cards and routes across zoom levels and negative coordinates', () => {
   for (const scale of [0.35, 0.5, 0.94, 1, 1.6]) {

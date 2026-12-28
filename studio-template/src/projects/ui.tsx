@@ -80,42 +80,29 @@ export function Field({
   );
 }
 export function useImage(project: string, blob?: string | null) {
-  const [image, set] = useState<{ key: string; url: string }>();
-  const key = projectPath(project) + '/images/' + blob;
-  useEffect(() => {
-    if (!blob) return;
-    let dead = false,
-      url = '';
-    request(key)
-      .then((r) => r.blob())
-      .then((b) => {
-        if (dead) return;
-        url = URL.createObjectURL(b);
-        set({ key, url });
-      })
-      .catch(() => {
-        if (!dead) set({ key, url: '' });
-      });
-    return () => {
-      dead = true;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [key, blob]);
-  return image?.key === key ? image.url : undefined;
+  const urls = useImageUrls(project, [blob]);
+  return blob ? urls[blob] : undefined;
 }
 
 // The original tabs need object URLs for lightboxes and inline previews.
 // Keep these URLs inside the mounted view. Only media IDs enter the plan.
+const noImages: Record<string, string> = {};
 export function useImageUrls(project: string | undefined, images: (string | null | undefined)[]) {
   const keys = Array.from(new Set(images.filter(Boolean)))
     .sort()
     .join(',');
-  const [urls, update] = useState<Record<string, string>>({});
+  const [snapshot, update] = useState<{ project: string; urls: Record<string, string> }>();
   const current = useRef(new Map<string, string>());
+  const pending = useRef(new Map<string, AbortController>());
   useEffect(() => {
     const entries = current.current;
+    const requests = pending.current;
     return () => {
-      entries.forEach((url) => URL.revokeObjectURL(url));
+      requests.forEach((ctrl) => ctrl.abort());
+      requests.clear();
+      entries.forEach((url) => {
+        if (url) URL.revokeObjectURL(url);
+      });
       entries.clear();
     };
   }, [project]);
@@ -123,30 +110,39 @@ export function useImageUrls(project: string | undefined, images: (string | null
     if (!project) return;
     const wanted = new Set(keys.split(',').filter(Boolean));
     const entries = current.current;
-    const stop = new AbortController();
+    const requests = pending.current;
+    const publish = () => update({ project, urls: Object.fromEntries(entries) });
+    // Keep requests shared by adjacent camera positions and split panes.
+    // Dropping one image must not restart every other in-flight transfer.
+    requests.forEach((ctrl, key) => {
+      if (wanted.has(key)) return;
+      ctrl.abort();
+      requests.delete(key);
+    });
+    const before = entries.size;
     entries.forEach((url, key) => {
       if (!wanted.has(key)) {
-        URL.revokeObjectURL(url);
+        if (url) URL.revokeObjectURL(url);
         entries.delete(key);
       }
     });
-    update(Object.fromEntries(entries));
+    if (entries.size !== before) publish();
     for (const key of wanted) {
-      if (entries.has(key)) continue;
+      if (entries.get(key) || requests.has(key)) continue;
+      const stop = new AbortController();
+      requests.set(key, stop);
       request(projectPath(project) + '/images/' + key, undefined, stop.signal)
         .then((r) => r.blob())
-        .then((b) => {
+        .catch(() => undefined)
+        .then((blob) => {
           if (stop.signal.aborted) return;
-          entries.set(key, URL.createObjectURL(b));
-          update(Object.fromEntries(entries));
-        })
-        .catch(() => {
-          if (!stop.signal.aborted) update((old) => ({ ...old, [key]: '' }));
+          requests.delete(key);
+          entries.set(key, blob ? URL.createObjectURL(blob) : '');
+          publish();
         });
     }
-    return () => stop.abort();
   }, [keys, project]);
-  return urls;
+  return snapshot && snapshot.project === project ? snapshot.urls : noImages;
 }
 export function Picture({
   id,

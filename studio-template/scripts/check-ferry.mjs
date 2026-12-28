@@ -92,7 +92,8 @@ await fixture(async ({ context, page, url, root, click, shot, button }) => {
   await click('Create project');
   await button('Overview').waitFor();
   await click('Project connections');
-  await page.getByText('Import Ferry Gate scene', { exact: true }).click();
+  await page.getByText('Import scene settings', { exact: true }).click();
+  await page.getByText(/Import Ferry Gate scene/).waitFor();
   await page
     .locator('dialog input[type=file]')
     .setInputFiles({ name: 'dock.scene.json', mimeType: 'application/json', buffer: sceneData });

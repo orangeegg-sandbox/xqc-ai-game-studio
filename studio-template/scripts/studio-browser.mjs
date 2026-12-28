@@ -72,7 +72,9 @@ export async function fixture(run, options = {}, { development = false } = {}) {
         optimizeDeps: { include: ['fflate'] },
         server: { ...local, hmr: false },
       });
-      await server.listen();
+      // Vite 6 interprets dev port 0 as 5173. Never present a disposable
+      // test project or simulated provider at the user's usual Studio URL.
+      await server.listen(30000 + process.pid % 14000);
     } else server = await preview({ ...config, preview: local });
     return server.resolvedUrls.local[0];
   }
@@ -86,6 +88,9 @@ export async function fixture(run, options = {}, { development = false } = {}) {
       acceptDownloads: true,
     });
     context.setDefaultTimeout(6500);
+    // Cold Vite transforms can take longer than a UI interaction, especially
+    // while .NET is building the desktop package. Keep action timeouts tight.
+    if (development) context.setDefaultNavigationTimeout(25000);
     context.on('page', (page) => {
       page.on('pageerror', (err) => contextErrors.push(err.message));
       page.on('console', (msg) => {

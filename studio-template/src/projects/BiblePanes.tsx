@@ -228,16 +228,21 @@ export function PaneGrid({
   const ui = useText();
   const frame = useRef<HTMLDivElement>(null);
   const [size, measure] = useState({ width: 0, height: 0 });
+  const { layout, multiple, activate, resize } = panes;
+  const divided = multiple && !panes.maximized;
   useLayoutEffect(() => {
+    // Only split panes need pixel geometry. A single pane fills the grid in CSS.
+    if (!divided) return;
     const el = frame.current!;
-    const read = () => measure({ width: el.clientWidth, height: el.clientHeight });
+    const read = () => {
+      const width = el.clientWidth, height = el.clientHeight;
+      measure(old => old.width === width && old.height === height ? old : { width, height });
+    };
     read();
     const observer = new ResizeObserver(read);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
-  const { layout, multiple, activate, resize } = panes;
-  const divided = multiple && !panes.maximized;
+  }, [divided]);
   const geometry = paneGeometry(layout.root, size);
   const previousCount = useRef(geometry.panes.length);
   useLayoutEffect(() => {

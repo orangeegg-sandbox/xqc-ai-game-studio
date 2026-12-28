@@ -10,6 +10,7 @@ export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right', 
   const pointer = useRef<DOMRect | null>(null);
   function position() {
     if (!anchor.current || !panel.current) return;
+    const window = anchor.current.ownerDocument.defaultView!;
     const box = pointer.current ?? anchor.current.getBoundingClientRect();
     const area = anchor.current.closest('.chat-input')?.getBoundingClientRect() ?? box;
     const w = Math.min(window.innerWidth - 16, width);
@@ -45,12 +46,13 @@ export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right', 
       if (input) observer.observe(input);
     }
     const container = anchor.current?.closest('.sf-dialog-body');
+    const host = panel.current?.ownerDocument.defaultView ?? window;
     container?.addEventListener('scroll', position);
-    window.addEventListener('resize', position);
+    host.addEventListener('resize', position);
     return () => {
       observer.disconnect();
       container?.removeEventListener('scroll', position);
-      window.removeEventListener('resize', position);
+      host.removeEventListener('resize', position);
     };
   }, [open]);
   const close = () => {
@@ -63,15 +65,18 @@ export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right', 
       panel.current?.querySelectorAll<HTMLButtonElement>('[data-option]:not(:disabled)') ?? [],
     );
     if (!choices.length) return;
+    const document = e.currentTarget.ownerDocument;
     const active = choices.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === 'Enter' && document.activeElement?.tagName === 'INPUT') {
       e.preventDefault();
       choices[0].click();
       return;
     }
-    if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    if (document.activeElement?.tagName==='INPUT' && (e.key==='Home'||e.key==='End'))return;
     e.preventDefault();
     const index =
+      e.key==='Home' ? 0 : e.key==='End' ? choices.length-1 :
       e.key === 'ArrowUp' ? (active < 1 ? choices.length - 1 : active - 1) : (active + 1) % choices.length;
     choices[index].focus();
   }
@@ -79,7 +84,7 @@ export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right', 
     open,
     close,
     showFor,
-    trigger: { ref: anchor, popoverTarget: id, 'aria-expanded': open, onClick: position },
+    trigger: { ref: anchor, popoverTarget: id, 'aria-expanded': open, onClick: () => { pointer.current=null;position(); } },
     panel: {
       id,
       ref: panel,
@@ -91,7 +96,7 @@ export function usePopoverMenu(width: number, side: 'left' | 'right' = 'right', 
         toggle(active);
         if (active && el) {
           position();
-          if (el.contains(document.activeElement)) return;
+          if (el.contains(el.ownerDocument.activeElement)) return;
           (
             el.querySelector<HTMLInputElement>('input') ??
             el.querySelector<HTMLButtonElement>('[data-option][aria-pressed=true]') ??

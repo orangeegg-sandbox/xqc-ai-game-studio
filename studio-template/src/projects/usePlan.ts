@@ -3,6 +3,7 @@ import { mergePlans } from '../../projects/shared-plan.mjs';
 import { textNow } from '../language';
 import { useSharing } from './Sharing';
 import { saveOnClose } from './desktopBridge';
+import { finishDrafts } from './deviceDrafts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   api,
@@ -302,7 +303,7 @@ export function usePlan(initial: Project) {
   }, [dirty, project.plan, error, flush]);
   useEffect(() => saveOnClose(async () => {
     if (conflict.current || error) return false;
-    await flush();
+    await Promise.all([flush(), finishDrafts()]);
     return saved.current === latest.current.plan && !conflict.current;
   }), [flush, error]);
   const exportDraft = () => backup(latest.current);

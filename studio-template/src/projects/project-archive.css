@@ -1,0 +1,95 @@
+.sa-heading,
+.sa-choice,
+.sa-choice > span,
+.sa-file dl div,
+.sa-warning {
+  display: flex;
+  gap: 10px;
+}
+.sa-heading,
+.sa-choice {
+  align-items: center;
+  justify-content: space-between;
+}
+.sa-heading {
+  flex-wrap: wrap;
+}
+.sa-file {
+  display: grid;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.sa-file > .sf-line,
+.sa-choice {
+  padding: 13px;
+}
+.sa-file > .sf-line {
+  background: var(--surface-2);
+}
+.sa-heading strong,
+.sa-file strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sa-file > .sf-line small {
+  white-space: nowrap;
+}
+.sa-choice + .sa-choice {
+  border-top: 1px solid var(--line);
+}
+.sa-choice > span {
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+.sa-choice > svg,
+.sa-warning > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.sa-choice > svg:last-child {
+  color: var(--accent);
+}
+label.sa-choice {
+  cursor: pointer;
+}
+label.sa-choice:hover {
+  background: var(--surface-2);
+}
+.sa-choice input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.sa-file dl {
+  display: grid;
+  gap: 7px 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  padding: 13px;
+  font-size: 12px;
+}
+.sa-file dl div {
+  justify-content: space-between;
+}
+.sa-file dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.sa-archive p,
+.sa-summary p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.sa-archive p:not(.problem),
+.sa-summary p,
+.sa-file dt {
+  color: var(--text-secondary);
+}
+.sa-warning > svg {
+  margin-top: 2px;
+  color: var(--ink);
+}

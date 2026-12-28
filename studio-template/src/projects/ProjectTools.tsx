@@ -1,4 +1,6 @@
 import { useLanguage, useText } from '../language';
+import { forgetWorkspace } from './workspaceLocation';
+import { discardDrafts, finishDrafts } from './deviceDrafts';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -16,6 +18,7 @@ import {
   Plus,
   Search,
   Ship,
+  Archive,
   Download,
   Link2,
   Redo2,
@@ -30,6 +33,8 @@ import { Dialog, Field } from './ui';
 import { NewProjectForm, OpenProjectForm, ProjectLocation } from './ProjectLocation';
 import { MarkdownFiles } from './MarkdownFiles';
 import { VersionHistory } from './VersionHistory';
+import { ArchiveSummary, inspectArchive, restoreArchive, type IncomingArchive } from './ArchiveSummary';
+import { archiveLimit } from '../../projects/archive-limits.mjs';
 import { ProjectMenu, ProjectActionForm, type DeletePreview, type ProjectAction } from './ProjectActions';
 import { capture, Evidence, openHotaru } from './Engine';
 import { ReviewPage } from './Review';
@@ -51,6 +56,9 @@ export function ProjectPicker({
   const [query, search] = useState('');
   const [creating, create] = useState(false);
   const [opening, openFolder] = useState(false);
+  const [incoming, previewArchive] = useState<IncomingArchive>();
+  const [checkingArchive, checking] = useState(false);
+  const zh = language === 'zh-Hant';
   const [removed, viewRemoved] = useState(false);
   const [action, selectAction] = useState<ProjectAction>();
   const [undo, offerUndo] = useState<Recent>();
@@ -72,13 +80,14 @@ export function ProjectPicker({
     fail('');
     try {
       await local?.editor.flush();
+      await finishDrafts();
       location.assign(await load());
     } catch (e) {
       fail(e instanceof SyntaxError ? ui('Select a JSON backup exported by Studio.') : message(e));
       wait(false);
     }
   }
-  const projectUrl = (p: Pick<Project, 'id'>, view = 'canvas') => '/?project=' + p.id + '&view=' + view;
+  const projectUrl = (p: Pick<Project, 'id'>, view?: string) => '/?project=' + p.id + (view ? '&view=' + view : '');
   const hiddenCount = recent.filter((p) => p.removed).length;
   const filtered = recent.filter(
     (p) =>
@@ -143,6 +152,8 @@ export function ProjectPicker({
       } else if (action.kind === 'detach') {
         if (local?.id === p.id) await local.editor.flush();
         await api(projectPath(p.id)+'/detach',{link:p.linked,confirm:true});
+        await discardDrafts(p.id).catch(()=>{});
+        forgetWorkspace(p.id);
         if(local?.id===p.id) {
           location.replace('/?projects=1');
           return;
@@ -151,9 +162,8 @@ export function ProjectPicker({
       } else {
         if (local?.id === p.id) await local.editor.flush();
         await api(projectPath(p.id) + '/delete', { ticket: action.preview.ticket, name });
-        try {
-          localStorage.removeItem('studio:chat:' + p.id);
-        } catch {}
+        await discardDrafts(p.id).catch(()=>{});
+        forgetWorkspace(p.id);
         if (local?.id === p.id) {
           location.replace('/?projects=1');
           return;
@@ -167,6 +177,7 @@ export function ProjectPicker({
   const cancelCreation = () => {
     create(false);
     openFolder(false);
+    previewArchive(undefined);
     fail('');
   };
   return (
@@ -174,12 +185,13 @@ export function ProjectPicker({
       title={
         action
           ? ui(action.kind === 'rename' ? 'Rename project' : action.kind==='detach'?'Detach folder':'Delete project and files')
+          : incoming || checkingArchive ? (zh ? '匯入專案封存檔' : 'Import project archive')
           : opening ? ui('Open Studio folder') : creating
             ? ui('New project')
             : ui('Projects')
       }
       close={() => {
-        if (!busy) action ? selectAction(undefined) : creating || opening ? cancelCreation() : close();
+        if (!busy) action ? selectAction(undefined) : creating || opening || incoming ? cancelCreation() : close();
       }}
     >
       <div ref={noticeRef}>
@@ -191,6 +203,24 @@ export function ProjectPicker({
       </div>
       {action ? (
         <ProjectActionForm action={action} busy={busy} apply={apply} cancel={() => selectAction(undefined)} />
+      ) : checkingArchive ? (
+        <p role="status">{zh ? '正在檢查封存檔…' : 'Checking archive…'}</p>
+      ) : incoming ? (
+        <div className="sf-stack">
+          <ArchiveSummary summary={incoming.summary} restoring/>
+          <div className="sf-line wrap">
+            <button className="sf-btn" disabled={busy} onClick={cancelCreation}>{ui('Cancel')}</button>
+            <button className="sf-btn primary push" disabled={busy || local?.agentBusy}
+              onClick={()=>void run(async()=>{
+                // An import ticket is consumed even on failure. Let the user
+                // choose the file again without showing a stale confirmation.
+                try { return projectUrl(await restoreArchive(incoming)); }
+                catch (error) { previewArchive(undefined); throw error; }
+              })}>
+              {busy ? <span role="status">{ui('Preparing…')}</span> : zh ? '建立獨立副本' : 'Create separate copy'}
+            </button>
+          </div>
+        </div>
       ) : opening ? (
         <OpenProjectForm busy={busy} cancel={cancelCreation} clear={clearMessages}
           submit={ticket=>void run(async()=>projectUrl(await api<{id:string}>('locations/open',{ticket,confirm:true})))}/>
@@ -198,7 +228,7 @@ export function ProjectPicker({
         <NewProjectForm
           busy={busy}
           submit={(name, location) =>
-            void run(async () => projectUrl(await api<Project>('projects', { name, location })))
+            void run(async () => projectUrl(await api<Project>('projects', { name, location }))+'&start=1')
           }
           cancel={cancelCreation}
         />
@@ -220,13 +250,21 @@ export function ProjectPicker({
               hidden
               aria-label={ui('Import backup file')}
               ref={input}
-              accept="application/json,.json"
+              accept="application/json,.json,application/zip,.zip"
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 e.target.value = '';
+                if (f && !isGuest && /\.zip$/i.test(f.name)) {
+                  void manage(async () => {
+                    checking(true);
+                    try { previewArchive(await inspectArchive(f)); }
+                    finally { checking(false); }
+                  });
+                  return;
+                }
                 if (f)
                   void run(async () => {
-                    if (f.size > 96 * 1024 * 1024) throw Error(ui('This backup exceeds 96 MB.'));
+                    if (f.size > archiveLimit) throw Error(ui('This backup exceeds 96 MB.'));
                     return projectUrl(await api<Project>('import', JSON.parse(await f.text())));
                   });
               }}
@@ -301,8 +339,10 @@ export function ProjectPicker({
               <small>{ui('These projects are hidden from My projects. Their folders are unchanged.')}</small>
             )}
             {filtered.map((p) => (
-              <div className="sp-project" key={p.id}>
+              <ProjectMenu key={p.id} project={p} busy={busy} act={(kind) => choose(p, kind)} fail={fail}>
                 <button
+                  aria-haspopup="menu"
+                  aria-keyshortcuts="Shift+F10"
                   title={p.path ?? p.id}
                   aria-label={removed ? ui('Restore to list') + ' · ' + p.name : undefined}
                   aria-current={local?.id === p.id ? 'true' : undefined}
@@ -358,8 +398,7 @@ export function ProjectPicker({
                     </small>
                   )}
                 </button>
-                <ProjectMenu project={p} busy={busy} act={(kind) => choose(p, kind)} fail={fail} />
-              </div>
+              </ProjectMenu>
             ))}
             {!filtered.length && (
               <p>
@@ -514,7 +553,7 @@ export function ProjectPicker({
               </>
             )}
           </div>
-          {!removed && <small>{ui('Imports create separate copies in Studio storage.')}</small>}
+          {!removed && <small>{ui('Imports create separate copies in Studio storage.')} · .studio.json / .studio.zip</small>}
         </>
       )}
     </Dialog>
@@ -532,7 +571,7 @@ export function Overview({
   openProjects: () => void;
   openPlanning: (mode: 'world' | 'intelligence') => void;
 }) {
-  const ui = useText();
+  const {ui, language} = useLanguage();
   const p = w.plan;
   const [history, setHistory]=useState(false);
   if(!isGuest && history) return <VersionHistory w={w} close={close} back={()=>setHistory(false)}/>;
@@ -548,7 +587,7 @@ export function Overview({
   ] as const;
   return (
     <Dialog title={ui('Project overview')} close={close} wide>
-      <div className="sf-line sf-project-tools">
+      <div className="sf-line sf-project-tools" role="group" aria-label={language === 'zh-Hant' ? '企劃工具' : 'Project tools'}>
         {!isGuest && (
           <>
             <button className="sf-btn" onClick={openProjects}>
@@ -577,23 +616,27 @@ export function Overview({
           <Columns2 />
           {ui('Visual Review')}
         </button>
-        {!isGuest && <button className="sf-btn" onClick={()=>setHistory(true)}><History/>{ui('Version history')}</button>}
-        <button
-          className="sf-btn push"
-          onClick={() => void w.editor.exportDraft().catch((e) => w.notify(message(e)))}
-        >
-          <Download />
-          {ui('Export backup')}
-        </button>
-      </div>
-      <div className="sf-line">
         <button className="sf-btn" onClick={() => openPlanning('world')}>
           {ui('World Editor')}
         </button>
         <button className="sf-btn" onClick={() => openPlanning('intelligence')}>
           {ui('Project Intelligence')}
         </button>
+      </div>
+      <div className="sf-line sf-project-tools" role="group" aria-label={language === 'zh-Hant' ? '檔案及版本' : 'Files and history'}>
         <MarkdownFiles w={w} />
+        {!isGuest && <button className="sf-btn" onClick={()=>setHistory(true)}><History/>{ui('Version history')}</button>}
+        {!isGuest && <button className="sf-btn" onClick={()=>{ close(); w.showArchive(true); }}>
+          <Archive/>{language === 'zh-Hant' ? '專案封存檔' : 'Project archive'}
+        </button>}
+        <button
+          className="sf-btn"
+          title={language === 'zh-Hant' ? '只匯出目前設計與媒體' : 'Export current design and media only'}
+          onClick={() => void w.editor.exportDraft().catch((e) => w.notify(message(e)))}
+        >
+          <Download />
+          {ui('Export backup')}
+        </button>
       </div>
       {!isGuest && <ProjectLocation id={w.id} />}
       <div className="sf-fields">

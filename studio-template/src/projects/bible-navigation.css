@@ -441,7 +441,7 @@
   opacity: 1;
   pointer-events: auto;
 }
-.bn-row:is(:hover, :focus-within, :has([aria-haspopup][aria-expanded='true'])) .bn-page {
+.bn-row:is(:hover, :focus-within, :has([aria-haspopup][aria-expanded='true'])) .bn-page:not(:last-child) {
   margin-right: 48px;
 }
 .bn-row[data-ancestor='true'] .bn-page {

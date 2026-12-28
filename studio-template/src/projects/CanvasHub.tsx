@@ -430,20 +430,26 @@ export function BoardActions({ w, navigate, inspect }: Props & { inspect: () => 
     if (arrange) w.frameBoard((v) => v + 1);
   }
   const canPromote = one && !one.reference && !w.plan.storyboard?.some((x) => x.card === one.id);
+  const settings = () => {
+    choose(kind);
+    setParent(b.parent ?? '');
+    group(b.lanes?.join(', ') ?? '');
+    name(b.title);
+    format(false);
+    open('layout');
+  };
+  useEffect(()=>{
+    if(w.boardSettings!==b.id)return;
+    w.configureBoard('');
+    settings();
+  },[w.boardSettings,b.id]);
   return (
     <>
       <div className="workbench cx-toolbar" aria-label={boardPath(w.plan.boards, b.id)}>
         <button
           aria-label={ui('Board settings')}
           title={ui('Board settings')}
-          onClick={() => {
-            choose(kind);
-            setParent(b.parent ?? '');
-            group(b.lanes?.join(', ') ?? '');
-            name(b.title);
-            format(false);
-            open('layout');
-          }}
+          onClick={settings}
         >
           <Icon />
           {ui(boardKinds[kind])}

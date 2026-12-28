@@ -168,7 +168,23 @@
     await wait('chat focus', () => document.activeElement === box);
     const draft = guest ? 'Shared draft' : 'Notes on the boarding bell';
     // Exercise the native editor input path without a provider call.
-    assert(document.execCommand('insertText', false, draft), 'Could not type into the composer');
+    const again = !guest && localStorage.getItem('test:expects-draft') === '1';
+    if (again) {
+      assert(box.textContent === draft, 'The private desktop draft did not survive restart');
+      await wait('restored attachment', () => button('Remove attachment · bell.md'));
+    } else {
+      assert(!box.textContent, 'Another editor’s draft was loaded');
+      assert(document.execCommand('insertText', false, draft), 'Could not type into the composer');
+      if (!guest) {
+        const files = new DataTransfer();
+        files.items.add(new File(['Flash on frame 3.'], 'bell.md', { type: 'text/markdown' }));
+        const input = find('.sf-chat input[type=file]');
+        input.files = files.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        await wait('draft attachment', () => button('Remove attachment · bell.md'));
+        localStorage.setItem('test:expects-draft','1');
+      }
+    }
     await click('Maximize chat', '.sf-chat');
     const panel = await wait('maximized chat', () => find('.ct-window[data-maximized=true]'));
     const bounds = panel.getBoundingClientRect();
@@ -182,7 +198,18 @@
     } else if (innerWidth >= 830) {
       await wait('history search', () => find('.ch-rail input[type=search]'));
     }
-    await click('Restore chat to side', '.sf-chat');
+    if (guest) {
+      assert(!button('Open Chat in a separate window'), 'A shared editor opened a private window');
+      await click('Restore chat to side', '.sf-chat');
+    } else {
+      await click('Open Chat in a separate window', '.sf-chat');
+      await wait('separate chat window', () => box.ownerDocument !== document &&
+          box.ownerDocument.querySelector('[data-detached=true]'));
+      const other = box.ownerDocument;
+      assert(!find('.sf-chat') && box.textContent === draft, 'Detached desktop draft changed');
+      assert(!find('header.studio-top').inert, 'Main editor stayed blocked after detaching');
+      (await wait('return Chat to Studio', () => button('Restore chat to side', other))).click();
+    }
     await wait('docked chat', () => find('.ct-window[data-maximized=false]'));
     assert(box === find('.ct-draft [role=textbox]') && box.textContent === draft,
       'Resizing Chat lost the draft or replaced its editor');

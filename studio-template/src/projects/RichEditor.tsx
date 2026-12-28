@@ -531,6 +531,8 @@ export default function RichEditor(props: Props) {
       },
     });
     const actions = controls(instance, editLink);
+    const adoptWindow = () => instance.view.updateRoot();
+    if (original.chat) instance.view.dom.addEventListener('studio-window', adoptWindow);
     if (original.images) actions.insertImages = pasteImages;
     editor.current = instance;
     last.current = original.value;
@@ -552,6 +554,7 @@ export default function RichEditor(props: Props) {
       // replaces the editable DOM within the same Chat composer.
       restoreChatFocus.current = !!original.chat && instance.view.hasFocus();
       original.ready?.(undefined);
+      if (original.chat) instance.view.dom.removeEventListener('studio-window', adoptWindow);
       editor.current = null;
       instance.destroy();
     };

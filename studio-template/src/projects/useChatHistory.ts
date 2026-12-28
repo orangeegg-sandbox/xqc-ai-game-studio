@@ -48,12 +48,12 @@ export function useChatHistory(project: string, team?: string) {
     [],
   );
   useEffect(() => {
-    if (!page.jobs.length || isGuest) return;
+    if (!page.jobs.length || isGuest || team === page.id) return;
     if (draft.current === page.id) draft.current = '';
     try {
       localStorage.setItem(key, page.id);
     } catch {}
-  }, [key, page.id, page.jobs.length]);
+  }, [key, page.id, page.jobs.length, team]);
 
   // The live stream is project-wide. Only turns in the open chat can
   // enter the displayed log. An older search result stays on its page.

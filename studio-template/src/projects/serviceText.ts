@@ -372,7 +372,7 @@ const chinese = new Map<string, string>(
     'Image is damaged.': '圖片已損壞。',
     'Unexpected set of images.': '圖片與企劃紀錄不符。',
     'Project no longer exists.': '企劃已不存在。',
-    'Limit of 350 images or 60 MB per project.': '每份企劃最多 350 張圖片，媒體總容量上限為 60 MB。',
+    'Limit of 350 images or 256 MiB of media per design.': '每個設計版本最多可有 350 張圖片，媒體總容量上限為 256 MiB。',
     'A capture is in progress.': '正在擷取實機。',
     'Studio could not complete this operation. Check local storage and try again.':
       '操作未完成。請核對本機儲存空間再重試。',

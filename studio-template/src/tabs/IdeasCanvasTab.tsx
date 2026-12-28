@@ -1,4 +1,5 @@
 import { useText } from '../language';
+import { savedCamera, keepCamera } from '../projects/workspaceLocation';
 import { CanvasText, CanvasWriter } from '../projects/CanvasText';
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
@@ -54,7 +55,7 @@ import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
 import {objectInfo} from '../../projects/objects.mjs';
 import { ActivityBadge, CardPictures, CreationChoices, type CreationChoice } from '../projects/CardActivity';
 import { boardChain } from '../../projects/board-data.mjs';
-import { boardWindow, inWindow, largeBoard, dragPositions, placeCards } from '../../projects/canvas-window.mjs';
+import { boardWindow, inWindow, keepCardInView, largeBoard, dragPositions, placeCards } from '../../projects/canvas-window.mjs';
 import {ObjectCard} from '../projects/ObjectCard';
 import { message, uid, upload, type Board } from '../projects/api';
 import { useImageUrls } from '../projects/ui';
@@ -924,22 +925,27 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     'space-hoops': 'sh-court',
   });
   const localBoards = local?.plan.boards;
-  const previews = useSceneArt(local?.id, local?.plan, undefined, 'cards');
+  const selectedBoardId = local ? local.board : demoActive[gameId];
+  const active = localBoards?.find((b) => b.id === selectedBoardId) ?? localBoards?.[0];
+  // BoardTree searches the saved records directly. Convert only the active
+  // board and a target of cross-board navigation into editable UI nodes.
   const gameBoards = useMemo(
-    () => localBoards?.map(b=>{
-      const board=openBoard(b);
-      if(local)for(const node of board.nodes)if(node.reference){
-        const source=objectInfo(local.plan,node.reference);
-        node.referenceName=source?.title;
-        node.referenceHeight=146+(source?.asset||node.blob?113:0)+(source?.object?.properties.length?40:0);
-      }
-      return board;
-    }) ?? demoBoards![gameId],
-    [localBoards,local?.plan.sections,local?.plan.assets,local?.plan.scenes,local?.plan.rules, demoBoards, gameId]
+    () => localBoards
+      ?.filter((b) => b === active || (highlightNodeId && b.cards.some((c) => c.id === highlightNodeId)))
+      .map((b) => {
+        const board = openBoard(b);
+        if (local) for (const node of board.nodes) if (node.reference) {
+          const source = objectInfo(local.plan, node.reference);
+          node.referenceName = source?.title;
+          node.referenceHeight = 146 + (source?.asset || node.blob ? 113 : 0) + (source?.object?.properties.length ? 40 : 0);
+        }
+        return board;
+      }) ?? demoBoards![gameId],
+    [localBoards, active, highlightNodeId, local?.plan.sections, local?.plan.assets, local?.plan.scenes, local?.plan.rules, demoBoards, gameId]
   );
   const edit = local?.edit;
   const selectBoard = local?.selectBoard;
-  const selectedBoardId = local ? local.board : demoActive[gameId];
+  const boardCount = localBoards?.length ?? gameBoards.length;
   const activeBoardId = gameBoards.find((b) => b.id === selectedBoardId)?.id ?? gameBoards[0].id;
   const switchBoard = useCallback(
     (next: string) => {
@@ -1085,8 +1091,16 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   const activeStrokeIdRef = useRef<string | null>(null);
 
   // Pan / Zoom state + viewport dimensions for accurate dynamic minimap
-  const [scale, setScale] = useState<number>(0.9);
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 80, y: 56 });
+  // Start in the correct part of a restored board. Mounting at a placeholder
+  // camera first would build unrelated editors and fetch the wrong images.
+  const projectId = local?.id;
+  const remembered = useMemo(
+    () => projectId ? savedCamera(projectId, activeBoardId) : undefined,
+    [projectId, activeBoardId],
+  );
+  const openingCamera = highlightNodeId ? undefined : remembered ?? currentBoard.camera;
+  const [scale, setScale] = useState<number>(openingCamera?.scale ?? 0.9);
+  const [pan, setPan] = useState<{ x: number; y: number }>(openingCamera?.pan ?? { x: 80, y: 56 });
   const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>({ w: 1200, h: 800 });
   const isPanningRef = useRef(false);
   const panOriginRef = useRef<{ sx: number; sy: number; px: number; py: number }>({
@@ -1228,24 +1242,65 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   },[local?.imageRequest]);
 
   // Keep the minimap aligned when a docked panel changes the usable size.
+  const focusedCard = useRef<string | undefined>(undefined);
+  focusedCard.current = selectedNodeIds.length === 1 ? selectedNodeIds[0] : undefined;
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    let previous = vp.clientWidth;
+    let previous: {w: number; h: number} | undefined;
     const observer = new ResizeObserver(() => {
-      setViewportSize({ w: vp.clientWidth, h: vp.clientHeight });
+      const w = vp.clientWidth, h = vp.clientHeight;
+      setViewportSize(size => size.w === w && size.h === h ? size : { w, h });
       setDockHeight(dockRef.current?.offsetHeight ?? 0);
-      if (!windowed && Math.abs(vp.clientWidth - previous) > 150 && !highlightNodeIdRef.current) fitAll();
-      previous = vp.clientWidth;
+      if (!windowed && previous && Math.abs(w - previous.w) > 150 && !highlightNodeIdRef.current) fitAll();
+      if (windowed && previous && focusedCard.current && (w < previous.w || h < previous.h) &&
+          !nodeDragRef.current && !isPanningRef.current) {
+        const card = vp.querySelector('[data-card-box="' + CSS.escape(focusedCard.current) + '"]');
+        if (card && w && h) {
+          const view = vp.getBoundingClientRect(), rect = card.getBoundingClientRect();
+          const delta = keepCardInView(previous, { w, h }, {
+            x: rect.left - view.left, y: rect.top - view.top, w: rect.width, h: rect.height,
+          });
+          if (delta) setPan((p) => ({ x: p.x + delta.x, y: p.y + delta.y }));
+        }
+      }
+      previous = { w, h };
     });
     observer.observe(vp);
     if (dockRef.current) observer.observe(dockRef.current);
     return () => observer.disconnect();
-  }, [fitAll,windowed]);
+  }, [fitAll, windowed, activeBoardId]);
+
+  // Camera position belongs to this browser. Save only at rest or when
+  // leaving the board so dragging doesn't write to storage every frame.
+  const lastCamera = useRef({ pan, scale, dirty: false });
+  const saveCamera = useCallback(() => {
+    const last = lastCamera.current;
+    if (!projectId || !last.dirty) return;
+    keepCamera(projectId, activeBoardId, last.pan, last.scale);
+    last.dirty = false;
+  }, [projectId, activeBoardId]);
+  useEffect(() => {
+    if (!projectId) return;
+    window.addEventListener('pagehide', saveCamera);
+    return () => {
+      window.removeEventListener('pagehide', saveCamera);
+      saveCamera();
+    };
+  }, [projectId, saveCamera]);
+  useEffect(() => {
+    // Ignore the initial render and Strict Mode's setup replay. A board
+    // change alone must never publish the previous board's viewport.
+    const last = lastCamera.current;
+    if (!projectId || (last.pan === pan && last.scale === scale)) return;
+    lastCamera.current = { pan, scale, dirty: true };
+    const timer = window.setTimeout(saveCamera, 250);
+    return () => window.clearTimeout(timer);
+  }, [projectId, saveCamera, pan, scale]);
 
   // Initial Fit All on game/board change ONLY when highlightNodeId is NOT set and not suppressed
   useEffect(() => {
-    setSelectedNodeIds([]);
+    if (!local || selectedNodeIds.some(id => !currentBoard.nodes.some(n => n.id === id))) setSelectedNodeIds([]);
     setShowPromptBox(false);
     setConnectingFromId(null);
     setEditingEdgeId(null);
@@ -1258,9 +1313,9 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     if (highlightNodeIdRef.current) return;
 
     const board = currentBoard;
-    if (board?.camera) {
-      setScale(board.camera.scale);
-      setPan(board.camera.pan);
+    if (openingCamera) {
+      setScale(openingCamera.scale);
+      setPan(openingCamera.pan);
       return;
     }
 
@@ -1386,7 +1441,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
   // Create a fresh blank named board in the sidebar
   const handleCreateNewBoard = useCallback(() => {
     const trimmed = newBoardName.trim();
-    const nextIdx = gameBoards.length + 1;
+    const nextIdx = boardCount + 1;
     const name = trimmed || `${nextIdx}. New Canvas Board`;
     const newId = uid();
     const starterNoteId = uid();
@@ -1427,7 +1482,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     setNewBoardName('');
     setCreatingBoard(false);
     if (!edit) setEditingNoteId(starterNoteId);
-  }, [newBoardName, gameBoards.length, gameId, activeBoardId, pan, scale, edit, switchBoard]);
+  }, [newBoardName, boardCount, gameId, activeBoardId, pan, scale, edit, switchBoard]);
 
   // Jump to node if triggered from Ctrl+K or Game Bible "View on Canvas" (across ANY board!)
   useEffect(() => {
@@ -2536,9 +2591,14 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
     inWindow(area, node.x, node.y, node.w, node.measuredHeight ?? Math.max(estimateNodeHeight(node), 640))
   );
   const measureKey = visibleNodes.map(n => n.id).join('|');
+  const previewCards = useMemo(() => {
+    const visible = new Set(measureKey.split('|'));
+    return currentBoard.localBoard?.cards.filter((c) => visible.has(c.id)) ?? [];
+  }, [currentBoard.localBoard?.cards, measureKey]);
+  const previews = useSceneArt(local?.id, local?.plan, { cards: previewCards });
   // Resolve direct image references only after windowing. Keep object URLs
   // out of the board records and release them when their cards leave view.
-  const urls = useImageUrls(local?.id, visibleNodes.map((node) => node.blob));
+  const urls = useImageUrls(local?.id, visibleNodes.map((node) => node.reference ? undefined : node.blob));
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
@@ -3315,7 +3375,7 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                   darkMode ? 'text-slate-400' : 'text-stone-500'
                 }`}
               >
-                · {nodes.length} {ui('cards')}
+                · {nodes.length} {ui(nodes.length === 1 ? 'card' : 'cards')}
               </span>
               {(viewportSize.w >= 680 || !local) && nodes.some((n) => n.selectedByBoss) && (
                 <span
@@ -4252,16 +4312,16 @@ export const IdeasCanvasTab: React.FC<IdeasCanvasTabProps> = ({
                 </div>
                 {pictures}
                 {local && node.blob && (
-                  <textarea
-                    aria-label={ui('Image caption')}
-                    rows={node.body ? 2 : 1}
-                    value={node.body || ''}
-                    placeholder={ui('Add a note…')}
-                    maxLength={8192}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    className="text-[11.5px] w-full px-2 leading-5 resize-y outline-none focus:bg-white dark:focus:bg-slate-800 rounded"
-                    onChange={(e) => handleUpdateNodeField(node.id, { body: e.target.value })}
-                  />
+                  <div className="cx-image-caption">
+                    <CanvasWriter
+                      label={ui('Image caption')}
+                      text={node.body ?? ''}
+                      placeholder={ui('Add a note…')}
+                      active={isSelected && selectedNodeIds.length === 1}
+                      select={() => setSelectedNodeIds([node.id])}
+                      update={(body) => handleUpdateNodeField(node.id, { body })}
+                    />
+                  </div>
                 )}
               </div>
             );

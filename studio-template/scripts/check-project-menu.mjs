@@ -55,6 +55,15 @@ try {
       const file = join(root, 'projects', id, 'project.json');
       const plan = () => JSON.parse(readFileSync(file, 'utf8'));
       await click('My projects', header);
+      const row = dialog.locator('.sp-project > button:first-child').filter({hasText:'Night market'});
+      await row.click({button:'right'});
+      await control('Rename project').waitFor();
+      await page.keyboard.press('Escape');
+      await menu.waitFor({state:'hidden'});
+      await row.press('Shift+F10');
+      await control('Rename project').waitFor();
+      await page.keyboard.press('Escape');
+      await menu.waitFor({state:'hidden'});
       await action('Night market').focus();
       await page.keyboard.press('Enter');
       await menu.waitFor();
