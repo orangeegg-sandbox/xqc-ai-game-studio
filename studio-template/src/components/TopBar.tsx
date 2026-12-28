@@ -136,12 +136,15 @@ export const TopBar: React.FC<TopBarProps> = ({
     const nav = navRef.current;
     const active = nav?.querySelector('button[aria-pressed="true"]');
     if (!nav || !active) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      observer.disconnect();
-      if (active.matches('[aria-pressed="true"]') &&
-          entry.intersectionRect.width + 0.5 < entry.boundingClientRect.width)
+    // Observe the available width too, so shrinking a window reveals the
+    // active tab without pulling the user back during a manual scroll.
+    const observer = new ResizeObserver(() => {
+      if (nav.scrollWidth <= nav.clientWidth || !active.matches('[aria-pressed="true"]')) return;
+      const rail = nav.getBoundingClientRect(), tab = active.getBoundingClientRect();
+      if (tab.left < rail.left || tab.right > rail.right)
         active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }, { root: nav });
+    });
+    observer.observe(nav);
     observer.observe(active);
     return () => observer.disconnect();
   }, [activeTab]);

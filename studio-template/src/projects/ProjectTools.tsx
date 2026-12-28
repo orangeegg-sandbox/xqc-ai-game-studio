@@ -627,7 +627,7 @@ export function Overview({
         <MarkdownFiles w={w} />
         {!isGuest && <button className="sf-btn" onClick={()=>setHistory(true)}><History/>{ui('Version history')}</button>}
         {!isGuest && <button className="sf-btn" onClick={()=>{ close(); w.showArchive(true); }}>
-          <Archive/>{language === 'zh-Hant' ? '專案封存檔' : 'Project archive'}
+          <Archive/>{ui('Project archive')}
         </button>}
         <button
           className="sf-btn"

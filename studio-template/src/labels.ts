@@ -29,7 +29,7 @@ export const traditional = {
   "Search commands": "搜尋指令",
   "Search Studio": "搜尋 Studio",
   "Command palette": "指令選單",
-  "Project archive": "專案封存",
+  "Project archive": "專案封存檔",
   "Keyboard shortcuts": "鍵盤快捷鍵",
   "Search shortcuts": "搜尋快捷鍵",
   "Reset all": "全部重設",

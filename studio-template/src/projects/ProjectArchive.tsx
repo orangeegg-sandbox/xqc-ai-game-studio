@@ -40,7 +40,7 @@ export default function ProjectArchive({ w }: { w: Workspace }) {
     }
   }
   return (
-    <Dialog title={zh ? '專案封存檔' : 'Project archive'} close={close}>
+    <Dialog title={ui('Project archive')} close={close}>
       <div className="sf-stack sa-archive">
         {review ? (
           <ArchiveSummary summary={review} />

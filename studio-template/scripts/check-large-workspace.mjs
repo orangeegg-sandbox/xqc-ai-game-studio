@@ -474,6 +474,24 @@ await fixture(
         .plan.sections.find((s) => s.document === target.id)
         .text.includes('Signal received.'),
     );
+    if (!recordOnly) {
+      await page.setViewportSize({ width: 1440, height: 800 });
+      await nav('Tasks');
+      const tasks = button('Tasks', header.locator('nav'));
+      for (const width of [390, 660, 340]) {
+        await page.setViewportSize({ width, height: 690 });
+        await settle();
+        assert.ok(
+          await tasks.evaluate((el) => {
+            const tab = el.getBoundingClientRect();
+            const rail = el.closest('nav').getBoundingClientRect();
+            return el.getAttribute('aria-pressed') === 'true' && tab.width > 0 &&
+              tab.left >= rail.left && tab.right <= rail.right;
+          }),
+          'The active tab left the navigation bar at ' + width + ' px.',
+        );
+      }
+    }
     const report = { output, issues, counts };
     writeFileSync(
       '../.studio/checks/large-workspace' + (recordOnly ? '-baseline' : '') + '.json',
