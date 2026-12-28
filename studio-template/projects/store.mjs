@@ -1,15 +1,15 @@
-import { existsSync, lstatSync, readdirSync, mkdirSync, unlinkSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { existsSync, lstatSync, readdirSync, mkdtempSync, renameSync, rmSync, unlinkSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { projectLocations } from './locations.mjs';
 import { reviewExisting } from './open-project.mjs';
 import { publishMarkdown } from './markdown-files.mjs';
 import { removeFiles, reviewRemoval } from './project-removal.mjs';
 import { randomUUID } from 'node:crypto';
 import { assetBlobs } from './design.mjs';
-import { inspectModel, loadModel, saveModel, modelLimit } from './models.mjs';
-import { samplesOf } from './sounds.mjs';
-import { saveSample, loadSample, readClips, waveLimit } from './audio-files.mjs';
-import { checkWave } from './hotaru-audio.mjs';
+import { loadModel, modelLimit } from './models.mjs';
+import { loadSample, readClips } from './audio-files.mjs';
+import { mediaFromDisk, mediaFull, soundKeys, verifyMedia } from './archive-media.mjs';
+import { planLimit, inlineLimit, mediaLimit } from './archive-limits.mjs';
 import { z } from 'zod';
 import {
   digest,
@@ -22,20 +22,11 @@ import {
   StudioError,
   writeAtomic,
 } from './files.mjs';
-import {
-  checkAtlas,
-  nativeBytes,
-  nativeFile,
-  putSource,
-  sourcesOf,
-  sourceLimit,
-  verifySource,
-} from './sprite-files.mjs';
+import { nativeFile, sourcesOf, sourceLimit } from './sprite-files.mjs';
 import { id, hash, planSchema, imagesOf, emptyPlan } from './model.mjs';
 
+export { archiveLimit } from './archive-limits.mjs';
 const format = 1;
-const planLimit = 6 * 1024 * 1024;
-export const archiveLimit = 96 * 1024 * 1024;
 const record = z.strictObject({
   format: z.literal(format),
   id,
@@ -63,20 +54,20 @@ function encode(project) {
   );
   return data;
 }
-const soundKeys = (plan) => new Set([...samplesOf(plan.sounds), ...assetBlobs(plan, 'wav')]);
-function verifyImages(plan, read) {
-  let total = 0;
-  const images = imagesOf(plan);
-  requireThat(images.size <= 350, 'Too many images in this project.');
-  for (const key of images) {
-    const bytes = read(key);
-    requireThat(Buffer.isBuffer(bytes), 'Image missing.');
-    requireThat(digest(bytes) === key, 'Image does not match the saved version.');
-    pngInfo(bytes);
-    total += bytes.length;
-    requireThat(total <= 60 * 1024 * 1024, 'This project exceeds the 60 MB media limit.', 413);
-  }
-  return total;
+// A portable design carries the author's mappings and images but cannot grant
+// the new project a verified engine capture or file observation.
+export function portablePlan(source) {
+  const plan = planSchema.parse(source);
+  for (const connector of plan.connectors ?? []) connector.checks = [];
+  for (const review of plan.reviews)
+    for (const v of review.versions) {
+      if (v.source === 'capture') {
+        v.source = 'manual';
+        v.label = ('Imported · ' + v.label).slice(0, 160);
+      }
+      v.captureId = null;
+    }
+  return plan;
 }
 
 export function createStore(storageRoot, onSave) {
@@ -97,39 +88,9 @@ export function createStore(storageRoot, onSave) {
     if (firstSync(project)) writeAtomic(join(controls(project), 'markdown-enabled'), project);
   }
   function reviewLink(path) {
-    return reviewExisting(locations, path, record, planLimit, (root, plan) => {
-      // Use plain reads here. The normal write-capable media helpers create
-      // a missing parent directory, even when a blob is absent.
-      const media = (dir, key, ext, limit) => {
-        const bytes = readFile(join(root, dir, key + ext), limit);
-        requireThat(digest(bytes) === key, 'A required project asset is missing or damaged.', 422);
-        return bytes;
-      };
-      const images = new Map();
-      let total = verifyImages(plan, (key) => {
-        const bytes = readFile(join(root, 'media', key + '.png'), imageLimit);
-        images.set(key, bytes);
-        return bytes;
-      });
-      for (const item of plan.sprites?.characters ?? [])
-        for (const v of item.versions) checkAtlas(images.get(v.atlas), item.slot);
-      for (const key of assetBlobs(plan, 'glb')) {
-        const bytes = media('models', key, '.glb', modelLimit);
-        inspectModel(bytes);
-        total += bytes.length;
-      }
-      for (const key of soundKeys(plan)) {
-        const bytes = media('samples', key, '.wav', waveLimit);
-        requireThat(checkWave(bytes), 'This audio clip is missing or damaged.', 422);
-        total += bytes.length;
-      }
-      for (const [key, slot] of sourcesOf(plan)) {
-        const bytes = media('sprite-sources', key, '.aseprite', sourceLimit);
-        verifySource(bytes, slot);
-        total += bytes.length;
-      }
-      requireThat(total <= 60 * 1024 * 1024, 'Project media limit exceeded.', 413);
-    });
+    return reviewExisting(locations, path, record, planLimit, (root, plan) =>
+      verifyMedia(plan, mediaFromDisk(root)),
+    );
   }
   function attach(review) {
     return locked(base, () => {
@@ -191,10 +152,10 @@ export function createStore(storageRoot, onSave) {
   }
   // The structured record and its media are the recovery source. A failed
   // mirror must never make an already committed game change appear to fail.
-  function published(item, accepted) {
+  function published(item, accepted, staged) {
     try {
       if (firstSync(item.id) && !accepted) return item;
-      publishMarkdown(folder(item.id), item, accepted);
+      publishMarkdown(staged ?? folder(item.id), item, accepted);
       return item;
     } catch (error) {
       return {
@@ -203,46 +164,41 @@ export function createStore(storageRoot, onSave) {
       };
     }
   }
-  function make(plan, images = new Map(), sources = new Map(), clips = new Map(), models = new Map()) {
+  // A new project only appears in My projects after every file is ready.
+  // Stage beside its UUID so publishing is a single same-volume rename.
+  function restore(plan, load, extras) {
     const item = newRecord(plan);
-    const newId = item.id;
     const data = encode(item);
-    let size = verifyImages(item.plan, (k) => images.get(k));
-    requireThat(images.size === imagesOf(item.plan).size, 'Unexpected set of images.');
-    const expectedModels = assetBlobs(item.plan, 'glb');
-    requireThat(expectedModels.size === models.size, 'Unexpected model files.', 422);
-    for (const key of expectedModels) {
-      const data = models.get(key);
-      inspectModel(data);
-      requireThat(digest(data) === key, 'The model does not match its version.', 422);
-      size += data.length;
+    const media = new Map();
+    verifyMedia(item.plan, load, media);
+    const dest = join(base, item.id);
+    const dir = mkdtempSync(join(base, '.restoring-'));
+    try {
+      extras?.(dir, item, (snapshot) => verifyMedia(snapshot, load, media));
+      // Paths come from verifyMedia and validated plan hashes, never the ZIP.
+      for (const [path, {bytes}] of media) {
+        const [folderName, file] = path.split('/');
+        writeAtomic(join(directory(join(dir, folderName)), file), bytes);
+      }
+      writeAtomic(join(dir, 'project.json'), data);
+      const result = published(item, undefined, dir);
+      requireThat(!lstatSync(dest, { throwIfNoEntry: false }), 'Project already exists.', 409);
+      renameSync(dir, dest);
+      return result;
+    } finally {
+      if (dirname(dir) === base && basename(dir).startsWith('.restoring-') &&
+          lstatSync(dir, { throwIfNoEntry: false })?.isDirectory())
+        rmSync(dir, { recursive: true, force: false });
     }
-    const samples = soundKeys(item.plan);
-    requireThat(samples.size === clips.size, 'Unexpected set of audio clips.', 422);
-    for (const key of samples) {
-      const bytes = clips.get(key);
-      requireThat(checkWave(bytes) && digest(bytes) === key, 'Invalid audio clip.', 422);
-      size += bytes.length;
-    }
-    const expected = sourcesOf(item.plan);
-    requireThat(sources.size === expected.size, 'Unexpected character files.');
-    for (const [key, slot] of expected) {
-      const file = sources.get(key);
-      verifySource(file, slot);
-      requireThat(digest(file) === key, 'Character source changed.');
-      size += file.length;
-    }
-    requireThat(size <= 60 * 1024 * 1024, 'Project media limit exceeded.', 413);
-    for (const c of item.plan.sprites?.characters ?? [])
-      for (const v of c.versions) checkAtlas(images.get(v.atlas), c.slot);
-    const dir = join(base, newId);
-    mkdirSync(dir, { mode: 0o700 });
-    for (const bytes of images.values()) putImage(newId, bytes);
-    for (const bytes of clips.values()) saveSample(dir, bytes);
-    for (const bytes of models.values()) saveModel(dir, bytes);
-    for (const [key, slot] of expected) putSource(dir, slot, sources.get(key));
-    writeAtomic(join(dir, 'project.json'), data);
-    return published(item);
+  }
+  function make(plan, images = new Map(), sources = new Map(), clips = new Map(), models = new Map()) {
+    const valid = planSchema.parse(plan);
+    requireThat(images.size === imagesOf(valid).size, 'Unexpected set of images.');
+    requireThat(models.size === assetBlobs(valid, 'glb').size, 'Unexpected model files.', 422);
+    requireThat(clips.size === soundKeys(valid).size, 'Unexpected set of audio clips.', 422);
+    requireThat(sources.size === sourcesOf(valid).size, 'Unexpected character files.');
+    const sets = { images, sources, samples: clips, models };
+    return restore(valid, ({ kind, key }) => sets[kind].get(key));
   }
   function get(projectId, previous = false) {
     const path = join(folder(projectId), previous ? 'previous.json' : 'project.json');
@@ -395,11 +351,7 @@ export function createStore(storageRoot, onSave) {
         );
         total += stat.size;
       }
-      requireThat(
-        total <= 60 * 1024 * 1024 && images.size <= 350,
-        'Limit of 350 images or 60 MB per project.',
-        413,
-      );
+      requireThat(total <= mediaLimit && images.size <= 350, mediaFull, 413);
       writeAtomic(join(dir, 'previous.json'), encode(prior));
       const commit = () => writeAtomic(join(dir, 'project.json'), bytes);
       if (publish) publish(commit, next.revision);
@@ -410,40 +362,19 @@ export function createStore(storageRoot, onSave) {
   }
   function backup(projectId, plan) {
     const valid = planSchema.parse(plan);
-    const images = {};
-    let total = verifyImages(valid, (key) => {
-      const bytes = image(projectId, key);
-      images[key] = bytes.toString('base64');
+    const disk = mediaFromDisk(folder(projectId));
+    const media = [];
+    verifyMedia(valid, (spec) => {
+      const bytes = disk(spec);
+      media.push([spec, bytes]);
       return bytes;
-    });
-    const samples = {};
-    const models = {};
-    for (const key of assetBlobs(valid, 'glb')) {
-      const data = loadModel(folder(projectId), key);
-      models[key] = data.toString('base64');
-      total += data.length;
+    }, undefined, inlineLimit);
+    const output = { format: 'studio-backup-v1', plan: valid, images: {} };
+    for (const [{ kind, key }, bytes] of media) {
+      output[kind] ??= {};
+      output[kind][key] = bytes.toString('base64');
     }
-    for (const key of soundKeys(valid)) {
-      const bytes = loadSample(folder(projectId), key);
-      samples[key] = bytes.toString('base64');
-      total += bytes.length;
-    }
-    requireThat(total <= 60 * 1024 * 1024, 'Project media limit exceeded.', 413);
-    const sources = {};
-    for (const [key, slot] of sourcesOf(valid)) {
-      const bytes = nativeBytes(folder(projectId), slot, key);
-      total += bytes.length;
-      requireThat(total <= 60 * 1024 * 1024, 'Project media limit exceeded.', 413);
-      sources[key] = bytes.toString('base64');
-    }
-    return {
-      format: 'studio-backup-v1',
-      plan: valid,
-      images,
-      ...(Object.keys(sources).length ? { sources } : {}),
-      ...(Object.keys(samples).length ? { samples } : {}),
-      ...(Object.keys(models).length ? { models } : {}),
-    };
+    return output;
   }
   function copy(input) {
     const { plan, images, sources = {}, samples = {}, models = {} } = archive.parse(input);
@@ -477,22 +408,11 @@ export function createStore(storageRoot, onSave) {
       requireThat(raw && /^[A-Za-z0-9+/]*={0,2}$/.test(raw), 'Missing or malformed image data.');
       blobs.set(key, Buffer.from(raw, 'base64'));
     }
-    // Imported files cannot establish engine provenance, project bindings or permission to run.
-    // Keep the field mappings, but a new project must check its own game files.
-    for (const connector of plan.connectors ?? []) connector.checks = [];
-    for (const review of plan.reviews)
-      for (const v of review.versions) {
-        if (v.source === 'capture') {
-          v.source = 'manual';
-          v.label = ('Imported · ' + v.label).slice(0, 160);
-        }
-        v.captureId = null;
-      }
-    return make(plan, blobs, files, clips, meshes);
+    return make(portablePlan(plan), blobs, files, clips, meshes);
   }
   function recover(projectId) {
     const { plan } = get(projectId, true);
-    return copy(backup(projectId, plan));
+    return restore(portablePlan(plan), mediaFromDisk(folder(projectId)));
   }
   return {
     base,
@@ -505,6 +425,7 @@ export function createStore(storageRoot, onSave) {
     firstSync,
     enableSync,
     make,
+    restore,
     create,
     get,
     list,

@@ -6,6 +6,8 @@ import { directory, readFile, digest, locked, writeAtomic, requireThat, StudioEr
 import { id, hash, planSchema } from './model.mjs';
 import { verifyMarkdownClean } from './markdown-files.mjs';
 import { restoredPlan } from './version-diff.mjs';
+import { mediaFromDisk, verifyMedia } from './archive-media.mjs';
+import { planLimit } from './archive-limits.mjs';
 
 const label = z.string().trim().min(1).max(100);
 const entry = z.strictObject({
@@ -89,7 +91,7 @@ export function projectVersions(store, project, input, games) {
   }
   if (req.action === 'save') return locked(root, () => ({ versions: capture(saved(), req.label) }));
   const row = find();
-  const bytes = readFile(file(row.id), 6 * 1024 * 1024);
+  const bytes = readFile(file(row.id), planLimit);
   requireThat(digest(bytes) === row.digest, stale, 409);
   const snapshot = planSchema.parse(JSON.parse(bytes.toString('utf8')));
   if (req.action === 'read') return { plan: snapshot };
@@ -102,7 +104,7 @@ export function projectVersions(store, project, input, games) {
   }
   // Fail before the commit if historical assets are missing or damaged.
   games?.checkClaims(project, plan, snapshot);
-  store.backup(project, plan);
+  verifyMedia(plan, mediaFromDisk(root));
   const item = store.save(project, current.revision, plan, (commit) => {
     find();
     verifyMarkdownClean(root, current);

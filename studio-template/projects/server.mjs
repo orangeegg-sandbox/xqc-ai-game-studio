@@ -24,6 +24,7 @@ import { soundView } from './sounds.mjs';
 import { loadSample, saveSample, decodeSample, encodeMix, importMix, soundLimit } from './audio-files.mjs';
 import { planSchema } from './model.mjs';
 import { archiveLimit, createStore } from './store.mjs';
+import { archiveTransfer } from './archive-transfer.mjs';
 import { syncMarkdown } from './markdown-files.mjs';
 import { nativeSkills } from './native-skills.mjs';
 import { projectVersions } from './versions.mjs';
@@ -65,6 +66,7 @@ async function readRequest(req, limit, raw = false) {
 
 export function studioHandler(storageRoot, options = {}) {
   const store = createStore(storageRoot, (next, prior) => collaboration.updated(next, prior));
+  const archives = archiveTransfer(store);
   const collaboration = createCollaboration({
     store,
     ...options.collaboration,
@@ -108,6 +110,7 @@ export function studioHandler(storageRoot, options = {}) {
       engine.disconnect(client,id);
       if (client.deletion?.review.project === id) delete client.deletion;
       if (client.opening?.review.summary.id === id) delete client.opening;
+      if (client.archiveExport?.project === id) delete client.archiveExport;
       for (const [agent,grant] of client.grants)
         if(grant.project === id)client.grants.delete(agent);
     }
@@ -246,9 +249,10 @@ export function studioHandler(storageRoot, options = {}) {
         const tools = assets.status(id);
         return guest ? { ...tools, agy: false, blender: false, meshy: false } : tools;
       };
-      const download = (name, bytes) => {
+      const download = (name, bytes, type = 'application/octet-stream') => {
+        if (res.destroyed || res.headersSent) return;
         res.writeHead(200, {
-          'Content-Type': 'application/octet-stream',
+          'Content-Type': type,
           'Content-Disposition': 'attachment; filename="' + name + '"',
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff',
@@ -381,6 +385,10 @@ export function studioHandler(storageRoot, options = {}) {
       }
       if (path === 'import' && req.method === 'POST')
         return send(store.copy(await readBody(req, archiveLimit)), 201);
+      if (!guest && req.method === 'POST') {
+        const input = /^archive\/(?:review|import\/([a-f0-9-]{36}))$/.exec(path);
+        if (input) return send(await archives.importing(session, req, input[1]), input[1] ? 201 : 200);
+      }
       const project = /^projects\/([a-f0-9-]{36})(?:\/(.+))?$/.exec(path);
       if (project) {
         const [, id, action] = project;
@@ -501,6 +509,14 @@ export function studioHandler(storageRoot, options = {}) {
               409,
             );
             return send(await code.run(session, id, data, controller.signal));
+          }
+          if (!guest && action === 'archive') {
+            const data = await readBody(req, 1024);
+            const result = await archives.exporting(session, id, data, () =>
+              requireThat(!jobs.active.has(id) && !code.busy(id) && !preparing.has(id) && !games.busy(id) &&
+                !assets.busy(id) && !characters.busy(id), 'A project operation is in progress.', 409));
+            return result.bytes instanceof Uint8Array
+              ? download('project.studio.zip', result.bytes, 'application/zip') : send(result);
           }
           if (!guest && action === 'versions') {
             const data = await readBody(req, 512 * 1024);
@@ -833,7 +849,16 @@ export function studioHandler(storageRoot, options = {}) {
           if (action === 'images')
             return send(store.putImage(id, await readBody(req, imageLimit, true)), 201);
           if (action === 'recover') return send(store.recover(id), 201);
-          if (action === 'backup') return send(store.backup(id, (await readBody(req, 7 * 1024 * 1024)).plan));
+          if (action === 'backup') {
+            const { plan } = await readBody(req, 7 * 1024 * 1024);
+            const { bytes, inline } = await archives.draft(id, plan);
+            if (guest) {
+              collaboration.check(room, member);
+              requireThat(!roleSignal.aborted, 'Your access changed. Reopen the workspace.', 403);
+            } else requireThat(store.linked(id) === binding.link, 'This folder link changed. Reopen My projects.',409);
+            return inline ? download('design.studio.json', bytes, 'application/json; charset=utf-8')
+              : download('design.studio.zip', bytes, 'application/zip');
+          }
           if (!action) {
             const { revision, plan } = await readBody(req, 7 * 1024 * 1024);
             const valid = planSchema.parse(plan);
