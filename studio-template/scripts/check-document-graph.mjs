@@ -55,6 +55,7 @@ await fixture(async ({ page, root, click, button, url, save, shot }) => {
     nav = bar.locator('nav');
   const article = page.locator('article[data-bible]'),
     inspector = page.locator('.bn-inspector');
+  const dialog = page.getByRole('dialog');
   const frame = page.locator('.bn-frame'),
     search = bar.getByRole('searchbox');
   const card = (name) => button(name, frame);
@@ -110,7 +111,24 @@ await fixture(async ({ page, root, click, button, url, save, shot }) => {
   assert.equal(await bar.getByRole('navigation', { name: 'Document sections' }).count(), 0);
   await inspector.locator('.bm-outline').waitFor();
   await shot('document-inspector');
-  await tab('Map');
+  await click('Settings', header);
+  await dialog.getByLabel('Interface language').selectOption('zh-Hant');
+  await click('完成', dialog);
+  await fit();
+  await shot('document-inspector-zh');
+  await button(battle, nav).press('Shift+F10');
+  await page.getByRole('menuitem', { name: '移動文件' }).click();
+  await dialog.getByLabel('上層文件').waitFor();
+  await shot('document-move-zh');
+  await click('取消', dialog);
+  assert.equal(current().plan.documents[3].parentId, undefined);
+  await tab('關係圖');
+  await frame.waitFor();
+  await fit();
+  await shot('document-map-hant');
+  await click('設定', header);
+  await dialog.getByLabel('介面語言').selectOption('en');
+  await click('Done', dialog);
   await frame.waitFor();
   assert.equal(await article.locator('.bm-modes').count(), 0);
   assert.equal(await frame.locator('path[data-cross=false]').count(), 4);
@@ -249,7 +267,6 @@ await fixture(async ({ page, root, click, button, url, save, shot }) => {
   await guard.waitFor();
   await guard.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Move document' }).click();
-  const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Parent document').selectOption('root');
   await click('Save changes', dialog);
   await save();

@@ -410,7 +410,12 @@ export function Chat({
   const compose = (value: string) =>
     isolated ? stage(value) : savedDraft.change({text:value});
   const jobs = history.jobs;
-  const turns = useMemo(() => jobs.map((job) => ({ job, proposal: projectPreview(job.proposal) })), [jobs]);
+  const turns = useMemo(() => jobs.map((job) => {
+    const proposal = projectPreview(job.proposal);
+    const reviewable = job.status === 'waiting' && !!job.planHash &&
+      (job.proposal ? !!proposal : !!job.edits || (Number.isFinite(job.x) && !!job.context.editScope));
+    return { job, proposal, reviewable };
+  }), [jobs]);
   const sessionKey = 'studio:claude-sessions:' + project.id;
   const [retainClaude, retainSession] = useState(() => {
     try {
@@ -1102,8 +1107,7 @@ export function Chat({
     (!selection || (!!tied && (!selection.mark || !!mark))) &&
     (textual || (!selection && !!(chosen.length || photos.length)) || hasImages);
   const waiting =
-    last?.status === 'waiting' &&
-    (!last.proposal || !!turns.at(-1)?.proposal) &&
+    last && turns.at(-1)?.reviewable &&
     !selection &&
     !draft && !uploads.files.length &&
     !follow &&
@@ -1395,7 +1399,7 @@ export function Chat({
             )}
           </div>
         )}
-        {turns.map(({ job, proposal }) => (
+        {turns.map(({ job, proposal, reviewable }) => (
           <section key={job.id} className="chat-turn" data-turn={job.id} data-status={job.status}>
             <div className="ct-question">
               {job.context.files && <ChatFiles items={job.context.files} project={project.id} job={job.id} />}
@@ -1430,7 +1434,9 @@ export function Chat({
                 )}
                 {job.status !== 'answered' && !ongoing(job) && (
                   <small className="ct-status">
-                    {states[job.status] ? ui(states[job.status]) : job.status}
+                    {job.status === 'waiting' && !reviewable
+                      ? ui('Needs review')
+                      : states[job.status] ? ui(states[job.status]) : job.status}
                   </small>
                 )}
               </div>
@@ -1456,7 +1462,7 @@ export function Chat({
                 </button>
               )}
             {job.error && <p className="problem">{serviceText(job.error, language)}</p>}
-            {job.proposal && !proposal && !job.error && (
+            {((job.proposal && !proposal) || (job.status === 'waiting' && !reviewable)) && !job.error && (
               <p className="problem">
                 {ui('This preview is incomplete. Request a new plan to review the changes.')}
               </p>
@@ -1489,7 +1495,7 @@ export function Chat({
             {proposal && (
               <ProjectPreview proposal={proposal} updated={job.status === 'updated'} jump={jump} />
             )}
-            {job.status === 'waiting' && proposal?.playable && proposal.world && (
+            {reviewable && proposal?.playable && proposal.world && (
               <button
                 className="sf-btn"
                 disabled={!!running || posting || editor.dirty || project.revision !== job.revision}
@@ -1507,7 +1513,7 @@ export function Chat({
                 {ui('Try proposed rooms')}
               </button>
             )}
-            {job.status === 'waiting' &&
+            {reviewable &&
               proposal?.playable &&
               !proposal.changes.every((c) => c.kind === 'feature') && (
                 <button
@@ -1520,7 +1526,7 @@ export function Chat({
               )}
             <PlanPreview project={project} job={job} />
             {job.edits && <DraftPreview project={project} job={job} openScreen={openScreen} />}
-            {job.status === 'waiting' && (!job.proposal || proposal) && (
+            {reviewable && (
               <div className="sf-line wrap">
                 <button
                   className="sf-btn primary"

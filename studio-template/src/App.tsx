@@ -1,5 +1,5 @@
 import { useText } from './language';
-import { lazy, Suspense, use, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, type ReactNode, type ComponentType } from 'react';
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, type ReactNode, type ComponentType } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import type { GalleryAssetItem, GameId, InlinePromptSegment } from './types/studio';
 import {
@@ -48,15 +48,15 @@ import { useProviders } from './projects/ProviderState';
 import { openHotaru } from './projects/Engine';
 import type { AttachedMedia } from './components/FloatingPromptBox';
 
-// React.lazy suspends on first mount even when import() hit the module cache.
-// Reuse the resolved view directly after an idle preload so changing a tab
-// doesn't replace a ready editor with a loading state.
+// Use an idle-loaded editor immediately. For a cold open React.lazy owns
+// suspension and retries, sharing the same module request with the preloader.
 function editorView<P extends object>(load: () => Promise<ComponentType<P>>) {
   let ready: ComponentType<P> | undefined;
   let pending: Promise<ComponentType<P>> | undefined;
   const preload = () => pending ??= load().then(view => (ready = view));
+  const Loading = lazy(async () => ({ default: await preload() }));
   function Editor(props: P) {
-    const View = ready ?? use(preload());
+    const View = ready ?? Loading;
     return <View {...props}/>;
   }
   return Object.assign(Editor, {preload});

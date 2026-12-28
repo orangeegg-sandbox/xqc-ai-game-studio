@@ -56,6 +56,32 @@ await fixture(
     };
     const home = url + '?project=' + id + '&tab=bible&notour=1';
     await page.goto(home);
+    // Even when sent chats and files are selected, the private composer
+    // must stay in this browser profile and outside the server request.
+    const chat = page.locator('.sf-chat');
+    const unsent = 'Unsent draft ' + randomUUID();
+    const privateFile = Buffer.from('Private notes ' + randomUUID());
+    const markers = [unsent, 'unsent-only.md', privateFile.toString(), privateFile.toString('base64')];
+    const leaks = [];
+    page.on('request', (request) => {
+      const body = request.postDataBuffer();
+      if (markers.some((s) => body?.includes(s))) leaks.push(new URL(request.url()).pathname);
+    });
+    await header.locator('#studio-chat-toggle').click();
+    // The legacy waiting message has no timeline and no actionable plan.
+    await chat.getByText('Show the lantern.', { exact: true }).waitFor();
+    await chat.getByText(/This preview is incomplete/).waitFor();
+    assert.equal(await button('Approve plan', chat).count(), 0);
+    assert.equal(await chat.locator('.ct-progress').count(), 0);
+    await click('New chat', chat);
+    await chat.getByLabel('Chat message', { exact: true }).fill(unsent);
+    await chat.getByLabel('Chat files', { exact: true }).setInputFiles({
+      name: 'unsent-only.md',
+      mimeType: 'text/markdown',
+      buffer: privateFile,
+    });
+    await button('Remove attachment · unsent-only.md', chat).waitFor();
+    await click('Close chat', chat);
     await click('Overview', header);
     await dialog
       .getByRole('textbox', { name: 'One-line pitch', exact: true })
@@ -81,6 +107,17 @@ await fixture(
       mimeType: 'application/zip',
       buffer: readFileSync(await file.path()),
     };
+    // Studio writes its ZIP entries uncompressed. Check the positive control too.
+    assert.ok(bundle.buffer.includes(note));
+    assert.ok(bundle.buffer.includes('What if sound is muted?'));
+    assert.ok(!markers.some((s) => bundle.buffer.includes(s)));
+    assert.deepEqual(leaks, []);
+    await page.reload();
+    await header.locator('#studio-chat-toggle').click();
+    await chat.getByText('Draft restored on this device').waitFor();
+    assert.equal(await chat.getByLabel('Chat message', { exact: true }).innerText(), unsent);
+    await button('Remove attachment · unsent-only.md', chat).waitFor();
+    await click('Close chat', chat);
     const prev = store.get(id);
     await click('My projects', header);
     const upload = () => field('Import backup file').setInputFiles(bundle);
@@ -108,7 +145,6 @@ await fixture(
     for (const [key, bytes] of images) assert.deepEqual(store.image(restored, key), bytes);
     assert.equal(projectVersions(store, restored, { action: 'list' }).versions[0].label, 'First playtest');
     await header.locator('#studio-chat-toggle').click();
-    const chat = page.locator('.sf-chat');
     await chat.getByText('Read-only history', { exact: true }).waitFor();
     await chat.getByText('Show the lantern.', { exact: true }).waitFor();
     assert.equal(await button('Approve plan', chat).count(), 0);
@@ -126,8 +162,9 @@ await fixture(
     await shot('project-archive-zh');
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
+    assert.deepEqual(leaks, []);
     console.log(
-      'Project archive: review, private content notice, cancellation, corrupt file, fresh copy, read-only transcript, versions and narrow Traditional Chinese passed.',
+      'Project archive: local draft isolation, review, private content notice, cancellation, corrupt file, fresh copy, read-only transcript, versions and narrow Traditional Chinese passed.',
     );
   },
   { agent: { available: () => false } },

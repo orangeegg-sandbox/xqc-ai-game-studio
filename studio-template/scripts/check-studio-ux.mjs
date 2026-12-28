@@ -43,7 +43,7 @@ const fit = async (page) => {
   const failures = await page.evaluate(() =>
     [
       ...document.querySelectorAll(
-        '.ct-window,.ch-bar,.chat-input,.ct-heading,dialog[open],.dr-entry,.studio-top,.ch-rail,.sc-bindings,.cmd-row',
+        '.ct-window,.ch-bar,.chat-input,.ct-heading,dialog[open],.dr-entry,.studio-top,.ch-rail,.sc-bindings,.cmd-row,.sf-guard,.sf-guard section,.sf-guard .sf-line',
       ),
     ].flatMap((el) => {
       const r = el.getBoundingClientRect();
@@ -88,7 +88,12 @@ await fixture(
         if (/^https?:/.test(r.url()) && new URL(r.url()).hostname !== '127.0.0.1')
           errors.push('Unexpected remote request');
       });
-      browser.on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)));
+      browser.on('page', (p) => {
+        p.on('pageerror', (e) => errors.push(e.message));
+        p.on('console', (m) => {
+          if (m.text().includes('conditional-use-of-use')) errors.push(m.text());
+        });
+      });
       page = await browser.newPage();
       await page.goto(location);
       await page.locator('header.studio-top').waitFor();
@@ -260,6 +265,19 @@ await fixture(
       await editor(unavailable).fill('Still editable in this session.');
       assert.equal(await editor(unavailable).innerText(), 'Still editable in this session.');
       await unavailable.close();
+      const missingChat = await browser.newPage();
+      const chatUrl = /\/(?:src\/projects\/Chat\.tsx|assets\/Chat-[^/?]+\.js)(?:\?.*)?$/;
+      await missingChat.setViewportSize({ width: 840, height: 640 });
+      await missingChat.route(chatUrl, (route) => route.abort('failed'));
+      await missingChat.goto(selected);
+      await missingChat.locator('#studio-chat-toggle').click();
+      const recovery = missingChat.locator('.sf-guard');
+      await recovery.getByText('Chat could not open').waitFor();
+      await fit(missingChat);
+      await click(recovery, 'Close chat');
+      await recovery.waitFor({ state: 'hidden' });
+      await missingChat.locator('article[data-bible]').waitFor();
+      await missingChat.close();
       // With a workspace module offline, the other surface and its unsent
       // message remain available. A deliberate reload can recover the view.
       await click(page, 'Restore chat to side');
