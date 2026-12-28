@@ -1,6 +1,7 @@
 import type { BibleMode } from './BibleMarkdown';
 
 export type Direction = 'right' | 'down';
+export const minPaneWidth = 344;
 export type Pane = {
   id: number;
   doc: string;
@@ -126,7 +127,7 @@ type Bar = { fork: Fork; rect: Rect; size: number; min: number; max: number; spa
 export function paneGeometry(root: Group, available: Size) {
   const sizes = new Map<Group, Size>();
   function measure(group: Group): Size {
-    let size = { width: 344, height: 234 };
+    let size = { width: minPaneWidth, height: 234 };
     if ('axis' in group) {
       const a = measure(group.first),
         b = measure(group.second);

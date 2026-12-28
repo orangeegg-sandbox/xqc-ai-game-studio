@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { isGuest, type Project } from './api';
 import type { Workspace } from './workspace';
 import type { StudioTab } from '../components/TopBar';
@@ -6,8 +6,33 @@ import { events } from '../../projects/hotaru-audio.mjs';
 
 const viewKey = (project: string) => 'studio:view:' + project;
 const boardKey = (project: string, board: string) => 'studio:camera:' + project + ':' + board;
+const panelKey = (project: string) => 'studio:panel:' + project + ':';
 const id = /^[a-z0-9_-]{1,80}$/i;
 const views = ['canvas', 'bible', 'gallery', 'ui-hud', 'anim-mocap', 'sounds', 'kanban', 'systems'];
+
+// Tabs can unmount independently. Save only deliberate width changes, so
+// fitting a smaller window does not replace the user's desktop layout.
+export function usePanelPreference(project: string | undefined, panel: string, fallback: number) {
+  const key = project && !isGuest ? panelKey(project) + panel : undefined;
+  const [preferred, set] = useState(() => {
+    if (key) {
+      try {
+        const n = Number(localStorage.getItem(key));
+        if (Number.isSafeInteger(n) && n > 0) return n;
+      } catch { /* Storage is optional. */ }
+    }
+    return 0;
+  });
+  const resize = (n: number) => {
+    set(n);
+    if (!key) return;
+    try {
+      if (n) localStorage.setItem(key, String(n));
+      else localStorage.removeItem(key);
+    } catch { /* Keep resizing available in this tab. */ }
+  };
+  return [preferred || fallback, resize, () => resize(0)] as const;
+}
 
 // Store navigation only. Never retain document text, permissions, media,
 // running games or a link that could perform an action on the next open.
@@ -84,7 +109,7 @@ export function resumeWorkspace({ id: project, plan }: Project) {
     rule: plan.rules.find((r) => r.id === query.get('rule'))?.id ?? null,
     task: plan.tasks?.find((t) => t.id === query.get('task'))?.id ?? '',
     sound: events.find((key) => key === query.get('sound')) ?? 'talk',
-    width: width >= 302 && width <= 520 ? width : 372,
+    width: Number.isSafeInteger(width) && width >= 302 ? width : 372,
   };
 }
 
@@ -162,6 +187,6 @@ export function forgetWorkspace(project: string) {
     for (const k of [viewKey(project), 'studio:chat:' + project, 'studio:bible-panes:' + project])
       localStorage.removeItem(k);
     for (const k of Object.keys(localStorage))
-      if (k.startsWith(boardKey(project, ''))) localStorage.removeItem(k);
+      if (k.startsWith(boardKey(project, '')) || k.startsWith(panelKey(project))) localStorage.removeItem(k);
   } catch {}
 }

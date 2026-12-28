@@ -182,7 +182,7 @@
   color: var(--bn-accent);
   box-shadow: none;
 }
-.bp-grid[data-many='true'] [data-bible-pane] {
+[data-bible-pane] {
   container: bible-pane / size;
 }
 .bp-grid[data-many='true'] article[data-bible] {
@@ -320,6 +320,13 @@
   }
 }
 @container bible-pane (max-width: 490px) {
+  .bp-body article[data-bible][data-doc-view='doc'] {
+    padding: 12px 26px 24px 18px;
+  }
+  .bp-body [data-bible][data-docked='false'] .bm-header h1 {
+    font-size: 24px;
+    line-height: 1.25;
+  }
   .bp-title button,
   .bp-title .bm-modes button {
     width: 22px;
@@ -331,10 +338,10 @@
   .bp-title label > svg:first-child {
     display: none;
   }
-  .bp-grid[data-many='true'] [data-bible-toolbar] > div button {
+  .bp-body [data-bible-toolbar] > div button {
     padding-inline: 3px;
   }
-  .bp-grid[data-many='true'] [data-bible-toolbar] > div > span {
+  .bp-body [data-bible-toolbar] > div > span {
     display: none;
   }
   .bp-grid[data-many='true'] .bp-body .bn-page-tags .dt-pill {

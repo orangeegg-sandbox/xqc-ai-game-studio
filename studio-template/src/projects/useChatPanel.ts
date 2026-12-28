@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { matchShortcut } from './shortcuts';
-
-const widePanel = '(min-width: 830px)';
+import { dividerWidth, panelRange } from '../components/ResizeHandle';
+import { usePanelPreference } from './workspaceLocation';
 
 // A detached panel keeps its React root. All focus, layout and shortcut
 // checks must use the window currently hosting the editor.
@@ -10,6 +10,7 @@ export function useChatPanel({
   maximized,
   showChat,
   guest,
+  project,
   thread,
   host,
 }: {
@@ -17,6 +18,7 @@ export function useChatPanel({
   maximized: boolean;
   showChat: (view: 'dock' | 'panel') => void;
   guest: boolean;
+  project: string;
   thread: string;
   host: Window;
 }) {
@@ -25,9 +27,13 @@ export function useChatPanel({
   const list = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [atBottom, stick] = useState(true);
-  const [wide, setWide] = useState(() => host.matchMedia(widePanel).matches);
+  const [width, setWidth] = useState(host.innerWidth);
+  const wide = width >= 830;
   const [collapsed, collapse] = useState(false);
   const sidebar = maximized && !guest && wide && !collapsed;
+  const [preferred, resizeRail, resetRail] = usePanelPreference(project, 'history',
+    Math.max(236, Math.min(294, width * 0.2)));
+  const rail = panelRange(preferred, 212, width - dividerWidth - 376);
   const anchor = useRef<{ node: HTMLElement; offset: number } | null>(null);
 
   function scrollDown() {
@@ -78,7 +84,7 @@ export function useChatPanel({
       log.scrollTop +=
         prior.node.getBoundingClientRect().top - log.getBoundingClientRect().top - prior.offset;
     } else if (following.current) log.scrollTop = log.scrollHeight;
-  }, [open, maximized, sidebar]);
+  }, [open, maximized, sidebar, rail.width]);
 
   useEffect(() => {
     if (!open) return;
@@ -88,15 +94,14 @@ export function useChatPanel({
       trackPosition();
     });
     if (log) observer.observe(log);
-    const media = host.matchMedia(widePanel);
     const resize = () => {
       rememberPosition();
-      setWide(media.matches);
+      setWidth(host.innerWidth);
     };
-    setWide(media.matches);
-    media.addEventListener('change', resize);
+    setWidth(host.innerWidth);
+    host.addEventListener('resize', resize);
     return () => {
-      media.removeEventListener('change', resize);
+      host.removeEventListener('resize', resize);
       observer.disconnect();
     };
   }, [open,host]);
@@ -168,6 +173,9 @@ export function useChatPanel({
     frame,
     toggle,
     sidebar,
+    rail,
+    resizeRail,
+    resetRail,
     toggleSidebar,
     canToggleSidebar: maximized && !guest && wide,
     list,

@@ -379,7 +379,6 @@
 .cx-inspector {
   display: flex;
   flex-direction: column;
-  width: min(314px, 94vw);
   flex: none;
   background: var(--paper);
   border-left: 1px solid var(--line);

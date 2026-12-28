@@ -161,7 +161,6 @@ main[data-chat-panel] {
   background: var(--wash);
 }
 .ch-rail {
-  width: clamp(236px, 20vw, 294px);
   background: var(--wash);
   border-right: 1px solid var(--line);
   padding: 0 12px 12px;

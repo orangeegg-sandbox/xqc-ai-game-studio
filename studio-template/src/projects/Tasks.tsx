@@ -25,7 +25,8 @@ import { uid, type Task, type TaskTarget, type TaskIntent, type Plan, type ChatT
 import type { Workspace } from './workspace';
 import type { StudioTab } from '../components/TopBar';
 import type { DrawerQueueItem } from '../components/ReviewQueueDrawer';
-import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import { dividerWidth, panelRange, ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import { usePanelPreference } from './workspaceLocation';
 import { AudienceToggle } from './DesignAccess';
 import { useItemMenu } from './ItemMenu';
 import './tasks.css';
@@ -345,8 +346,9 @@ function Linked({ link, w, go }: { link: TaskTarget; w: Workspace; go: Nav }) {
 }
 export default function Tasks({ w, darkMode, dock, closeDocks, navigate, discuss }: Props) {
   const ui = useText();
-  const [box, width] = usePanelWidth(),
-    [rail, size] = useState(318);
+  const [box, width] = usePanelWidth();
+  const [rail, size, resetRail] = usePanelPreference(w.id, 'taskDetails', 318);
+  const details = panelRange(rail, 280, width - 520 - dividerWidth);
   const [drag, drop] = useState(''),
     [remove, confirm] = useState(false);
   const tasks = w.plan.tasks ?? [];
@@ -553,15 +555,14 @@ export default function Tasks({ w, darkMode, dock, closeDocks, navigate, discuss
           {width > 1000 && (
             <ResizeHandle
               side="left"
-              width={rail}
-              minWidth={280}
-              maxWidth={390}
+              {...details}
               darkMode={darkMode}
               onResize={size}
+              onReset={resetRail}
               ariaLabel={ui('Resize task details')}
             />
           )}
-          <aside className="tk-detail" style={{ width: width > 1000 ? rail : 276 }}>
+          <aside className="tk-detail" style={{ width: width > 1000 ? details.width : 276 }}>
             <header className="sf-line">
               <b>{ui('Task details')}</b>
               <AudienceToggle w={w} id={current.id} compact />

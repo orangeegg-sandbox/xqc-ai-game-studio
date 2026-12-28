@@ -27,7 +27,8 @@ import {
   Undo2,
 } from 'lucide-react';
 import { layoutLimit, filled, hudDesign, hudWidths } from '../../projects/hud.mjs';
-import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import { ResizeHandle, sidePanels, usePanelWidth } from '../components/ResizeHandle';
+import { usePanelPreference } from './workspaceLocation';
 import { useText } from '../language';
 import {
   download,
@@ -65,8 +66,8 @@ const layoutFile = (design: GameLayout) =>
 export default function GameUI({ local: w, darkMode }: Props) {
   const ui = useText();
   const [container, space] = usePanelWidth();
-  const [rail, setRail] = useState(206);
-  const [right, setRight] = useState(284);
+  const [rail, setRail, resetRail] = usePanelPreference(w.id, 'screens', 206);
+  const [right, setRight, resetRight] = usePanelPreference(w.id, 'screenDetails', 284);
   const [collapsed, collapse] = useState(false);
   const [tab, showTab] = useState<'screens' | 'layers'>('screens');
   const chosen = w.hudLayer,
@@ -100,6 +101,8 @@ export default function GameUI({ local: w, darkMode }: Props) {
   const stageOnly = focus || play;
   const small = space < 1110;
   const sideOpen = !stageOnly && !collapsed && !small;
+  const panels = sidePanels(space, 460,
+    sideOpen ? {width:rail, min:188} : undefined, {width:right, min:262});
   const editable = !original && !play && !busy;
   const screenName = (name: HudScreen) => ui(screenInfo[name].name);
   const review = w.plan.reviews.find((r) => r.hudScreen === view);
@@ -286,7 +289,7 @@ export default function GameUI({ local: w, darkMode }: Props) {
     />
   );
   const list = (
-    <aside className="gu-rail" style={{ width: rail }} aria-label={ui('UI screens')}>
+    <aside className="gu-rail" style={{ width: sideOpen ? panels.left.width : 206 }} aria-label={ui('UI screens')}>
       <div className="gu-rail-head">
         <div className="gu-segments">
           <button aria-pressed={tab === 'screens'} onClick={() => showTab('screens')}>
@@ -363,9 +366,8 @@ export default function GameUI({ local: w, darkMode }: Props) {
             {list}
             <ResizeHandle
               side="right"
-              width={rail}
-              minWidth={188}
-              maxWidth={280}
+              {...panels.left}
+              onReset={resetRail}
               darkMode={darkMode}
               onResize={setRail}
               ariaLabel={ui('Resize screens sidebar')}
@@ -617,15 +619,14 @@ export default function GameUI({ local: w, darkMode }: Props) {
             {!small && (
               <ResizeHandle
                 side="left"
-                width={right}
-                minWidth={262}
-                maxWidth={355}
+                {...panels.right}
                 onResize={setRight}
+                onReset={resetRight}
                 darkMode={darkMode}
                 ariaLabel={ui('Resize UI direction panel')}
               />
             )}
-            <div className="gu-right" style={{ width: small ? 252 : right }}>
+            <div className="gu-right" style={{ width: small ? 252 : panels.right.width }}>
               <div className="gu-apply">
                 <button
                   className="sf-btn primary"

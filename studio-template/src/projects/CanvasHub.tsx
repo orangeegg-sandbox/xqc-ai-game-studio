@@ -29,7 +29,9 @@ import { boardKinds, objectInfo } from '../../projects/objects.mjs';
 import { useText } from '../language';
 import { Dialog, Field } from './ui';
 import { uid, type BoardType, type Board } from './api';
-import { ResizeHandle } from '../components/ResizeHandle';
+import { dividerWidth, panelRange, ResizeHandle } from '../components/ResizeHandle';
+import { usePanelPreference } from './workspaceLocation';
+import { minPaneWidth } from './paneLayout';
 import type { DesignProps } from './Planning';
 import { BoardPlayer, TimeEditor } from './BoardPlayer';
 import { BoardTree, ParentChoice } from './BoardTree';
@@ -73,12 +75,13 @@ export function CanvasNav({
   const [tag, filterTag] = useState('');
   const chosenTag = w.plan.tags?.find((t) => t.id === tag);
   const [narrow, shrink] = useState(false);
-  const [size, resize] = useState(224);
+  const [size, resize, reset] = usePanelPreference(w.id, 'boards', 224);
   const [show, setShow] = useState(false);
   const [more, expand] = useState<boolean>();
   const compact = width < 980 || narrow;
   const drawer = compact && show;
   const full = !compact || drawer;
+  const rail = panelRange(size, 185, drawer ? width - 32 : width - minPaneWidth - dividerWidth);
   const p = w.plan;
   const present = {
     story: p.scenes.length > 0,
@@ -122,7 +125,7 @@ export function CanvasNav({
       )}
       <aside
         className={'workbench cx-rail' + (full ? '' : ' cx-mini') + (drawer ? ' cx-pop' : '')}
-        style={{ width: full ? size : 44 }}
+        style={{ width: full ? rail.width : 44 }}
         aria-label={ui('Canvas navigation')}
       >
         <header className="sf-line spread">
@@ -272,10 +275,9 @@ export function CanvasNav({
       {full && !drawer && (
         <ResizeHandle
           side="right"
-          width={size}
-          minWidth={185}
-          maxWidth={330}
+          {...rail}
           onResize={resize}
+          onReset={reset}
           darkMode={dark}
           ariaLabel={ui('Resize boards sidebar')}
         />

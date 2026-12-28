@@ -185,6 +185,17 @@
         localStorage.setItem('test:expects-draft','1');
       }
     }
+    const grip = await wait('chat resize handle', () => find('[aria-label="Resize Studio chat"]'));
+    const maximum = Number(grip.getAttribute('aria-valuemax'));
+    if (innerWidth >= 1000) assert(maximum > 520, 'Chat still has the old fixed width limit');
+    if (again) {
+      const saved = Number(localStorage.getItem('test:chat-width'));
+      await wait('restored dock width', () => find('.project-chat').offsetWidth === Math.min(maximum, saved));
+    }
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+    await wait('expanded Chat', () => find('.project-chat').offsetWidth === maximum);
+    assert(box === find('.ct-draft [role=textbox]'), 'Expanding Chat remounted the composer');
+    if (!guest) localStorage.setItem('test:chat-width', String(maximum));
     await click('Maximize chat', '.sf-chat');
     const panel = await wait('maximized chat', () => find('.ct-window[data-maximized=true]'));
     const bounds = panel.getBoundingClientRect();
@@ -211,6 +222,7 @@
       (await wait('return Chat to Studio', () => button('Restore chat to side', other))).click();
     }
     await wait('docked chat', () => find('.ct-window[data-maximized=false]'));
+    await wait('original dock width', () => find('.project-chat').offsetWidth === maximum);
     assert(box === find('.ct-draft [role=textbox]') && box.textContent === draft,
       'Resizing Chat lost the draft or replaced its editor');
     await click('Close chat', '.sf-chat');

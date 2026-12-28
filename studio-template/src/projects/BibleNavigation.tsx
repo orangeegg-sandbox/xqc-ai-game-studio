@@ -615,12 +615,14 @@ export function MoveDocument({ book, id, close }: { book: Book; id: string; clos
 }
 
 export function DocumentInspector({
+  width,
   book,
   map,
   section,
   jump,
   close,
 }: {
+  width: number;
   book: Book;
   map: boolean;
   section: string;
@@ -670,7 +672,7 @@ export function DocumentInspector({
     );
   }
   return (
-    <aside className="bn-inspector" aria-label={ui('Document inspector')}>
+    <aside className="bn-inspector" style={{ width }} aria-label={ui('Document inspector')}>
       <div className="bn-label">
         <span>{ui('Inspector')}</span>
         <button aria-label={ui('Collapse inspector')} title={ui('Collapse inspector')} onClick={close}>

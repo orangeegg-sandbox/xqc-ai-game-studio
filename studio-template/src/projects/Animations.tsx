@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { tagNames } from '../../projects/sprite-sheet.mjs';
 import { useText } from '../language';
-import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import { dividerWidth, panelRange, ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import { usePanelPreference } from './workspaceLocation';
 import { Frame } from './Characters';
 import { type Character, type Version } from './CharacterDraft';
 import { HudStage } from './HudStage';
@@ -143,8 +144,9 @@ function Timeline({
 }: Props & { actor: Character; version: Version }) {
   const ui = useText();
   const [container, space] = usePanelWidth();
-  const [rail, setRail] = useState(285),
-    [mode, setMode] = useState<'sprite' | 'game' | 'compare'>('sprite');
+  const [rail, setRail, resetRail] = usePanelPreference(w.id, 'timeline', 285);
+  const inspector = panelRange(rail, 256, space - 620 - dividerWidth);
+  const [mode, setMode] = useState<'sprite' | 'game' | 'compare'>('sprite');
   const [ghost, onion] = useState(false),
     [rate, speed] = useState(1);
   const [playing, play] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -464,15 +466,14 @@ function Timeline({
         {!small && (
           <ResizeHandle
             side="left"
-            width={rail}
-            minWidth={256}
-            maxWidth={385}
+            {...inspector}
             onResize={setRail}
+            onReset={resetRail}
             darkMode={darkMode}
             ariaLabel={ui('Resize animation panel')}
           />
         )}
-        <aside className="an-side" style={{ width: small ? 242 : rail }}>
+        <aside className="an-side" style={{ width: small ? 242 : inspector.width }}>
           <div className="an-header sf-line">
             <Film />
             <h2>{ui('Sprite animation')}</h2>

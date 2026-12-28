@@ -10,7 +10,8 @@ import {
   type NormalizedStudioDataset,
 } from './utils/studioAdapters';
 import {chatTarget, type Workspace } from './projects/workspace';
-import { useRememberWorkspace } from './projects/workspaceLocation';
+import { usePanelPreference, useRememberWorkspace } from './projects/workspaceLocation';
+import { minPaneWidth } from './projects/paneLayout';
 import GettingStarted,{FirstSteps} from './projects/GettingStarted';
 import { WorkspaceReferences, linkSelection } from './projects/WorkspaceReferences';
 import { LocalReview, Overview, ProjectPicker, SaveIssue } from './projects/ProjectTools';
@@ -33,7 +34,7 @@ import { TopBar, type StudioTab } from './components/TopBar';
 import type { DrawerQueueItem } from './components/ReviewQueueDrawer';
 import { HelpModal, AskCodexPopover } from './components/HelpAndAskModals';
 import { MediaLightbox } from './components/MediaLightbox';
-import { ResizeHandle, usePanelWidth } from './components/ResizeHandle';
+import { dividerWidth, panelRange, ResizeHandle, usePanelWidth } from './components/ResizeHandle';
 import { matchShortcut, type Shortcut } from './projects/shortcuts';
 import { ChatSurface, useChatWindow } from './projects/ChatWindow';
 import { WorkspaceGuard } from './projects/WorkspaceGuard';
@@ -295,7 +296,8 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     returnToChatButton.current = false;
     document.getElementById('studio-chat-toggle')?.focus({ preventScroll: true });
   }, [local?.chat]);
-  const [bibleDrawerWidth, setBibleDrawerWidth] = useState<number>(500);
+  const [bibleDrawerWidth, setBibleDrawerWidth, resetBibleDrawer] = usePanelPreference(local?.id, 'bible', 500);
+  const [queueWidth, setQueueWidth, resetQueue] = usePanelPreference(local?.id, 'queue', 420);
   const [tourOpenNonce, setTourOpenNonce] = useState<number>(0);
   const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
   const [infoToast, setInfoToast] = useState<string | null>(null);
@@ -339,6 +341,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   const tasksOpen = !!local && activeTab === 'kanban';
   const [mainRef, mainWidth] = usePanelWidth();
   const [inspecting, showInspector] = useState(false);
+  const [inspectorWidth, setInspectorWidth, resetInspector] = usePanelPreference(local?.id, 'inspector', 314);
   const [assessment, assess] = useState<Report>();
   const fullReport = !!local && activeTab === 'systems' && local.storyMode === 'intelligence' && !reviewing;
   const returnView = useRef<{tab: StudioTab; mode?: string; review?: string}>({tab: 'canvas'});
@@ -360,7 +363,6 @@ export default function App({local,startupError}:{local?:Workspace; startupError
     return () => window.clearTimeout(tick);
   }, [local?.contextPlan, local?.project.connection?.hud]);
   const docked = bibleDrawerOpen || queueDrawerOpen || !!local?.chat || inspecting;
-  const dockSize = inspecting ? 314 : bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? 420 : chatWidth;
   // Inspectors in the remaining sample tabs own their internal layout. Keep
   // them at their natural width behind the active drawer on smaller screens.
   const planning =
@@ -369,11 +371,15 @@ export default function App({local,startupError}:{local?:Workspace; startupError
   // the work surface. Keep them usable beside Chat on laptop-sized windows.
   const compactEditor = local && ((uiOpen && !liveLayout) || (spritesOpen && local.assetLibrary) ||
     (soundsOpen && !local.usesSoundMix) || (motionOpen && local.usesClips));
-  const focusDrawer = !!(local?.chat && mainWidth && mainWidth <= 690) ||
-    docked &&
-    !reviewing &&
-    mainWidth - dockSize < (compactEditor ? 520 : uiOpen || motionOpen || soundsOpen || planning ? 740 : 1050) &&
-    (inspecting&&mainWidth<910||planning || ['gallery', '3d-inspect', 'anim-mocap', 'sounds', 'ui-hud'].includes(activeTab));
+  const needsRoom = !reviewing && (planning || ['gallery', '3d-inspect', 'anim-mocap', 'sounds', 'ui-hud'].includes(activeTab));
+  const editorMin = !needsRoom ? minPaneWidth : compactEditor ? 520 : uiOpen || motionOpen || soundsOpen || planning ? 740 : 1050;
+  const dockMin = inspecting ? 250 : bibleDrawerOpen ? 380 : queueDrawerOpen ? 340 : 306;
+  // The viewport determines when a panel must overlay the workspace. A drag
+  // should never make the editor disappear halfway through the gesture.
+  const focusDrawer = docked && (mainWidth <= 690 || mainWidth < editorMin + dividerWidth + dockMin);
+  const preferred = inspecting ? inspectorWidth : bibleDrawerOpen ? bibleDrawerWidth : queueDrawerOpen ? queueWidth : chatWidth;
+  const dock = panelRange(preferred, dockMin, mainWidth - dividerWidth - (focusDrawer ? 24 : editorMin));
+  const dockSize = dividerWidth + dock.width;
   const closeDocks = () => {
     showInspector(false);
     setBibleDrawerOpen(false);
@@ -1413,22 +1419,23 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         )}
         {local && (
           <>
-            {inspecting && (
-              <Inspector w={local} tab={activeTab} report={assessment} navigate={navigate}
+            {inspecting && <>
+              <ResizeHandle side="left" {...dock} onResize={setInspectorWidth} onReset={resetInspector}
+                darkMode={darkMode} ariaLabel={ui('Resize selection inspector')} />
+              <Inspector width={dock.width} w={local} tab={activeTab} report={assessment} navigate={navigate}
                 close={() => showInspector(false)} analyze={analyze} chat={() => openChat(true)} />
-            )}
+            </>}
             {local.chat && !local.chatPanel && (
               <ResizeHandle
                 side="left"
-                width={chatWidth}
-                minWidth={302}
-                maxWidth={520}
+                {...dock}
                 onResize={setChatWidth}
+                onReset={() => setChatWidth(372)}
                 darkMode={darkMode}
                 ariaLabel={ui('Resize Studio chat')}
               />
             )}
-            <ChatSurface popup={separate.popup} visible={chatVisible} width={chatWidth}>
+            <ChatSurface popup={separate.popup} visible={chatVisible} width={dock.width}>
               <WorkspaceGuard w={local} view={!chatVisible?'closed':local.chatPanel||separate.popup?'panel':'dock'}
                 close={()=>{if(separate.popup)separate.restore();local.showChat(false)}}>
               <OnFirstOpen open={chatVisible}>
@@ -1497,16 +1504,15 @@ export default function App({local,startupError}:{local?:Workspace; startupError
           <div className="flex h-full shrink-0">
             <ResizeHandle
               side="left"
-              width={bibleDrawerWidth}
-              minWidth={380}
-              maxWidth={760}
+              {...dock}
               onResize={setBibleDrawerWidth}
+              onReset={resetBibleDrawer}
               darkMode={darkMode}
               ariaLabel={ui('Resize Game Bible drawer')}
             />
             <div
-              style={{ width: bibleDrawerWidth }}
-              className={`max-w-[58vw] shrink-0 h-full flex flex-col border-l shadow-xl overflow-hidden ${
+              style={{ width: dock.width }}
+              className={`shrink-0 h-full flex flex-col border-l shadow-xl overflow-hidden ${
                 darkMode ? 'bg-slate-950 border-slate-700' : 'bg-white border-slate-200'
               }`}
             >
@@ -1538,6 +1544,9 @@ export default function App({local,startupError}:{local?:Workspace; startupError
         {/* Docked Push-Aside Review Queue Panel (No Backdrop Blur!) */}
         <OnFirstOpen open={queueDrawerOpen}>
         <ReviewQueueDrawer
+          panel={dock}
+          onResize={setQueueWidth}
+          onReset={resetQueue}
           privateProject={!!local}
           saveTasks={local?saveQueue:undefined}
           open={queueDrawerOpen}

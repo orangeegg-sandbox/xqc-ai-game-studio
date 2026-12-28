@@ -150,6 +150,7 @@ export const ChatHistory = memo(function ChatHistory({
   project,
   disabled,
   sidebar,
+  width,
   running,
 }: {
   history: ReturnType<typeof useChatHistory>;
@@ -158,6 +159,7 @@ export const ChatHistory = memo(function ChatHistory({
   project: string;
   disabled: boolean;
   sidebar: boolean;
+  width: number;
   running?: string;
 }) {
   const { ui, language } = useLanguage();
@@ -300,7 +302,7 @@ export const ChatHistory = memo(function ChatHistory({
   // Both presentations use the same query, per-project permissions and edit
   // revision. Opening the full catalogue keeps the rail in place behind it.
   const rail = sidebar && (
-    <nav className="ch-rail" aria-label={ui('Project chats')}>
+    <nav className="ch-rail" style={{ width }} aria-label={ui('Project chats')}>
       <div className="ch-project" title={project}>
         <FolderOpen />
         <strong>{project}</strong>

@@ -141,7 +141,27 @@ await fixture(
       const win = page.waitForEvent('popup');
       await click(page, 'Open Chat in a separate window');
       const child = await win;
+      // The divider belongs to the popup's document, which can be larger
+      // than Studio and can cross the compact sidebar breakpoint separately.
+      await child.setViewportSize({ width: 1600, height: 790 });
+      const grip = child.getByRole('separator', { name: 'Resize chat history' });
+      const rail = child.locator('.ch-rail');
+      await grip.waitFor();
+      await child.waitForFunction(() => document.querySelector('.ch-rail')?.clientWidth >= 290);
+      const box = await grip.boundingBox();
+      await child.mouse.move(box.x + 3, box.y + 40);
+      await child.mouse.down();
+      await child.mouse.move(box.x + 433, box.y + 40, {steps:5});
+      await child.mouse.up();
+      const railWidth = (width) => child.waitForFunction(
+        (expected) => document.querySelector('.ch-rail')?.offsetWidth === expected, width,
+      );
+      await railWidth(724);
+      await child.setViewportSize({ width: 850, height: 790 });
+      await railWidth(467);
+      await fit(child);
       await child.setViewportSize({ width: 740, height: 790 });
+      await rail.waitFor({state:'hidden'});
       await restored(child);
       assert.equal(await page.locator('.sf-chat').count(), 0);
       assert.equal(await page.locator('[data-workspace-view]').evaluate((el) => el.inert), false);

@@ -520,8 +520,7 @@
 }
 .project-chat {
   flex-shrink: 0;
-  max-width: 38vw;
-  min-width: min(90vw, 306px);
+  min-width: 0;
   background: var(--paper);
 }
 .project-chat .sf-chat {
@@ -646,10 +645,6 @@
    stays inside main even when a narrow window needs an overlay. */
 @media (max-width: 690px) {
   .project-chat {
-    position: absolute;
-    inset: 0 0 0 auto;
-    z-index: 40;
-    max-width: 92vw;
     box-shadow: -6px 0 26px #10203020;
   }
 }

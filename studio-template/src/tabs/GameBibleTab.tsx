@@ -44,7 +44,9 @@ import type {
   StudioSimulationDataset,
 } from '../types/studio';
 import type { StudioTab } from '../components/TopBar';
-import { ResizeHandle } from '../components/ResizeHandle';
+import { ResizeHandle, sidePanels, usePanelWidth } from '../components/ResizeHandle';
+import { usePanelPreference } from '../projects/workspaceLocation';
+import { minPaneWidth } from '../projects/paneLayout';
 import { InlineMediaPrompt } from '../components/InlineMediaPrompt';
 import { openMediaLightbox } from '../components/MediaLightbox';
 import { pastePlainText } from '../utils/pastePlainText';
@@ -872,6 +874,7 @@ const EditableRichText: React.FC<EditableRichTextProps> = ({
 function useBibleWorkspace({
   dataset,
   local,
+  darkMode,
   hideDirection,
   activeGame,
   dockedMode = false,
@@ -928,15 +931,17 @@ function useBibleWorkspace({
   const [dockedIndexOpen, setDockedIndexOpen] = useState(false);
   const [directionOpen, setFullChatOpen] = useState(!local);
   const fullChatOpen = !current.map && directionOpen && !local?.chat && !hideDirection;
-  const container = useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = useState(dockedMode);
+  const [container, space] = usePanelWidth();
+  const compact = dockedMode || space < 1070;
   const [collapsed, collapseInspector] = useState(false);
   const [overlay, showOverlay] = useState(false);
-  const [tocWidth, setTocWidth] = useState(local ? 254 : 224);
+  const [tocWidth, setTocWidth, resetToc] = usePanelPreference(local?.id, 'documents', local ? 254 : 224);
+  const [inspectorWidth, setInspectorWidth, resetInspector] = usePanelPreference(local?.id, 'documentInspector', 266);
+  const [directionWidth, setDirectionWidth, resetDirection] = usePanelPreference(local?.id, 'direction', 380);
   // Keep the user's preferred rail on wide windows. When Chat leaves less
   // than one writing column, show the tree on demand above the page.
   const [railCollapsed, collapseRail] = useState(false);
-  const [floatingIndex, floatIndex] = useState(false);
+  const floatingIndex = !!local && !dockedMode && space < 702;
   const [indexOpen, showIndex] = useState(false);
   const tocCollapsed = floatingIndex ? !indexOpen : railCollapsed;
   const setTocCollapsed = (folded: boolean) => {
@@ -944,15 +949,6 @@ function useBibleWorkspace({
     else collapseRail(folded);
   };
   const narrow = compact || multiple;
-  useLayoutEffect(() => {
-    if (!container.current) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setCompact(dockedMode || entry.contentRect.width < 1070);
-      floatIndex(!!local && !dockedMode && entry.contentRect.width < 702);
-    });
-    observer.observe(container.current);
-    return () => observer.disconnect();
-  }, [dockedMode, !!local]);
   useEffect(() => showIndex(false), [floatingIndex, current.doc, current.id]);
   useEffect(() => {
     showOverlay(false);
@@ -961,6 +957,13 @@ function useBibleWorkspace({
     if (multiple) setFullChatOpen(false);
   }, [multiple, current.id]);
   const inspectorVisible = !fullChatOpen && (narrow ? overlay : !collapsed);
+  // Reserve one writing column. Split panes already scroll within that space.
+  const { left: toc, right: tools, center: editorWidth } = sidePanels(
+    space, minPaneWidth,
+    !dockedMode && !tocCollapsed && !floatingIndex ? { width: tocWidth, min: 192 } : undefined,
+    fullChatOpen ? { width: directionWidth, min: 300 } :
+      inspectorVisible && !narrow ? { width: inspectorWidth, min: 206 } : undefined,
+  );
   const closeInspector = () => (narrow ? showOverlay(false) : collapseInspector(true));
   const edit = local?.edit;
   const open = (id: string) => {
@@ -1081,7 +1084,16 @@ function useBibleWorkspace({
   const inspector = inspectorVisible && (
     <>
       {narrow && <button className="bn-shade" aria-label={ui('Close')} onClick={closeInspector} />}
+      {!narrow && <ResizeHandle
+        side="left"
+        {...tools}
+        onResize={setInspectorWidth}
+        onReset={resetInspector}
+        darkMode={darkMode}
+        ariaLabel={ui('Resize document inspector')}
+      />}
       <DocumentInspector
+        width={narrow ? inspectorWidth : tools.width}
         book={book}
         section={activeSectionId}
         map={current.map}
@@ -1120,8 +1132,14 @@ function useBibleWorkspace({
     tocCollapsed,
     setTocCollapsed,
     floatingIndex,
+    editorWidth,
+    toc,
     tocWidth,
     setTocWidth,
+    resetToc,
+    tools,
+    setDirectionWidth,
+    resetDirection,
     handleCreateNewDoc,
     activeSectionId,
   };
@@ -1143,8 +1161,10 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
     tocCollapsed,
     setTocCollapsed,
     floatingIndex,
+    toc,
     tocWidth,
     setTocWidth,
+    resetToc,
     handleCreateNewDoc,
     activeSectionId,
   } = workspace;
@@ -1181,7 +1201,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
           {floatingIndex && <button type="button" className="bn-shade" aria-label={ui('Close')} onClick={() => setTocCollapsed(true)} />}
           <aside
             aria-label={ui('Game Bible table of contents')}
-            style={{ width: tocWidth }}
+            style={{ width: floatingIndex ? tocWidth : toc.width }}
             className="bn-sidebar"
             data-overlay={floatingIndex || undefined}
           >
@@ -1203,10 +1223,9 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
           </aside>
           {!floatingIndex && <ResizeHandle
             side="right"
-            width={tocWidth}
-            minWidth={192}
-            maxWidth={380}
+            {...toc}
             onResize={setTocWidth}
+            onReset={resetToc}
             darkMode={darkMode}
             ariaLabel={ui('Resize Game Bible table of contents')}
           />}
@@ -1244,10 +1263,9 @@ function BibleEditor({
   const setViewMode = (view: 'map' | 'doc') => update(pane.id, () => ({ map: view === 'map' }));
   const mapView = useMapView();
   const fullChatOpen = workspace.fullChatOpen && active;
-  const [aiPanelWidth, setAiPanelWidth] = useState(380);
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
   const [actionSection, setActionSection] = useState('');
-  const compactActions = multiple || workspace.floatingIndex;
+  const compactActions = multiple || workspace.floatingIndex || (!dockedMode && workspace.editorWidth < 640);
   const [dockedChatOpen, setDockedChatOpen] = useState(false);
   const [noteSectionId, setNoteSectionId] = useState(activeSectionId);
   const [hoveredTickId, setHoveredTickId] = useState<string | null>(null);
@@ -3916,10 +3934,9 @@ function BibleEditor({
       <>
       <ResizeHandle
         side="left"
-        width={aiPanelWidth}
-        minWidth={300}
-        maxWidth={540}
-        onResize={setAiPanelWidth}
+        {...workspace.tools}
+        onResize={workspace.setDirectionWidth}
+        onReset={workspace.resetDirection}
         darkMode={darkMode}
         ariaLabel={ui('Resize AI Direction panel')}
       />
@@ -3927,7 +3944,7 @@ function BibleEditor({
       {/* PANE 3: Dedicated Collapsible AI Direction Chat Panel */}
       <aside
         aria-label={ui('AI Direction chat panel')}
-        style={{ width: aiPanelWidth }}
+        style={{ width: workspace.tools.width }}
         className={`shrink-0 h-full border-l flex flex-col overflow-hidden ${panelBg}`}
       >
         {/* Panel Header */}

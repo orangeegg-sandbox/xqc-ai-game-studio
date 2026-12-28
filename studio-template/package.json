@@ -59,6 +59,7 @@
     "check:project-archive": "node scripts/check-project-archive.mjs",
     "check:studio-ux": "node scripts/check-studio-ux.mjs",
     "check:workspace-controls": "node scripts/check-workspace-controls.mjs",
+    "check:panel-widths": "node scripts/check-panel-widths.mjs",
     "check:workspace-media": "node scripts/check-workspace-media.mjs",
     "check:document-graph": "node scripts/check-document-graph.mjs",
     "check:bible-panes": "node scripts/check-bible-panes.mjs",

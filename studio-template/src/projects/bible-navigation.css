@@ -43,7 +43,6 @@
 }
 .bn-sidebar {
   border-right: 1px solid var(--bn-line);
-  max-width: 44%;
 }
 .bn-sidebar[data-overlay] {
   position: absolute;
@@ -54,7 +53,6 @@
 }
 .bn-inspector {
   border-left: 1px solid var(--bn-line);
-  width: 266px;
   display: flex;
   flex-direction: column;
 }

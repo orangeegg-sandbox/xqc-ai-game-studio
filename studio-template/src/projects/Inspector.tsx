@@ -24,6 +24,7 @@ import { boardPath, openComments, progressNames } from '../../projects/board-dat
 import { CardPictures, StatusIcon } from './CardActivity';
 
 type Props = DesignProps & {
+  width: number;
   tab: StudioTab;
   report?: Report;
   close: () => void;
@@ -86,7 +87,7 @@ export function Inspector(props: Props) {
       );
     });
   return (
-    <aside className="workbench cx-inspector" aria-label={ui('Selection inspector')}>
+    <aside className="workbench cx-inspector" style={{ width: props.width }} aria-label={ui('Selection inspector')}>
       <div className="sf-line spread">
         <h3 className="sf-line">
           <Layers />

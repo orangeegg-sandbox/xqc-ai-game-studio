@@ -27,7 +27,8 @@ import {
 import { events, loops, sampleRate, encodeWav } from '../../projects/hotaru-audio.mjs';
 import { soundInfo, instruments, starterMix } from '../../projects/sounds.mjs';
 import { useText } from '../language';
-import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import { ResizeHandle, sidePanels, usePanelWidth } from '../components/ResizeHandle';
+import { usePanelPreference } from './workspaceLocation';
 import { Dialog, Field } from './ui';
 import { HudStage } from './HudStage';
 import { assetChoices } from './api';
@@ -100,8 +101,10 @@ function Slider({
 }
 export default function Sounds({ local: w, darkMode }: Props) {
   const ui = useText();
-  const [box, width] = usePanelWidth(),
-    [rail, resize] = useState(310);
+  const [box, width] = usePanelWidth();
+  const [filtersWidth, setFiltersWidth, resetFiltersWidth] = usePanelPreference(w.id, 'soundFilters', 202);
+  const [rail, resize, resetRail] = usePanelPreference(w.id, 'soundDetails', 310);
+  const panels = sidePanels(width, 536, {width:filtersWidth, min:184}, {width:rail, min:270});
   const [query, filter] = useState(''),
     [category, group] = useState(''),
     [place, locate] = useState('');
@@ -325,11 +328,14 @@ export default function Sounds({ local: w, darkMode }: Props) {
       />
       <div className="so-work" inert={busy}>
         {!compact && (
-          <aside className="so-rail">
+          <aside className="so-rail" style={{width:panels.left.width}}>
             <h3>{ui('Sounds')}</h3>
             {filters}
           </aside>
         )}
+        {!compact && <ResizeHandle side="right" {...panels.left}
+          onResize={setFiltersWidth} onReset={resetFiltersWidth}
+          darkMode={darkMode} ariaLabel={ui('Resize sounds sidebar')} />}
         <div className="so-main">
           <div className="so-top sf-line">
             {compact && (
@@ -437,15 +443,14 @@ export default function Sounds({ local: w, darkMode }: Props) {
         {!compact && (
           <ResizeHandle
             side="left"
-            width={rail}
-            minWidth={270}
-            maxWidth={390}
+            {...panels.right}
             onResize={resize}
+            onReset={resetRail}
             darkMode={darkMode}
             ariaLabel={ui('Resize sound panel')}
           />
         )}
-        <aside className="so-right" style={{ width: compact ? 260 : rail }}>
+        <aside className="so-right" style={{ width: compact ? 260 : panels.right.width }}>
           <div className="so-heading sf-line">
             <AudioLines />
             <h3>{ui(data.title)}</h3>

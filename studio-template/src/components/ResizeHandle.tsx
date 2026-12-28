@@ -15,6 +15,31 @@ export function usePanelWidth() {
   return [ref, width] as const;
 }
 
+// Widths are preferences. Constrain the rendered panel and the divider to
+// the same available space, leaving the preference intact across resizes.
+export const dividerWidth = 7;
+export function panelRange(preferred: number, minimum: number, available: number) {
+  const maxWidth = Math.max(0, Math.floor(available));
+  const minWidth = Math.min(minimum, maxWidth);
+  const width = Math.max(minWidth, Math.min(maxWidth, Math.round(preferred)));
+  return { width, minWidth, maxWidth };
+}
+
+// Each divider can use the remaining space beside the other panel. On a
+// smaller screen keep both minimums before restoring the preferred sizes.
+type Panel = { width: number; min: number };
+export function sidePanels(space: number, centerMin: number, left?: Panel, right?: Panel) {
+  const inner = Math.floor(space) - (left ? dividerWidth : 0) - (right ? dividerWidth : 0);
+  const room = Math.max(0, inner - centerMin);
+  const end = panelRange(right?.width ?? 0, right?.min ?? 0, room - (left?.min ?? 0));
+  const start = panelRange(left?.width ?? 0, left?.min ?? 0, room - end.width);
+  return {
+    left: start,
+    right: { ...end, maxWidth: room - start.width },
+    center: inner - start.width - end.width,
+  };
+}
+
 interface HorizontalResizeHandleProps {
   orientation?: 'horizontal';
   /** 'right' means dragging right increases width (for left sidebars); 'left' means dragging left increases width (for right panels/drawers). */
@@ -23,6 +48,7 @@ interface HorizontalResizeHandleProps {
   minWidth: number;
   maxWidth: number;
   onResize: (nextWidth: number) => void;
+  onReset?: () => void;
   darkMode?: boolean;
   ariaLabel?: string;
 }
@@ -151,47 +177,77 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = (props) => {
     );
   }
 
-  const { side, width, minWidth, maxWidth, onResize } = props;
+  const { side, width, minWidth, maxWidth, onResize, onReset } = props;
+  const direction = side === 'right' ? 1 : -1;
+  const limit = (value: number) => Math.max(minWidth, Math.min(maxWidth, Math.round(value)));
 
-  const handleMouseDown = (e: React.MouseEvent) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    const handle = e.currentTarget;
+    const host = handle.ownerDocument.defaultView;
+    if (!host) return;
     e.preventDefault();
     e.stopPropagation();
     activeCleanupRef.current?.();
-    startCoordRef.current = e.clientX;
-    startValueRef.current = width;
+    const { pointerId, clientX } = e;
+    const style = handle.ownerDocument.body.style;
+    const { cursor, userSelect } = style;
+    handle.setPointerCapture(pointerId);
+    style.cursor = 'col-resize';
+    style.userSelect = 'none';
     setDragging(true);
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
 
-    const onMove = (ev: MouseEvent) => {
-      const dx = ev.clientX - startCoordRef.current;
-      const delta = side === 'right' ? dx : -dx;
-      const next = Math.max(minWidth, Math.min(maxWidth, Math.round(startValueRef.current + delta)));
+    let next = width, applied = width, frame = 0;
+    const apply = () => {
+      frame = 0;
+      if (next === applied) return;
+      applied = next;
       onResize(next);
     };
-
-    const onUp = () => {
-      setDragging(false);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      activeCleanupRef.current = null;
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      next = limit(width + direction * (ev.clientX - clientX));
+      if (!frame) frame = host.requestAnimationFrame(apply);
     };
-
-    activeCleanupRef.current = onUp;
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    const finish = () => {
+      host.cancelAnimationFrame(frame);
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      handle.removeEventListener('lostpointercapture', end);
+      host.removeEventListener('blur', finish);
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+      style.cursor = cursor;
+      style.userSelect = userSelect;
+      activeCleanupRef.current = null;
+      setDragging(false);
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      finish();
+      apply();
+    };
+    activeCleanupRef.current = finish;
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    handle.addEventListener('lostpointercapture', end);
+    host.addEventListener('blur', finish);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      const dir = e.key === 'ArrowRight' ? 1 : -1;
-      const delta = (side === 'right' ? dir : -dir) * 16;
-      const next = Math.max(minWidth, Math.min(maxWidth, Math.round(width + delta)));
-      onResize(next);
+    const step = (e.shiftKey ? 1 : 16) * direction;
+    let next: number;
+    switch (e.key) {
+      case 'ArrowLeft': next = width - step; break;
+      case 'ArrowRight': next = width + step; break;
+      case 'Home': next = minWidth; break;
+      case 'End': next = maxWidth; break;
+      default: return;
     }
+    e.preventDefault();
+    e.stopPropagation();
+    onResize(limit(next));
   };
 
   return (
@@ -203,10 +259,12 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = (props) => {
       aria-valuenow={Math.round(width)}
       aria-valuemin={minWidth}
       aria-valuemax={maxWidth}
-      onMouseDown={handleMouseDown}
+      onPointerDown={handlePointerDown}
+      onDoubleClick={onReset}
       onKeyDown={handleKeyDown}
-      title={ui('Drag left or right to resize panel')}
-      className={`w-[7px] shrink-0 cursor-col-resize relative group flex items-center justify-center transition-colors select-none z-20 ${
+      style={{ width: dividerWidth, touchAction: 'none' }}
+      title={ui(onReset ? 'Drag to resize. Double-click to reset.' : 'Drag left or right to resize panel')}
+      className={`shrink-0 cursor-col-resize relative group flex items-center justify-center transition-colors select-none z-20 ${
         dragging
           ? darkMode
             ? 'bg-indigo-500/35'

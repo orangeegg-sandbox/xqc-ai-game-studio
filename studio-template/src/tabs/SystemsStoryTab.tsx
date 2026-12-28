@@ -25,7 +25,8 @@ import type { StudioTab } from '../components/TopBar';
 import type { AttachedMedia } from '../components/FloatingPromptBox';
 import { InlineMediaPrompt } from '../components/InlineMediaPrompt';
 import { openMediaLightbox } from '../components/MediaLightbox';
-import { ResizeHandle, usePanelWidth } from '../components/ResizeHandle';
+import { ResizeHandle, sidePanels, usePanelWidth } from '../components/ResizeHandle';
+import { usePanelPreference } from '../projects/workspaceLocation';
 
 type AddToReviewQueueFn = (entry: {
   targetId?: string;
@@ -665,8 +666,8 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
   const compact = width < 1180;
   useEffect(() => setSidebarOpen(undefined), [compact]);
   const sidebarOpen = sidebarChoice ?? (!local && !compact);
-  const [sidebarWidth, setSidebarWidth] = useState<number>(228);
-  const [rightPanelWidth, setRightPanelWidth] = useState<number>(360);
+  const [sidebarWidth, setSidebarWidth, resetSidebar] = usePanelPreference(local?.id, 'story', compact ? 196 : 228);
+  const [rightPanelWidth, setRightPanelWidth, resetRightPanel] = usePanelPreference(local?.id, 'storyDetails', compact ? 288 : 360);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sceneFilter, setSceneFilter] = useState<string>('all');
   const [catFilter, setCatFilter] = useState<SystemsCatFilter>('all');
@@ -1360,6 +1361,9 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
     (activeView === 'mechanics' && selectedRule !== null);
 
   const showRightColumn = (showSelectionCard || showQuickTips) && !local?.chat && width>=900 && (!compact||!sidebarOpen);
+  const panels = sidePanels(width, 440,
+    sidebarOpen ? { width: sidebarWidth, min: 180 } : undefined,
+    showRightColumn ? { width: rightPanelWidth, min: 288 } : undefined);
 
   // Dynamic board dimensions expanding smoothly when nodes are dragged or added
   const boardWidth = useMemo(
@@ -1509,7 +1513,7 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
         <>
         <aside
           aria-label={ui('Story and mechanics navigator')}
-          style={{ width: compact?Math.min(196,sidebarWidth):sidebarWidth }}
+          style={{ width: panels.left.width }}
           className={`shrink-0 border-r flex flex-col p-3 select-none overflow-y-auto ${
             darkMode
               ? 'bg-slate-950 border-slate-800 text-slate-200'
@@ -1684,10 +1688,9 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
         </aside>
         <ResizeHandle
           side="right"
-          width={sidebarWidth}
-          minWidth={180}
-          maxWidth={340}
+          {...panels.left}
           onResize={setSidebarWidth}
+          onReset={resetSidebar}
           darkMode={darkMode}
           ariaLabel={ui('Resize story and rules sidebar')}
         />
@@ -2692,15 +2695,14 @@ export const SystemsStoryTab: React.FC<SystemsStoryTabProps> = ({
           <>
             <ResizeHandle
               side="left"
-              width={rightPanelWidth}
-              minWidth={300}
-              maxWidth={520}
+              {...panels.right}
               onResize={setRightPanelWidth}
+              onReset={resetRightPanel}
               darkMode={darkMode}
               ariaLabel={ui('Resize direction panel')}
             />
             <div
-              style={{ width: compact?Math.min(288,rightPanelWidth):rightPanelWidth }}
+              style={{ width: panels.right.width }}
               className="ml-2 shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto"
             >
             {showSelectionCard && (

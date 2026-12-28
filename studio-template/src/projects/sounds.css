@@ -23,7 +23,6 @@
 }
 .so-rail {
   flex: none;
-  width: 202px;
   overflow: auto;
   border-right: 1px solid var(--line);
   padding: 16px 12px;

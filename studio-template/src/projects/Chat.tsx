@@ -72,6 +72,7 @@ import { ChatFiles, useChatFiles, type FileMeta } from './ChatFiles';
 import { useChatDraft } from './ChatDrafts';
 import { ariaKeys, useShortcuts, keyboardTitle } from './shortcuts';
 import { ChatMarkdown, ChatActivity } from './ChatReply';
+import { ResizeHandle } from '../components/ResizeHandle';
 import { ChatComposer } from './ChatComposer';
 import { ChatUsage } from './ChatUsage';
 import { CopyText } from './Markdown';
@@ -461,7 +462,7 @@ export function Chat({
     savedDraft.files, files=>savedDraft.change({files}),
   );
   const photos = uploads.files.filter((file) => file.kind === 'image');
-  const panel = useChatPanel({ open, maximized, showChat, guest: isGuest, thread: history.id, host:popup ?? window });
+  const panel = useChatPanel({ open, maximized, showChat, guest: isGuest, project:project.id, thread: history.id, host:popup ?? window });
   const { list, following, atBottom, scrollDown } = panel;
   const lastScroll = useRef({ id: '', status: '' });
   const composer = useRef<HTMLDivElement>(null);
@@ -2494,9 +2495,18 @@ export function Chat({
           disabled={switchingDisabled}
           select={selectChat}
           sidebar={panel.sidebar}
+          width={panel.rail.width}
           running={runningThread}
         />
       )}
+      {panel.sidebar && <ResizeHandle
+        side="right"
+        {...panel.rail}
+        onResize={panel.resizeRail}
+        onReset={panel.resetRail}
+        ariaLabel={ui('Resize chat history')}
+        darkMode={document.documentElement.classList.contains('studio-dark')}
+      />}
       {conversation}
       {savedDraft.dialog}
     </div>

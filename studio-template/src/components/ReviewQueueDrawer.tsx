@@ -134,6 +134,9 @@ const PLAYTEST_WAVES_BY_GAME: Record<GameId, PlaytestWaveNote[]> = {
 };
 
 interface ReviewQueueDrawerProps {
+  panel: { width: number; minWidth: number; maxWidth: number };
+  onResize: (width: number) => void;
+  onReset: () => void;
   privateProject?:boolean;
   saveTasks?:()=>void;
   open: boolean;
@@ -173,6 +176,7 @@ const cleanDisplayTitle = (title: string) =>
   title.replace(/\s*\(-?\d+(?:\.\d+)?\s*LUFS\)/gi, '').trim();
 
 export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
+  panel, onResize, onReset,
   open,
   onClose,
   activeProject,
@@ -195,7 +199,6 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
   const [drawerView, setDrawerView] = useState<'queue' | 'history'>('queue');
   const [notesExpanded, setNotesExpanded] = useState(false);
   const [notesAddedByGame, setNotesAddedByGame] = useState<Record<string, boolean>>({});
-  const [drawerWidth, setDrawerWidth] = useState<number>(420);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('ALL');
   const [moreFiltersOpen, setMoreFiltersOpen] = useState<boolean>(false);
 
@@ -261,17 +264,16 @@ export const ReviewQueueDrawer: React.FC<ReviewQueueDrawerProps> = ({
     <div className="flex h-full shrink-0">
       <ResizeHandle
         side="left"
-        width={drawerWidth}
-        minWidth={340}
-        maxWidth={680}
-        onResize={setDrawerWidth}
+        {...panel}
+        onResize={onResize}
+        onReset={onReset}
         darkMode={darkMode}
         ariaLabel={ui('Resize Review Queue')}
       />
       <aside
         aria-label={ui('Review Queue')}
-        style={{ width: drawerWidth }}
-        className={`max-w-[56vw] shrink-0 h-full flex flex-col border-l shadow-lg ${
+        style={{ width: panel.width }}
+        className={`shrink-0 h-full flex flex-col border-l shadow-lg ${
           darkMode
             ? 'bg-slate-900 border-slate-700 text-slate-100'
             : 'bg-white border-slate-200 text-slate-900'
