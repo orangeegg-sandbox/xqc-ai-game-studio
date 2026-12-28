@@ -46,7 +46,7 @@ const entry = z.strictObject({
 });
 const routes = {
   ...kitRoutes,
-  connect: z.strictObject({ kind: engineKind, root: path, revision: id }),
+  connect: z.strictObject({ kind: engineKind, root: path, revision: id, allowEmptyWeb: z.boolean().optional() }),
   disconnect: bound,
   refresh: bound,
   inspect: scene,
@@ -286,8 +286,8 @@ export function createEngineBridge(store, options = {}) {
     if (action === 'connect') {
       requireThat(!game, 'Disconnect the current game first.', 409);
       const location = gameDirectory(data.root, store, project);
-      game = { ...location, kind: data.kind, token: uid() };
-      game.index = await gameIndex(game, signal);
+      game = { ...location, kind: data.kind, token: uid(), allowEmptyWeb: data.allowEmptyWeb };
+      game.index = await gameIndex(game, signal, data.allowEmptyWeb);
       signal.throwIfAborted();
       projectAt(project, data.revision);
       let links = sessions.get(session);
@@ -314,7 +314,7 @@ export function createEngineBridge(store, options = {}) {
     if (action === 'refresh') {
       game.proposal = undefined;
       game.returned = undefined;
-      game.index = await gameIndex(game, signal);
+      game.index = await gameIndex(game, signal, game.allowEmptyWeb);
       return status(session, project);
     }
     if (action === 'inspect') return inspect(game, data.path);

@@ -332,8 +332,10 @@ test('a shared AI turn uses the chosen host provider and cannot access prior tur
   await host.json('collaboration', permission);
   assert.equal((await a.call(endpoint + '/tasks', turn)).status, 403);
   await a.json(endpoint + '/connect', connect);
-  for (const extra of [{ edit: true }, { persistClaude: true }, { follow: payload.id }])
+  for (const extra of [{ edit: true }, { persistClaude: true }, { follow: payload.id }, {gameScope:randomUUID()}])
     assert.equal((await a.call(endpoint + '/tasks', { ...turn, ...extra })).status, 403);
+  assert.equal((await host.call(endpoint+'/tasks',{...turn,gameScope:randomUUID()})).status,403);
+  assert.equal((await host.call(project+'/code',{action:'read-chat',thread:status.thread})).status,403);
   await a.json(endpoint + '/tasks', turn);
   const recent = await a.json(endpoint);
   assert.equal(calls, 2);

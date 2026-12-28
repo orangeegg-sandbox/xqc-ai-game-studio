@@ -114,6 +114,86 @@ function body(item, mode, access, files = []) {
   };
 }
 
+test('different chats run at once, cancel independently and keep the project busy until the last finishes', async (t) => {
+  const { item, jobs } = setup(t);
+  const waiters = [];
+  const agent = { id: 'codex', run: (_input, {signal}) => new Promise((resolve) => {
+    const done = () => resolve({decision:'answer', reply:'Research', checks:[], operations:null});
+    waiters.push(done);
+    signal.addEventListener('abort', done, {once:true});
+  }) };
+  const start = (thread) => jobs.start(item.id, {...body(item, 'Ask', 'read'), thread}, agent);
+  const a = start(item.id), b = start(uid()), c = start(uid());
+  assert.throws(() => start(a.thread), /already has a running turn/);
+  assert.throws(() => start(undefined), /already has a running turn/);
+  assert.equal(waiters.length, 3);
+  for (const job of [a,b,c]) {
+    assert.equal(jobs.readTurn(item.id, job.id).status, 'thinking');
+    assert.equal(jobs.history.page(item.id, job.thread).jobs[0].id, job.id);
+  }
+  jobs.control(item.id, b.id, 'cancel', {});
+  await next();
+  assert.equal(b.status, 'cancelled');
+  assert.equal(a.status, 'thinking');
+  assert.equal(c.status, 'thinking');
+  assert.throws(() => jobs.control(item.id, b.id, 'cancel', {}));
+  waiters[2]();
+  await next();
+  assert.equal(c.status, 'answered');
+  assert.ok(jobs.active.has(item.id));
+  jobs.dispose();
+  await next();
+  assert.equal(a.status, 'cancelled');
+  assert.equal(jobs.active.size, 0);
+});
+
+test('a separately requested generation and a chat run together, with independent cancellation and no replay',async t=>{
+  const {jobs,item}=setup(t);
+  const art=Promise.withResolvers(), chat=Promise.withResolvers();
+  const id=uid(), key=uid();
+  let calls=0;
+  const provider={id:'codex',available:()=>true,run:()=>chat.promise,artwork:()=>{
+    calls++;return art.promise;
+  }};
+  const startArt=()=>jobs.artwork(item.id,key,{},new AbortController().signal,provider);
+  const turn=jobs.start(item.id,{...body(item,'Ask','read'),thread:id},provider);
+  const pending=startArt();
+  await assert.rejects(startArt());
+  jobs.control(item.id,turn.id,'cancel',{});
+  chat.resolve({});
+  await next();
+  assert.equal(turn.status,'cancelled');
+  assert.ok(jobs.active.has(item.id));
+  art.resolve(bytes);
+  assert.equal(await pending,bytes);
+  await assert.rejects(startArt());
+  assert.equal(calls,1);
+  assert.equal(jobs.active.has(item.id),false);
+});
+
+test('two concurrent Auto proposals merge independent design edits but never overwrite the same field', async (t) => {
+  const { item, jobs, current } = setup(t);
+  const launch = (base, op) => jobs.start(base.id, {...body(base,'Auto','edit'), thread:uid()}, {
+    id: 'codex', run: async () => ({decision:'project', reply:'Done', checks:[], operations:[op]}),
+  });
+  const a = launch(item, draft);
+  const b = launch(item, {tool:'section', title:'Prototype', text:'One lap'});
+  await next();
+  assert.equal(a.status, 'updated', a.error);
+  assert.equal(b.status, 'updated', b.error);
+  assert.equal(b.saveFrom, a.lastRevision);
+  const after = current();
+  assert.equal(after.plan.sections.at(-1).text, 'One lap');
+  assert.equal(after.plan.assets.at(-1).name, draft.title);
+  const same = (value) => ({tool:'edit', subject:after.plan.sections.at(-1).id, field:'text', value, append:false});
+  const first = launch(after, same('Two laps'));
+  const last = launch(after, same('Three laps'));
+  await next();
+  assert.equal(first.status,'updated',first.error);
+  assert.equal(last.status,'blocked');
+  assert.equal(current().plan.sections.at(-1).text,'Two laps');
+});
+
 for (const mode of ['Ask', 'Plan', 'Auto']) {
   test(
     mode + ' keeps a readable blocked reply when the project changes before the agent finishes',

@@ -81,7 +81,10 @@ import { ModePicker, ProjectAccess, type Access, type Mode } from './ChatControl
 import { maxChatImages } from '../../projects/chat-files.mjs';
 import './conversation.css';
 import { ChatHistory } from './ChatHistory';
-import { useChatHistory } from './useChatHistory';
+import { ongoing, useChatHistory } from './useChatHistory';
+import { RunningChats } from './RunningChats';
+import { gameRequest, useChatGame } from './useChatGame';
+import type { Workspace } from './workspace';
 import { useChatPanel } from './useChatPanel';
 import './chat-panel.css';
 import { useSharing } from './Sharing';
@@ -98,6 +101,12 @@ export type Job = {
   mode: Mode;
   target?: ChatTarget;
   proposal?: Proposal;
+  code?: {
+    engine: string;
+    files: string[];
+    changes?: { path: string; created: boolean; syntax: string | null }[];
+    receipt?: string;
+  };
   edits?: NonNullable<
     import('zod').z.infer<typeof import('../../projects/hud-proposal.mjs').hudAnswer>['edits']
   >;
@@ -157,6 +166,7 @@ type Props = {
   selection?: AttachmentSelection;
   target?: ChatTarget;
   openScreen: ScreenLink;
+  engine: Workspace['engine'];
   implement?: (section:string,prompt?:string)=>void;
   jump: (change: ProjectChange) => void;
   task: (intent: TaskIntent, target?: ChatTarget) => void;
@@ -164,7 +174,6 @@ type Props = {
   go: (review: string) => void;
   busy: (status: boolean) => void;
 };
-const ongoing = (r: Job) => ['thinking', 'checking', 'applying', 'restoring'].includes(r.status);
 const states: Record<string, import('../language').Label> = {
   thinking: 'Analyzing',
   checking: 'Verifying',
@@ -181,6 +190,7 @@ const states: Record<string, import('../language').Label> = {
   answered: 'Answered',
   drafted: 'Draft updated',
   updated: 'Project updated',
+  implemented: 'Game files updated',
 };
 
 function DesignSummary({
@@ -329,6 +339,7 @@ export function Chat({
   busy,
   target: activeTarget,
   openScreen,
+  engine,
   implement,
   jump,
   task,
@@ -361,16 +372,24 @@ export function Chat({
   const shared = team && history.id === team;
   const [mode, setMode] = useState<Mode>('Plan');
   const isolated = staged !== undefined;
+  const [problem, fail] = useState('');
+  const game = useChatGame({
+    editor, engine, thread: history.id, mode, provider, jobs: history.jobs, activity: history.activity,
+    privateChat: !shared && !isolated, fail,
+  });
   const grantKey = JSON.stringify([project.id, history.id, provider, isolated]);
   const [grant, setGrant] = useState<{ key: string; value: Access }>();
-  const access = grant?.key === grantKey ? grant.value : 'smart';
+  const access = game.grant ? 'game' : grant?.key === grantKey ? grant.value : 'smart';
   useEffect(() => setGrant((old) => (old?.key === grantKey ? old : undefined)), [grantKey]);
-  const scopeMode = access === 'read' || access === 'edit' ? 'project' : access;
+  const scopeMode = access === 'read' || access === 'edit' || access === 'game' ? 'project' : access;
   function chooseAccess(value: Access) {
+    if (value === 'game') return game.pick();
+    if (game.grant) game.revoke();
     allow(false);
     setGrant({ key: grantKey, value });
   }
   function chooseMode(next: Mode) {
+    if (next === 'Auto' && game.grant && !game.grant.auto) return game.pick('Auto');
     if (next === 'Ask' && next !== mode && access === 'edit') chooseAccess('read');
     setMode(next);
   }
@@ -414,7 +433,8 @@ export function Chat({
   const turns = useMemo(() => jobs.map((job) => {
     const proposal = projectPreview(job.proposal);
     const reviewable = job.status === 'waiting' && !!job.planHash &&
-      (job.proposal ? !!proposal : !!job.edits || (Number.isFinite(job.x) && !!job.context.editScope));
+      (job.code ? Array.isArray(job.code.changes) && !!job.code.changes.length :
+        job.proposal ? !!proposal : !!job.edits || (Number.isFinite(job.x) && !!job.context.editScope));
     return { job, proposal, reviewable };
   }), [jobs]);
   const sessionKey = 'studio:claude-sessions:' + project.id;
@@ -426,7 +446,7 @@ export function Chat({
     }
   });
   const persistClaude =
-    !shared && provider === 'claude' && retainClaude && !isolated && scopeMode !== 'selection';
+    !game.grant && !shared && provider === 'claude' && retainClaude && !isolated && scopeMode !== 'selection';
   const [resume, showResume] = useState<Job['claudeSession'] | null>();
   const latestClaude = [...jobs]
     .reverse()
@@ -435,13 +455,13 @@ export function Chat({
     resume && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(resume.id)
       ? 'claude --resume ' + resume.id
       : undefined;
-  const [running, setRunning] = useState<Job>();
+  const running = history.running.get(history.id) ?? jobs.find(ongoing);
+  const anyRunning = !!history.running.size || !!running;
   const [quoted, link] = useState<Job>();
   const follow = quoted?.id;
   const capability = restricted ? undefined : providers.connection(project.id, provider);
   const installed = provider === 'local' || providers.catalog?.agents[provider].available;
   const needKey = !isGuest && provider === 'deepseek' && installed === false;
-  const [problem, fail] = useState('');
   const [offline, disconnected] = useState(false),
     [retries, reconnect] = useState(0);
   const [posting, post] = useState(false);
@@ -573,7 +593,7 @@ export function Chat({
           (scopeMode === 'smart' &&
             (!candidate || !!scope) &&
             defaultProjectScope(target, selection, intent)))));
-  const projectAccess = projectScope && (access === 'read' || access === 'edit') ? access : undefined;
+  const projectAccess = game.grant ? 'edit' : projectScope && (access === 'read' || access === 'edit') ? access : undefined;
   const withGuidance = open && !blocked && !edit && (projectScope || (!isolated && scopeMode === 'smart'));
   const knowledge = useMemo(() => withGuidance ? guidanceFor(project.plan, intent, target) : undefined,
     [withGuidance, project.plan, intent, targetKey, detached]);
@@ -584,7 +604,7 @@ export function Chat({
     [knowledge, project.plan, intent, targetKey, detached]);
   const correction = conflicts.length ? followRules(intent, conflicts) : undefined;
   const readOnly = projectPolicy(mode, projectAccess) === 'read';
-  const reviewSource = implement && !isolated && !selection && !privateFocus && !readOnly &&
+  const reviewSource = implement && !game.grant && !isolated && !selection && !privateFocus && !readOnly &&
     target?.kind==='section' && !posting && !running
     ? () => {previewContext(false); implement(target.id, draft);}
     : undefined;
@@ -665,8 +685,8 @@ export function Chat({
     activeAttach.current = selection;
   }, [selection]);
   useEffect(() => {
-    busy(!!running || posting);
-  }, [running, posting, busy]);
+    busy(anyRunning || posting);
+  }, [anyRunning, posting, busy]);
 
   // Ask agent stages a draft on exactly the requested selection. Changing
   // boards or switching to a brief must not carry picture permissions along.
@@ -710,7 +730,6 @@ export function Chat({
     const onUpdate = async (record: Job) => {
       if (abort.signal.aborted || record.project !== project.id) return;
       history.observe([record]);
-      setRunning((job) => (ongoing(record) ? record : job?.id === record.id ? undefined : job));
       if (team) return; // Shared revisions are received through usePlan, preserving local undo.
       const rev = record.lastRevision;
       if (!rev || !record.saveFrom || seen.current.has(rev)) return;
@@ -718,11 +737,11 @@ export function Chat({
       const live = current.current;
       if (live.latest.current.revision !== record.saveFrom) return;
       const refreshed = await api<Project>(projectPath(project.id));
-      if (abort.signal.aborted || live.latest.current.revision === rev) return;
+      if (abort.signal.aborted || live.latest.current.revision === rev ||
+          live.latest.current.revision === refreshed.revision) return;
       if (
         !current.current.dirty &&
-        live.latest.current.revision === record.saveFrom &&
-        refreshed.revision === rev
+        live.latest.current.revision === record.saveFrom
       ) {
         current.current.replace(refreshed);
       } else fail(ui('The game frame changed. Export your draft before reopening the project.'));
@@ -736,7 +755,6 @@ export function Chat({
       if (abort.signal.aborted) return;
       providers.observe(project.id, data.connections ?? [], version);
       history.connect(data.jobs);
-      setRunning(data.jobs.find(ongoing));
       disconnected(false);
       // The guest service publishes a version when a shared turn changes.
       // Reload that thread only, even through a proxy that buffers streams.
@@ -806,7 +824,7 @@ export function Chat({
     };
   }, [history.jump]);
   const switchingDisabled = posting || uploads.loading || !!providers.connecting || isolated;
-  const runningThread = running?.thread ?? running?.project;
+  const settings = useRef(new Map<string, { provider: Agent; mode: Mode; selection: Selection; access: Access }>());
   const selectChat = useCallback(async (id?: string, hit?: string) => {
     if (switchingDisabled || history.loading) return;
     if (id === history.id && !hit && !history.newer) {
@@ -814,8 +832,17 @@ export function Chat({
       focusComposer();
       return;
     }
+    settings.current.set(history.id, {provider,mode,selection:selectionSettings,access});
     if (id) {
       if (!(await history.load(id, hit))) return;
+      const saved = settings.current.get(id);
+      if (saved && !providers.localOnly) {
+        setMode(saved.mode);
+        if (saved.access === 'selection' || saved.access === 'read')
+          setGrant({key:JSON.stringify([project.id,id,saved.provider,false]),value:saved.access});
+        providers.edit({agent:saved.provider, models:saved.provider==='local' ? providers.prefs.models :
+          {...providers.prefs.models,[saved.provider]:saved.selection}});
+      }
     } else history.start();
     history.display(false);
     link(undefined);
@@ -829,7 +856,7 @@ export function Chat({
     rememberForMessage(true);
     following.current = true;
     if (!hit) focusComposer();
-  }, [switchingDisabled, history, setSelection, focusComposer]);
+  }, [switchingDisabled, history, setSelection, focusComposer, provider, mode, selectionSettings, providers, access, project.id]);
 
   async function operate(fn: () => Promise<void>) {
     post(true);
@@ -910,6 +937,11 @@ export function Chat({
       return;
     }
     if (!canSend) return;
+    if (!game.grant && game.canCode && !local && !readOnly && !edit && scopeMode !== 'selection' &&
+      gameRequest(intent)) return game.pick(mode, true);
+    sendChecked();
+  }
+  function sendChecked() {
     if (conflicts.length) return askRule(true);
     submit(intent, false);
   }
@@ -934,6 +966,7 @@ export function Chat({
         workspace: isolated ? 'general' : workspace,
         revision: saved.revision,
         agent: provider,
+        gameScope: game.grant?.scope,
         ...(persistClaude ? { persistClaude: true } : {}),
         generation: local ? undefined : selectionSettings,
         projectScope,
@@ -974,7 +1007,7 @@ export function Chat({
         canvasImages: chosen.map(({ card, media, blob }) => ({ card, media, blob })),
       };
       try {
-        await api<Job>(base + '/tasks', payload);
+        history.sent(await api<Job>(base + '/tasks', payload));
       } catch (e) {
         if (provider !== 'local') providers.forget(provider);
         throw e;
@@ -1103,6 +1136,8 @@ export function Chat({
     !history.loading &&
     !history.newer &&
     !running &&
+    !game.pending &&
+    !(mode === 'Auto' && game.grant && !game.grant.auto) &&
     !offline &&
     !!intent &&
     (!selection || (!!tied && (!selection.mark || !!mark))) &&
@@ -1195,7 +1230,7 @@ export function Chat({
           >
             <Settings2 />
           </button>}
-          {!shared && (provider === 'claude' || latestClaude) && (
+          {!shared && !game.grant && (provider === 'claude' || latestClaude) && (
             <button
               type="button"
               className="ic"
@@ -1287,10 +1322,12 @@ export function Chat({
             access={access}
             mode={mode}
             local={local}
+            canCode={game.canCode}
             disabled={posting || !!running || history.loading}
             choose={chooseAccess}
           />
         </div>
+        {game.badge(posting || !!running || history.loading)}
         {blocked && (
           <div className="chat-scope sf-line" role="status" data-chat-scope="private">
             <b>{ui('Human only')}</b>
@@ -1444,7 +1481,7 @@ export function Chat({
               <ChatActivity job={job} running={ongoing(job)} />
               {job.reply && <ChatMarkdown text={job.reply} />}
             </div>
-            {job.status === 'answered' &&
+            {!job.code && job.status === 'answered' &&
               reusable(job) &&
               job.context.project &&
               project.plan.scenes.length > 0 &&
@@ -1468,7 +1505,8 @@ export function Chat({
                 {ui('This preview is incomplete. Request a new plan to review the changes.')}
               </p>
             )}
-            {job.status === 'blocked' && job.context.project && !isolated && reusable(job) && (
+            {(job.status === 'blocked' || (job.code && job.status === 'declined')) &&
+              job.context.project && !isolated && reusable(job) && (
               <button
                 type="button"
                 className="chat-link"
@@ -1527,7 +1565,8 @@ export function Chat({
               )}
             <PlanPreview project={project} job={job} />
             {job.edits && <DraftPreview project={project} job={job} openScreen={openScreen} />}
-            {reviewable && (
+            {game.result(job, posting || !!running || offline, () => command(job,'decline'))}
+            {reviewable && !job.code && (
               <div className="sf-line wrap">
                 <button
                   className="sf-btn primary"
@@ -1669,15 +1708,10 @@ export function Chat({
           </section>
         ))}
       </div>
-      {runningThread && runningThread !== history.id && (
-        <button
-          type="button"
-          className="chat-link ch-pager"
-          disabled={switchingDisabled || history.loading}
-          onClick={() => selectChat(runningThread)}
-        >
-          {ui('View running chat')}
-        </button>
+      {!isGuest && history.running.size > 0 && (
+        <RunningChats jobs={history.running} current={history.id} select={selectChat}
+          stop={(job) => command(job, 'cancel')} disabled={switchingDisabled || history.loading}
+          offline={offline} />
       )}
       {history.newer && (
         <button
@@ -1694,7 +1728,7 @@ export function Chat({
           {history.error}
         </p>
       )}
-      {!atBottom && !history.newer && (!runningThread || runningThread === history.id) && !!jobs.length && (
+      {!atBottom && !history.newer && !!jobs.length && (
         <div className="ct-jump">
           <button
             type="button"
@@ -1720,6 +1754,7 @@ export function Chat({
         </p>
       )}
       <div className="chat-compose">
+        {drafting && game.pending && <small role="status">{ui('Apply or cancel the pending game changes first.')}</small>}
         {!drafting ? (
           <button className="sf-btn" onClick={() => { expand(true); focusComposer(); }}>
             {ui('New message')}
@@ -1937,7 +1972,7 @@ export function Chat({
                   disabled={!!running || posting || !!providers.connecting}
                   onSwitch={resetAgentDraft}
                 />}
-                {running && runningThread === history.id ? (
+                {running ? (
                   <button
                     type="button"
                     className="ct-send ct-stop"
@@ -1971,12 +2006,20 @@ export function Chat({
             project={project.id}
             plan={stored.plan}
             isolated={isolated}
-            active={running?.status === 'thinking' ? running.agent : undefined}
+            active={[...history.running.values()].some((r) => r.agent === provider && r.status === 'thinking') ? provider : undefined}
             disabled={!!running || posting || !!providers.connecting}
             onSwitch={resetAgentDraft}
           />
         )}
       </div>
+      {game.modal(next => {
+        setGrant(undefined);
+        allow(false);
+        fail('');
+        setMode(next);
+        expand(true);
+        focusComposer();
+      },sendChecked)}
       {resolveRule && conflicts.length > 0 && (
         <Dialog title={ui('Check project rule')} close={() => askRule(false)}>
           <div className="sf-stack">
@@ -2035,7 +2078,7 @@ export function Chat({
         <Dialog title={ui('This message')} close={() => previewContext(false)} wide={!textual}>
           <div className="sf-stack">
             <div className="cp-scope sf-line wrap">
-              {!isolated && !local && !edit && (
+              {!isolated && !local && !edit && !game.grant && (
                 <label className="sf-line">
                   {ui('Context scope')}
                   <select
@@ -2075,7 +2118,11 @@ export function Chat({
                 </button>
               )}
             </div>
-            {!shared && provider === 'claude' && !isolated && scopeMode !== 'selection' && (
+            {game.grant && <div className="vl-box">
+              <b>{ui('Game files')}</b>
+              {game.grant.files.map(path=><p key={path}><code>{path}</code></p>)}
+            </div>}
+            {!game.grant && !shared && provider === 'claude' && !isolated && scopeMode !== 'selection' && (
               <div>
                 <label className="sf-line">
                   <input
@@ -2362,6 +2409,10 @@ export function Chat({
               </code>
             )}
             <ChatFiles items={showRequest.context.files ?? []} project={project.id} job={showRequest.id} />
+            {Array.isArray(showRequest.code?.files) && <div className="vl-box">
+              <b>{ui('Game files')}</b>
+              {showRequest.code.files.map((path,i)=>typeof path==='string' && <p key={i}><code>{path}</code></p>)}
+            </div>}
             <small>
               {showRequest.mode} ·{' '}
               {showRequest.agent === 'local' ? ui('Local planner') : agentNames[showRequest.agent]}{' '}
@@ -2496,7 +2547,6 @@ export function Chat({
           select={selectChat}
           sidebar={panel.sidebar}
           width={panel.rail.width}
-          running={runningThread}
         />
       )}
       {panel.sidebar && <ResizeHandle

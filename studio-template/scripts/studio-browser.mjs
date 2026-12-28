@@ -33,7 +33,7 @@ export async function setChatScope(page, scope) {
 
 // Offline browser fixtures never query an actual external model list.
 const absent = { available: () => false };
-export async function fixture(run, options = {}, { development = false } = {}) {
+export async function fixture(run, options = {}, { development = false, detached = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'studio-ui-'));
   const shots = resolve('../.studio/checks');
   mkdirSync(shots, { recursive: true });
@@ -81,7 +81,12 @@ export async function fixture(run, options = {}, { development = false } = {}) {
   try {
     const url = await start(),
       contextErrors = [];
-    browser = await chromium.launch({ channel: 'chrome' });
+    // Context-wide interception stalls local fonts in Chromium's about:blank
+    // popup. As in check-studio-ux, keep its traffic offline with a dead proxy.
+    browser = await chromium.launch({
+      channel: 'chrome',
+      ...(detached ? { proxy: { server: 'http://127.0.0.1:1', bypass: '127.0.0.1' } } : {}),
+    });
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       serviceWorkers: 'block',
@@ -97,7 +102,11 @@ export async function fixture(run, options = {}, { development = false } = {}) {
         if (/Content Security Policy/i.test(msg.text())) contextErrors.push(msg.text().slice(0, 100));
       });
     });
-    await context.route('**/*', (route) => {
+    if (detached) context.on('request', (r) => {
+      if (/^https?:/.test(r.url()) && new URL(r.url()).hostname !== '127.0.0.1')
+        contextErrors.push('External request');
+    });
+    else await context.route('**/*', (route) => {
       if (new URL(route.request().url()).hostname === '127.0.0.1') return route.continue();
       contextErrors.push('External request');
       return route.abort();

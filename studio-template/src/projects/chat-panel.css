@@ -56,6 +56,7 @@ main[data-chat-panel] {
   min-height: min(100px, 17dvh);
 }
 .ct-window[data-maximized='true'] .chat-turn,
+.ct-window[data-maximized='true'] .ct-running,
 .ct-window[data-maximized='true'] .chat-compose,
 .ct-window[data-maximized='true'] .ct-heading,
 .ct-window[data-maximized='true'] .chat-offline,
@@ -359,3 +360,55 @@ main[data-chat-panel] {
     padding-bottom: 6px;
   }
 }
+.ct-running {
+  flex: none;
+  padding: 3px 13px;
+}
+.ct-running-count,
+.ct-running-open {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: var(--accent);
+}
+.ct-running-count svg,
+.ct-running-open svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.ct-running-list[popover] {
+  margin: 0;
+  position: fixed;
+  inset: auto;
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 26px #0002;
+}
+.ct-running-open {
+  flex: 1;
+  text-align: left;
+  color: var(--ink);
+}
+.ct-running-list > button.ct-running-open {
+  width: 100%;
+  padding-block: 8px;
+  color: var(--accent);
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.ct-running-open span { min-width: 0; }
+.ct-running-open :is(b, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ct-running-open small { color: var(--sub); }
+.ct-running-count:hover,
+.ct-running-list > div[data-current="true"],
+.ct-running-open:hover { background: var(--wash); }
+.ct-running-list .ic:hover { color: var(--danger); }

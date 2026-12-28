@@ -174,7 +174,7 @@ export async function walkGame(root, visit, signal) {
   return limited;
 }
 
-export async function gameIndex(game, signal) {
+export async function gameIndex(game, signal, allowEmptyWeb = false) {
   const { root, kind } = game;
   checkGameRoot(game);
   let marker;
@@ -222,6 +222,15 @@ export async function gameIndex(game, signal) {
     signal,
   );
   if (kind === 'three' && !marker) marker = scenes.find((p) => p.endsWith('/index.html'));
+  // Only Chat's explicit new web game flow may connect a blank directory.
+  // This is a read-only connection. No placeholder files are created here.
+  if (kind === 'three' && !marker && allowEmptyWeb && !count) {
+    const dir = await opendir(root);
+    try {
+      requireThat(!(await dir.read()), 'Choose an empty folder or an existing web game.');
+    } finally { await dir.close(); }
+    return { scenes: [], limited: false, emptyWeb: true };
+  }
   if (kind === 'three') requireThat(marker, 'Choose a web project with index.html or package.json.');
   if (kind === 'unreal') requireThat(marker, 'Choose a folder containing an Unreal .uproject file.');
   if (kind === 'custom') requireThat(count, 'Choose a game folder with project files.');

@@ -39,7 +39,7 @@ type Change = Omit<Property, 'value'> & {
   after: Property['value'];
 };
 type Proposal = { ticket: string; revision: string; change: Change };
-type Game = {
+export type Game = {
   connected: true;
   token: string;
   root: string;
@@ -48,6 +48,7 @@ type Game = {
   limited: boolean;
   executable?: string;
   playing: boolean;
+  emptyWeb?: boolean;
   recovery?: { id: string; path: string; change: Change; written: string };
 };
 type Status = Game | { connected: false };
@@ -110,6 +111,8 @@ export function useExistingGame(options: Options) {
     };
   }, [id]);
   return {
+    game,
+    link,
     linked: game?.kind,
     canPlay: !!game && game.scenes.some((path) => runnable(game.kind, path)),
     canKit: !!game && game.scenes.some((path) => kitEngine(game.kind, path)),

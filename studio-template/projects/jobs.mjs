@@ -39,6 +39,7 @@ export const planDigest = (r) =>
       r.images,
       ...(r.edits ? [r.target, r.edits] : []),
       ...(r.proposal ? [r.target, r.proposal, r.agent, r.mode] : []),
+      ...(r.code ? [r.target, r.code, r.agent, r.mode] : []),
     ]),
   );
 export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
@@ -49,6 +50,27 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
   const sessions = new Map();
   const active = new Map(),
     listeners = new Map();
+  // The registry stays project-addressable for detach, restore and shutdown.
+  // Only the conversation owns the provider turn and its cancellation signal.
+  const artworkSlot = Symbol('artwork');
+  const threadOf = (r) => r.thread ?? r.project;
+  function available(project, thread) {
+    requireThat(!active.get(project)?.has(thread), 'This chat already has a running turn.', 409);
+  }
+  function reserve(project, thread, id, revision) {
+    available(project, thread);
+    const entries = active.get(project) ?? new Map();
+    const run = { id, controller: new AbortController(), revision };
+    entries.set(thread, run);
+    active.set(project, entries);
+    return {
+      run,
+      release() {
+        if (entries.get(thread) === run) entries.delete(thread);
+        if (!entries.size && active.get(project) === entries) active.delete(project);
+      },
+    };
+  }
   const directoryFor = (project) => {
     const path = join(store.folder(project), 'work');
     return existsSync(path) ? directory(path) : path;
@@ -149,7 +171,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
   }
   function readTurn(project, key, root) {
     const job = read(project, key, root);
-    if (busy(job.status) && (job.owner !== owner || active.get(project)?.id !== key)) {
+    if (busy(job.status) && (job.owner !== owner || active.get(project)?.get(threadOf(job))?.id !== key)) {
       job.status = 'interrupted';
       job.error = '另一個服務曾開始此操作。請核對進度，系統不會自動重送。';
     }
@@ -171,23 +193,32 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
     }
   }
   function projectJobs(project) {
-    return [...records(project)].sort((a, b) => a.created - b.created).slice(-80);
+    const ordered = [...records(project)].sort((a, b) => a.created - b.created);
+    return ordered.filter((r, i) => i >= ordered.length - 80 || busy(r.status));
   }
   const history = chatHistory(directoryFor, records, readTurn);
 
   function dispatch(r, task, revoked) {
-    const controller = new AbortController();
+    const slot = reserve(r.project, threadOf(r), r.id, r.revision);
+    const { controller } = slot.run;
     r.owner = owner;
     r.started = Date.now();
-    active.set(r.project, { id: r.id, controller });
-    const emit = (stage, label) => event(r, stage, label);
+    const emit = (stage, label) => {
+      // Only a contiguous chain of commits made by other Studio chat turns
+      // is eligible for conflict-checked replay. A human save breaks it.
+      if (stage === 'updated' && r.saveFrom && r.lastRevision) {
+        for (const other of active.get(r.project)?.values() ?? [])
+          if (other !== slot.run && other.revision === r.saveFrom) other.revision = r.lastRevision;
+      }
+      event(r, stage, label);
+    };
     const signal = revoked ? AbortSignal.any([controller.signal, revoked]) : controller.signal;
     const run = async () => {
       try {
         const reportModel = (id) => {
           if (modelId.safeParse(id).success && !r.reportedModel) r.reportedModel = id;
         };
-        await task({ signal, emit, reportModel, dir: directory(jobDir(r.project, r.id)) });
+        await task({ signal, emit, reportModel, currentRevision: () => slot.run.revision, dir: directory(jobDir(r.project, r.id)) });
       } catch (e) {
         r.status =
           r.status === 'restoring' && r.applied
@@ -206,7 +237,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
             : '操作未完成。請核對本機檔案及連線，沒有自動重試。';
         remember(r);
       } finally {
-        active.delete(r.project);
+        slot.release();
       }
     };
     void run().catch(() => {});
@@ -276,8 +307,8 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
     Object.assign(r, result, { status: undo ? 'restored' : 'applied', error: undefined });
     control.emit(r.status, undo ? '已還原並重拍' : '已套用並重拍，等待人手驗收');
   }
-  function start(project, body, selected = agent, revoked) {
-    requireThat(!active.has(project), '此企劃已有進行中的工作。', 409);
+  function start(project, body, selected = agent, revoked, gameCode) {
+    available(project, body?.thread ?? project);
     requireThat(
       body?.agent === 'local' || body?.agent === selected.id,
       'Connect the selected provider first.',
@@ -287,6 +318,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
       record: r,
       input,
       files,
+      initial,
     } = parseRequest(
       store,
       ferry,
@@ -297,17 +329,27 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
     );
     const path = jobDir(project, r.id);
     requireThat(!existsSync(path), 'This request already exists. Check history before retrying.', 409);
+    requireThat(!body.gameScope || gameCode, 'Enable game editing in this private chat first.', 403);
+    const coding = body.gameScope ? gameCode.begin(r, body.gameScope, input) : undefined;
     directory(path);
     files.forEach((f, index) =>
       writeFileSync(join(path, 'attachment-' + index), f.bytes, { flag: 'wx', mode: 0o600 }),
     );
-    event(r, 'queued', r.agent === 'local' ? 'Preparing a local proposal' : '已收到選定內容，啟動唯讀會話');
     dispatch(r, async (control) => {
+      control.emit('queued', coding ? 'Preparing approved game files' :
+        r.agent === 'local' ? 'Preparing a local proposal' : '已收到選定內容，啟動唯讀會話');
       const proposing = r.target?.kind === 'hud' && r.target.view === 'draft';
       if (files.length) control.emit('attachments', 'Prepared selected files');
-      if (r.agent === 'claude') control.nativeClaude = claudeSession(store, r, body.persistClaude === true);
-      const response = r.agent === 'local' ? localPlan(input) : await selected.run(input, control);
+      if (r.agent === 'claude' && !coding) control.nativeClaude = claudeSession(store, r, body.persistClaude === true);
+      const response = r.agent === 'local' ? localPlan(input) : await selected.run(coding?.input ?? input, control);
       control.signal.throwIfAborted();
+      if (coding) {
+        control.emit('review', 'Checking the game changes');
+        coding.finish(response, control);
+        if (r.status === 'waiting') r.planHash = planDigest(r);
+        return control.emit(r.status, r.status === 'waiting' ? 'Review the game diff' :
+          r.status === 'implemented' ? 'Game files updated' : 'No game files changed');
+      }
       control.emit('review', 'Checking the response');
       const reply = (r.context.project ? projectAnswer : proposing ? hudAnswer : answerSchema).parse(
         response,
@@ -330,7 +372,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
         requireThat(r.context.project && reply.operations, 'Choose a project action first.', 409);
         requireThat(!r.context.project.assessment, 'A design check is read-only.', 409);
         control.emit('plan', 'Checking linked project changes');
-        prepareProject(store, ferry, r, reply.operations);
+        prepareProject(store, ferry, r, reply.operations, initial, control.currentRevision());
         const destructive = reply.operations.some((op) => op.tool === 'remove');
         if (policy === 'apply' && !destructive && !r.proposal.conflicts) return execute(r, control);
         r.status = 'waiting';
@@ -385,7 +427,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
   }
   async function artwork(project, requestId, input, signal, provider = agent) {
     signal.throwIfAborted();
-    requireThat(!active.has(project), '請先等候進行中的操作完成。', 409);
+    requireThat(!active.get(project)?.has(artworkSlot), '請先等候進行中的操作完成。', 409);
     requireThat(
       provider.artwork && provider.available(),
       provider === agent ? '未有可用的 Codex 圖像會話。' : 'This provider is unavailable.',
@@ -403,32 +445,41 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
       if (e.code !== 'EEXIST') throw e;
       throw new StudioError('這次生成已送出，沒有再次使用額度。', 409);
     }
-    const controller = new AbortController();
-    active.set(project, { id: requestId, controller });
+    const slot = reserve(project, artworkSlot, requestId);
     try {
-      const combined = AbortSignal.any([controller.signal, signal]);
+      const combined = AbortSignal.any([slot.run.controller.signal, signal]);
       const bytes = await provider.artwork(input, combined);
       combined.throwIfAborted();
       return bytes;
     } finally {
-      active.delete(project);
+      slot.release();
     }
   }
-  function control(project, key, action, body, revoked) {
+  function control(project, key, action, body, revoked, gameCode) {
     if (action === 'cancel') {
-      const current = active.get(project);
+      const current = active.get(project)?.get(threadOf(read(project, key)));
       requireThat(current?.id === key, '工作已結束或由另一個服務執行。', 409);
       current.controller.abort();
       return { ok: true };
     }
-    requireThat(!active.has(project), '請先等候進行中的操作完成。', 409);
     const r = locked(store.folder(project), () => {
       const record = read(project, key);
+      available(project, threadOf(record));
       requireThat(
         record.status !== 'archived',
         'Earlier chat messages are read-only. Start a new request.',
         403,
       );
+      if (record.code) {
+        requireThat(gameCode && (action === 'restore' ? record.status === 'implemented' :
+          record.status === 'waiting' && ['Plan','Ask'].includes(record.mode) &&
+          record.planHash === body.planHash && planDigest(record) === body.planHash),
+          'Review the game diff', 409);
+        gameCode.decide(record, action, body);
+        event(record, record.status, action === 'restore' ? 'Game files restored' :
+          action === 'approve' ? 'Game files updated' : 'No game files changed');
+        return record;
+      }
       if (action === 'restore') {
         requireThat(
           record.status === (record.proposal ? 'updated' : record.edits ? 'drafted' : 'applied') &&
@@ -480,7 +531,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
       remember(record);
       return record;
     });
-    if (action !== 'decline') dispatch(r, (c) => execute(r, c, action === 'restore'), revoked);
+    if (!r.code && action !== 'decline') dispatch(r, (c) => execute(r, c, action === 'restore'), revoked);
     return r;
   }
 
@@ -544,7 +595,7 @@ export function createJobs(store, ferry, { agent = codex, onTurn } = {}) {
     },
     active,
     dispose() {
-      for (const run of active.values()) run.controller.abort();
+      for (const entries of active.values()) for (const run of entries.values()) run.controller.abort();
     },
   };
 }

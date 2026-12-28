@@ -14,11 +14,14 @@ import { screenSummary } from './screen-layout.mjs';
 import { checkPart, localDirectory, within } from './locations.mjs';
 import { gameFile, gameText, walkGame, checkGameRoot } from './engine-files.mjs';
 import { digest, directory, locked, requireThat, StudioError, writeAtomic, readFile } from './files.mjs';
+import { selectionContext } from './selection.mjs';
 import { verifyMarkdownClean } from './markdown-files.mjs';
 
 const maxBytes = 64000;
 const id = z.uuid();
 const pathName = z.string().min(1).max(260);
+const providerId = z.enum(['codex', 'claude', 'agy', 'deepseek']);
+const chat = { token: id, thread: id };
 const base = { token: id, revision: id, section: id };
 const read = z.strictObject({
   ...base,
@@ -28,6 +31,24 @@ const read = z.strictObject({
 });
 const request = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('list') }),
+  z.strictObject({
+    action: z.literal('read-chat'),
+    ...chat,
+    revision: id,
+    provider: providerId,
+    files: z.array(pathName).max(6),
+    create: z.array(pathName).max(6),
+  }),
+  z.strictObject({
+    action: z.literal('allow-chat'),
+    ...chat,
+    review: id,
+    auto: z.boolean(),
+    confirmed: z.literal(true),
+  }),
+  z.strictObject({ action: z.literal('revoke-chat'), ...chat, scope: id }),
+  z.strictObject({ action: z.literal('chat-status'), ...chat }),
+  z.strictObject({ action: z.literal('chat-diff'), ...chat, turn: id }),
   read,
   z.strictObject({
     ...base,
@@ -37,7 +58,7 @@ const request = z.discriminatedUnion('action', [
     consent: z.literal(true),
     prompt: z.string().trim().min(1).max(4000),
     generation: choice,
-    provider: z.enum(['codex','claude','agy','deepseek']).default('codex'),
+    provider: providerId.default('codex'),
     exception: z.boolean().default(false),
     reviewedGuidance: z.string().max(120000).optional(),
   }),
@@ -56,6 +77,7 @@ const request = z.discriminatedUnion('action', [
 const unavailable = 'Select game source files in the connected folder.';
 const stale = 'Source or design changed. Review the latest files before continuing.';
 const missing = 'Connect your game folder first.';
+const expired = 'Game file access changed. Review the files in this chat again.';
 const privateScope = 'This requirement is private or no longer available.';
 const allowed =
   /\.(?:gd|gdshader|cs|cpp|h|hpp|js|jsx|mjs|cjs|ts|tsx|lua|rs|py|json|css|html|glsl|vert|frag|shader)$/i;
@@ -201,6 +223,45 @@ function checkFiles(game, files) {
   }
 }
 
+function readFiles(game, paths, create) {
+  requireThat(
+    paths.length + create.length >= 1 && paths.length + create.length <= 6,
+    'Choose one to six different source files.',
+  );
+  const files = [
+    ...paths.map((path) => inspect(game, path)),
+    ...create.map((path) => inspect(game, path, true)),
+  ];
+  requireThat(
+    new Set(files.map((f) => f.full.toLowerCase())).size === files.length,
+    'Choose one to six different source files.',
+  );
+  checkSourceBudget(files);
+  return files;
+}
+function checkSourceBudget(files) {
+  requireThat(
+    files.reduce((n, f) => n + Buffer.byteLength(f.text), 0) <= 96000,
+    'Choose less source text for this change.',
+    413,
+  );
+}
+const sourceList = (files) => files.map(({ path, text, hash }) => ({ path, text, newFile: hash === null }));
+const numbered = (files) =>
+  sourceList(files).map((f, i) => ({
+    ...f,
+    file: i + 1,
+    text: f.text.replace(/^\uFEFF/, ''),
+  }));
+const diffList = (changes) =>
+  changes.map(({ path, text, after, checked, hash }) => ({
+    path,
+    before: text,
+    after,
+    checked,
+    newFile: hash === null,
+  }));
+
 function write(game, change, reverse) {
   const { path, full, mode } = change;
   const before = reverse ? change.afterHash : change.hash;
@@ -249,7 +310,7 @@ const signature = z.string().regex(/^[0-9a-f]{64}$/);
 const pointer = z.strictObject({
   id,
   created: z.int().nonnegative(),
-  section: id,
+  section: id.optional(),
   files: z.array(pathName).min(1).max(6),
   checksum: signature,
 });
@@ -344,13 +405,18 @@ function journal(store, project, game) {
   return { current, read, write, restore };
 }
 
-export function createGameCode(store, engine, agent, resolveProvider = (id) => id === 'codex' ? agent : undefined) {
+export function createGameCode(
+  store,
+  engine,
+  agent,
+  resolveProvider = (id) => (id === 'codex' ? agent : undefined),
+) {
   const running = new Set();
   function state(session, project, game) {
     session.code ??= new Map();
     let data = session.code.get(project);
     if (!data || data.token !== game.token) {
-      data = { token: game.token };
+      data = { token: game.token, chats: new Map(), reviews: new Map() };
       session.code.set(project, data);
     }
     return data;
@@ -387,11 +453,53 @@ export function createGameCode(store, engine, agent, resolveProvider = (id) => i
       return {
         connected: true,
         kind: game.kind,
+        root: game.root,
+        emptyWeb: !!engine.status?.(session, project)?.emptyWeb && !files.length,
         token: game.token,
         files: files.sort(),
         limited,
         receipt: journal(store, project, game).current(),
       };
+    }
+    if (req.action === 'revoke-chat') {
+      if (data.chats.get(req.thread)?.id === req.scope) data.chats.delete(req.thread);
+      return { revoked: true };
+    }
+    if (req.action === 'chat-status') {
+      return {
+        pending: data.chats.get(req.thread)?.pending?.turn,
+        receipt: journal(store, project, game).current()?.id,
+      };
+    }
+    if (req.action === 'read-chat') {
+      const item = store.get(project);
+      requireThat(item.revision === req.revision && enabled(item.plan, req.provider), stale, 409);
+      const files = readFiles(game, req.files, req.create);
+      // This review is not a grant. Until confirmation it cannot be used by a turn.
+      // Independent dialogs can review different conversations. Do not keep
+      // abandoned reviews around indefinitely.
+      const review = { id: randomUUID(), thread: req.thread, provider: req.provider, files };
+      data.reviews.delete(req.thread);
+      if (data.reviews.size >= 10) data.reviews.delete(data.reviews.keys().next().value);
+      data.reviews.set(req.thread, review);
+      return { id: review.id, files: sourceList(files) };
+    }
+    if (req.action === 'allow-chat') {
+      const review = data.reviews.get(req.thread);
+      requireThat(review?.id === req.review && review.thread === req.thread, stale, 409);
+      checkFiles(game, review.files);
+      const grant = { ...review, id: randomUUID(), auto: req.auto };
+      data.reviews.delete(req.thread);
+      data.chats.set(req.thread, grant);
+      return { scope: grant.id };
+    }
+    if (req.action === 'chat-diff') {
+      const grant = data.chats.get(req.thread);
+      const pending = grant?.pending;
+      requireThat(pending?.turn === req.turn, expired, 409);
+      checkFiles(game, grant.files);
+      pending.ticket = randomUUID();
+      return { ticket: pending.ticket, files: diffList(pending.changes) };
     }
     requireThat(!running.has(project) && !engine.busy(project), 'A project operation is in progress.', 409);
     if (req.action === 'review-undo') {
@@ -431,19 +539,7 @@ export function createGameCode(store, engine, agent, resolveProvider = (id) => i
     };
     const { section, plan } = live();
     if (req.action === 'read') {
-      const files = req.files.map((path) => inspect(game, path));
-      if (req.create) files.push(inspect(game, req.create, true));
-      requireThat(
-        files.length >= 1 &&
-          files.length <= 6 &&
-          new Set(files.map((f) => f.full.toLowerCase())).size === files.length,
-        'Choose one to six different source files.',
-      );
-      requireThat(
-        files.reduce((n, f) => n + Buffer.byteLength(f.text), 0) <= 96000,
-        'Choose less source text for this change.',
-        413,
-      );
+      const files = readFiles(game, req.files, req.create ? [req.create] : []);
       const design = {
         title: section.title,
         text: [sectionText(section), screenSummary(section)].filter(Boolean).join('\n'),
@@ -455,7 +551,7 @@ export function createGameCode(store, engine, agent, resolveProvider = (id) => i
         id: data.scope.id,
         revision: data.scope.revision,
         design,
-        files: files.map(({ path, text, hash }) => ({ path, text, newFile: hash === null })),
+        files: sourceList(files),
       };
     }
     const scope = data.scope;
@@ -464,7 +560,8 @@ export function createGameCode(store, engine, agent, resolveProvider = (id) => i
     if (req.action === 'apply') {
       const pending = data.pending;
       requireThat(pending && pending.id === req.proposal && pending.scope === scope.id, stale, 409);
-      if (pending.provider) requireThat(enabled(plan, pending.provider), 'This agent is disabled in this project.', 403);
+      if (pending.provider)
+        requireThat(enabled(plan, pending.provider), 'This agent is disabled in this project.', 403);
       const receipt = {
         id: pending.id,
         files: pending.changes.map((f) => f.path),
@@ -492,18 +589,29 @@ export function createGameCode(store, engine, agent, resolveProvider = (id) => i
     } else {
       const accountKey = session.key;
       const provider = resolveProvider(req.provider, session);
-      requireThat(enabled(plan, req.provider) && provider?.available() && (!provider.id || provider.id === req.provider),
-        req.provider === 'codex' ? 'Codex is disabled in this project.' : 'This agent is disabled in this project.', 403);
+      requireThat(
+        enabled(plan, req.provider) &&
+          provider?.available() &&
+          (!provider.id || provider.id === req.provider),
+        req.provider === 'codex'
+          ? 'Codex is disabled in this project.'
+          : 'This agent is disabled in this project.',
+        403,
+      );
       requireThat(
         findModel(provider.models?.() ?? builtInModels[req.provider], req.generation),
         'Select an available model and reasoning effort.',
         409,
       );
-      const target = {kind:'section', id:section.id};
+      const target = { kind: 'section', id: section.id };
       const conflicts = ruleConflicts(confirmedRules(plan), req.prompt, focusName(plan, target));
       requireThat(!!conflicts.length === req.exception, 'Review the project rule for this request.', 409);
       const guidance = guidanceFor(plan, req.prompt, target, req.exception);
-      requireThat(JSON.stringify(guidance) === req.reviewedGuidance, 'Review the skills and rules for this request.', 409);
+      requireThat(
+        JSON.stringify(guidance) === req.reviewedGuidance,
+        'Review the skills and rules for this request.',
+        409,
+      );
       running.add(project);
       try {
         const dir = directory(join(privateWork(store, project), 'code-requests'));
@@ -519,8 +627,11 @@ export function createGameCode(store, engine, agent, resolveProvider = (id) => i
         if (req.provider !== 'codex') {
           await provider.check?.();
           signal.throwIfAborted();
-          requireThat(req.provider !== 'deepseek' || session.key === accountKey,
-            'This provider is unavailable.', 409);
+          requireThat(
+            req.provider !== 'deepseek' || session.key === accountKey,
+            'This provider is unavailable.',
+            409,
+          );
           live();
           checkFiles(game, scope.files);
         }
@@ -536,20 +647,18 @@ export function createGameCode(store, engine, agent, resolveProvider = (id) => i
                 engine: game.kind,
                 design: scope.design,
                 ...(guidance ? { guidance } : {}),
-                files: scope.files.map(({ path, text, hash }, i) => ({
-                  file: i + 1,
-                  path,
-                  text: text.replace(/^\uFEFF/, ''),
-                  newFile: hash === null,
-                })),
+                files: numbered(scope.files),
               },
             },
           },
           { signal, emit: () => {} },
         );
         signal.throwIfAborted();
-        requireThat(req.provider !== 'deepseek' || session.key === accountKey,
-          'This provider is unavailable.', 409);
+        requireThat(
+          req.provider !== 'deepseek' || session.key === accountKey,
+          'This provider is unavailable.',
+          409,
+        );
         live();
         checkFiles(game, scope.files);
         requireThat(data.scope === scope, stale, 409);
@@ -565,14 +674,180 @@ export function createGameCode(store, engine, agent, resolveProvider = (id) => i
       id: key,
       summary,
       checks,
-      files: changes.map(({ path, text, after, checked, hash }) => ({
-        path,
-        before: text,
-        after,
-        checked,
-        newFile: hash === null,
-      })),
+      files: diffList(changes),
     };
   }
-  return { run, busy };
+  // The session is the authority. Neither the transcript, a reply nor the
+  // design contains a source path that can be used to grant write access.
+  function forChat(session, project) {
+    function access(thread) {
+      const game = engine.binding(session, project);
+      requireThat(game, missing, 409);
+      const grant = state(session, project, game).chats.get(thread);
+      requireThat(grant, expired, 403);
+      checkGameRoot(game);
+      checkFiles(game, grant.files);
+      return { game, grant };
+    }
+    function apply(r, grant, pending) {
+      const bound = access(r.thread);
+      requireThat(
+        bound.grant === grant &&
+          grant.pending === pending &&
+          pending.turn === r.id &&
+          pending.provider === r.agent &&
+          pending.revision === r.revision,
+        expired,
+        409,
+      );
+      requireThat(!engine.busy(project), 'A project operation is in progress.', 409);
+      const item = store.get(project);
+      requireThat(item.revision === pending.revision && enabled(item.plan, pending.provider), stale, 409);
+      verifyMarkdownClean(store.folder(project), item);
+      const receipt = {
+        id: randomUUID(),
+        created: Date.now(),
+        files: pending.changes.map((f) => f.path),
+        ...(r.target?.kind === 'section' ? { section: r.target.id } : {}),
+      };
+      journal(store, project, bound.game).write(receipt, pending.changes);
+      // Subsequent messages may use our own last write. An edit made outside
+      // this grant still invalidates it, even if a different chat made it.
+      grant.files = grant.files.map((f) => {
+        const changed = pending.changes.find((c) => c.path === f.path);
+        return changed ? { ...f, hash: changed.afterHash, text: changed.after } : f;
+      });
+      grant.pending = undefined;
+      r.code.receipt = receipt.id;
+      r.status = 'implemented';
+    }
+    function begin(r, scope, input) {
+      const { game, grant } = access(r.thread);
+      requireThat(
+        grant.id === scope && grant.provider === r.agent && (r.mode !== 'Auto' || grant.auto),
+        expired,
+        403,
+      );
+      requireThat(!grant.pending, 'Apply or cancel the pending game changes first.', 409);
+      checkSourceBudget(grant.files);
+      requireThat(!r.context.project?.assessment, 'A design check is read-only.', 409);
+      const accountKey = session.key;
+      const before = store.get(project);
+      requireThat(before.revision === r.revision, stale, 409);
+      verifyMarkdownClean(store.folder(project), before);
+      const guard = (plan) => {
+        const visible = agentPlan(plan);
+        return digest(
+          JSON.stringify([
+            plan.humanOnly,
+            visible.documents,
+            visible.sections,
+            visible.rules,
+            confirmedRules(visible),
+            guidanceFor(visible, r.prompt, r.target),
+            r.target?.kind === 'hud' ? visible.hud : selectionContext(visible, r.target),
+            r.reference && visible.reviews.find((v) => v.id === r.reference.review),
+          ]),
+        );
+      };
+      const design = guard(before.plan);
+      r.code = { engine: game.kind, files: grant.files.map((f) => f.path) };
+      const implementation = {
+        engine: game.kind,
+        chat: true,
+        design: input.context,
+        guidance: input.context.guidance,
+        documents: input.documents,
+        history: input.history,
+        files: numbered(grant.files),
+      };
+      return {
+        input: { ...input, context: { implementation } },
+        finish(response, control) {
+          control.signal.throwIfAborted();
+          const live = store.get(project);
+          requireThat(
+            live.revision === control.currentRevision() &&
+              enabled(live.plan, r.agent) &&
+              (r.agent !== 'deepseek' || accountKey === session.key) &&
+              guard(live.plan) === design,
+            stale,
+            409,
+          );
+          requireThat(access(r.thread).grant === grant, expired, 409);
+          const { summary, checks, changes } = preview(grant, response);
+          if (live.revision !== r.revision) {
+            r.startedRevision = r.revision;
+            r.revision = live.revision;
+            r.planContent = digest(JSON.stringify(live.plan));
+          }
+          r.reply = summary;
+          r.checks = checks;
+          r.code.changes = changes.map((c) => ({
+            path: c.path,
+            created: c.hash === null,
+            syntax: c.checked,
+          }));
+          if (!changes.length) {
+            r.status = 'answered';
+            return;
+          }
+          const pending = { turn: r.id, revision: r.revision, provider: r.agent, changes };
+          grant.pending = pending;
+          control.signal.throwIfAborted();
+          if (r.mode === 'Auto') {
+            try {
+              locked(store.folder(project), () => apply(r, grant, pending));
+            } finally {
+              // A failed automatic change is never a reviewable plan.
+              grant.pending = undefined;
+            }
+          } else r.status = 'waiting';
+        },
+      };
+    }
+    function decide(r, action, body) {
+      if (action === 'restore') {
+        const game = engine.binding(session, project);
+        requireThat(
+          game && game.token === body.token && !engine.busy(project) && !busy(project),
+          missing,
+          409,
+        );
+        const data = state(session, project, game);
+        const record = data.recovery;
+        requireThat(
+          body.confirmed === true && record && record.id === r.code.receipt && body.receipt === record.id,
+          stale,
+          409,
+        );
+        journal(store, project, game).restore(record);
+        data.recovery = undefined;
+        data.chats.delete(r.thread);
+        r.status = 'restored';
+        return;
+      }
+      if (action === 'decline') {
+        const grant = session.code?.get(project)?.chats.get(r.thread);
+        if (grant?.pending?.turn === r.id) grant.pending = undefined;
+        r.status = 'declined';
+        return;
+      }
+      const { grant } = access(r.thread);
+      const pending = grant.pending;
+      requireThat(
+        action === 'approve' &&
+          body.confirmed === true &&
+          body.revision === r.revision &&
+          pending?.ticket &&
+          body.ticket === pending.ticket,
+        expired,
+        409,
+      );
+      // Called inside the same project lock as other reviewed Chat changes.
+      apply(r, grant, pending);
+    }
+    return { begin, decide };
+  }
+  return { run, busy, forChat };
 }

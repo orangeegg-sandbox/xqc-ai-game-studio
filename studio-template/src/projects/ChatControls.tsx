@@ -8,24 +8,27 @@ import {
   Scan,
   BookOpen,
   PencilLine,
+  CodeXml,
   ChevronDown,
   Focus,
 } from 'lucide-react';
 import { useText } from '../language';
 
 export type Mode = 'Ask' | 'Plan' | 'Auto';
-export type Access = 'smart' | 'selection' | 'read' | 'edit';
+export type Access = 'smart' | 'selection' | 'read' | 'edit' | 'game';
 
 export function ProjectAccess({
   access,
   mode,
   local,
+  canCode,
   disabled,
   choose,
 }: {
   access: Access;
   mode: Mode;
   local: boolean;
+  canCode: boolean;
   disabled: boolean;
   choose: (value: Access) => void;
 }) {
@@ -59,6 +62,16 @@ export function ProjectAccess({
           ? ui('Apply supported changes after checks. Confirm removals.')
           : ui('Review edits to documents, boards, assets and other project records before applying.'),
     },
+    {
+      value: 'game',
+      icon: CodeXml,
+      title: ui('Edit game files'),
+      detail: local
+        ? ui('Choose a coding provider first.')
+        : mode === 'Auto'
+          ? ui('Allow Auto to write only the game files you approve.')
+          : ui('Select game files and review a diff before applying.'),
+    },
   ] as const;
   const current = options.find((o) => o.value === access)!;
   const Icon = current.icon;
@@ -85,7 +98,7 @@ export function ProjectAccess({
         className="pc-picker ct-modes ct-access-options"
       >
         {options
-          .filter((o) => !local || o.value !== 'selection')
+          .filter((o) => (!local || o.value !== 'selection') && (o.value !== 'game' || canCode))
           .map(({ value, icon: Symbol, title, detail }) => (
             <button
               type="button"
@@ -93,7 +106,7 @@ export function ProjectAccess({
               data-option=""
               aria-label={title}
               aria-pressed={value === access}
-              disabled={disabled}
+              disabled={disabled || (local && value === 'game')}
               onClick={() => {
                 choose(value);
                 menu.close();

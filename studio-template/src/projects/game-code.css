@@ -46,6 +46,21 @@
   align-items: center;
   gap: 8px;
 }
+.ct-game-folder {
+  padding: 8px 10px;
+  background: var(--wash);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.ct-game-folder span { min-width: 0; overflow-wrap: anywhere; }
+.ct-game-folder > svg, .ct-game-folder .sf-btn { flex: none; }
+.ct-game-scope textarea {
+  resize: vertical;
+  font: 12px/1.6 var(--font-mono, monospace);
+  min-height: 72px;
+}
+.ct-game-scope .gc-list { min-height: 0; max-height: min(23dvh, 240px); }
+.ct-game-scope .gc-file summary { overflow-wrap: anywhere; }
 .gc-work input:not([type='checkbox']),
 .gc-work select {
   min-width: 0;

@@ -8,7 +8,7 @@ import { Field } from './ui';
 type Destination = { parent: string; folder: string };
 type Defaults = { base: string; separator: string; browse: boolean };
 
-function useFolderPicker(choose: (path: string) => void, purpose?: 'studio') {
+export function useFolderPicker(choose: (path: string) => void, purpose?: 'studio' | 'engine') {
   const [defaults, setDefaults] = useState<Defaults>();
   const [error, fail] = useState('');
   const [picker, picking] = useState(false);

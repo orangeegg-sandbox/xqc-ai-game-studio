@@ -405,6 +405,7 @@ export function studioHandler(storageRoot, options = {}) {
           const limit = operation === 'import-return' ? 11_200_000 : operation === 'check-return' ? 131_072 : 16_384;
           const body = await readBody(req, limit);
           const result = await engine.request(session, id, operation, body, controller.signal);
+          if (operation === 'disconnect') session.code?.delete(id);
           return operation === 'kit' ? download('studio-capture-kit.zip', result) : send(result);
         }
         if (req.method === 'GET') {
@@ -503,8 +504,10 @@ export function studioHandler(storageRoot, options = {}) {
             const controller = new AbortController();
             res.once('close', () => controller.abort());
             const data = await readBody(req, 420000);
+            requireThat(!data?.thread || !collaboration.sharedThread(id, data.thread),
+              'Game editing is available in private host chats only.', 403);
             requireThat(
-              !jobs.active.has(id) && !preparing.has(id) && !games.busy(id),
+              !preparing.has(id) && !games.busy(id),
               'A project operation is in progress.',
               409,
             );
@@ -663,8 +666,6 @@ export function studioHandler(storageRoot, options = {}) {
             const data = await readBody(req, 64000);
             if (['meshy','result','pixels','inspect'].includes(assetOperation[1]))
               requireThat(!guest,'Only the host can do this.',403);
-            if(['generate','meshy'].includes(assetOperation[1]))
-              requireThat(!code.busy(id), 'A project operation is in progress.', 409);
             if (room && assetOperation[1] === 'generate')
               requireThat(['codex', 'gemini'].includes(data?.provider), 'Only the host can do this.', 403);
             const controller = new AbortController();
@@ -782,7 +783,8 @@ export function studioHandler(storageRoot, options = {}) {
           }
           if (action === 'agent/tasks') {
             const data = await readBody(req, 36 * 1024 * 1024);
-            requireThat(!code.busy(id), 'A project operation is in progress.', 409);
+            requireThat(!data?.gameScope || (!guest && !collaboration.sharedThread(id, data.thread)),
+              'Game editing is available in private host chats only.', 403);
             if (room)
               requireThat(
                 data?.thread === room.thread &&
@@ -799,6 +801,7 @@ export function studioHandler(storageRoot, options = {}) {
                 data,
                 provider,
                 provider ? guestProviderSignal() : roleSignal,
+                data?.gameScope ? code.forChat(session, id) : undefined,
               );
               return send(room ? sharedTurn(turn) : turn, 202);
             };
@@ -826,6 +829,7 @@ export function studioHandler(storageRoot, options = {}) {
               job[2],
               await readBody(req, 2048),
               roleSignal,
+              guest ? undefined : code.forChat(session, id),
             );
             return send(room ? sharedTurn(result) : result);
           }

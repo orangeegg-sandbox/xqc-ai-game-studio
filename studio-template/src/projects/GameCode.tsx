@@ -25,17 +25,17 @@ import { effortNames } from './ModelPicker';
 import type { Workspace } from './workspace';
 import './game-code.css';
 
-type Receipt = { id: string; files: string[]; section: string; created: number };
-type List =
+type Receipt = { id: string; files: string[]; section?: string; created: number };
+export type List =
   | { connected: false }
-  | { connected: true; files: string[]; kind: string; token: string; limited: boolean; receipt?: Receipt };
+  | { connected: true; files: string[]; kind: string; root: string; emptyWeb?: boolean; token: string; limited: boolean; receipt?: Receipt };
 type Scope = {
   id: string;
   revision: string;
   design: { title: string; text: string };
   files: { path: string; text: string; newFile: boolean }[];
 };
-type Edit = {
+export type Edit = {
   path: string;
   before: string;
   after: string;
@@ -48,7 +48,7 @@ type Props = { w: Workspace; initial: { section: string; prompt?: string }; clos
 
 // A line of context on either side keeps large files readable. An unchanged
 // middle stays in both blocks when several edits are far apart.
-function Change({ file }: { file: Edit }) {
+export function Change({ file }: { file: Edit }) {
   const ui = useText();
   const lines = (s: string) =>
     s
@@ -100,6 +100,70 @@ function Change({ file }: { file: Edit }) {
   );
 }
 
+export function SourcePicker({list,files,choose,total,busy}:{
+  list: Extract<List, { connected:true }>;
+  files: string[];
+  choose: (files:string[])=>void;
+  total: number;
+  busy: boolean;
+}) {
+  const ui = useText();
+  const [query, filter] = useState('');
+  const [limit, more] = useState(100);
+  const matches = list.files.filter((path) => path.toLowerCase().includes(query.toLowerCase().trim()));
+  return <>
+    <label className="gc-search">
+      <Search />
+      <input
+        aria-label={ui('Find game files')}
+        placeholder={ui('Find game files')}
+        value={query}
+        onChange={(e) => {
+          filter(e.target.value);
+          more(100);
+        }}
+      />
+      <small>{total} / 6</small>
+    </label>
+    <div className="gc-list">
+      {matches.slice(0, limit).map((path) => (
+        <label key={path}>
+          <input
+            type="checkbox"
+            checked={files.includes(path)}
+            disabled={!!busy || (total >= 6 && !files.includes(path))}
+            onChange={(e) =>
+              choose(e.target.checked ? [...files, path] : files.filter((v) => v !== path))
+            }
+          />
+          {path}
+        </label>
+      ))}
+      {matches.length > limit && (
+        <button className="sf-btn" onClick={() => more((n) => n + 100)}>
+          {ui('Show more')}
+        </button>
+      )}
+      {!matches.length && <p>{ui('No matching source files. You can add a file below.')}</p>}
+    </div>
+    {list.limited && (
+      <small>
+        {ui('Only the first matching files are listed. Narrow the connected project if needed.')}
+      </small>
+    )}
+    {files.length > 0 && (
+      <div className="gc-picks">
+        {files.map((f) => (
+          <button key={f} disabled={!!busy} onClick={() => choose(files.filter((v) => v !== f))}>
+            {f}
+            <X />
+          </button>
+        ))}
+      </div>
+    )}
+  </>;
+}
+
 export default function GameCode({ w, initial, close }: Props) {
   const ui = useText(),
     providers = useProviders();
@@ -108,8 +172,7 @@ export default function GameCode({ w, initial, close }: Props) {
   const [list, setList] = useState<List>(),
     [refresh, reload] = useState(0);
   const [files, choose] = useState<string[]>([]),
-    [create, name] = useState(''),
-    [query, filter] = useState('');
+    [create, name] = useState('');
   const [scope, review] = useState<Scope>(),
     [file, select] = useState(0);
   const [manual, edit] = useState<string>(),
@@ -260,15 +323,11 @@ export default function GameCode({ w, initial, close }: Props) {
     </div>
   );
   const total = files.length + Number(!!create.trim());
-  const matches = list?.connected
-    ? list.files.filter((path) => path.toLowerCase().includes(query.toLowerCase().trim()))
-    : [];
   const source = scope?.files[file];
   const impact = useMemo(() => scope && implementationImpact(w.plan, section, scope.files),
     [scope, section, w.plan]);
   const stale =
     scope && (w.project.revision !== scope.revision || w.editor.dirty || w.policy.hidden.has(section));
-  const [limit, more] = useState(100);
   const phase = confirm ? 'undo' : receipt ? 'saved' : preview ? 'review' : scope ? 'request' : 'pick';
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -370,55 +429,7 @@ export default function GameCode({ w, initial, close }: Props) {
                 {ui('Original files restored.')}
               </p>
             )}
-            <label className="gc-search">
-              <Search />
-              <input
-                aria-label={ui('Find game files')}
-                placeholder={ui('Find game files')}
-                value={query}
-                onChange={(e) => {
-                  filter(e.target.value);
-                  more(100);
-                }}
-              />
-              <small>{total} / 6</small>
-            </label>
-            <div className="gc-list">
-              {matches.slice(0, limit).map((path) => (
-                <label key={path}>
-                  <input
-                    type="checkbox"
-                    checked={files.includes(path)}
-                    disabled={!!busy || (total >= 6 && !files.includes(path))}
-                    onChange={(e) =>
-                      choose(e.target.checked ? [...files, path] : files.filter((v) => v !== path))
-                    }
-                  />
-                  {path}
-                </label>
-              ))}
-              {matches.length > limit && (
-                <button className="sf-btn" onClick={() => more((n) => n + 100)}>
-                  {ui('Show more')}
-                </button>
-              )}
-              {!matches.length && <p>{ui('No matching source files. You can add a file below.')}</p>}
-            </div>
-            {list.limited && (
-              <small>
-                {ui('Only the first matching files are listed. Narrow the connected project if needed.')}
-              </small>
-            )}
-            {files.length > 0 && (
-              <div className="gc-picks">
-                {files.map((f) => (
-                  <button key={f} disabled={!!busy} onClick={() => choose(files.filter((v) => v !== f))}>
-                    {f}
-                    <X />
-                  </button>
-                ))}
-              </div>
-            )}
+            <SourcePicker list={list} files={files} choose={choose} total={total} busy={!!busy} />
             <label className="gc-path">
               <FilePlus />
               {ui('New file')}

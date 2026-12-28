@@ -216,7 +216,7 @@ export function createCollaboration({
   }
   function turn(record) {
     const r = active;
-    if (!r || r.project !== record.project || r.thread !== record.thread || record.engine) return;
+    if (!r || r.project !== record.project || r.thread !== record.thread || record.engine || record.code) return;
     if (!r.turns.has(record.id)) note(r, record.agent === 'local' ? 'planner' : 'chat');
     r.turns.add(record.id);
     r.chatVersion++;
@@ -623,5 +623,6 @@ export function createCollaboration({
     check,
     allowed,
     sharing: (project) => active?.project === project,
+    sharedThread: (project, thread) => active?.project === project && active.thread === thread,
   };
 }

@@ -1486,6 +1486,7 @@ export default function App({local,startupError}:{local?:Workspace; startupError
                 }}
                 openScreen={(screen,layer)=>{navigate('ui-hud');local.setHudScreen(screen);local.setHudLayer(layer);local.showInGame(false);}}
                 implement={isGuest ? undefined : (section,prompt)=>local.implement({section,prompt})}
+                engine={local.engine}
                 setSelection={local.attach}
                 busy={local.setAgentBusy}
                 go={id => {

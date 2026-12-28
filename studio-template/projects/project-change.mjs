@@ -1,11 +1,13 @@
 import { selectedImages } from './board-data.mjs';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { join } from 'node:path';
 import { digest, readFile, writeAtomic, requireThat, StudioError } from './files.mjs';
 import { checkDesign } from './intelligence.mjs';
 import { proposeProject } from './project-tools.mjs';
 import { overviewFields } from './project-context.mjs';
 import { localMedia } from './local-media.mjs';
+import { mergePlans } from './shared-plan.mjs';
 import { confirmedRules, designConflicts, ruleConflicts } from './standards.mjs';
 
 const fingerprint = (p) => digest(JSON.stringify(p));
@@ -62,15 +64,29 @@ function baseline(store, games, r) {
   return { item, hud };
 }
 
-export function prepareProject(store, games, record, ops) {
+export function prepareProject(store, games, record, ops, initial, currentRevision = record.revision) {
   // A failed turn is still persisted and streamed. Build the proposal off
   // the live record until the revision, changes and size have all passed.
   const r = { ...record, proposal: { ops, ids: [] } };
+  const concurrent = currentRevision !== record.revision;
+  const changed = 'The project changed. Review a new proposal.';
+  if (concurrent) {
+    // Never reinterpret a removal or an engine operation on a newer snapshot.
+    requireThat(
+      initial &&
+        fingerprint(initial) === record.planContent &&
+        !ops.some((op) => ['remove', 'caption', 'editMedia'].includes(op.tool)),
+      changed,
+      409,
+    );
+    r.revision = currentRevision;
+    r.planContent = fingerprint(store.get(r.project).plan);
+  }
   const { item, hud } = baseline(store, games, r);
   let result;
   try {
     result = proposeProject(
-      item.plan,
+      concurrent ? initial : item.plan,
       r.context.project,
       ops,
       () => {
@@ -83,6 +99,31 @@ export function prepareProject(store, games, record, ops) {
       r.agent,
       localMedia(store, r),
     );
+    if (concurrent) {
+      // An independent edit must have the same effect under both the shared
+      // editor's three-way merge and a fresh replay of the original tools.
+      const merged = mergePlans(initial, result.plan, item.plan);
+      requireThat(merged.valid && !merged.conflicts.length, changed, 409);
+      let i = 0;
+      const replay = proposeProject(
+        item.plan,
+        r.context.project,
+        ops,
+        () => r.proposal.ids[i++],
+        hud,
+        r.created,
+        r.agent,
+        localMedia(store, r),
+      );
+      requireThat(
+        i === r.proposal.ids.length &&
+          isDeepStrictEqual(merged.plan, replay.plan) &&
+          isDeepStrictEqual(result.changes, replay.changes),
+        changed,
+        409,
+      );
+      result = replay;
+    }
   } catch (e) {
     if (e instanceof StudioError) throw e;
     throw new StudioError(
@@ -97,8 +138,11 @@ export function prepareProject(store, games, record, ops) {
   const rules = confirmedRules(item.plan);
   if (rules.length) {
     const changed = new Set(result.changes.map((c) => c.id));
-    requireThat(!rules.some((rule) => changed.has(rule.section)),
-      'Use Skills & rules to revise a confirmed project rule.', 409);
+    requireThat(
+      !rules.some((rule) => changed.has(rule.section)),
+      'Use Skills & rules to revise a confirmed project rule.',
+      409,
+    );
     const key = (c) => JSON.stringify([c.subject, c.id, c.requested]);
     const before = new Set(designConflicts(item.plan, rules, changed).map(key));
     const conflicts = designConflicts(result.plan, rules, changed).filter((c) => !before.has(key(c)));
@@ -106,11 +150,23 @@ export function prepareProject(store, games, record, ops) {
       if (op.tool !== 'editMedia' || !['resize', 'crop'].includes(op.change.kind)) continue;
       const asset = result.plan.assets?.find((a) => a.id === op.asset);
       if (!asset) continue;
-      for (const { rule, requested } of ruleConflicts(rules, op.change.height + ' px', asset.kind + ' ' + asset.name))
+      for (const { rule, requested } of ruleConflicts(
+        rules,
+        op.change.height + ' px',
+        asset.kind + ' ' + asset.name,
+      ))
         conflicts.push({ subject: asset.id, id: rule.id, key: rule.key, expected: rule.value, requested });
     }
-    const unapproved = conflicts.filter((c) => !r.context.guidance?.rules.some((v) =>
-      v.id === c.id && v.exception?.some((n) => n.toLowerCase().replaceAll(' ','') === c.requested.toLowerCase().replaceAll(' ',''))));
+    const unapproved = conflicts.filter(
+      (c) =>
+        !r.context.guidance?.rules.some(
+          (v) =>
+            v.id === c.id &&
+            v.exception?.some(
+              (n) => n.toLowerCase().replaceAll(' ', '') === c.requested.toLowerCase().replaceAll(' ', ''),
+            ),
+        ),
+    );
     if (unapproved.length) r.proposal.conflicts = unapproved.slice(0, 16);
   }
   const placement = result.changes.find((c) => c.kind === 'feature');
@@ -132,8 +188,15 @@ export function prepareProject(store, games, record, ops) {
   if (affected.size) r.proposal.shared = [...affected].slice(0, 18);
   const key = (i) => JSON.stringify([i.code, i.subject, i.other, i.detail]);
   const previous = new Set(before.issues.map(key));
-  const added = after.issues.filter((i) => !previous.has(key(i)) && i.level !== 'note' &&
-    !(i.code === 'projectRule' && r.proposal.conflicts?.some((c) => c.id === i.other && c.subject === i.subject)));
+  const added = after.issues.filter(
+    (i) =>
+      !previous.has(key(i)) &&
+      i.level !== 'note' &&
+      !(
+        i.code === 'projectRule' &&
+        r.proposal.conflicts?.some((c) => c.id === i.other && c.subject === i.subject)
+      ),
+  );
   if (added.length) {
     r.proposal.alerts = added.slice(0, 8).map((i) => ({
       code: i.code,
@@ -143,6 +206,11 @@ export function prepareProject(store, games, record, ops) {
     r.proposal.alertCount = added.length;
   }
   requireThat(Buffer.byteLength(JSON.stringify(r)) < 350000, 'Shorten the proposal and try again.', 413);
+  if (concurrent) {
+    record.startedRevision = record.revision;
+    record.revision = r.revision;
+    record.planContent = r.planContent;
+  }
   record.proposal = r.proposal;
 }
 export function replayProposal(store, games, r, saveMedia = false) {

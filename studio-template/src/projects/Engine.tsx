@@ -472,6 +472,8 @@ export function useEngine(
     ),
     controls,
     linked: game.linked,
+    existing: game.game,
+    linkExisting: game.link,
     canPlay: game.canPlay,
     openExisting: game.open,
     name: game.linked ? engineNames[game.linked] : enabled ? 'Three.js' : undefined,

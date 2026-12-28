@@ -33,6 +33,7 @@ const requestSchema = z.strictObject({
   generation: choice.optional(),
   projectScope: z.boolean().default(false),
   projectAccess: z.enum(['read', 'edit']).optional(),
+  gameScope: id.optional(),
   placement: z
     .strictObject({
       scene: id,
@@ -78,6 +79,9 @@ const requestSchema = z.strictObject({
 
 export function parseRequest(store, ferry, project, input, lastExchange, models) {
   const req = requestSchema.parse(input);
+  requireThat(!req.gameScope || (req.thread && req.agent !== 'local' && req.projectScope &&
+    req.projectAccess === 'edit' && !req.edit && !req.persistClaude && !req.placement),
+    'Enable game editing in this private chat first.', 403);
   requireThat(!req.persistClaude || req.agent === 'claude', 'Only Claude Code can save a native session.');
   requireThat(req.mode !== 'Ask' || !req.edit, 'Ask mode is read-only.');
   requireThat(!req.files.length || req.agent !== 'local', 'Choose a chat model for attachments.');
@@ -344,6 +348,8 @@ export function parseRequest(store, ferry, project, input, lastExchange, models)
   }
   return {
     files,
+    // Never put this internal snapshot into the record or provider payload.
+    initial: req.projectScope ? item.plan : undefined,
     record: {
       id: req.id,
       project,

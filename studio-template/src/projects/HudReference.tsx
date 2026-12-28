@@ -240,7 +240,7 @@ function SourcePicker({
                   <small>{ui('Uses this screen in the current game as the visual input.')}</small>
                   <button
                     className="sf-btn primary push"
-                    disabled={!prompt.trim() || w.agentBusy || generation.disabled}
+                    disabled={!prompt.trim() || generation.disabled}
                     onClick={generate}
                   >
                     <Sparkles />

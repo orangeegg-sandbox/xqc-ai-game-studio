@@ -151,7 +151,6 @@ export const ChatHistory = memo(function ChatHistory({
   disabled,
   sidebar,
   width,
-  running,
 }: {
   history: ReturnType<typeof useChatHistory>;
   drafts?: (show:boolean)=>void;
@@ -160,7 +159,6 @@ export const ChatHistory = memo(function ChatHistory({
   disabled: boolean;
   sidebar: boolean;
   width: number;
-  running?: string;
 }) {
   const { ui, language } = useLanguage();
   const [query, search] = useState('');
@@ -182,7 +180,7 @@ export const ChatHistory = memo(function ChatHistory({
     [language],
   );
   const visible = sidebar || history.show;
-  const activity = sidebar ? history.activity : '';
+  const activity = visible ? history.activity : '';
   useEffect(() => {
     if (!visible) return;
     const ctrl = new AbortController();
@@ -364,7 +362,7 @@ export const ChatHistory = memo(function ChatHistory({
                 onClick={() => select(row.id, row.hit)}
               >
                 <span className="ch-line">
-                  {running === row.id ? (
+                  {history.running.has(row.id) ? (
                     <LoaderCircle className="ct-spin" aria-label={ui('Working')} />
                   ) : row.pending > 0 ? (
                     <Clock3 className="ch-await" aria-label={ui('Awaiting approval')} />
