@@ -5,6 +5,7 @@
 | I want to… | Start here |
 | --- | --- |
 | Make my first plan | [Start Studio](#start-studio) · [Saved projects](#start-a-saved-project) · [Write and format](#write-directly-in-game-bible-and-canvas) |
+| Resume a project | [Commands and preferences](studio-ux.md) · [Local drafts](studio-ux.md#recover-a-private-draft) · [Second monitor](studio-ux.md#use-two-monitors) · [Link references](workspace-references.md) · [Archive or restore](project-archive.md) |
 | Work with a teammate | [Host and join](#work-with-a-teammate) · [Roles and private feedback](shared-workspace.md) · [Concurrent edits and shared AI](#edit-and-play-together) |
 | Design a menu | [Create and link screens](#prototype-a-menu-in-game-ui) · [Edit layers with Chat](#edit-a-layout-in-chat) · [Anchors, components and device previews](studio-plan/responsive.md) |
 | Organise my work | [Document tree and map](#organize-game-bible-documents) · [Split the editor](#split-the-editor) · [Maximize Chat](#focus-and-maximize-chat) · [Chat history and folders](#find-a-conversation-or-a-project-folder) · [Delete a document](#delete-a-game-bible-document) · [Rename or remove a project](#remove-or-rename-a-project) · [Backups](#privacy-and-rollback) |
@@ -59,9 +60,11 @@ If Git reports a missing tracking branch or divergent history, review your local
 
 The home page opens a temporary demo. To keep your work, choose **Studio ▾ → My projects → New project** or open [My projects](http://127.0.0.1:5173/?projects=1) directly. Give your project a name. You can [choose a parent folder](#find-a-conversation-or-a-project-folder) or use the default.
 
-For a project saved to a custom folder, close the previous editor and choose [My projects → Open Studio folder](project-files.md#open-an-existing-studio-folder). Select the folder containing `project.json`, then **Review folder → Link and open → Review files → Sync now**. Changes are saved in place. For an independent copy or a project inside another profile’s private storage, use **Export backup** in the original profile and **Import backup** in this one.
+New projects offer **Get started**. Each step opens the relevant editor. Reopening a saved project restores your workspace and selection when they still exist. A direct link takes priority. **Ctrl+Shift+P** opens [Actions](studio-ux.md#find-an-action-or-open-a-record) and **Ctrl+K** searches across the project. In a formatted editor, **Ctrl+K** edits a web link. Use **Ctrl+,** to adjust keyboard shortcuts, language and reading size.
 
-Try one small design decision first. In Game Bible, write “The player can see the bridge before choosing a path.” Link that section to a Canvas board, sketch two routes and add a task to check the sightline from the spawn point. You can now change the sketch, discuss the rule and record a test without choosing an engine.
+For a project saved to a custom folder, close the previous editor and choose [My projects → Open Studio folder](project-files.md#open-an-existing-studio-folder). Select the folder containing `project.json`, then **Review folder → Link and open → Review files → Sync now**. Changes are saved in place. For an independent copy or a project inside another profile’s private storage, use **Export backup** or [Project archive](project-archive.md) in the original profile and **Import backup** in this one.
+
+Try one small design decision first. In Game Bible, write “The player can see the bridge before choosing a path.” Drag the [chain icon](workspace-references.md) to Canvas or choose **Link current selection** in Actions. Pick a board, sketch two routes and add a task to check the sightline from the spawn point. You can now change the sketch, discuss the rule and record a test without choosing an engine.
 
 For a prepared exercise, [Lantern Harbour](../examples/lantern-harbour/README.md) includes a design and a separate game folder. Run `npm run pack:harbour` in `studio-template/` to create the ZIP. Extract it outside Studio, import `Lantern Harbour.studio.json` and preview **Game UI → Departure gate**.
 
@@ -222,10 +225,12 @@ Click the diagonal arrows beside **×** to give the conversation the entire Stud
 | Maximize or restore while in Chat | **Ctrl+Shift+Enter** |
 | Restore the dock from the full panel | **Esc** or **Dock**. Close any open menu or dialog first. |
 | Close Chat and return to the Studio toolbar | **×** in the top right |
+| Move Chat to a second monitor | Choose **Open Chat in a separate window** beside **Dock**. Keep the main window open. |
 
 - Use **New chat** for a different topic. Search the current project, select a category, or hover over a conversation to pin or rename it. The icon next to the title hides the sidebar. In a narrow window the sidebar folds away. Click the conversation title to open the [full catalogue](#find-a-conversation-or-a-project-folder).
 - The same conversation stays open as you resize it. Your unsent text, attachments, model, approval mode and reading position carry across. A [running reply](studio-plan/evidence/chat-panel-working.png) continues without a second request. A [plan awaiting approval](studio-plan/evidence/chat-panel-plan.png) still requires your decision.
-- Chat fills the current Studio window. **Dock** returns to the previous width and workspace. Closing Chat keeps the draft in this tab. Save any unsent text separately before refreshing the page or quitting Studio.
+- **Dock** or closing the [separate window](studio-ux.md#use-two-monitors) returns to the editor. The same request and message stay open.
+- Private Chat restores unsent text and ready direct attachments for each project, conversation and selection in the same browser or desktop profile at the same address. Use **Settings → Local drafts** or **Chat history → Local drafts** to [review, copy or clear drafts](studio-ux.md#recover-a-private-draft). Restoring never sends a request. Save important text separately if storage is unavailable. Shared Chat, restricted selections and standalone briefs are excluded.
 - An invited editor can expand the shared chat. The host’s private conversations stay out of the guest window.
 
 ## Keep a workflow and its rules with one game
@@ -264,7 +269,7 @@ Open [My projects](http://127.0.0.1:5173/?projects=1) and choose [⋯ beside the
 In a saved project open **Chat**. Use the [bottom-right picker](studio-plan/evidence/chat-live-recent.png) to choose a recent model, set the thinking effort or search **All models** across providers. [Versioned options](studio-plan/evidence/chat-live-versions.png) pass the exact model ID. Default and Latest may change at the provider. Studio checks setup automatically on first send and remembers verified providers separately for this session and project. The screenshots use simulated providers. Your model list and available effort levels depend on your setup.
 
 - **Settings → Providers** controls browser defaults and [per-project permissions](studio-plan/evidence/chat-live-settings.png). **Check setup** is optional. Codex uses the local ChatGPT login. Claude Code can return resolved model IDs. AGY lists variants by effort. AGY chat and DeepSeek V4 Pro are text-only.
-- Add images or UTF-8 documents with **+**, paste or drop. Preview attachments before sending. Press Enter to send and Shift+Enter for a newline. **…** opens the message review, scope and handoff controls. A direct attachment stays with that message in local history, outside portable project backups.
+- Add images or UTF-8 documents with **+**, paste or drop. Preview attachments before sending. Press Enter to send and Shift+Enter for a newline. **…** opens the message review, scope and handoff controls. A direct attachment stays with that message in local history. Only a [project archive](project-archive.md) with **Chats and attachments** selected carries it to another profile.
 - Use the [shield menu](studio-plan/evidence/chat-live-mode.png) to choose **Ask**, **Plan** or **Auto**. [Project access](#give-chat-project-access) controls whether Chat can propose edits. Open the [activity timeline](studio-plan/evidence/chat-v2-progress.png) to follow work. [Formatted answers](studio-plan/evidence/chat-v2-reply.png) use Markdown parsed locally with the MIT-licensed Marked lexer. React renders a limited set of elements and treats raw HTML as text.
 - **DeepSeek** accepts a temporary key through the key icon. It is held in the local server's browser session. Reloading starts a new session. **Forget key** removes the current session key. For a persistent setup define `STUDIO_DEEPSEEK_API_KEY` in the host environment before starting Studio. Never put a key in a Vite client variable, the project or a chat message.
 - **Images** can start with Codex Image, Antigravity Image, Gemini API or manual import. Override the starting choice inside the asset, sprite or UI reference editor. **3D model** and **Audio** choose the primary library action. Save a local WAV candidate from a Sounds Lab cue or import a clip. No video generation adapter is installed.
@@ -475,17 +480,21 @@ From `studio-template`, use `node scripts/library.mjs blueprint "camera shake"` 
 
 ### What to back up
 
+Choose **Overview → [Project archive](project-archive.md)** for saved designs with optional history. Check the contents before downloading or importing. ZIPs are unencrypted and may contain Human only material. **My projects → Import backup** creates a separate project. A design can reference up to 350 images and 256 MiB of media. A ZIP can hold up to 384 MiB and 16,000 entries.
+
 | Data | How to keep it |
 | --- | --- |
-| Design, shared objects, board links, timings, world data, decisions, assets and task links | Sync your edits and use **Export backup**. Importing a `.studio.json` creates a new copy. |
-| Named versions and source recoveries | Keep the complete project folder and the host profile. [Design version history](design-versions.md) and [source recovery](game-code.md) are separate from the portable archive. |
-| Character sources, audio clips, saved drafts and selected UI layouts and mixes | These are part of the portable backup. Save working copies and sync external edits first. |
-| Chat, attachments, execution history, connections and unsynced working files | Preserve the private project folder. These stay outside the portable backup. |
+| Design, links, assets, tasks and decisions | **Export backup** saves the current design and media as JSON up to 60 MiB of media, then switches to a design-only ZIP. Use **Export draft** for unsaved design changes when available. |
+| Named versions and restore points | **Project archive → Version history** starts on. [Design version history](design-versions.md) is separate from [game source recovery](game-code.md). |
+| Character sources, audio, saved design drafts and UI layouts | Both backups include the saved design and referenced media. Sync working copies first. |
+| Sent Chat messages and direct attachments | **Project archive → Chats and attachments** starts off. Selecting it includes private and shared conversations as read-only history. |
+| Unsent Chat drafts | [Local drafts](studio-ux.md#recover-a-private-draft) stay in the current browser or desktop profile. Copy important text and files separately. |
+| Execution logs, connections, source recovery and unsynced work | Keep your original project folder, game files, working copies and host profile. Reconnect a trusted game separately. |
 | External Markdown and tags | Resolve pending file conflicts before backing up. Studio recreates pages from the saved design when you import a backup. Save unimported edits separately. |
 | Native Claude Code sessions | Claude Code manages its own transcripts. They remain outside Studio backups and project deletion. |
-| Ferry Gate and other game files | Use **Export scene settings** in Project connections for Ferry Gate. In a project without a game connection, expand **Import Ferry Gate scene** to bring back `dock.scene.json`. Back up other game folders separately. |
+| Ferry Gate and other game files | Use **Export scene settings** in Project connections for Ferry Gate. In a project without a game connection, expand **Import scene settings** to bring back `dock.scene.json`. Back up other game folders separately. |
 
-For a complete backup, stop the service and copy the private `.studio/` directory and any custom project folders. The default location is `.studio/projects/<id>/`. A custom location is registered in `.studio/projects/<id>.location.json`. Preserve the original locations. Studio refuses to write through a missing or replaced directory. Keep these folders outside published builds and shared repositories. Studio does not encrypt them or manage access per user.
+To preserve the underlying project files and host records, stop the service and copy the private `.studio/` directory and any custom project folders. The default location is `.studio/projects/<id>/`. A custom location is registered in `.studio/projects/<id>.location.json`. Preserve the original locations. Studio refuses to write through a missing or replaced directory. Keep these folders outside published builds and shared repositories. Studio does not encrypt them or manage access per user.
 
 ### Reset local preferences
 
@@ -504,6 +513,12 @@ npm run check:workspace
 npm run check:usage
 npm run check:chat-panel
 npm run check:chat-panel -- --dev
+npm run check:studio-ux
+npm run check:workspace-controls
+npm run check:workspace-references
+npm run check:project-archive
+npm run check:workspace-media
+npm run check:large-workspace -- --switches
 npm run check:project-skills
 npm run check:project-skills -- --dev
 npm run check:chat-access

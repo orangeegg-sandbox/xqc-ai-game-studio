@@ -23,7 +23,13 @@ The test started with a blank project and no connected engine. Two people design
 
 The [panel check](../studio-template/scripts/check-chat-panel.mjs) follows one conversation from [Game Bible](studio-plan/evidence/chat-panel-dock-en.png) into [full-window Chat](guide.md#focus-and-maximize-chat). The simulated provider received the question once, even when the user switched layouts mid-reply. The checks also confirmed that resizing preserved the draft, attachment, Markdown selection and reading position. Returning to an earlier conversation restored its draft. Typing did not reload the history list.
 
-After `npm run build`, run `npm run check:chat-panel` in `studio-template/`. Run `npm run check:chat-panel -- --dev` to check focus on first open and repeated opens in React Strict Mode. Both checks use disposable projects and simulated replies. They cover English and Traditional Chinese, both themes, and widths from 390 to 1450 pixels. The [Windows check](windows-desktop.md#build-and-check-a-local-package) also verified host and guest drafts in WebView2. Refreshing the page or quitting Studio still discards unsent drafts.
+After `npm run build`, run `npm run check:chat-panel` in `studio-template/`. Run `npm run check:chat-panel -- --dev` to check focus on first open and repeated opens in React Strict Mode. Both checks use disposable projects and simulated replies. They cover English and Traditional Chinese, both themes, and widths from 390 to 1450 pixels. The [Windows check](windows-desktop.md#build-and-check-a-local-package) also verified host and guest drafts in WebView2.
+
+## Recovery and workspace controls
+
+The [restart check](../studio-template/scripts/check-studio-ux.mjs) closes and reopens Chrome with the same temporary profile. Private text, an image and a Markdown attachment return. It tests a failed submission, two windows editing one draft, clearing drafts, blocked storage, and recovery when the main editor or Chat fails to load. The narrow Chat dock must keep its recovery buttons in view. Sending from a detached window makes one request. Shared Chat is excluded from [local recovery](studio-ux.md#recover-a-private-draft).
+
+The [controls check](../studio-template/scripts/check-workspace-controls.mjs) covers onboarding, commands, custom keys, reading size and narrow Traditional Chinese layouts. See the separate checks for [linked references](workspace-references.md), [large workspaces](studio-plan/large-workspace.md) and [project archive recovery](project-archive.md#local-verification).
 
 ## Production workflows
 

@@ -14,7 +14,7 @@ Design a game in **Game Bible** and **Canvas**, test it in your own game folder 
 
 **From source.** Install [Node.js](https://nodejs.org/) **22.12 or newer** with npm. Windows is the primary tested platform. Chrome with WebGL is needed for automated browser captures and checks.
 
-A normal clone checks out `main`, which includes the Chat panel and Game Bible split editors.
+A normal clone checks out the default branch, `main`. When using a development build, follow the guide in that checkout.
 
 ```sh
 git clone https://github.com/orangeegg-sandbox/xqc-ai-game-studio.git
@@ -41,8 +41,10 @@ A **Viewer** reads the shared design. A **Reviewer** can also leave comments and
 
 ## Make your first game plan
 
+In a new project, choose [Get started](docs/studio-ux.md#start-a-game) to open a short checklist. Each step opens the editor where you can do the work.
+
 1. **Game Bible** — Write one player goal and one way to test it in **Overview & Core Loop**. [Paste a screenshot](docs/guide.md#paste-images-in-game-bible) beside the goal. Edit formatted text directly, switch to [Markdown](docs/studio-plan/evidence/bible-md-source.png) or use Preview to read and cite it.
-2. **Canvas** — Create a board for a location or mechanic. Add an Idea Card, a sketch or a reference image. Link it to the relevant Game Bible section. A story is optional.
+2. **Canvas** — Create a board for a location or mechanic. Add an Idea Card, a sketch or a reference image. [Drag the chain icon](docs/workspace-references.md) onto **Game Bible** and choose a section. A story is optional.
 3. **Chat** — Select a card, choose **Local planner → Plan** and try `Develop this idea`. Inspect the proposed changes before approving. Use [chat history](docs/guide.md#find-a-conversation-or-a-project-folder) to organise separate conversations.
 4. **Assets and Game UI** — [Prepare images and models](docs/asset-batch.md), then [build a responsive menu](docs/studio-plan/responsive.md). [Bind a sprite frame to sound and UI feedback](docs/studio-plan/clips-and-cues.md) and try it in a browser or Godot.
 5. **Compare and Tasks** — Place a concept beside a screenshot, mark the differences and create a task with a clear acceptance check.
@@ -64,7 +66,11 @@ In a saved project's full-page **Game Bible**, right-click a document in the tre
 
 Switch between [Doc](docs/studio-plan/evidence/document-inspector.png) and [Map](docs/studio-plan/evidence/document-map.png). In either view, [search and filter by tag](docs/studio-plan/evidence/document-filters.png) to find a decision without losing its parent pages. **Map → Local** shows the selected page and its nearest connections. **Project** brings the whole map back.
 
-Use the sun or moon button in the top bar to switch between charcoal and light mode. [Settings](docs/studio-plan/evidence/settings.png) also lets you change the interface language. These preferences stay in your browser.
+## Return to your work
+
+Reopen a saved project to continue on the same page, board or selection. Press **Ctrl+K** to find a record or **Ctrl+Shift+P** to [search commands](docs/studio-ux.md#find-an-action-or-open-a-record). Right-click an item or press **Shift+F10** to see its actions.
+
+Use the sun or moon button to switch themes. In [Settings](docs/studio-plan/evidence/settings.png), choose your language, reading size and keyboard shortcuts. Preferences stay in the current browser or desktop profile. [Large project performance](docs/studio-plan/large-workspace.md)
 
 ## Focus on a conversation
 
@@ -72,7 +78,9 @@ In a saved project, **Shift-click Chat** to fill the Studio window. Pin a discus
 
 ![The same Boarding signal conversation maximized, with project history on the left and the selected Game Bible section above the draft.](docs/studio-plan/evidence/chat-panel-en.png)
 
-Use **Ctrl+Alt+I** to focus the message box. In Chat, **Ctrl+Shift+Enter** switches layouts. **Esc** or **Dock** restores the editor and its previous sidebar width. Your draft, attachments and any running reply stay in place. [All Chat controls and shortcuts](docs/guide.md#focus-and-maximize-chat)
+Use **Ctrl+Alt+I** to focus the message box. In Chat, **Ctrl+Shift+Enter** switches layouts. To work across two monitors, choose [Open Chat in a separate window](docs/studio-ux.md#use-two-monitors) beside **Dock**. Closing the second window returns the same conversation to Studio.
+
+Private Chat restores unsent text and direct attachments for the same conversation and selection on this device. Open **Settings → Local drafts** to [review, copy or clear them](docs/studio-ux.md#recover-a-private-draft). Studio never sends a restored draft automatically. Shared Chat and restricted selections are excluded. [All Chat controls](docs/guide.md#focus-and-maximize-chat)
 
 ## Try an example
 
@@ -129,7 +137,8 @@ The [workspace review](docs/workspace-review.md) covers verification and limits.
 
 - The source checkout uses `.studio/projects/<id>/` by default. The Windows app keeps a separate [desktop profile](docs/windows-desktop.md). Choose another parent with **Save in**, or find a saved folder through **My projects → ⋯ → Open in File Explorer**.
 - **Remove from list** is reversible. **Delete project and files** permanently deletes the entire confirmed managed folder, including chat history, attachments and manually added files. An existing folder linked into another profile can only be detached there.
-- [Version history](docs/design-versions.md) compares milestones and restores selected records. **Export backup** saves a portable copy of the current design and required media. Keep the full project folder for version history, chat and working files. [Storage and recovery](docs/guide.md#privacy-and-rollback)
+- **Export backup** saves the current design and media as JSON, switching to a design-only ZIP above 60 MiB of media. **Overview → [Project archive](docs/project-archive.md)** can also include [saved versions](docs/design-versions.md) and read-only Chat history with attachments. Chat starts off. Both formats are unencrypted.
+- Unsent Chat drafts, external game folders and unsynced working files need separate care. [Storage and recovery](docs/guide.md#what-to-back-up)
 
 ## Documentation and credits
 

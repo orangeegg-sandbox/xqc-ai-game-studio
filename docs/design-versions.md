@@ -24,7 +24,7 @@ Save a version before making a change you might want to revisit. A useful name r
 
 Versions are local to the project, under `work/versions/`. They refer to the project's existing media. Keep that media with the project. Restoring checks that dependencies are readable and keeps **Human only** restrictions in place. Current tool permissions, native character work, applied game settings, conversations and game source files have separate lifecycles.
 
-Use [game code recovery](game-code.md) or [scene recovery](engine-bridge.md) to reverse a game edit. For a full archive, close Studio and back up the entire project directory securely. The portable design backup contains the current design and required media. It omits the version catalogue, chat logs, local permissions and game connection.
+Use [game code recovery](game-code.md) or [scene recovery](engine-bridge.md) to reverse a game edit. To move milestones, choose [Overview → Project archive](project-archive.md) and leave **Version history** on. Chats and direct attachments are optional. **Export backup** keeps only the current design and its media. Neither option carries local permissions or game connections. Keep separate backups of working files and the game folder.
 
 ---
 
@@ -42,4 +42,4 @@ Use [game code recovery](game-code.md) or [scene recovery](engine-bridge.md) to 
 
 版本存於專案的 `work/versions/`，沿用現有媒體。還原時保留「僅供人員參考」的限制、工具權限、目前實機設定和角色製作資料。遊戲程式、場景、對話和版本紀錄各有獨立的儲存及復原方式。
 
-完整備份請在關閉 Studio 後妥善備份整個專案資料夾。可攜式設計備份只包含目前設計和需要的媒體。還原程式或場景請參閱[程式修改](game-code.md#從遊戲聖經實作需求)及[引擎連接指南](engine-bridge.zh-Hant.md)。
+在[總覽 → 專案封存檔](project-archive.md#專案封存與還原)保留「版本紀錄」即可帶走已儲存的版本，亦可選擇加入唯讀對話及附件。「匯出備份」只包含目前設計和需要的媒體。請另外備份遊戲和工作檔案。還原程式或場景請參閱[程式修改](game-code.md#從遊戲聖經實作需求)及[引擎連接指南](engine-bridge.zh-Hant.md)。

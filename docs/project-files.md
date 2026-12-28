@@ -16,7 +16,7 @@ If you saved a project at a custom location, you can open it from another browse
 
 Previous conversations appear as read-only transcripts. Old plans, approvals, native chat IDs, provider receipts, capture proofs and engine recovery permissions cannot be used as new authorization. Reconnect the game and choose a provider separately in the new profile. An active proposal in a linked workspace needs a fresh request after restarting the service. Detaching and linking again issues a new permission scope.
 
-Folders with symbolic links, junctions, hard-linked files, nested projects, duplicate IDs, missing current media, or a mismatched index are rejected. A pending save also blocks linking. Use **Import backup** for an exported design JSON. Importing a backup creates an independent copy without its original chat history or live permissions.
+Folders with symbolic links, junctions, hard-linked files, nested projects, duplicate IDs, missing current media, or a mismatched index are rejected. A pending save also blocks linking. Use **Import backup** to create an independent copy from a design JSON or [Studio ZIP](project-archive.md). Quick backups carry the design and media. A reviewed archive can also include saved versions and read-only conversations. Live permissions stay with the original workspace.
 
 ## Open a saved project
 
@@ -138,7 +138,7 @@ The asset tools use `@asset` for a newly created brief and `@version` for the mo
 
 In Game Bible, choose **Add tag** under the document title or in the inspector. Use the tag icon beside a section to tag just that section. On [Canvas](studio-plan/evidence/organize-canvas.png), clear the selection to tag the board, or select one or more cards to tag them together. Enter a name, pick a swatch or custom color and choose **Create and apply**. Click an existing tag to toggle it. Editing a tag updates its name and color everywhere. Deleting a tag removes that label from every item after confirmation.
 
-In Game Bible, **Filter** combines several tags and preserves the [document hierarchy](guide.md#organize-game-bible-documents). In Canvas, use **Filter by tag**. Use **Ctrl+K** for [project-wide search](studio-plan/evidence/organize-search.png). Try `#Core` or combine it with words. In Chat, `Tag this "Core" #dc2626` applies a named tag to the selection. `List #Core` limits project results to tagged items, including sections in tagged documents. The selection and attachments shown in Chat remain explicit inputs. Check **… → Project context** before sending. A project can have 100 tags, with up to 16 on an item.
+In Game Bible, **Filter** combines several tags and preserves the [document hierarchy](guide.md#organize-game-bible-documents). In Canvas, use **Filter by tag**. Use **Ctrl+K** for [project-wide search](studio-plan/evidence/workspace-filter.png). Try `#Essential` as pictured, or combine `#Core` with a page name. In Chat, `Tag this "Core" #dc2626` applies a named tag to the selection. `List #Core` limits project results to tagged items, including sections in tagged documents. The selection and attachments shown in Chat remain explicit inputs. Check **… → Project context** before sending. A project can have 100 tags, with up to 16 on an item.
 
 ## Resume in Claude Code
 
