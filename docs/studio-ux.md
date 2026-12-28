@@ -58,7 +58,7 @@ Private drafts use local browser storage (IndexedDB) in this browser or desktop 
 
 ## Use two monitors
 
-**Shift-click Chat** and choose **Open Chat in a separate window** beside **Dock**. Alternatively, search for the command in the palette. Move the new window to the second monitor. Studio keeps one conversation and one running request. Selecting a different project item changes the context and the corresponding draft. Check the selection chip above the message.
+**Shift-click Chat** and choose **Open Chat in a separate window** beside **Dock**. Alternatively, search for the command in the palette. Move the new window to the second monitor. The detached panel shares the same drafts and [running conversations](guide.md#run-chats-in-parallel). Moving it never sends a second request. Selecting a different project item changes the context and the corresponding draft. Check the selection chip above the message.
 
 ![Detached Chat showing the selected Game Bible section, a sample reply and a new draft.](studio-plan/evidence/studio-chat-window.png)
 
@@ -103,7 +103,7 @@ Private drafts use local browser storage (IndexedDB) in this browser or desktop 
 
 草稿保存在目前瀏覽器或桌面版設定檔的 IndexedDB。共用對話、受限制的選取項目及獨立工作稿不會自動還原。切換裝置、瀏覽器、網址或連接埠，清除網站資料，或解除專案連結都可能令草稿無法取回。遇到儲存警告時，請先另存重要內容。傳送前請重新核對比較圖片、引用內容、模型及操作模式。
 
-按住 Shift 點擊「對話」放大面板，再選「用獨立視窗開啟對話」。將視窗移到另一螢幕，原本工作區仍可編輯。切換項目後，請留意訊息框上方的選區。關閉獨立視窗或按「還原側欄」即可返回原視窗。主持人可以分離視窗，受邀編輯者可以放大共用對話。瀏覽器如封鎖彈出式視窗，可繼續使用側欄。
+按住 Shift 點擊「對話」放大面板，再選「用獨立視窗開啟對話」。將視窗移到另一螢幕，原本工作區仍可編輯。切換項目後，請留意訊息框上方的選區。關閉獨立視窗或按「還原側欄」即可返回原視窗。主持人可以分離視窗，受邀編輯者可以放大共用對話。瀏覽器如封鎖彈出式視窗，可繼續使用側欄。如需並行工作，可[另開對話](studio-plan/providers.zh-Hant.md#同時處理多個對話)並獨立停止各個回合。
 
 ### 復原與搬移
 

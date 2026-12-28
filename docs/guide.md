@@ -238,6 +238,16 @@ Click the diagonal arrows beside **×** to give the conversation the entire Stud
 - Private Chat restores unsent text and ready direct attachments for each project, conversation and selection in the same browser or desktop profile at the same address. Use **Settings → Local drafts** or **Chat history → Local drafts** to [review, copy or clear drafts](studio-ux.md#recover-a-private-draft). Restoring never sends a request. Save important text separately if storage is unavailable. Shared Chat, restricted selections and standalone briefs are excluded.
 - An invited editor can expand the shared chat. The host’s private conversations stay out of the guest window.
 
+### Run chats in parallel
+
+Start a request and select **Running chats → New parallel chat**. You can also choose **New chat** in the sidebar. Select the model and approval mode for the second conversation. For example, one agent can work on a playable scene while another prepares an asset brief. Each request may use provider allowance.
+
+![Three conversations active in the same project. Each row shows its provider, mode and Stop button.](studio-plan/evidence/chat-parallel.png)
+
+Click a row in **Running chats** to switch conversations. Press **Stop** beside a specific row to stop only that turn. You can draft the next message while one turn runs in the same conversation. The other conversations keep working when you switch. A shared room has one shared conversation.
+
+Give each agent a distinct task. Studio checks independent design edits against the latest saved version. If the same file or record changes and Studio cannot safely apply the result, review the latest version before resending. Stopping a turn cannot reverse a completed write or usage already incurred.
+
 ## Keep a workflow and its rules with one game
 
 Open **Settings → Skills & rules** or type `/skills` in Chat. Attach a Markdown reading and type `Add this project skill`. Try `/rule Character height = 64 px` to save a confirmed value in Game Bible. The [project intelligence walkthrough](project-intelligence.md) covers automatic matches, one-time exceptions, native installation for Codex and Claude Code, and resuming an implementation plan from Tasks.
@@ -293,10 +303,11 @@ In a saved project, open **Chat** from any tab. Choose a provider and mode, then
 | Selection only | A connected model receives the specific selection and any explicit attachments or references. Cross-workspace project tools are off. |
 | Read project | Discuss shared documents, boards, assets and other records. Studio blocks project writes even in Auto. |
 | Edit project | Ask and Plan show a [proposal](studio-plan/evidence/access-ask.png). Approve, revise or cancel it. Auto applies validated changes directly, with approval still required for removals. |
+| Edit game files | In a private host chat, choose an external game folder and approve the exact files. Ask and Plan require a diff. Auto needs explicit permission to write those files. [Build a web prototype](game-code.md#write-game-files-in-chat) |
 
 The choice follows you across workspaces in the current chat. Check it again after changing chat or provider, reloading Studio or opening an isolated brief. Switching into Ask from Edit project starts with read access. Select **Edit project** in Ask to allow proposals again.
 
-If the project changes while an agent is working, Chat keeps the reply and marks the attempted edit [**Not applied**](studio-plan/evidence/chat-recovered.png). Check the latest project, then choose **Reuse prompt** on the blocked turn to copy its text into an empty draft. Check the current selection and reattach any files you need. Studio waits for you to send the new request.
+If a change conflicts with newer work, Chat keeps the reply and marks the attempted edit [**Not applied**](studio-plan/evidence/chat-recovered.png). Check the latest project, then choose **Reuse prompt** on the blocked turn to copy its text into an empty draft. Check the current selection and reattach any files you need. Studio waits for you to send the new request.
 
 **Try the Canvas to Game Bible workflow.** In **Local planner**, choose **Edit project** and use `Collect board "Combat" into Game Bible "Combat Design"`. Substitute your board name. This groups the visible notes under card headings, creates or reuses the document and links the new section to the board. For a smaller set, select cards and use `Collect selected cards into Game Bible "Combat Design"`.
 
@@ -414,7 +425,7 @@ Import the separate `Hotaru-Temple.studio.json` backup to try the [four-scene ex
 1. Choose **Studio ▾ → Create example and capture** for an independent ferry project. Its Play button opens that project directly. C in this older game switches the camera.
 2. Circle the crate in B and choose **Add to chat**. All open marks in the pair travel together. The selected mark identifies the edit target.
 3. Choose the Codex model in the Chat picker. Try “Move the marked decorative crate right to X = 6.37 m. Keep the spawn, camera and both routes.” Under **…** allow that specific change. Only the explicit send starts the model request.
-4. **Plan** shows the proposed position and waits for **Approve plan**. **Auto** tests and applies an authorised change directly. Verify the new frame or choose **Undo this change**. Chat cannot modify the external Hotaru game.
+4. **Plan** shows the proposed position and waits for **Approve plan**. **Auto** tests and applies an authorised change directly. Verify the new frame or choose **Undo this change**. The ferry permission applies only to the ferry example.
 
 Original Codex verification, captured before the workspace was integrated — [Plan preview](studio-plan/evidence/real-plan.png) · [Before and after](studio-plan/evidence/real-comparison.png) · [Actual change](studio-plan/evidence/crate-change.diff)
 
@@ -521,6 +532,8 @@ npm run check:workspace
 npm run check:usage
 npm run check:chat-panel
 npm run check:chat-panel -- --dev
+npm run check:parallel-chat
+npm run check:parallel-chat -- --dev
 npm run check:studio-ux
 npm run check:workspace-controls
 npm run check:panel-widths

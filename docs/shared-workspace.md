@@ -30,6 +30,8 @@ Viewer and Reviewer receive a separate read view. They cannot fetch the raw proj
 
 ## Control AI access
 
+The room has one shared conversation. While it runs, the host can [start other private chats](guide.md#run-chats-in-parallel). A shared conversation cannot request [game file access](game-code.md#write-game-files-in-chat), even when guest AI is enabled. Private file reviews, permissions and code turns stay out of the shared chat.
+
 **Guest AI access** starts off. Eligible editors can use the offline planner while the switch is off. When the host enables it, only editors set to **Follow session** can send chat and image requests using the host’s allowance. An editor who joined directly follows the session setting. A participant promoted to Editor starts at **Local only**. Viewer and Reviewer never have provider access.
 
 Switch an editor to **Local only** to revoke their provider access and rotate the invitation code. Turning off guest AI revokes all guest provider grants. Revocation cancels pending requests where possible. Requests already processed may count against the host’s allowance. Image generation still requires a separate explicit action for each image.
@@ -65,6 +67,8 @@ Switch an editor to **Local only** to revoke their provider access and rotate th
 - 更改角色前請先讓對方儲存。更改角色會取消進行中的請求、重新載入對方的工作區及更換加入碼。移除成員也會更換加入碼。協作最長維持 12 小時，主機可隨時結束。
 
 ## 控制 AI 使用權
+
+協作房間共用一個對話。處理訊息期間，主持人仍可[另開私人對話](studio-plan/providers.zh-Hant.md#同時處理多個對話)。即使已開啟訪客 AI 使用權，共用對話也無法取得[遊戲檔案權限](game-code.md#在對話編輯遊戲檔案)。私人檔案檢閱、權限及程式修改回合不會在共用對話顯示。
 
 訪客 AI 使用權預設關閉。編輯者仍可使用本機規劃器。主機開啟後，只有選擇 **跟隨協作設定** 的編輯者能用主機額度傳送聊天和圖片請求。直接以編輯者身份加入的成員會跟隨協作設定。從其他角色升為編輯者時預設為 **只限本機**。檢視者和審閱者均不能使用供應商。
 

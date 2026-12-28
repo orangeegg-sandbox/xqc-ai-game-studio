@@ -78,6 +78,8 @@ Use the sun or moon button to switch themes. In [Settings](docs/studio-plan/evid
 
 In a saved project, **Shift-click Chat** to fill the Studio window. Pin a discussion you want to revisit. Search by keyword or filter by category in the sidebar. Click the conversation title to open [Chat history](docs/guide.md#find-a-conversation-or-a-project-folder).
 
+**Run agents side by side.** Start a request, then choose **Running chats → New parallel chat**. Select the provider for your second task. The [running list](docs/guide.md#run-chats-in-parallel) shows each conversation with its own Stop button.
+
 ![The same Boarding signal conversation maximized, with project history on the left and the selected Game Bible section above the draft.](docs/studio-plan/evidence/chat-panel-en.png)
 
 Use **Ctrl+Alt+I** to focus the message box. In Chat, **Ctrl+Shift+Enter** switches layouts. To work across two monitors, choose [Open Chat in a separate window](docs/studio-ux.md#use-two-monitors) beside **Dock**. Closing the second window returns the same conversation to Studio.
@@ -115,6 +117,8 @@ For a shorter exercise, open **My projects** to create a local copy of one of th
 Use **Ctrl+K** with `#Core` to [find tagged decisions](docs/project-files.md#organise-with-tags) across the Game Bible and Canvas. In Chat, the planner can [split a long document](docs/project-files.md#split-a-long-overview) into linked pages while retaining the original sections.
 
 **Settings → Providers** configures Codex, Claude Code, Antigravity (AGY), DeepSeek API and asset tools. Choose a model in Chat. Provider requests may use your account allowance. [Provider setup](docs/guide.md#choose-a-model-and-asset-providers)
+
+**Build a playable prototype.** In a private host conversation, choose [Chat → Project access → Edit game files](docs/game-code.md#write-game-files-in-chat). Select an external game folder and review the files. For a new web game, choose **Web / Three.js** and an empty folder. **Plan** and **Ask** show the diff before writing. **Auto** can write the approved files after you send a message. **Test in game** opens the preview controls for supported games.
 
 Use [Chat → Project access → Edit project](docs/guide.md#give-chat-project-access) to work across tabs without selecting cards. Try `Collect board "Combat" into Game Bible "Combat Design"` with the name of your board. **Ask** defaults to read-only. With editing enabled, Ask and Plan wait for approval. Auto applies validated changes and confirms removals. [Local asset edits](docs/guide.md#edit-assets-and-review-generation) create new candidates. Each request to an image provider still needs a separate click.
 
