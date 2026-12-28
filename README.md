@@ -58,9 +58,9 @@ In a new project, choose [Get started](docs/studio-ux.md#start-a-game) to open a
 
 Hover over **Overview & Core Loop** and choose **+** to create a child page. Use **New document** for an independent page. Drag a page onto a new parent or choose **⋯ → Move document**. Its Markdown file and references stay in place.
 
-In a saved project's full-page **Game Bible**, right-click a document in the tree and choose **Open to the right** or **Open below**. To read a parent while writing a child, choose **Open parent to the right** beside the breadcrumb. [Split, resize and close panes](docs/guide.md#split-the-editor).
+In a saved project's full-page **Game Bible**, drag a document from the tree to the middle of an editor to add a tab. Drop it on any edge to split that pane, or drag a tab between panes. The highlighted area shows where it will open. Right-click a document and choose **Rename document** or press **F2** to rename its Markdown file. [Tabs, split panes and shortcuts](docs/guide.md#split-the-editor)
 
-![Game Bible in dark mode. Mira’s character page is open on the left. Her parent document in Markdown and the game overview in Preview are stacked on the right.](docs/studio-plan/evidence/bible-splits.png)
+![Game Bible with three tabs on the left, Mira’s character notes selected and two reference panes stacked on the right.](docs/studio-plan/evidence/bible-tabs.png)
 
 *Keep the rules in sight while writing a character. In this [three-pane example](docs/guide.md#split-the-editor), the left editor, Markdown source and preview each scroll independently.*
 

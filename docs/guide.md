@@ -148,6 +148,7 @@ In **Game Bible**, the left panel shows a collapsible document tree. **Overview 
 ![The four child pages share one row in Map. The selected page’s outline, tags and children appear on the right.](studio-plan/evidence/document-map.png)
 
 - **Add a page.** Hover over a row and choose **+** to create a child. **New document** creates an independent page that can later follow wiki links. Use the arrow keys on document names to navigate. Studio remembers collapsed branches in this browser.
+- **Rename a page.** Right-click a document in the tree, on the map or in the tab bar and choose [Rename document](studio-plan/evidence/bible-document-menu.png). You can also focus its name and press **F2**. Enter a unique name in the [rename dialog](studio-plan/evidence/bible-rename.png) and press **Enter**. **Esc** cancels and **Ctrl+Z** undoes a rename. Studio updates the [managed Markdown file and links](project-files.md#open-a-saved-project). **Overview & Core Loop** keeps its fixed name.
 - **Move a page.** Drag it onto its new parent or use **⋯ → Move document**. **Top level** keeps it separate. **Automatic from wiki links** restores the inferred position. A manual position is saved in the project and its backups. Moving a page keeps its Markdown text, links and visibility settings. Use **Ctrl+Z** to undo.
 - **Find a page.** Search names and notes, or use **Filter**. All selected tags must appear on the page or its sections. **Untagged** finds pages with no tags on either. [Filtered results](studio-plan/evidence/document-filters.png) keep their ancestors visible, even under a collapsed branch. Remove a chip to change the filter.
 - **Inspect a page.** Click a card in **Map** to inspect its outline, tags, children and incoming links. Double-click a card, press **Enter** on it or choose **Open Doc** to edit. The [right inspector](studio-plan/evidence/document-inspector.png) also works in **Doc**. On narrow screens, use the panel button to open it.
@@ -163,23 +164,27 @@ In **Doc**, the left tree switches pages. The right inspector lets you jump to a
 
 Open a saved project's **Game Bible** in the top bar. If you are reading in the Canvas drawer, choose **Full Page** first.
 
-1. Open a child document. Choose **Open parent to the right** beside its breadcrumb. The child stays on the left and the new pane becomes active.
-2. Right-click **Overview & Core Loop** in the document tree and choose **Open below**. This divides only the right side. You can use **⋯** or **Shift+F10** to open the same menu.
-3. In the upper right, choose **Markdown** to inspect the parent’s source. In the lower right, choose **Preview**. Click the left editor to continue writing.
+1. Open a character page. Drag **Party System** from the tree to the middle of that editor or onto its tab strip to open another tab. Use **+** beside the tabs to switch tabs, open an existing document or choose **New document** for a blank page.
+2. Switch back to the character tab. Drag **Character System** onto the right edge of the editor. Drop when the right half lights up. You can also choose **Open parent to the right** beside the character’s breadcrumb.
+3. Drag **Overview & Core Loop** onto the [lower edge of the right pane](studio-plan/evidence/bible-tabs-drop.png). Only that pane splits. Choose **Preview** in the lower pane, then return to the character tab on the left.
 
 ![A character draft on the left, its parent in Markdown on the upper right and the game overview on the lower right](studio-plan/evidence/bible-splits.png)
 
-The accent line marks the active pane. Click a document in the tree to replace just that pane, or use the dropdown in its title bar. The inspector and Chat selection follow the active pane. In a split, **⋯** beside a section opens its actions. Each pane can show Edit, Markdown, Preview or Map. Two views of one document share edits immediately.
+The accent line marks the active tab. Clicking a tree entry switches to its tab in the active pane or replaces that pane’s current tab. Dragging onto another **tree row** changes the hierarchy. Dropping in the **editor** only changes your layout. The inspector and Chat follow the active page. Two views of one document share edits immediately.
 
 | Action | Control |
 | --- | --- |
-| Show the current page twice | **Split right** (`Ctrl+Backslash`) or **Split down** (`Ctrl+Shift+Backslash`). On macOS use Command in place of Ctrl. |
+| Open another tab | **Ctrl+click**, middle-click or right-click a tree entry and choose **Open in new tab**. On macOS use Command in place of Ctrl. |
+| Arrange tabs | Drag a tab to a gap in the strip or to another pane. Hold **Ctrl** while dragging to keep a copy in the original pane. Drop at the left, right, top or bottom edge to split. |
+| Use the keyboard | Focus a tab. **Left/Right** switches tabs, **Home/End** jumps to the first or last tab, and **Alt+Left/Right** reorders tabs. **Shift+F10** opens the document menu. |
+| Close a tab | Click its **×**, middle-click the tab or press **Delete** on the focused tab. The document stays in the tree. One editor always stays open. |
+| Show the current page twice | **Split right** (`Ctrl+Backslash`) or **Split down** (`Ctrl+Shift+Backslash`). |
 | Open another page beside the current one | **Alt+click** its name in the tree or breadcrumb. **Alt+Shift+click** opens it below. |
 | Resize or balance | Drag a divider, or focus it and use the arrow keys. Double-click it to divide the space equally. |
 | Concentrate on one page | **Maximize pane** keeps the others open. Choose **Restore panes** to bring them back. |
 | Remove a view | **Close pane** (×) leaves the document intact. Close all but one to return to the normal editor. |
 
-Studio supports up to eight panes. This browser remembers the project’s open document IDs, editing modes, active pane and divider sizes. A saved map pane returns to its document when reopened. The layout stays outside the Markdown files and project backup. On small screens, scroll the workspace or maximize a pane.
+Studio supports up to eight panes. This browser remembers tab order, editing modes, the active document in each pane and divider sizes. A saved map pane returns to its document when reopened. Layout changes stay outside the Markdown files and project backup. On small screens, scroll the tab strip with the mouse wheel or maximize a pane.
 
 ## Write directly in Game Bible and Canvas
 

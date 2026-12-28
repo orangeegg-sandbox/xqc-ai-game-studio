@@ -6,6 +6,14 @@
 
 **2026 年 12 月 21 日 · A 至 E 已在 Windows 本機完成。** 使用原版工作台左上角的「Studio → 建立範例並擷取」可建立新的渡輪企劃。
 
+## 2026 年 12 月 28 日 · Game Bible 重新命名及拖放分頁
+
+從文件樹、關係圖或分頁的選單[重新命名文件](evidence/bible-rename.png)，也可按 **F2**。檔案同步會核對識別碼及內容，再更新檔名、索引和白板連結。測試涵蓋中文、大小寫、同名檔、外部修改、復原及私隱。程式碼範例和連結的自訂文字會保留。
+
+[分頁及窗格](guide.zh-Hant.md#分割編輯器)可在編輯器中央、四邊和分頁列拖放。分頁列的 **+** 可建立新文件或開啟已有文件。版面偏好只記錄識別碼、次序、模式及分割位置。資料夾內不會增加版面檔案。
+
+在 `studio-template` 執行 `npm run build`、`npm test`、[`npm run check:bible-tabs`](../../studio-template/scripts/check-bible-tabs.mjs)、[`npm run check:bible-panes`](../../studio-template/scripts/check-bible-panes.mjs) 和 `npm run check:documents`。320 項 Node 測試通過。以獨立企劃實測拖放、取消、複製分頁、刪除及重新載入、跨窗格共用編輯、Chat 選取範圍、深淺色及繁中窄視窗。另核對原有文件樹移動和跨工作區連結。
+
 ## 2026 年 12 月 28 日 · Windows 資料夾選擇視窗
 
 瀏覽器版的本機服務及安裝程式原本使用舊版樹狀清單，現共用 [Windows 原生視窗](../../desktop/ExplorerFolderPicker.cs)。桌面版沿用新版 WinForms 選擇器。用含空格、中文及 `&` 的臨時資料夾，核對新企劃、既有企劃和[連接遊戲](../engine-bridge.zh-Hant.md)的網址列、搜尋、選取和取消。選取遊戲目錄後仍須按「連接遊戲」。
