@@ -46,6 +46,7 @@ The React interface lives in [src/](studio-template/src/). Shared design logic a
 | Asset batches and local conversions | [AssetBatch.tsx](studio-template/src/projects/AssetBatch.tsx) · [pixel-worker.mjs](studio-template/projects/pixel-worker.mjs) · [pixel-assets.mjs](studio-template/projects/pixel-assets.mjs) · [meshy.mjs](studio-template/projects/meshy.mjs) |
 | Animation clips and event bindings | [creative.mjs](studio-template/projects/creative.mjs) · [creative-pack.mjs](studio-template/projects/creative-pack.mjs) · [players](studio-template/engines/cues/) |
 | Windows shell, local service and packaging | [desktop/](desktop/) · [desktop service](studio-template/desktop/) · [build and smoke checks](docs/windows-desktop.md) |
+| Windows folder selection | [Browser service](studio-template/projects/desktop.mjs) and [Setup](desktop/Setup.cs) share the [Explorer dialog](desktop/ExplorerFolderPicker.cs). The [desktop app](desktop/App/StudioWindow.cs) uses modern WinForms. [Test native dialogs separately](docs/windows-desktop.md#build-and-check-a-local-package) from simulated folder choices. |
 | Offline library and credits | [library](studio-template/library/) · [Credits.tsx](studio-template/src/components/Credits.tsx) · [credits.test.mjs](studio-template/tests/credits.test.mjs) |
 
 ## Preserve the workflow

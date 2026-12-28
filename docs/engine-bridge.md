@@ -2,7 +2,9 @@
 
 [繁體中文](engine-bridge.zh-Hant.md) · [Studio guide](guide.md) · [Engine file delivery](guide.md#plan-a-scene-and-hand-it-to-another-agent)
 
-Open a Studio project. In the top bar, choose the arrow next to **Play**, **Preview** or **Connect**, then **Open existing game**. Choose the engine and paste the full path to your game folder. Windows also has **Browse**. The game and Studio project need separate folders.
+Open a Studio project. In the top bar, choose the arrow next to **Play**, **Preview** or **Connect**, then **Open existing game**. Choose the engine and paste the full path to your game folder. The game and Studio project need separate folders.
+
+On Windows, **Browse** opens the File Explorer folder picker. Use the address bar or search to find the game root, then choose **Select Folder**. This fills **Game folder**. **Cancel** preserves the previous path. Check the path before choosing **Connect game**.
 
 **Connect game** reads the scene list without launching an editor, installing a plugin or running project scripts. The connection belongs to the local host session. Reconnect after a browser reload. **Disconnect** stops the preview and leaves the game files in place. A shared editor or an imported backup cannot grant access to a local game folder.
 

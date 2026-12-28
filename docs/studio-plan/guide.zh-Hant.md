@@ -100,7 +100,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 
 在[專案選單](http://127.0.0.1:5173/?projects=1)按 **New project**。如果只需要預設位置，填寫 **Project name** 即可。
 
-1. 想自行指定位置，可在 **Save in** 貼上現有的本機上層資料夾路徑，或在 Windows 按 **Browse**。若選擇器沒有回應，可按 **Cancel picker** 再貼上路徑，已填寫的名稱和位置會保留。
+1. 想自行指定位置，可在 **Save in** 貼上現有的本機上層資料夾路徑。在 Windows 按 **Browse** 會開啟檔案總管的資料夾選擇視窗。可直接搜尋，或按 **Alt+D** 在網址列貼上路徑，按 **Enter** 後再按「選取資料夾」。按「取消」會保留原有路徑。若視窗沒有回應，可按 **Cancel picker** 再把路徑貼到 **Save in**。
 2. **Folder name** 預設沿用遊戲名稱，亦可另填。例如上層選 `D:\Game Plans`，資料夾名填 `Night Express`，下方會顯示 [完整路徑](evidence/locations-preview.png)。按 **Create project** 會建立新資料夾。若已存在同名資料夾，請更改名稱。返回箭嘴會改用 Studio 預設位置。
 3. 進入企劃後，點左上角專案名稱，在 **Project overview → Project folder** 複製路徑或按 **Open in File Explorer**。在 **My projects** 可搜尋名稱或路徑，也可以在該列右側按 **⋯ → Open in File Explorer**。
 4. 這是 Studio 存放設計、素材、對話及附件的位置。請選私人資料夾，避免放進公開版本庫或遊戲發佈目錄。要交付給 Unity、Godot 或其他引擎，另用 **Engine files** 選擇遊戲目錄。
@@ -133,6 +133,7 @@ Studio 預設以英文開啟。按右上角的[設定齒輪](evidence/settings.p
 - **Chat** 點對話標題可[查找及分類對話](providers.zh-Hant.md#查找及分類對話)，旁邊的鉛筆方框可開始新對話。
 - **Game Bible 和 Canvas** 先寫設計要求，或在白板上放草圖。按 **Canvas guide** 查看各種卡片的用途。脈搏圖示可開啟 **Project Intelligence**，旁邊的 **Inspector** 會跟隨選取位置。 把鏈結圖示拖到另一個分頁，或在指令選單按「連結目前選取項目」，即可[建立跨工作區參考](../workspace-references.md#跨工作區連結參考)。
 - **Game UI** 按 [New screen](evidence/project-ui-empty.png)，填寫畫面名稱及用途。這個畫面會成為 Game Bible 的 **Interface** 物件。可[拖曳圖層、連接按鈕及預覽選單](game-ui.zh-Hant.md#自己的遊戲)，也可釘到白板或在 Chat 討論。 使用[面板、錨點和安全區](responsive.md)預覽直向、超寬等尺寸，檢查文字溢出和按鈕遮擋。
+- **Assets → Asset library** 選取素材後，按 **Import Image** 或 **Import GLB**。檔案選擇視窗會按素材類型篩選格式。選取檔案後按「開啟」，按「取消」則保留原有素材。
 - **Assets 和 Animations** 可[批次製作像素圖及有貼圖的 GLB](../asset-batch.md#批次製作與檢查素材)。每次使用外部供應商要另按一次生成。匯入精靈圖後，在 Animations 建立片段、調整每格時間，再綁定事件。
 - **Sounds** 的[事件混音器](clips-and-cues.md#精靈動畫與事件混音器)可疊加最多八條音軌，在指定動畫幀觸發介面效果。從素材庫匯入音訊或用 Sounds Lab 儲存本機音效，選擇匯出版本後可下載網頁和 Godot 播放範例。
 - **Tasks** 按 **New task** 記下驗收條件，或從 Compare 的標記建立任務。開啟空白的 Game UI 或 Sounds 時，Chat 和任務選單不會預選示範畫面或音效。
