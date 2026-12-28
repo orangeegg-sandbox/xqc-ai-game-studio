@@ -211,7 +211,7 @@ In a saved project, **Ctrl+Z** restores the document and its sections during the
 
 ## Focus and maximize Chat
 
-In a saved project, select a Game Bible section and click **Chat**. Its title appears under the conversation name. Drag the divider to resize the dock. In this example, the designer is checking whether players can recognise the boarding signal with the sound muted.
+In a saved project, select a Game Bible section and click **Chat**. Its title appears under the conversation name. [Drag the side dividers](studio-ux.md#resize-the-side-panels) to resize the document tree and Chat. Double-click either divider to reset it. In this example, the designer is checking whether players can recognise the boarding signal with the sound muted.
 
 ![Docked Chat beside the Boarding bell section. The maximize button is just to the left of the close button at the top right of the dock.](studio-plan/evidence/chat-panel-dock-en.png)
 
@@ -515,6 +515,7 @@ npm run check:chat-panel
 npm run check:chat-panel -- --dev
 npm run check:studio-ux
 npm run check:workspace-controls
+npm run check:panel-widths
 npm run check:workspace-references
 npm run check:project-archive
 npm run check:workspace-media

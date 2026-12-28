@@ -74,6 +74,8 @@ Use the sun or moon button to switch themes. In [Settings](docs/studio-plan/evid
 
 ## Focus on a conversation
 
+[Drag either divider](docs/studio-ux.md#resize-the-side-panels) to give the document tree or Chat more room. Double-click to reset a panel. Studio remembers the widths for each project on this device.
+
 In a saved project, **Shift-click Chat** to fill the Studio window. Pin a discussion you want to revisit. Search by keyword or filter by category in the sidebar. Click the conversation title to open [Chat history](docs/guide.md#find-a-conversation-or-a-project-folder).
 
 ![The same Boarding signal conversation maximized, with project history on the left and the selected Game Bible section above the draft.](docs/studio-plan/evidence/chat-panel-en.png)

@@ -31,6 +31,18 @@ In [Settings](studio-plan/evidence/settings.png) choose [Keyboard shortcuts](stu
 
 Right-click a project, document, board, asset or [task](studio-plan/evidence/studio-task-menu.png) to act on that item. Within a menu, use **Home** and **End** to jump to the first and last available action. To connect design material, drag a chain handle to another workspace or use **Link current selection**. [Reference walkthrough](workspace-references.md)
 
+## Resize the side panels
+
+Drag the divider beside the Game Bible document tree to the right or the one beside Chat to the left. Each can take the space left by the other panels. Game Bible keeps at least one 344 px writing column when docked. A narrow workspace folds the document tree into **Expand table of contents**. The **⋯** button beside a heading opens the section actions.
+
+![A 1920 × 1080 design session with a 420 px document tree and an 860 px Chat dock. The reply is simulated.](studio-plan/evidence/panel-docks.png)
+
+- **Double-click a side divider** to reset that panel. To resize without a mouse, Tab to the divider and press **←** or **→**. Hold **Shift** for single pixels. **Home** sets the smallest width and **End** the largest available width.
+- **Maximize Chat** or open it in a separate window to resize its [conversation list](studio-plan/evidence/panel-history.png). The list folds away below 830 px. Use the conversation title to open history at any width.
+- **Reopen the project** in the same browser or desktop profile. Studio remembers each preferred width locally. A smaller window fits the panels temporarily. Growing the window restores the preferred widths unless you changed them in the meantime. Resizing leaves design history and other editors’ layouts alone.
+
+The same gestures work on the Canvas sidebar, inspectors, the Game Bible side view and the review queue. [Split editors](guide.md#split-the-editor) keep their own layout. Double-click their internal divider to balance the two panes.
+
 ## Recover a private draft
 
 1. Select a saved project item, open Chat and start a message. For example, ask how to signal boarding without sound. Add a screenshot or a Markdown file using **+**, paste or drop.
@@ -72,6 +84,16 @@ Private drafts use local browser storage (IndexedDB) in this browser or desktop 
 - **Ctrl+Shift+P** 開啟[指令選單](studio-plan/evidence/studio-commands-zh.png)的操作清單。按方向鍵選擇，Enter 執行，Esc 取消。搜尋時亦可先輸入 `>`。
 - **Ctrl+,** 開啟設定。在「鍵盤快捷鍵」按要更改的項目，再按新組合及「儲存快捷鍵」。如組合已被佔用，畫面會提示相關操作。「閱讀字級」可調整 Game Bible、畫布和對話的正文，遊戲介面及匯出尺寸維持原樣。
 - **Shift+F10** 或按右鍵開啟專案、文件、白板、素材或任務的選單。按 Home 或 End 跳到第一項或最後一項。把連結圖示拖到另一工作區，或選「連結目前選取項目」即可[建立跨工作區參考](workspace-references.md#跨工作區連結參考)。
+
+### 調整側欄寬度
+
+把 Game Bible 文件樹旁的分隔線向右拖，或把對話旁的分隔線向左拖，即可用盡其他面板以外的空間。並排顯示時會保留至少 344 像素的編輯區。工作區變窄時，按「展開目錄」查看文件樹，按段落旁的「⋯」查看操作。
+
+![1920 × 1080 的示範企劃，文件樹寬 420 像素，對話寬 860 像素。回覆為模擬內容。](studio-plan/evidence/panel-docks-zh.png)
+
+按兩下分隔線即可還原該側欄的預設寬度。也可按 Tab 選取分隔線，再按 **←** 或 **→** 調整，按住 **Shift** 每次移動一個像素。**Home** 收至最窄，**End** 展至目前可用的最大寬度。
+
+放大對話或開啟獨立視窗後，也可調整左方的對話紀錄。視窗寬度不足 830 像素時，按對話標題仍可開啟紀錄。Studio 按企劃在本機記住各欄寬度。只縮小視窗再放大，原本的寬度會自動還原。操作不會改動設計或隊友的版面。
 
 ### 本機草稿及獨立對話視窗
 
