@@ -3,12 +3,16 @@ import { marked } from 'marked';
 // Documents created by earlier versions only have links. A manual position
 // takes precedence, null means a top-level page, and absence means automatic.
 const key = (value) => value.trim().toLowerCase();
+// A title can include wiki delimiters, for example "[NPC] Scout". Use
+// the existing slug in that case so the link still has a valid target.
+export const wikiTarget = ({ title, slug }) => /[\]|]/u.test(title) ? slug : title;
 // Parsed Markdown is immutable in the editor. Cache names, never resolved
 // document IDs, so a rename or a new page still updates every backlink.
 const linkNames = new WeakMap();
+const wikiPattern = /\[\[([^|\]\n]+)(\|[^\]\n]*)?\]\]/g;
+const wikiKey = (name) => key(name.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
 function wikiNames(text, found) {
-  for (const match of text.matchAll(/\[\[\s*([^|\]\n]+?)(?:\|[^\]\n]*)?\]\]/g))
-    found.add(key(match[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')));
+  for (const match of text.matchAll(wikiPattern)) found.add(wikiKey(match[1]));
 }
 function markdownNames(markdown) {
   if (!markdown.source.includes('[[')) return [];
@@ -21,6 +25,33 @@ function markdownNames(markdown) {
     linkNames.set(markdown.tokens, found);
   }
   return found;
+}
+
+// Marked does not expose source offsets for nested inline tokens. Number the
+// matching targets in a scratch copy, then let the graph's own lexer tell us
+// which occurrences are real links (not code, escapes or link destinations).
+// Only splice those names in the original, preserving spacing and aliases.
+export function renameWikiLinks(source, oldTitle, title) {
+  if (!source?.includes('[[')) return source;
+  const edits = [];
+  let prefix = '\uE000';
+  while (source.includes(prefix)) prefix += '\uE001';
+  const markedSource = source.replace(wikiPattern, (raw, name, label, index) => {
+    if (wikiKey(name) !== key(oldTitle)) return raw;
+    const token = prefix + edits.length;
+    const start = index + 2 + name.length - name.trimStart().length;
+    edits.push({ token, start, end: start + name.trim().length });
+    return '[[' + token + (label ?? '') + ']]';
+  });
+  if (!edits.length) return source;
+  const names = markdownNames({ source: markedSource, tokens: marked.lexer(markedSource) });
+  let result = '', cursor = 0;
+  for (const { token, start, end } of edits) {
+    if (!names.has(token)) continue;
+    result += source.slice(cursor, start) + title;
+    cursor = end;
+  }
+  return result + source.slice(cursor);
 }
 // Chat follows real wiki references with the same Markdown rules as Map.
 // Cache only the unresolved names so renames and privacy changes take effect.

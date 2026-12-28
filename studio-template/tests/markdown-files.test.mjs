@@ -20,6 +20,7 @@ import { createStore } from '../projects/store.mjs';
 import { emptyPlan, planSchema } from '../projects/model.mjs';
 import { syncMarkdown, publishMarkdown } from '../projects/markdown-files.mjs';
 import { markdownPages, importPage } from '../projects/markdown-pages.mjs';
+import { renameDocument } from '../projects/bible-documents.mjs';
 import { setHumanOnly } from '../projects/audience.mjs';
 import { workshop } from '../projects/workshop.mjs';
 import { setTag, assignTag } from '../projects/tags.mjs';
@@ -46,6 +47,138 @@ function setup(t) {
   return { dir, store, root, item, s, workspace, bible, overview, current, sync, save };
 }
 const read = (path) => readFileSync(path, 'utf8');
+
+test('Studio rename moves a clean managed file, updates the index, Canvas and wiki references and supports undo', (t) => {
+  const { item, save, workspace, bible, overview, sync, current } = setup(t);
+  const p = item.plan;
+  const doc = { id: id(), title: 'Party rules', slug: 'party-rules', parentId: 'overview' };
+  p.documents = [doc, { id: id(), title: 'Child', slug: 'child', parentId: doc.id }];
+  p.sections[0].text = [
+    'Play [[Party rules]] with [[ PARTY RULES |a friend]] and [[party-rules]].',
+    'Literal Party rules and `[[Party rules]]` and \\[[Party rules]].',
+    '~~~md\n[[Party rules]]\n~~~',
+    '> [[Party rules]]',
+  ].join('\n\n');
+  const section = { id: id(), title: 'Budget', text: 'Two members', document: doc.id };
+  p.sections.push(section);
+  p.boards[0].sections = [section.id];
+  const original = save(p).plan;
+  const before = join(bible, 'Party rules.md'),
+    after = join(bible, '隊伍 & Roles.md');
+  const next = renameDocument(original, doc.id, '  隊伍 & Roles  ');
+  assert.equal(next.documents[0].slug, doc.slug);
+  assert.equal(next.documents[1].parentId, doc.id);
+  assert.deepEqual(next.sections[1], section);
+  assert.equal(
+    next.sections[0].text,
+    [
+      'Play [[隊伍 & Roles]] with [[ 隊伍 & Roles |a friend]] and [[party-rules]].',
+      'Literal Party rules and `[[Party rules]]` and \\[[Party rules]].',
+      '~~~md\n[[Party rules]]\n~~~',
+      '> [[隊伍 & Roles]]',
+    ].join('\n\n'),
+  );
+  assert.equal(save(next).markdownWarning, undefined);
+  assert.equal(existsSync(before), false);
+  assert.ok(read(after).startsWith('<!-- studio:document ' + doc.id + ' -->\n# 隊伍 & Roles\n'));
+  assert.ok(read(overview).includes('[[隊伍 & Roles]]'));
+  for (const file of ['README.md', 'canvas/Ideas.md']) {
+    const text = read(join(workspace, file));
+    assert.ok(text.includes(encodeURIComponent('隊伍 & Roles.md')));
+    assert.ok(!text.includes('Party%20rules.md'));
+  }
+  assert.deepEqual(sync().conflicts, []);
+  assert.deepEqual(current().plan, next);
+  save(original);
+  assert.equal(existsSync(after), false);
+  assert.ok(read(before).includes('# Party rules'));
+  assert.deepEqual(sync().conflicts, []);
+});
+
+test('renames respect external filenames, concurrent edits, name collisions, reserved names and case changes', (t) => {
+  const { item, save, bible, sync, current } = setup(t);
+  const doc = { id: id(), title: 'Cast', slug: 'cast' };
+  const section = { id: id(), title: 'Hero', text: 'Signal keeper', document: doc.id };
+  const file = (name) => join(bible, name + '.md');
+  save({ ...item.plan, documents: [doc], sections: [section] });
+  renameSync(file('Cast'), file('Custom path'));
+  assert.deepEqual(sync().conflicts, []);
+  assert.deepEqual(sync().conflicts, []);
+  assert.ok(existsSync(file('Custom path')));
+  const rename = (name) => save(renameDocument(current().plan, doc.id, name));
+  writeFileSync(file('Council'), 'External file');
+  assert.equal(rename('Council').markdownWarning, undefined);
+  assert.equal(read(file('Council')), 'External file');
+  assert.ok(read(file('Council (2)')).includes(doc.id));
+  assert.ok(!existsSync(file('Custom path')));
+  unlinkSync(file('Council'));
+  assert.equal(rename('Crew').markdownWarning, undefined);
+  assert.equal(rename('CREW').markdownWarning, undefined);
+  assert.ok(readdirSync(bible).includes('CREW.md'));
+  assert.equal(rename('CON').markdownWarning, undefined);
+  assert.ok(read(file('Untitled')).includes('# CON'));
+  assert.equal(rename('Players').markdownWarning, undefined);
+  const edit = read(file('Players')).replace('# Players', '# External name');
+  writeFileSync(file('Players'), edit);
+  rename('Pilot');
+  assert.equal(read(file('Players')), edit);
+  assert.equal(existsSync(file('Pilot')), false);
+  const conflict = sync().conflicts[0];
+  assert.equal(conflict.reason, 'Both versions changed');
+  assert.equal(read(file('Players')), edit);
+  sync({ ticket: conflict.ticket, choice: 'file' });
+  assert.equal(current().plan.documents[0].title, 'External name');
+  assert.ok(existsSync(file('Players')));
+  assert.deepEqual(sync().conflicts, []);
+  // An edit in a different block and a Studio title change can merge safely.
+  writeFileSync(file('Players'), read(file('Players')).replace('Signal keeper', 'Keeper of the bridge'));
+  rename('Crew members');
+  assert.deepEqual(sync().conflicts, []);
+  assert.ok(!existsSync(file('Players')));
+  assert.ok(read(file('Crew members')).includes('Keeper of the bridge'));
+  assert.equal(current().plan.sections[0].text, 'Keeper of the bridge');
+  assert.deepEqual(sync().conflicts, []);
+  assert.equal(rename('Passengers.md').markdownWarning, undefined);
+  assert.ok(existsSync(file('Passengers')));
+  assert.ok(!existsSync(file('Passengers.md')));
+});
+
+test('document names stay unambiguous and private page renames cannot publish hidden titles', (t) => {
+  const { item, save, bible, overview, workspace } = setup(t);
+  const doc = { id: id(), title: 'Notes', slug: 'notes' };
+  const p = item.plan;
+  p.documents = [doc, { id: id(), title: 'Design draft', slug: 'design-draft' }];
+  p.sections[0].text = 'See [[Notes]].';
+  p.humanOnly = [doc.id];
+  assert.equal(renameDocument(p, 'overview', 'Intro'), p);
+  for (const name of [
+    '',
+    'a\nb',
+    'x'.repeat(161),
+    'overview',
+    'Overview & Core Loop',
+    'DESIGN DRAFT',
+    'design-draft',
+  ]) {
+    assert.throws(() => renameDocument(p, doc.id, name));
+  }
+  const next = renameDocument(p, doc.id, 'Secret character');
+  assert.equal(next.sections[0].text, p.sections[0].text);
+  save(next);
+  assert.equal(existsSync(join(bible, 'Secret character.md')), false);
+  assert.ok(!read(overview).includes('Secret character'));
+  assert.ok(!read(join(workspace, 'README.md')).includes('Secret character'));
+  const shared = {
+    ...p,
+    humanOnly: [],
+    sections: [{ ...p.sections[0], text: 'See [[Design draft|ideas]].' }],
+  };
+  const renamed = renameDocument(shared, p.documents[1].id, '[NPC] Scout | design');
+  assert.equal(renamed.sections[0].text, 'See [[design-draft|ideas]].');
+  assert.equal(save(renamed).markdownWarning, undefined);
+  assert.ok(existsSync(join(bible, '[NPC] Scout - design.md')));
+});
+
 test('Game Bible and Canvas are readable without Studio. A fresh export leaves existing guidance untouched', (t) => {
   const { root, item, workspace, overview, sync } = setup(t);
   assert.match(read(join(root, 'AGENTS.md')), /game-bible/);

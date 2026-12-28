@@ -1,15 +1,25 @@
-import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Columns2, Ellipsis, FileText, FolderInput, Link2, Rows2, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  Columns2,
+  Ellipsis,
+  FileText,
+  FolderInput,
+  Link2,
+  Pencil,
+  Rows2,
+  SquarePlus,
+  Trash2,
+} from 'lucide-react';
 import { linkSelection } from './WorkspaceReferences';
 import type { Direction } from './paneLayout';
-import { documentRemoval } from '../../projects/bible-documents.mjs';
+import { documentRemoval, duplicateDocumentTitle } from '../../projects/bible-documents.mjs';
 import { useText } from '../language';
 import type { Plan } from './api';
 import { Dialog } from './ui';
 import { usePopoverMenu } from './usePopoverMenu';
 import type { Workspace } from './workspace';
 
-type Entry = { id: string; title: string; sections: readonly unknown[] };
+type Entry = { id: string; title: string; slug: string; sections: readonly unknown[] };
 type PageLabel = Pick<Entry, 'id' | 'title'>;
 type Pending = {
   doc: Entry;
@@ -18,20 +28,101 @@ type Pending = {
   keep: boolean;
 };
 
-export function useBibleDocuments(
-  docs: Entry[],
-  local: Workspace | undefined,
-  open: (id: string) => void,
-  removed: (id: string, keep: boolean) => void,
-  hasBacklinks: (id: string) => boolean,
-  move: (id: string) => void,
-  split?: (axis: Direction, id: string) => void,
-  canSplit = false,
-) {
+function DocumentNameDialog({
+  docs,
+  id,
+  submit,
+  close,
+}: {
+  docs: Entry[];
+  id?: string;
+  submit: (title: string) => void;
+  close: () => void;
+}) {
+  const ui = useText();
+  const field = useRef<HTMLInputElement>(null);
+  const doc = docs.find((d) => d.id === id);
+  const [original] = useState(doc?.title ?? '');
+  const [value, set] = useState(original);
+  const [error, fail] = useState('');
+  const name = value.trim();
+  const stale = id !== undefined && doc?.title !== original;
+  const problem = stale
+    ? ui('The project changed. Reopen the menu to review this document again.')
+    : name && duplicateDocumentTitle(docs, name, id)
+      ? ui('Choose a unique document title.')
+      : error;
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+  return (
+    <Dialog title={ui(id ? 'Rename document' : 'New document')} close={close}>
+      <form
+        className="sf-stack sp-action-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!name || problem || name === original) return;
+          try {
+            submit(name);
+            close();
+          } catch (e) {
+            const message = (e as Error).message;
+            fail(
+              message === 'A linked section would be too long. Choose a shorter name.'
+                ? ui(message)
+                : message,
+            );
+          }
+        }}
+      >
+        <label className="sf-field">
+          {ui('Document name')}
+          <input
+            ref={field}
+            maxLength={160}
+            required
+            value={value}
+            aria-invalid={!!problem}
+            onChange={(e) => {
+              set(e.target.value);
+              fail('');
+            }}
+          />
+        </label>
+        {problem && <small role="alert">{problem}</small>}
+        <div className="sf-line">
+          <button type="button" className="sf-btn push" onClick={close}>
+            {ui('Cancel')}
+          </button>
+          <button className="sf-btn primary" disabled={!name || !!problem || name === original}>
+            {ui(id ? 'Rename' : 'Create')}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+type DocumentCommands = {
+  open: (id: string) => void;
+  removed: (id: string, keep: boolean) => void;
+  hasBacklinks: (id: string) => boolean;
+  move: (id: string) => void;
+  rename: (id: string, title: string) => void;
+  split?: (axis: Direction, id: string) => void;
+  canSplit: boolean;
+  openTab?: (id: string) => void;
+  createTab: (title: string) => void;
+};
+
+export function useBibleDocuments(docs: Entry[], local: Workspace | undefined, commands: DocumentCommands) {
+  const { open, removed, hasBacklinks, move, rename, split, canSplit, openTab } = commands;
   const ui = useText();
   const menu = usePopoverMenu(204);
   const [selected, select] = useState('');
   const [pending, review] = useState<Pending>();
+  const [naming, nameDocument] = useState<{ id?: string }>();
   const doc = docs.find((d) => d.id === selected);
   const homeId = docs[0].id;
   const home = selected === homeId;
@@ -40,7 +131,7 @@ export function useBibleDocuments(
   function context(id: string) {
     if (!split && id === homeId) return {};
     return {
-      'aria-keyshortcuts': 'Shift+F10',
+      'aria-keyshortcuts': id === homeId ? 'Shift+F10' : 'Shift+F10 F2',
       onContextMenu(e: MouseEvent<HTMLButtonElement>) {
         e.preventDefault();
         e.stopPropagation();
@@ -48,6 +139,11 @@ export function useBibleDocuments(
         menu.showFor(e.currentTarget, { x: e.clientX, y: e.clientY });
       },
       onKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
+        if (e.key === 'F2' && id !== homeId && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          nameDocument({ id });
+          return;
+        }
         if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
         e.preventDefault();
         select(id);
@@ -115,6 +211,19 @@ export function useBibleDocuments(
         >
           <FileText /> {ui('Open document')}
         </button>
+        {openTab && (
+          <button
+            type="button"
+            role="menuitem"
+            data-option=""
+            onClick={() => {
+              menu.close();
+              if (doc) openTab(doc.id);
+            }}
+          >
+            <SquarePlus /> {ui('Open in new tab')}
+          </button>
+        )}
         {split &&
           (['right', 'down'] as const).map((axis) => (
             <button
@@ -153,6 +262,20 @@ export function useBibleDocuments(
               data-option=""
               onClick={() => {
                 menu.close();
+                if (doc) nameDocument({ id: doc.id });
+              }}
+            >
+              <Pencil /> {ui('Rename document')}
+              <kbd aria-hidden="true" className="ml-auto text-[11px] opacity-70">
+                F2
+              </kbd>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              data-option=""
+              onClick={() => {
+                menu.close();
                 if (doc) move(doc.id);
               }}
             >
@@ -165,6 +288,14 @@ export function useBibleDocuments(
           </>
         )}
       </div>
+      {naming && (
+        <DocumentNameDialog
+          docs={docs}
+          id={naming.id}
+          submit={(title) => (naming.id ? rename(naming.id, title) : commands.createTab(title))}
+          close={() => nameDocument(undefined)}
+        />
+      )}
       {pending && (
         <Dialog title={ui('Delete this document?')} close={cancel}>
           <div className="sf-stack sp-action-form">
@@ -222,5 +353,11 @@ export function useBibleDocuments(
     () => ({ context, more }),
     [homeId, !!split, menu.open, menu.panel.id, selected, ui],
   );
-  return { ...buttons, controls, split: canSplit ? split : undefined };
+  return {
+    ...buttons,
+    controls,
+    split: canSplit ? split : undefined,
+    openTab,
+    newTab: () => nameDocument({}),
+  };
 }

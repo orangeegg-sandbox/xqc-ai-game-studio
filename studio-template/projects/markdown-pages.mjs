@@ -6,6 +6,7 @@ import { screenSummary } from './screen-layout.mjs';
 import { objectInfo, plainText } from './objects.mjs';
 import { assignTag, setTag, tagKey, tagName, tagsOf } from './tags.mjs';
 import { requireThat } from './files.mjs';
+import { duplicateDocumentTitle } from './bible-documents.mjs';
 
 export const instructions = [
   '# Game design workspace',
@@ -229,12 +230,8 @@ const validTitle = (title) => {
   return title;
 };
 function newTitle(p, title, except) {
-  const key = tagKey(validTitle(title));
   requireThat(
-    !['overview', 'overview & core loop'].includes(key) &&
-      !(p.documents ?? []).some(
-        (d) => d.id !== except && (tagKey(d.title) === key || tagKey(d.slug) === key),
-      ),
+    !duplicateDocumentTitle(p.documents ?? [], validTitle(title), except),
     'Choose a unique document title.',
   );
   return title;

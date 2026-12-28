@@ -63,11 +63,15 @@ await fixture(async ({ page, root, url, click, button, save, shot }) => {
   await button('Lighting', nav).press('Shift+F10');
   await option('Open document').waitFor();
   await press('ArrowDown');
+  assert.ok(await option('Open in new tab').evaluate((e) => e === document.activeElement));
+  await press('ArrowDown');
   assert.ok(await option('Open to the right').evaluate((e) => e === document.activeElement));
   await press('ArrowDown');
   assert.ok(await option('Open below').evaluate((e) => e === document.activeElement));
   await press('ArrowDown');
   assert.ok(await option('Link reference').evaluate((e) => e === document.activeElement));
+  await press('ArrowDown');
+  assert.ok(await option('Rename document').evaluate((e) => e === document.activeElement));
   await press('ArrowDown');
   assert.ok(await option('Move document').evaluate((e) => e === document.activeElement));
   await press('ArrowDown');

@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { ancestors, documentGraph, filterDocuments, relatedPages } from '../../projects/document-graph.mjs';
+import { duplicateDocumentTitle } from '../../projects/bible-documents.mjs';
 import type { BibleDoc } from '../tabs/GameBibleTab';
 import type { Workspace } from './workspace';
 import type { useBibleDocuments } from './BibleDocuments';
@@ -211,6 +212,7 @@ const dragType = 'application/x-studio-bible-document';
 
 type TreeEvents = {
   select: Book['select'];
+  openTab: Book['actions']['openTab'];
   split: Book['actions']['split'];
   toggle: (id: string) => void;
   start: (id: string) => void;
@@ -286,9 +288,16 @@ const PageButtons = memo(function PageButtons({
         title={label}
         {...context(id)}
         onClick={(event) => {
-          const { split, select } = events.current;
+          const { split, select, openTab } = events.current;
           if (event.altKey && split) split(event.shiftKey ? 'down' : 'right', id);
+          else if ((event.ctrlKey || event.metaKey) && openTab) openTab(id);
           else select(id);
+        }}
+        onAuxClick={(e) => {
+          if (e.button === 1 && events.current.openTab) {
+            e.preventDefault();
+            events.current.openTab(id);
+          }
         }}
         onKeyDown={(e) => {
           context(id).onKeyDown?.(e);
@@ -344,9 +353,7 @@ export function DocumentTree({
   const [over, dragOver] = useState('');
   const tree = useRef<HTMLElement>(null);
   const byId = new Map(docs.map((d) => [d.id, d]));
-  const duplicate =
-    !!name.trim() &&
-    docs.some((d) => [d.title, d.slug].some((s) => s.toLowerCase() === name.trim().toLowerCase()));
+  const duplicate = !!name.trim() && duplicateDocumentTitle(docs, name);
   function start(parent = '') {
     add(parent);
     rename('');
@@ -394,7 +401,7 @@ export function DocumentTree({
     } else return;
     e.preventDefault();
   }
-  const commands = { select: book.select, split: actions.split, start, keys, toggle };
+  const commands = { select: book.select, openTab: actions.openTab, split: actions.split, start, keys, toggle };
   const events = useRef<TreeEvents>(commands);
   useLayoutEffect(() => {
     events.current = commands;

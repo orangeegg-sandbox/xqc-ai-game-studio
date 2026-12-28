@@ -1,22 +1,30 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Columns2, Rows2, Maximize2, Minimize2, X, ChevronDown, FileText } from 'lucide-react';
+import { Columns2, Rows2, Maximize2, Minimize2, X } from 'lucide-react';
 import { ResizeHandle } from '../components/ResizeHandle';
 import { useText } from '../language';
 import type { BibleDoc } from '../tabs/GameBibleTab';
+import { BibleTabs, useTabDrag } from './BibleTabs';
+import type { useBibleDocuments } from './BibleDocuments';
 import {
+  changeView,
   closePane,
+  closeTab,
   leaves,
   page,
   paneGeometry,
   paneLimit,
+  placeTab,
+  pruneTabs,
   replaceGroup,
   resizePane,
   restoreLayout,
   serializeLayout,
   splitPane,
+  visitPage,
   type Direction,
   type Layout,
   type Pane,
+  type ViewChange,
 } from './paneLayout';
 import './bible-panes.css';
 
@@ -44,7 +52,7 @@ export function useBiblePanes(project: string | undefined, docs: BibleDoc[], tar
   const current = panes.find((p) => p.id === layout.active)!;
   const multiple = panes.length > 1;
   const canSplit = !!storage && panes.length < paneLimit;
-  const serialized = multiple ? serializeLayout(layout) : '';
+  const serialized = multiple || current.tabs.length > 1 ? serializeLayout(layout) : '';
   useEffect(() => {
     if (!storage) return;
     try {
@@ -55,15 +63,20 @@ export function useBiblePanes(project: string | undefined, docs: BibleDoc[], tar
     }
   }, [storage, serialized]);
 
-  const update = useCallback((id: number, action: (pane: Pane) => Partial<Pane>) => {
+  const transform = useCallback((id: number, action: (pane: Pane) => Pane) => {
     set((old) => {
       const pane = leaves(old.root).find((p) => p.id === id);
       if (!pane) return old;
-      const changes = action(pane);
-      if (Object.entries(changes).every(([key, value]) => pane[key as keyof Pane] === value)) return old;
-      return { ...old, root: replaceGroup(old.root, pane, { ...pane, ...changes })! };
+      const next = action(pane);
+      return next === pane ? old : { ...old, root: replaceGroup(old.root, pane, next)! };
     });
   }, []);
+  const update = useCallback(
+    (id: number, action: (pane: Pane) => ViewChange) => {
+      transform(id, (p) => changeView(p, action(p)));
+    },
+    [transform],
+  );
   function activate(id: number) {
     set((old) => (old.active === id ? old : { ...old, active: id }));
   }
@@ -79,18 +92,24 @@ export function useBiblePanes(project: string | undefined, docs: BibleDoc[], tar
   function resize(path: string, ratio: number) {
     set((old) => resizePane(old, path, ratio));
   }
-  function visit(id: number, doc: string, changes: Partial<Pane> = {}) {
-    update(id, (p) =>
-      p.doc === doc
-        ? changes
-        : {
-            doc,
-            history: [...p.history.slice(-9), p.doc],
-            section: '',
-            jump: undefined,
-            ...changes,
-          },
-    );
+  function visit(id: number, doc: string, changes: ViewChange = {}, keep = false) {
+    transform(id, (p) => visitPage(p, doc, changes, keep));
+  }
+  function openTab(id: number, doc: string) {
+    activate(id);
+    visit(id, doc, { map: false }, true);
+  }
+  function dismissTab(id: number, doc: string) {
+    if (panes.find((p) => p.id === id)?.tabs.length === 1) maximize(false);
+    set((old) => closeTab(old, id, doc));
+  }
+  const drag = useTabDrag(!!storage, canSplit, (source, id, edge, gap, copy) => {
+    if (!docs.some((d) => d.id === source.doc)) return;
+    if (edge) maximize(false);
+    set((old) => placeTab(old, source, id, edge, gap, copy));
+  });
+  function reorder(id: number, doc: string, gap: number) {
+    set((old) => placeTab(old, { doc, from: id }, id, undefined, gap));
   }
   function jump(section: string, heading?: number) {
     update(current.id, () => ({ map: false, section, jump: { section, heading } }));
@@ -102,7 +121,12 @@ export function useBiblePanes(project: string | undefined, docs: BibleDoc[], tar
     const key = target.id.replace(/^sb-/, 'sec-');
     const doc = docs.find((d) => d.id === key || d.sections.some((s) => s.id === key));
     if (!doc) return;
-    const destination = current.doc === doc.id ? current : (panes.find((p) => p.doc === doc.id) ?? current);
+    const destination =
+      current.doc === doc.id
+        ? current
+        : (panes.find((p) => p.doc === doc.id) ??
+          [current, ...panes].find((p) => p.tabs.some((t) => t.doc === doc.id)) ??
+          current);
     activate(destination.id);
     visit(
       destination.id,
@@ -113,10 +137,9 @@ export function useBiblePanes(project: string | undefined, docs: BibleDoc[], tar
 
   // Deletion and undo can remove a page from several panes at once.
   useLayoutEffect(() => {
-    for (const pane of panes) {
-      if (!docs.some((d) => d.id === pane.doc))
-        update(pane.id, () => ({ doc: docs[0].id, section: '', jump: undefined, map: false }));
-    }
+    const valid = new Set(docs.map((doc) => doc.id));
+    if (panes.some((p) => p.tabs.some((t) => !valid.has(t.doc)) || p.history.some((id) => !valid.has(id))))
+      set((old) => pruneTabs(old, valid, docs[0].id));
   }, [docs]);
   return {
     layout,
@@ -126,6 +149,10 @@ export function useBiblePanes(project: string | undefined, docs: BibleDoc[], tar
     activate,
     update,
     visit,
+    openTab,
+    dismissTab,
+    drag,
+    reorder,
     jump,
     close,
     split,
@@ -136,7 +163,7 @@ export function useBiblePanes(project: string | undefined, docs: BibleDoc[], tar
 }
 
 export type BiblePanes = ReturnType<typeof useBiblePanes>;
-export function SplitButtons({ panes, id }: { panes: BiblePanes; id: number }) {
+function SplitButtons({ panes, id }: { panes: BiblePanes; id: number }) {
   const ui = useText();
   return (
     <div className="bp-split">
@@ -166,6 +193,7 @@ export function PaneTitle({
   pane,
   docs,
   title,
+  actions,
   children,
   tools,
 }: {
@@ -173,45 +201,39 @@ export function PaneTitle({
   pane: Pane;
   docs: BibleDoc[];
   title: (doc: BibleDoc) => string;
+  actions: ReturnType<typeof useBibleDocuments>;
   children?: ReactNode;
   tools: ReactNode;
 }) {
   const ui = useText();
-  const name = title(docs.find((d) => d.id === pane.doc) ?? docs[0]);
   const zoom = ui(panes.maximized ? 'Restore panes' : 'Maximize pane');
   return (
     <div className="bp-title">
       {children}
-      <label title={name}>
-        <FileText />
-        <strong>{name}</strong>
-        <ChevronDown />
-        <select
-          aria-label={ui('Document in pane')}
-          value={pane.doc}
-          onChange={(e) => panes.visit(pane.id, e.target.value, { map: false })}
-        >
-          {docs.map((d) => (
-            <option key={d.id} value={d.id}>
-              {title(d)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="bp-tools">{tools}</div>
+      <BibleTabs {...{ panes, pane, docs, title, actions }} />
+      {panes.multiple && <div className="bp-tools">{tools}</div>}
       <SplitButtons panes={panes} id={pane.id} />
-      <button type="button" aria-label={zoom} title={zoom} onClick={() => panes.maximize(!panes.maximized)}>
-        {panes.maximized ? <Minimize2 /> : <Maximize2 />}
-      </button>
-      <button
-        type="button"
-        data-close-pane=""
-        aria-label={ui('Close pane')}
-        title={ui('Close pane')}
-        onClick={() => panes.close(pane.id)}
-      >
-        <X />
-      </button>
+      {panes.multiple && (
+        <>
+          <button
+            type="button"
+            aria-label={zoom}
+            title={zoom}
+            onClick={() => panes.maximize(!panes.maximized)}
+          >
+            {panes.maximized ? <Minimize2 /> : <Maximize2 />}
+          </button>
+          <button
+            type="button"
+            data-close-pane=""
+            aria-label={ui('Close pane')}
+            title={ui('Close pane')}
+            onClick={() => panes.close(pane.id)}
+          >
+            <X />
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -235,8 +257,9 @@ export function PaneGrid({
     if (!divided) return;
     const el = frame.current!;
     const read = () => {
-      const width = el.clientWidth, height = el.clientHeight;
-      measure(old => old.width === width && old.height === height ? old : { width, height });
+      const width = el.clientWidth,
+        height = el.clientHeight;
+      measure((old) => (old.width === width && old.height === height ? old : { width, height }));
     };
     read();
     const observer = new ResizeObserver(read);
@@ -260,7 +283,7 @@ export function PaneGrid({
       el.querySelector('[data-pane-active="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [layout.active, divided, size]);
   return (
-    <div className="bp-grid" data-many={multiple} ref={frame}>
+    <div className="bp-grid" data-many={multiple} ref={frame} {...panes.drag.grid}>
       <div
         className="bp-stage"
         style={divided ? { width: geometry.width, height: geometry.height } : undefined}
@@ -277,10 +300,11 @@ export function PaneGrid({
               role={multiple ? 'group' : undefined}
               aria-label={multiple ? ui('Editor pane') + ' ' + (i + 1) : undefined}
               onPointerDownCapture={(e) => {
-                if (!active && !(e.target as Element).closest('[data-close-pane]')) activate(pane.id);
+                if (!active && !(e.target as Element).closest('[data-close-pane],[data-close-tab]'))
+                  activate(pane.id);
               }}
               onFocusCapture={(e) => {
-                if (!active && !e.target.closest('[data-close-pane]')) activate(pane.id);
+                if (!active && !e.target.closest('[data-close-pane],[data-close-tab]')) activate(pane.id);
               }}
             >
               {render(pane)}

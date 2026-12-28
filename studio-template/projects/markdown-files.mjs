@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -173,23 +173,82 @@ function filename(title) {
   return validFile(base + '.md') ? base : 'Untitled';
 }
 
-function render(ws, item, approved = new Map()) {
+function render(ws, item, approved = new Map(), publishing = false) {
   const used = new Set([...ws.entries.values(), ...approved.values()].map((row) => key(row.path)));
   return markdownPages(item.plan, (entry, folder) => {
-    const known = approved.get(entry.id)?.path ?? ws.entries.get(entry.id)?.path;
+    const before = ws.entries.get(entry.id);
+    const accept = approved.get(entry.id);
+    const known = accept?.path ?? before?.path;
+    const title = folder === 'game-bible' ? entry.title.trim().replace(/\.md$/iu, '') : entry.title;
+    const base = folder + '/' + filename(title);
+    let path = base + '.md';
     if (known) {
       requireThat(known.startsWith(folder + '/') && validPath(known), unsafe);
-      return known;
+      // A custom filename chosen outside Studio survives ordinary edits. Only
+      // a title change on our last clean export may move an owned page.
+      if (!publishing || folder !== 'game-bible' || known !== before?.path || known === path) return known;
+      const prior = read(join(ws.dir, known));
+      const header = '<!-- studio:document ' + entry.id + ' -->\n# ';
+      if (
+        !prior ||
+        prior.hash !== (accept ? accept.hash : before.hash) ||
+        !prior.text.startsWith(header) ||
+        prior.text.startsWith(header + entry.title + '\n')
+      )
+        return known;
     }
-    const base = folder + '/' + filename(entry.title);
-    let path = base + '.md';
     for (let n = 2; used.has(key(path)) || stat(join(ws.dir, path)); n++) {
+      if (known && key(known) === key(path)) return path;
       requireThat(n <= 512, 'Too many files with the same name.');
       path = base + ' (' + n + ').md';
     }
     used.add(key(path));
     return path;
   });
+}
+
+// Never replace an unrelated destination, even if it appears after allocation.
+// On case-insensitive volumes a case-only rename refers to the same file.
+function movePage(root, dir, before, page, accept) {
+  const destination = join(dir, page.path);
+  const { text } = page;
+  const source = join(dir, before.path);
+  const old = read(source);
+  requireThat(
+    old &&
+      old.hash === (accept ? accept.hash : before.hash) &&
+      old.text.startsWith('<!-- studio:document ' + before.id + ' -->\n'),
+    conflict,
+    409,
+  );
+  if (accept) recovery(root, old.bytes);
+  if (stat(destination)) {
+    const a = lstatSync(source, { bigint: true }),
+      b = lstatSync(destination, { bigint: true });
+    requireThat(
+      key(before.path) === key(page.path) &&
+        a.ino !== 0n &&
+        a.ino === b.ino &&
+        a.dev === b.dev &&
+        b.nlink === 1n &&
+        b.isFile(),
+      conflict,
+      409,
+    );
+    renameSync(source, destination);
+    writePage(destination, text, old);
+    return;
+  }
+  writePage(destination, text);
+  // If the old file changed in the meantime keep the external edit. Remove
+  // only the exact new copy we created, so the next sync can resolve it.
+  try {
+    requireThat(read(source)?.hash === old.hash, conflict, 409);
+    unlinkSync(source);
+  } catch (error) {
+    if (read(destination)?.hash === digest(text)) unlinkSync(destination);
+    throw error;
+  }
 }
 
 function recovery(root, data) {
@@ -215,7 +274,7 @@ function installGuide(root, name, data) {
 // editor copy stays in place until it is imported or the author chooses a side.
 export function publishMarkdown(root, item, approved = new Map()) {
   const ws = workspace(root, item);
-  const pages = render(ws, item, approved);
+  const pages = render(ws, item, approved, true);
   const entries = [];
   const privateChange = ws.state.privacy && ws.privacy !== ws.state.privacy;
   for (const [id, page] of pages) {
@@ -233,7 +292,9 @@ export function publishMarkdown(root, item, approved = new Map()) {
         ? { parts: pieces.map((v) => digest(v)) }
         : {}),
     };
-    if (disk?.hash !== hash) {
+    if (before && page.path !== (accept?.path ?? before.path)) {
+      movePage(root, ws.dir, before, page, accept);
+    } else if (disk?.hash !== hash) {
       if (accept && disk?.hash !== accept.hash) {
         if (before) entries.push(before);
         continue;

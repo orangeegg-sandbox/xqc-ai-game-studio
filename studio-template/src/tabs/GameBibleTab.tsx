@@ -46,7 +46,6 @@ import type {
 import type { StudioTab } from '../components/TopBar';
 import { ResizeHandle, sidePanels, usePanelWidth } from '../components/ResizeHandle';
 import { usePanelPreference } from '../projects/workspaceLocation';
-import { minPaneWidth } from '../projects/paneLayout';
 import { InlineMediaPrompt } from '../components/InlineMediaPrompt';
 import { openMediaLightbox } from '../components/MediaLightbox';
 import { pastePlainText } from '../utils/pastePlainText';
@@ -59,10 +58,11 @@ import { BibleMarkdown, BibleModes, type BibleMode } from '../projects/BibleMark
 import { useBibleDocuments } from '../projects/BibleDocuments';
 import { TagButton } from '../projects/DesignTags';
 import { SectionDiscussion } from '../projects/CardActivity';
-import { documentGraph, ancestors, moveDocument } from '../../projects/document-graph.mjs';
+import { documentGraph, ancestors, moveDocument, renameWikiLinks, wikiTarget } from '../../projects/document-graph.mjs';
 import { DocumentTree, DocumentInspector, DocumentTags, MoveDocument, useDocumentFilter, type Book } from '../projects/BibleNavigation';
-import { PaneGrid, PaneTitle, SplitButtons, useBiblePanes } from '../projects/BiblePanes';
-import { leaves, type Pane } from '../projects/paneLayout';
+import { PaneGrid, PaneTitle, useBiblePanes } from '../projects/BiblePanes';
+import { activeTab, leaves, minPaneWidth, type Pane } from '../projects/paneLayout';
+import { renameDocument } from '../../projects/bible-documents.mjs';
 import { BibleMap, MapTools, useMapView } from '../projects/BibleMap';
 import type { RichControls } from '../projects/RichEditor';
 import { bibleText, formatMarkdown, type BibleText, type MarkdownCommand } from '../projects/markdownEditing';
@@ -768,7 +768,7 @@ function renderWikiLinkedContent(
           e.stopPropagation();
           onOpenDoc(targetDoc.id);
         }}
-        title={`Open ${targetDoc.title} (${targetDoc.slug}.md)`}
+        title={targetDoc.title}
         className={`inline-flex items-center gap-1 mx-0.5 px-1.5 py-0 rounded-md text-[0.92em] font-medium align-baseline border transition-colors cursor-pointer ${
           darkMode
             ? 'bg-indigo-500/18 border-indigo-400/35 text-indigo-200 hover:bg-indigo-500/30 hover:text-white'
@@ -919,8 +919,10 @@ function useBibleWorkspace({
   const docOf = (pane: Pane) => vaultDocs.find((d) => d.id === pane.doc) ?? vaultDocs[0];
   const activeDoc = docOf(current);
   const sections = activeDoc.sections;
-  const sectionOf = (pane: Pane, doc: BibleDoc) =>
-    doc.sections.find((s) => s.id === pane.section)?.id ?? doc.sections[0]?.id ?? '';
+  const sectionOf = (pane: Pane, doc: BibleDoc) => {
+    const { section } = activeTab(pane);
+    return doc.sections.find((s) => s.id === section)?.id ?? doc.sections[0]?.id ?? '';
+  };
   const activeSectionId = sectionOf(current, activeDoc);
   const remember = local?.selectChapter;
   useEffect(() => {
@@ -972,22 +974,39 @@ function useBibleWorkspace({
     setDockedIndexOpen(false);
     showOverlay(false);
   };
-  const documentActions = useBibleDocuments(
-    vaultDocs,
-    local,
+  const documentActions = useBibleDocuments(vaultDocs, local, {
     open,
-    (id) => {
+    removed: (id) => {
       if (!local) {
         setVaultByGame((prev) => ({ ...prev, [activeGame]: prev[activeGame].filter((d) => d.id !== id) }));
       }
     },
-    (id) => !!graph.incoming.get(id)?.length,
-    moveDialog,
-    full ? (axis, id) => panes.split(current.id, axis, id) : undefined,
-    panes.canSplit,
-  );
+    hasBacklinks: (id) => !!graph.incoming.get(id)?.length,
+    move: moveDialog,
+    rename: (id, title) => {
+      if (local) {
+        local.edit((p) => renameDocument(p, id, title));
+        return;
+      }
+      const prior = vaultDocs.find((d) => d.id === id);
+      if (!prior) return;
+      const target = wikiTarget({ ...prior, title });
+      const docs = vaultDocs.map((d) => ({
+        ...d, title: d.id === id ? title : d.title,
+        sections: d.sections.map((s) => ({ ...s, summary: renameWikiLinks(s.summary, prior.title, target) })),
+      }));
+      setVaultByGame((prev) => ({ ...prev, [activeGame]: docs }));
+    },
+    split: full ? (axis, id) => panes.split(current.id, axis, id) : undefined,
+    canSplit: panes.canSplit,
+    openTab: full ? (id) => panes.openTab(current.id, id) : undefined,
+    createTab: (title) => {
+      filter.clear();
+      handleCreateNewDoc(title, undefined, true);
+    },
+  });
 
-  const handleCreateNewDoc = (rawTitle: string, parentId?: string) => {
+  const handleCreateNewDoc = (rawTitle: string, parentId?: string, keepTab = false) => {
     if (
       !rawTitle ||
       (local?.plan.documents?.length ?? 0) >= 200 ||
@@ -1027,7 +1046,7 @@ function useBibleWorkspace({
         sections: [...p.sections, { id: secId, document: newId, title: rawTitle, text: '' }],
       }));
     } else setVaultByGame((prev) => ({ ...prev, [activeGame]: [...prev[activeGame], newDoc] }));
-    panes.visit(current.id, newId, { section: secId, map: false, mode: 'edit' });
+    panes.visit(current.id, newId, { section: secId, map: false, mode: 'edit' }, keepTab);
     setDockedIndexOpen(false);
   };
 
@@ -1174,6 +1193,7 @@ export const GameBibleTab: React.FC<GameBibleTabProps> = (props) => {
     <div
       ref={container}
       data-compact={narrow}
+      {...panes.drag.workspace}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           showOverlay(false);
@@ -1269,7 +1289,7 @@ function BibleEditor({
   const [dockedChatOpen, setDockedChatOpen] = useState(false);
   const [noteSectionId, setNoteSectionId] = useState(activeSectionId);
   const [hoveredTickId, setHoveredTickId] = useState<string | null>(null);
-  const bibleMode = pane.mode;
+  const bibleMode = activeTab(pane).mode;
   const isEditing = bibleMode !== 'preview';
   const sourceMode = bibleMode === 'markdown';
   const domId = useCallback((id:string) => multiple ? 'pane-' + pane.id + '-' + id : id, [multiple, pane.id]);
@@ -1357,8 +1377,9 @@ function BibleEditor({
   function handleGoBackDoc() {
     if (previousDoc) panes.visit(pane.id, previousDoc, {history:docHistory.slice(0, docHistory.lastIndexOf(previousDoc))});
   }
-  // A new pane already starts at the top. Reset only when replacing the
-  // document in an existing scroller, before processing a section jump.
+  // Keep scroll in memory only. By effect cleanup the old DOM can already
+  // have shrunk to the length of the next page, so record it during scroll.
+  const positions = useRef(new Map<string, number>());
   const previousPage = useRef({ game: activeGame, doc: activeDocId });
   useLayoutEffect(() => {
     if (previousPage.current.game === activeGame && previousPage.current.doc === activeDocId) return;
@@ -1373,8 +1394,13 @@ function BibleEditor({
     updateFormats([]);
     setCiteOverlay(null);
     setLinkPickerOpen(false);
-    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+    const body = scrollContainerRef.current;
+    if (body) body.scrollTop = positions.current.get(activeDocId) ?? 0;
   }, [activeGame, activeDocId]);
+  useLayoutEffect(() => {
+    const open = new Set(pane.tabs.map((t) => t.doc));
+    for (const key of positions.current.keys()) if (!open.has(key)) positions.current.delete(key);
+  }, [pane.tabs]);
   useEffect(() => {
     if (!citations.length) return;
     const existing = new Set(vaultDocs.flatMap(doc => doc.sections.map(s => s.id)));
@@ -2121,7 +2147,7 @@ function BibleEditor({
       targetId: local?currentSection.id:currentSection.linkedNodeId,
       targetName: `Game Bible · ${activeDoc.title} · ${currentSection.title}`,
       tab: 'bible',
-      note: `[docs/game-bible/${activeDoc.fileName}] ${finalNote}`,
+      note: local ? `[${activeDoc.title}] ${finalNote}` : `[docs/game-bible/${activeDoc.fileName}] ${finalNote}`,
       attachments,
       action: 'note',
     });
@@ -2511,10 +2537,11 @@ function BibleEditor({
                       key={doc.id}
                       type="button"
                       onClick={() => {
-                        if (targetEditSectionId && !sourceCommand('wiki', doc.title)) {
+                        const target = wikiTarget(doc);
+                        if (targetEditSectionId && !sourceCommand('wiki', target)) {
                           updateSection(targetEditSectionId, (sec) => ({
                             ...sec,
-                            summary: `${sec.summary} [[${doc.title}]]`,
+                            summary: `${sec.summary} [[${target}]]`,
                           }));
                         }
                         setLinkPickerOpen(false);
@@ -2645,7 +2672,7 @@ function BibleEditor({
         <div className="bm-top flex flex-wrap items-start justify-between gap-3">
           <div className="bm-title min-w-0">
             <div className="bm-crumbs flex flex-wrap items-center gap-2 mb-1" data-trail={trail.length > 0}>
-              {tocCollapsed && !dockedMode && !multiple && <button className="bn-show" aria-label={ui('Expand table of contents')} title={ui('Expand table of contents')} onClick={() => setTocCollapsed(false)}><PanelLeftOpen /></button>}
+              {tocCollapsed && !dockedMode && !local && <button className="bn-show" aria-label={ui('Expand table of contents')} title={ui('Expand table of contents')} onClick={() => setTocCollapsed(false)}><PanelLeftOpen /></button>}
               {previousDoc && viewMode === 'doc' && (
                 <button
                   type="button"
@@ -2664,7 +2691,7 @@ function BibleEditor({
               )}
               {(!multiple || !trail.length) && <span
                 className={`text-[11px] font-medium ${inkMuted}`}
-                title={activeDoc.fileName}
+                title={local ? activeProject?.name : activeDoc.fileName}
               >
                 {local ? activeProject?.name : activeDoc.fileName}
               </span>}
@@ -2749,7 +2776,6 @@ function BibleEditor({
                   </>
                 )}
               </button>}
-              {local && !multiple && <SplitButtons panes={panes} id={pane.id}/> }
               {!multiple && inspectorButton}
             </div>
           )}
@@ -3903,7 +3929,7 @@ function BibleEditor({
   // Each editor owns its scroller, toolbar, editor refs and citation drafts.
   return (
     <>
-      {multiple && <PaneTitle panes={panes} pane={pane} docs={vaultDocs} title={displayTitle} tools={<>
+      {local && <PaneTitle panes={panes} pane={pane} docs={vaultDocs} title={displayTitle} actions={documentActions} tools={<>
         <BibleModes mode={pane.map?'map':bibleMode} change={switchBibleMode}/>
         <button type="button" title={ui('Map')} aria-label={ui('Map')} aria-pressed={pane.map} onClick={() => {
           setCiteOverlay(null);
@@ -3913,11 +3939,15 @@ function BibleEditor({
       </>}>
         {tocCollapsed && <button className="bn-show" aria-label={ui('Expand table of contents')} title={ui('Expand table of contents')} onClick={() => setTocCollapsed(false)}><PanelLeftOpen /></button>}
       </PaneTitle>}
-      <div className={`bp-body relative flex flex-1 min-h-0 min-w-0 overflow-hidden ${docBg}`}>
+      <div className={`bp-body relative flex flex-1 min-h-0 min-w-0 overflow-hidden ${docBg}`}
+        role={local ? 'tabpanel' : undefined}
+        id={local ? 'bp-content-' + pane.id : undefined}
+        aria-labelledby={local ? 'bp-tab-' + pane.id + '-' + activeDocId : undefined}>
       {/* PANE 2: Center Editorial Document + Vertical Jump-Bar / Section Tick Rail */}
       <div className={`relative flex-1 min-w-0 h-full flex overflow-hidden ${docBg}`}>
         <main
           ref={scrollContainerRef}
+          onScroll={(e) => { if (!pane.map) positions.current.set(activeDocId, e.currentTarget.scrollTop); }}
           tabIndex={-1}
           aria-label={multiple ? displayTitle(activeDoc) : undefined}
           className={`flex-1 min-w-0 h-full overflow-y-auto overscroll-contain scroll-pt-6 ${docBg}`}
@@ -3962,7 +3992,7 @@ function BibleEditor({
                     : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
                 }`}
               >
-                <span>{activeDoc.fileName}</span>
+                <span className="truncate">{local ? displayTitle(activeDoc) : activeDoc.fileName}</span>
               </span>
               <button
                 type="button"
