@@ -136,7 +136,7 @@ try {
   $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
   Set-Content -LiteralPath $sha -Value $zipHash -Encoding ascii
   Set-Content -LiteralPath $assembly -Value ('[assembly:System.Reflection.AssemblyVersion("'+$Version+'.0")]') -Encoding ascii
-  & $compiler /nologo /platform:x64 /target:winexe /optimize+ /codepage:65001 /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:Microsoft.CSharp.dll "/win32manifest:$PSScriptRoot/Setup.manifest" "/win32icon:$icon" "/resource:$zip,Studio.zip" "/resource:$sha,Studio.sha256" "/out:$setup" $assembly (Join-Path $PSScriptRoot 'Setup.cs')
+  & $compiler /nologo /platform:x64 /target:winexe /optimize+ /codepage:65001 /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:Microsoft.CSharp.dll "/win32manifest:$PSScriptRoot/Setup.manifest" "/win32icon:$icon" "/resource:$zip,Studio.zip" "/resource:$sha,Studio.sha256" "/out:$setup" $assembly (Join-Path $PSScriptRoot 'Setup.cs') (Join-Path $PSScriptRoot 'ExplorerFolderPicker.cs')
   Test-StudioCommand 'Installer compilation'
   $setupHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
   Copy-Item -LiteralPath $zip,$setup -Destination $out -Force

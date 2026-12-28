@@ -15,6 +15,7 @@ import { fixture } from './studio-browser.mjs';
 const scratch = mkdtempSync(join(tmpdir(), 'studio-bridge-'));
 const native = join(scratch, 'Night Ferry');
 const web = join(scratch, 'Moonlight');
+const folderRequests = [];
 const label = 'Board at Pier 3';
 const selector = 'Port.tscn';
 const game = join(native, selector);
@@ -180,9 +181,7 @@ try {
             );
           }),
         );
-      async function connect(kind, path) {
-        await named('Engine').selectOption(kind);
-        await named('Game folder').fill(path);
+      async function connect() {
         await press('Connect game');
         await bridge.locator('.eb-tree').waitFor();
         await visible();
@@ -190,7 +189,20 @@ try {
       }
       await click('Project connections', header);
       await click('Open existing game', dialog);
-      await connect('godot', native);
+      await named('Engine').selectOption('godot');
+      // Browse fills the field only. A second Browse followed by Cancel
+      // must preserve the selection and never connect the game implicitly.
+      for (const count of [1, 2]) {
+        const response = page.waitForResponse('**/locations/browse');
+        await press('Browse');
+        assert.ok((await response).ok());
+        await page.waitForFunction(() => document.getElementById('eb-folder')?.disabled === false);
+        assert.deepEqual(folderRequests, Array(count).fill('engine'));
+        assert.equal(await named('Game folder').inputValue(), native);
+        assert.equal(await bridge.locator('.eb-tree').count(), 0);
+        await visible();
+      }
+      await connect();
       assert.equal(await named('Game Bible requirement').locator('option').count(), 2);
       assert.equal(await named('Game scene').inputValue(), selector);
       assert.equal(await named('New value').inputValue(), 'Welcome');
@@ -241,7 +253,9 @@ try {
       await bridge.getByText('Original scene restored.').waitFor();
       assert.equal(readFileSync(game, 'utf8'), source);
       await press('Disconnect');
-      await connect('three', web);
+      await named('Engine').selectOption('three');
+      await named('Game folder').fill(web);
+      await connect();
       await press('Run & compare');
       await bridge.getByRole('checkbox').check();
       const popup = context.waitForEvent('page');
@@ -278,7 +292,15 @@ try {
         'Scene inspector, reviewed change, Compare, rollback, web preview and both languages passed.',
       );
     },
-    { agent: { available: () => false } },
+    {
+      agent: { available: () => false },
+      desktop: {
+        choose: async (_, purpose) => {
+          folderRequests.push(purpose);
+          return folderRequests.length === 1 ? native : null;
+        },
+      },
+    },
   );
 } finally {
   rmSync(scratch, { recursive: true, force: true, maxRetries: 3 });

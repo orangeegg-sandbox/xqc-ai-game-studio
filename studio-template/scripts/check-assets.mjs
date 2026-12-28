@@ -53,6 +53,12 @@ try {
       }
       await add('Image', 'Lantern study', 'Lantern in a teahouse');
       assert.equal(read().assets[0].selected, null);
+      const chooseImage = page.waitForEvent('filechooser');
+      await click('Import Image', page.locator('.as-root'));
+      const imagePicker = await chooseImage;
+      assert.equal(await imagePicker.element().getAttribute('accept'), 'image/png,image/jpeg,image/webp');
+      await imagePicker.setFiles([]);
+      assert.equal(read().assets[0].versions.length, 0);
       await click('Add reference');
       await panel.locator('.gu-icon-choices button').first().click();
       await save();
@@ -106,8 +112,11 @@ try {
       assert.equal(await page.locator('.as-preview [role=alert]').count(), 0);
       await click('Select for export');
       await save();
-      const input = page.getByLabel('Candidate file');
-      await input.setInputFiles({
+      const chooseModel = page.waitForEvent('filechooser');
+      await click('Import GLB', page.locator('.as-root'));
+      const modelPicker = await chooseModel;
+      assert.equal(await modelPicker.element().getAttribute('accept'), '.glb');
+      await modelPicker.setFiles({
         name: 'bad.glb',
         mimeType: 'model/gltf-binary',
         buffer: Buffer.from('broken'),

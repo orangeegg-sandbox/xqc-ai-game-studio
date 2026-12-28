@@ -90,8 +90,16 @@ internal sealed class Setup : Form
         AcceptButton = action;
         CancelButton = cancel;
         browse.Click += delegate {
-            using(var dialog = new FolderBrowserDialog { Description=L("Choose an installation folder", "選擇安裝資料夾") })
-                if(dialog.ShowDialog(this)==DialogResult.OK) Pick(dialog.SelectedPath);
+            try
+            {
+                string selected = ExplorerFolderPicker.Show(Handle, L("Choose an installation folder", "選擇安裝資料夾"));
+                if (!String.IsNullOrEmpty(selected)) Pick(selected);
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                MessageBox.Show(this, L("Could not open the Windows folder picker.", "無法開啟 Windows 資料夾選擇器。"),
+                    App, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         };
         cancel.Click += delegate { Close(); };
         FormClosing += delegate(object sender, FormClosingEventArgs e) { e.Cancel = installing; };
